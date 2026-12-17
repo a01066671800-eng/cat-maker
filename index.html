@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#fbf5ea" />
 <title>길냥이 메이커 M3</title>
-<!-- build: 2026-12-18 00:18 -->
+<!-- build: 2026-12-18 02:16 -->
 <style>
 /* 길냥이 메이커 M1 — 세로 9:16 수채화 UI
    화면 단위: 9:16 스테이지 1개, 그 안에서 스크린이 바뀐다. */
@@ -957,6 +957,8 @@ body {
 .chip.coin { background: rgba(217, 164, 65, 0.18); color: #8a6317; }
 .chip.bond { background: rgba(221, 143, 157, 0.22); color: #a3485c; }
 .chip.flat { background: rgba(61, 50, 44, 0.07); color: var(--muted); }
+/* v10: 상한에 걸려 실제 반영치가 줄어든 이유 안내 — 값 칩보다 한 단계 작게 */
+.chip.cap-note { font-size: 10.5px; font-weight: 700; background: rgba(201, 88, 75, 0.10); color: #8f5145; }
 
 /* ---------- 저녁 결산 ---------- */
 .settle-list { display: flex; flex-direction: column; gap: 7px; }
@@ -3769,6 +3771,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     if (!Array.isArray(p.evals)) p.evals = [];
     if (!Array.isArray(p.history)) p.history = [];
     if (!Array.isArray(p.results)) p.results = [];
+    /* v10: 같은 칸(슬롯)이 두 번 기록된 세이브(중복 종료 이벤트)를 한 번만 남게 정리 */
+    p.results = dedupeResults(p.results);
     if (!Array.isArray(p.plan) || p.plan.length !== 3) p.plan = [null, null, null];
     if (!Array.isArray(p.slotDone) || p.slotDone.length !== 3) p.slotDone = [false, false, false];
     /* M1에는 자동 모드가 없었으므로 지난 대성공은 모두 직접 플레이로 센다 */
@@ -3779,6 +3783,23 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       p.counters.great = great;
     }
     return p;
+  }
+
+  /* v10: 한 주에 한 칸은 한 번만 — 같은 슬롯 결과가 중복으로 쌓이면(중복 종료·재진입)
+     첫 결과만 남긴다. 오래된 세이브에 이미 쌓인 중복도 이 함수로 정리된다. */
+  function dedupeResults(list) {
+    const seen = {};
+    const out = [];
+    (list || []).forEach((r) => {
+      if (!r) return;
+      const key = r.slot != null ? 's' + r.slot : r.id === 'eval' ? 'eval' : null;
+      if (key) {
+        if (seen[key]) return;
+        seen[key] = true;
+      }
+      out.push(r);
+    });
+    return out;
   }
 
   function load() {
@@ -4036,6 +4057,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
   function startWeek() {
     S.slotDone = [false, false, false];
+    S.flags.settledWeek = 0;
     if (isEvalWeek()) S.plan[2] = 'eval';
     S.results = [];
     S.adsThisWeek = 0;
@@ -4185,6 +4207,10 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   function applyActivityResult(slotIndex, grade, raw, opts) {
     const id = S.plan[slotIndex];
     if (!id || id === 'eval') return null;
+    /* v10: 한 주에 한 칸은 한 번만 적용한다.
+       휴대폰에서 '다음'을 연타하거나 미니게임 종료 콜백이 두 번 오면 같은 칸이 두 번 기록돼
+       결산에 활동 줄이 5개로 뻔지는 문제가 있었다 — 이미 끝난 칸은 무시. */
+    if (S.slotDone[slotIndex]) return null;
     const o = opts || {};
     const a = BAL.activities[id];
     const gScale = BAL.gradeScale[grade] != null ? BAL.gradeScale[grade] : 0.4;
@@ -4219,7 +4245,16 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       S.stats[k] = (S.stats[k] || 0) + d;
       deltas[k] = d;
     }
-    if (a.effects.wild) S.wild = U.clamp(S.wild + a.effects.wild * (0.5 + gScale * 0.5) * (auto ? rates.wild : 1), 0, growthMax());
+    /* v10: 야생 변화는 적용 뒤 값(상한 0~gmax로 잘린 값)을 결과에 남긴다 —
+       결과 화면 칩이 '실제 반영치 + 상한 안내'를 그대로 보여 줄 수 있게. */
+    const wildBefore = S.wild || 0;
+    let wildWanted = 0;
+    if (a.effects.wild) {
+      const wildRaw = a.effects.wild * (0.5 + gScale * 0.5) * (auto ? rates.wild : 1);
+      S.wild = U.clamp(wildBefore + wildRaw, 0, growthMax());
+      wildWanted = Math.round(wildRaw);
+    }
+    const wildApplied = Math.round((S.wild || 0) - wildBefore);
 
     /* 피로: 활동은 시도한 만큼 소모되고, 낮잠은 잘할수록 더 회복된다 */
     if (a.fatigue) {
@@ -4285,7 +4320,11 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       coinTo: S.coins,
       changes,
       deltas: real,
-      wild: Math.round(a.effects.wild ? a.effects.wild * (0.5 + gScale * 0.5) : 0),
+      /* v10: 표시용 — 야생은 실제 반영치(wild), 요청치(wildWanted), 상한(wildMax) */
+      wild: wildApplied,
+      wildWanted,
+      wildMax: growthMax(),
+      wildCapped: wildWanted !== wildApplied,
       bondDelta,
       bondBase: bondGain,
       auto,
@@ -4311,6 +4350,44 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     result.newCards = checkAlbum({ type: 'grade', activity: id, grade, auto });
     save();
     return result;
+  }
+
+  /* ---------- 동네 외출 미리보기 (v10) ----------
+     외출은 BAL.activities.outing의 고정 효과가 아니라 '고른 장소·선택지'의 효과로 결과가 정해진다.
+     그래서 활동 카드에 고정 수치(피로 +6·코인 +5~9 등)를 적으면 실제 지급과 어긎난다.
+     places 데이터(스토리·일상 선택지 전부)에서 실제 적용값의 최소~최대를 그대로 꺼내 쓴다 —
+     화면 표기와 실제 적용이 같은 데이터를 본다. */
+  let _outRangeCache = null;
+  function outingChoiceRanges() {
+    if (_outRangeCache) return _outRangeCache;
+    const keys = ['full', 'mood', 'clean', 'health', 'fatigue'];
+    const acc = {};
+    keys.forEach((k) => (acc[k] = [0, 0]));
+    acc.wild = [0, 0];
+    acc.coins = [0, 0];
+    const put = (k, v) => {
+      const cur = acc[k];
+      if (v < cur[0]) cur[0] = v;
+      if (v > cur[1]) cur[1] = v;
+    };
+    (PLACES.places || []).forEach((p) => {
+      (p.story || []).concat(p.events || []).forEach((ev) => {
+        (ev.choices || []).forEach((ch) => {
+          const eff = ch.effects || {};
+          keys.forEach((k) => put(k, Number(eff[k]) || 0));
+          put('wild', Number(ch.wild) || 0);
+          const c = Array.isArray(ch.coins) ? ch.coins[0] : ch.coins;
+          put('coins', Number(c) || 0);
+        });
+      });
+    });
+    /* 유대감: 일상 outing / 연속 스토리 story 보너스가 붙는다(반올림으로 +2 또는 +3) */
+    const b = BAL.bond || {};
+    const bDaily = Number(b.outing) || 2.5;
+    const bStory = bDaily + (Number(b.story) || 0);
+    acc.bond = [Math.floor(bDaily), Math.ceil(bStory)];
+    _outRangeCache = acc;
+    return acc;
   }
 
   /* ---------- 동네 외출 ---------- */
@@ -4409,6 +4486,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   function applyOutingResult(slotIndex, placeId, choiceIndex, opts) {
+    /* v10: 이미 끝난 칸은 다시 적용하지 않는다(선택지 연타로 결과가 두 번 기록되는 것을 막는다) */
+    if (slotIndex >= 0 && S.slotDone[slotIndex]) return null;
     const found = outingEvent(placeId);
     if (!found) return null;
     const { place, event } = found;
@@ -4567,6 +4646,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   function applyEvalResult(score, hits, comboMax, opts) {
+    /* v10: 평가전도 한 주에 한 번만 — 중복 종료로 상금·기록이 두 번 들어가지 않게 한다 */
+    if (S.evals.some((e) => e && e.week === S.week)) return null;
     const E = BAL.evaluation;
     const o = opts || {};
     const idx = S.evals.length;
@@ -4637,6 +4718,14 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
   /* ---------- 결산 ---------- */
   function finishWeek() {
+    /* v10: 한 주는 한 번만 정산한다. 결산 화면에서 새로고침·재진입하거나 '다음'을 연타해
+       goSettle이 두 번 불리면 사료값·자연 감소가 두 번 빠졌다(코인 -12, 활동 5줄).
+       이미 정산한 주라면 그때 만든 settle을 그대로 돌려준다. */
+    if (S.flags.settledWeek === S.week && S._lastSettle && S._lastSettle.week === S.week) {
+      return S._lastSettle;
+    }
+    /* 중복 종료로 쌓인 같은 칸 결과는 정산 전에 한 번만 남긴다 */
+    S.results = dedupeResults(S.results);
     const st = S.stats;
     const decay = weeklyDecay();
     const before = Object.assign({}, st);
@@ -4885,6 +4974,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
     S.history.push(weekSummary);
     S._lastSettle = settle;
+    S.flags.settledWeek = S.week;
     settle.newCards = checkAlbum({ type: 'week' });
     save();
     return settle;
@@ -4894,7 +4984,9 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
      평가 주차(12·24·36·48)에만 몰려 있던 전면 광고를 '매달 결산 후'(4·8·…·52주)로 고르게 편다.
      같은 달에 두 번 나오지 않도록 마지막으로 본 주차를 세이브에 남긴다. */
   function isMonthEndWeek() {
-    return !!S && S.week % 4 === 0;
+    if (!S || S.week % 4 !== 0) return false;
+    /* v10: 마지막 주(52주)는 엔딩 직전이라 전면 광고를 넣지 않는다 — 4·8·…·48주 12회만 노출 */
+    return S.week < weekTotal();
   }
   function monthlyAdDue() {
     if (!S || !isMonthEndWeek()) return false;
@@ -5030,6 +5122,24 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const reward = BAL.economy.adReward;
     S.coins += reward;
     addCoin('ad', reward);
+    save();
+    return reward;
+  }
+
+  /* ---------- v10: 상점 코인 부족 → 보상형 광고 ----------
+     상점에서 값이 모자랄 때 바로 광고를 보고 코인을 채울 수 있게 한다.
+     보상(+25)과 주간 한도(adPerWeek 3회)는 긴급 간식 지원금과 같은 값을 쓰므로
+     balance.json 수치는 그대로다(화면에서만 한 번 더 쓸 수 있게 열어 준다). */
+  function shopAdAvailable() {
+    return !!S && canWatchAd();
+  }
+  function grantShopAd() {
+    if (!shopAdAvailable()) return 0;
+    S.adsThisWeek += 1;
+    const reward = emergencyAdReward();
+    S.coins += reward;
+    addCoin('ad', reward);
+    S.coinsGiven = (S.coinsGiven || 0) + reward;
     save();
     return reward;
   }
@@ -5367,6 +5477,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     S.weekStartWeek = S.week;
     S.weekStartBond = Math.round(S.bond || 0);
     S.weekStartCoins = S.coins;
+    S.flags.settledWeek = 0;
     resetCoinLedger();
     S.plan = [null, null, null];
     S.slotDone = [false, false, false];
@@ -5550,6 +5661,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     effectPlan,
     canWatchAd,
     grantAdReward,
+    shopAdAvailable,
+    grantShopAd,
     emergencyAdAvailable,
     emergencyAdThreshold,
     emergencyAdReward,
@@ -5578,6 +5691,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     npcBonds,
     npcBond,
     outingEvent,
+    outingChoiceRanges,
     outingVisits,
     applyOutingResult,
     albumCards,
@@ -11527,10 +11641,76 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     return `야생 ${v > 0 ? '+' : ''}${v} · 순응 ${-v > 0 ? '+' : ''}${-v}`;
   }
 
+  /* v10: 활동 결과 카드의 야생·순응 칩 — 실제 적용된 값(상한 0~gmax로 잘린 뒤)만 적고,
+     상한에 걸려 요청치보다 적게 반영되면 그 이유를 짧게 덧붙인다. */
+  function activityWildChips(result) {
+    const out = [];
+    if (!result || result.practice) return out;
+    const applied = Math.round(result.wild || 0);
+    const wanted = result.wildWanted != null ? Math.round(result.wildWanted) : applied;
+    if (!applied && !wanted) return out;
+    const gmax = result.wildMax || (ST().growthMax ? ST().growthMax() : 500);
+    if (applied) {
+      out.push({ t: wildTameText(applied), tone: 'flat' });
+    } else {
+      out.push({ t: wanted > 0 ? `야생 상한 ${gmax} · 순응 최소` : `야생 0 · 순응 상한 ${gmax}`, tone: 'flat' });
+    }
+    if (wanted !== applied) {
+      const bound = wanted > 0 ? `상한 ${gmax}` : '하한 0';
+      out.push({
+        t: `${bound}에 걸려 ${wanted > 0 ? '+' : ''}${wanted} 중 ${applied > 0 ? '+' : ''}${applied}만 반영`,
+        tone: 'flat',
+        cap: 1
+      });
+    }
+    return out;
+  }
+
+  /* v10: 동네 외출 카드 — 고정 효과가 아니라 '고른 선택지'가 결과를 정한다.
+     코드(state.outingChoiceRanges = places 데이터의 최소~최대)로 범위를 만들고,
+     선택지 화면의 칩은 effectPlan 하나로 실제 적용과 100% 같게 보여 준다. */
+  function rangeText(label, pair) {
+    const body = signedRange(pair);
+    return label ? `${label} ${body}` : body;
+  }
+
+  /* 0 → '+0', -4~6 → '-4~+6', 5~5 → '+5' */
+  function signedRange(pair) {
+    const lo = Math.round(pair[0] || 0);
+    const hi = Math.round(pair[1] || 0);
+    const sign = (v) => (v > 0 ? `+${v}` : String(v));
+    if (lo === hi) return sign(lo);
+    if (lo === 0) return `+0~${sign(hi)}`;
+    if (hi === 0) return `${sign(lo)}~0`;
+    return `${sign(lo)}~${sign(hi)}`;
+  }
+
+  function outingActivityChips(compact) {
+    const r = ST().outingChoiceRanges ? ST().outingChoiceRanges() : null;
+    if (!r) return [];
+    const chips = [{ t: '선택지에 따라 달라요', tone: 'flat' }];
+    if (!compact) {
+      chips.push({ t: rangeText('배부름', r.full), tone: 'flat' });
+      chips.push({ t: rangeText('기분', r.mood), tone: 'flat' });
+      chips.push({ t: rangeText('청결', r.clean), tone: 'flat' });
+      chips.push({ t: rangeText('건강', r.health), tone: 'flat' });
+    }
+    chips.push({ t: rangeText('피로', r.fatigue), tone: 'flat' });
+    chips.push({ t: `코인 ${signedRange(r.coins)}`, tone: 'coin', reward: true });
+    if (!compact) {
+      chips.push({ t: `야생 ${signedRange(r.wild)} · 순응 반대`, tone: 'flat' });
+      chips.push({ t: `유대감 +${r.bond[0]}~+${r.bond[1]}`, tone: 'bond', reward: true });
+    }
+    return chips;
+  }
+
   function activityChipList(id, opts) {
     const a = BAL.activities[id];
     if (!a) return [];
     const o = opts || {};
+    /* v10: 동네 외출은 고정 효과가 아니라 고른 선택지가 결과를 정한다 —
+       고정 수치(피로 +6·코인 +5~9)를 적으면 실제 지급과 어긎나므로 범위 표기로 바꿔 쓴다. */
+    if (a.special === 'outing') return outingActivityChips(!!o.compact);
     const chips = [];
     /* 성장 단계에 따라 밥그릇 회복량이 달라진다 — 실제 적용과 같은 값을 보여 준다 */
     const eff = ST().activityEffects ? ST().activityEffects(id) : a.effects || {};
@@ -11577,7 +11757,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   function activityChips(id, compact, opts) {
-    const o = opts || {};
+    const o = Object.assign({}, opts || {});
+    o.compact = !!compact;
     const chips = activityChipList(id, o);
     return el(
       'div',
@@ -11623,9 +11804,18 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   /* 선택지 버튼: 문구 아래에 효과 안내 칩을 붙인다 */
   function choiceButton(ch, onclick, extra) {
     const chips = choiceChipListSafe(ch, extra);
+    let fired = false;
     return el(
       'button',
-      { class: 'choice', onclick },
+      {
+        class: 'choice',
+        /* v10: 선택지 연타로 효과가 두 번 적용되지 않게 한 번만 실행 */
+        onclick: (e) => {
+          if (fired) return;
+          fired = true;
+          onclick(e);
+        }
+      },
       [
         el('span', { class: 'choice-label', text: ch.label }),
         chips.length
@@ -11644,6 +11834,16 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
   function panel(children, cls) {
     return el('div', { class: 'panel' + (cls ? ' ' + cls : '') }, children);
+  }
+
+  /* v10: 버튼 연타 보호 — 한 번만 실행되는 콜백 */
+  function once(fn) {
+    let fired = false;
+    return (e) => {
+      if (fired) return;
+      fired = true;
+      fn(e);
+    };
   }
 
   function clearScreens() {
@@ -11673,12 +11873,17 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
   /* 소품·간식 구매 확인창: 이름 · 가격 · 현재 코인 → 구매 후 잔액을 보여 주고
      '구매'를 눌렀을 때만 결제한다(오터치로 코인이 사라지지 않게). */
-  function purchaseConfirm(info, onConfirm) {
-    if (!info) return null;
-    const row = (k, v, cls) => el('div', { class: 'buy-row' + (cls ? ' ' + cls : '') }, [
+  /* 구매 확인창·부족 안내창이 같이 쓰는 줄 서식 */
+  function buyRow(k, v, cls) {
+    return el('div', { class: 'buy-row' + (cls ? ' ' + cls : '') }, [
       el('span', { class: 'buy-k', text: k }),
       el('b', { class: 'buy-v', text: v })
     ]);
+  }
+
+  function purchaseConfirm(info, onConfirm) {
+    if (!info) return null;
+    const row = buyRow;
     const wrap = el('div', { class: 'result-card show', 'data-confirm': 'purchase' }, [
       el('div', { class: 'result-inner' }, [
         el('div', { class: 'grade', style: { fontSize: '19px' }, text: info.name }),
@@ -11709,6 +11914,64 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     return wrap;
   }
 
+  /* v10: 상점에서 코인이 모자랄 때 — '코인이 모자라요' 토스트만 띄우고 끈기지 않고,
+     그 자리에서 보상형 광고(CM.ads.showRewarded)를 보고 코인을 채울 수 있게 한다.
+     보상·주간 한도는 긴급 간식 지원금과 같은 값(25코인 · 주 3회). */
+  function shopPoorModal(info, opts) {
+    if (!info) return null;
+    const o = opts || {};
+    const reward = ST().emergencyAdReward ? ST().emergencyAdReward() : 25;
+    const need = Math.max(0, (info.price || 0) - (info.coins || 0));
+    const adOK = ST().shopAdAvailable ? ST().shopAdAvailable() : false;
+    const adBtn = adOK
+      ? el('button', {
+          class: 'btn btn-primary',
+          'data-ad': 'shop-poor',
+          'data-reward': String(reward),
+          text: `🎁 광고 보고 +${reward}코인 받기`,
+          onclick: () => {
+            watchAd(adBtn, 'shop', (got) => {
+              wrap.remove();
+              if (o.refresh) o.refresh();
+              const now = o.preview ? o.preview() : null;
+              if (now && now.affordable) {
+                if (o.retry) o.retry();
+                return;
+              }
+              const left = now ? Math.max(0, now.price - now.coins) : need;
+              U.toast(`🪙 +${got} · 아직 ${left}코인 부족해요`);
+            });
+          }
+        })
+      : null;
+    const noAdNote = adOK
+      ? null
+      : el('div', {
+          class: 'result-line menu-info',
+          text: ST().canWatchAd && !ST().canWatchAd()
+            ? '이번 주 광고 3회를 다 봤어요 · 다음 주에 다시 받을 수 있어요'
+            : '지금은 광고를 볼 수 없어요'
+        });
+    const wrap = el('div', { class: 'result-card show', 'data-confirm': 'shop-poor' }, [
+      el('div', { class: 'result-inner' }, [
+        el('div', { class: 'grade', style: { fontSize: '19px' }, text: '코인이 모자라요' }),
+        el('div', { class: 'result-line', text: `${info.name} · 코인을 채우면 바로 살 수 있어요.` }),
+        el('div', { class: 'buy-box' }, [
+          buyRow('가격', `🪙 ${info.price}`),
+          buyRow('지금 코인', `🪙 ${info.coins}`),
+          buyRow('부족한 코인', `🪙 ${need}`, 'poor')
+        ]),
+        noAdNote,
+        el('div', { class: 'btn-row' }, [
+          el('button', { class: 'btn btn-ghost', text: '취소', onclick: () => wrap.remove() }),
+          adBtn
+        ])
+      ])
+    ]);
+    stage.appendChild(wrap);
+    return wrap;
+  }
+
   function confirmModal({ title, text, ok, cancel, onOk, onCancel }) {
     const wrap = el('div', { class: 'result-card show' }, [
       el('div', { class: 'result-inner' }, [
@@ -11719,6 +11982,9 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
             class: 'btn btn-ghost',
             text: cancel || '취소',
             onclick: () => {
+              /* v10: 확인창 버튼 연타로 두 번 실행되지 않게 한 번만 */
+              if (wrap.dataset.done) return;
+              wrap.dataset.done = '1';
               wrap.remove();
               if (onCancel) onCancel();
             }
@@ -11727,6 +11993,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
             class: 'btn btn-primary',
             text: ok || '확인',
             onclick: () => {
+              if (wrap.dataset.done) return;
+              wrap.dataset.done = '1';
               wrap.remove();
               if (onOk) onOk();
             }
@@ -11782,12 +12050,22 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   function askWipeAll(onDone) {
+    /* v10: 확인창에 '무엇이 얼마나 사라지는지'를 숫자로 적는다 */
+    const albumN = ST().albumUnlocked().length;
+    const albumT = ST().albumCards().length;
+    const endN = ST().endingsSeen().length;
+    const endT = ST().endingList().length;
     const wrap = el('div', { class: 'result-card show', 'data-confirm': 'wipe-all' }, [
       el('div', { class: 'result-inner' }, [
         el('div', { class: 'grade', style: { fontSize: '19px', color: '#a44638' }, text: '정말 모두 지울까요?' }),
         el('div', {
           class: 'result-line',
           text: '진행 기록은 물론 📷 앨범과 🏆 엔딩 도감까지 이 기기에서 완전히 사라집니다. 되돌릴 수 없어요.'
+        }),
+        el('div', {
+          class: 'result-line menu-info',
+          'data-wipe-counts': '1',
+          text: `지금 지우면 📷 앨범 ${albumN}/${albumT}장 · 🏆 엔딩 도감 ${endN}/${endT}종이 사라져요`
         }),
         el('div', { class: 'btn-row' }, [
           el('button', {
@@ -12319,6 +12597,42 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     function renderBody() {
       body.innerHTML = '';
       const s = ST().get();
+
+      /* 간식·약 구매 흐름 — 코인 확인창 → 구매. 코인이 모자라면 광고 안내창을 띄운다. */
+      function buyFood(item) {
+        purchaseConfirm(ST().purchasePreview(item.id), () => {
+          const r = ST().buy(item.id);
+          if (!r.ok) {
+            U.toast(r.reason === 'poor' ? '코인이 모자라요' : '살 수 없어요');
+            syncCoinUI();
+            return;
+          }
+          CM.audio.play('coin');
+          U.toast(`${item.name} · ${item.line}`);
+          U.heartBurst(3);
+          syncCoinUI();
+          close();
+          goPlan();
+        });
+      }
+
+      /* 아지트 소품 구매 흐름 */
+      function buyDecorItem(item) {
+        purchaseConfirm(ST().decorPurchasePreview(item.id), () => {
+          const r = ST().buyDecor(item.id);
+          if (!r.ok) {
+            U.toast(r.reason === 'poor' ? '코인이 모자라요' : '이미 가지고 있어요');
+            syncCoinUI();
+            return;
+          }
+          CM.audio.play('coin');
+          U.toast(`${item.name} 샀어요 · 아지트에 배치해 보세요`);
+          notifyCards(r.newCards);
+          syncCoinUI();
+          renderBody();
+        });
+      }
+
       if (tab === 'food') {
         BAL.economy.shop.forEach((item) => {
           const row = el(
@@ -12339,25 +12653,16 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
           row.onclick = () => {
             const info = ST().purchasePreview(item.id);
             if (!info) return;
+            /* v10: 코인이 모자라면 그 자리에서 광고를 보고 코인을 채운다(광고 보상 후 바로 구매 확인창) */
             if (!info.affordable) {
-              U.toast('코인이 모자라요');
-              return;
+              return shopPoorModal(info, {
+                refresh: renderBody,
+                preview: () => ST().purchasePreview(item.id),
+                retry: () => buyFood(item)
+              });
             }
             /* v8: 카드를 눌렀을 때 바로 사지 않고, 이름·가격·현재 코인→구매 후 잔액을 확인한다 */
-            purchaseConfirm(info, () => {
-              const r = ST().buy(item.id);
-              if (!r.ok) {
-                U.toast(r.reason === 'poor' ? '코인이 모자라요' : '살 수 없어요');
-                syncCoinUI();
-                return;
-              }
-              CM.audio.play('coin');
-              U.toast(`${item.name} · ${item.line}`);
-              U.heartBurst(3);
-              syncCoinUI();
-              close();
-              goPlan();
-            });
+            buyFood(item);
           };
           body.appendChild(row);
         });
@@ -12389,23 +12694,15 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
             if (!owned) {
               const info = ST().decorPurchasePreview(item.id);
               if (!info) return;
+              /* v10: 소품도 코인이 모자라면 광고 보상(+25)으로 바로 채울 수 있게 안내한다 */
               if (!info.affordable) {
-                U.toast('코인이 모자라요');
-                return;
+                return shopPoorModal(info, {
+                  refresh: renderBody,
+                  preview: () => ST().decorPurchasePreview(item.id),
+                  retry: () => buyDecorItem(item)
+                });
               }
-              purchaseConfirm(info, () => {
-                const r = ST().buyDecor(item.id);
-                if (!r.ok) {
-                  U.toast(r.reason === 'poor' ? '코인이 모자라요' : '이미 가지고 있어요');
-                  syncCoinUI();
-                  return;
-                }
-                CM.audio.play('coin');
-                U.toast(`${item.name} 샀어요 · 아지트에 배치해 보세요`);
-                notifyCards(r.newCards);
-                syncCoinUI();
-                renderBody();
-              });
+              buyDecorItem(item);
               return;
             }
             close();
@@ -12532,7 +12829,17 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   /* ---------- 폴라로이드 앨범 ---------- */
+  /* v10: 앨범 화면은 screenRoot에 그려지므로, 결과 카드·시트·광고 오버레이가 stage에 떠 있으면
+     앨범이 그 아래에 깔려 보이지 않는다('앨범 보기'를 눌러도 그대로인 증상).
+     앨범으로 넘어가기 전에 덮고 있는 판을 전부 닫는다(적용된 결과는 이미 세이브에 남아 있다). */
+  function closeStageLayers() {
+    stage.querySelectorAll('.result-card, .sheet-backdrop, .ad-overlay, .album-view, .unlock-modal, .polaroid-toast').forEach((n) => n.remove());
+    unlockQueue = [];
+    unlockOpen = false;
+  }
+
   function showAlbum() {
+    closeStageLayers();
     clearScreens();
     showDecor(false);
     const s = ST().get();
@@ -12707,6 +13014,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   /* ---------- 주간 실행 ---------- */
+  let startGuard = { idx: -1, week: -1, t: 0 };
   function beginWeekRun() {
     const s = ST().get();
     if (!ST().canStart()) {
@@ -12725,6 +13033,11 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       goSettle();
       return;
     }
+    /* v10: 한 칸을 두 번 시작하지 않는다 — 휴대폰에서 '다음'·'시작'을 연타하면 같은 칸의
+       미니게임이 두 번 열려 결과가 두 줄로 쌓이는 문제가 있었다. */
+    const now = Date.now();
+    if (startGuard.idx === idx && startGuard.week === s.week && now - startGuard.t < 900) return;
+    startGuard = { idx, week: s.week, t: now };
     const cfg = ST().slotConfig(idx);
     if (!cfg) {
       goPlan();
@@ -12756,6 +13069,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     });
     if (result.coins) out.push({ t: `🪙 ${result.coins > 0 ? '+' : ''}${result.coins}`, tone: 'coin' });
     if (result.dueCost) out.push({ t: `🪙 -${result.dueCost} · 주간 정산`, tone: 'coin' });
+    /* v10: 자동 진행 연출에서도 야생·순응 연동과 상한 안내를 같이 보여 준다 */
+    activityWildChips(result).forEach((c) => out.push({ t: c.t, tone: 'flat' }));
     if (result.bondDelta) out.push({ t: `유대감 +${result.bondDelta}`, tone: 'bond' });
     return out;
   }
@@ -12823,6 +13138,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
               wrap.remove();
               const score = ST().autoEvalScore();
               const ev = ST().applyEvalResult(score, Math.round(score / 120), 0, { auto: true, rounds: ST().autoEvalRounds(score) });
+              if (!ev) return playNext();
               showEvalResult(ev);
             }
           }),
@@ -12958,13 +13274,18 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   function finishSlot(slotIndex, cfg, res) {
+    /* v10: 이미 적용된 칸은 다시 적용하지 않는다(중복 종료 이벤트·연타 방지) */
+    const cur = ST().get();
+    if (cur && cur.slotDone[slotIndex]) return;
     if (cfg.kind === 'eval') {
       if (evalRun) return finishEvalRound(slotIndex, cfg, res);
       const ev = ST().applyEvalResult((res.info && res.info.score) || 0, (res.info && res.info.hits) || 0, (res.info && res.info.comboMax) || 0);
+      if (!ev) return playNext();
       showEvalResult(ev);
       return;
     }
     const result = ST().applyActivityResult(slotIndex, res.grade, res.info);
+    if (!result) return playNext();
     showResultCard(result, () => playNext());
   }
 
@@ -13040,6 +13361,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     if (!run) {
       const info = res.info || {};
       const ev = ST().applyEvalResult(info.score || 0, info.hits || 0, info.comboMax || 0);
+      if (!ev) return playNext();
       return showEvalResult(ev);
     }
     const gameId = cfg.game || run.games[run.roundIndex];
@@ -13105,6 +13427,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const comboMax = rounds.reduce((a, r) => Math.max(a, (r.info && (r.info.comboMax || r.info.comboBest)) || 0), 0);
     evalRun = null;
     const ev = ST().applyEvalResult(total, hits, comboMax, { rounds, scaled: true });
+    if (!ev) return playNext();
     showEvalResult(ev);
   }
 
@@ -13339,6 +13662,10 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     }
     if (result.auto) extra.appendChild(el('span', { class: 'chip flat', text: '⚡ 자동 진행 · 효율 70%' }));
     if (result.bonus) extra.appendChild(el('span', { class: 'chip coin', text: `직접 플레이 보너스 ×${result.bonus}` }));
+    /* v10: 야생·순응이 함께 변하는 활동(쓰다듬기·사냥 연습 등)의 결과 칩 — 실제 반영치 + 상한 안내 */
+    activityWildChips(result).forEach((c) =>
+      extra.appendChild(el('span', { class: 'chip flat' + (c.cap ? ' cap-note' : ''), text: c.t }))
+    );
     if (!result.practice && result.bondDelta != null) extra.appendChild(el('span', { class: 'chip bond', text: `유대감 +${result.bondDelta}` }));
     if (!result.practice && result.dueCost) extra.appendChild(el('span', { class: 'chip coin', text: `먹이값 -${result.dueCost} · 주간 정산 합산` }));
 
@@ -13355,6 +13682,9 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
           class: 'btn btn-primary',
           text: result.practice ? '닫기' : '다음',
           onclick: () => {
+            /* v10: 연타로 다음 주·다음 칸이 두 번 진행되지 않게 한 번만 */
+            if (card.dataset.done) return;
+            card.dataset.done = '1';
             card.classList.remove('show');
             setTimeout(() => card.remove(), 320);
             onNext();
@@ -13458,17 +13788,36 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   /* ---------- 저녁 결산 ---------- */
+  /* v10: 결산 활동 줄 — 같은 칸(slot)이 중복으로 기록되어 있어도 첫 줄만 보여 준다 */
+  function dedupeBySlot(list) {
+    const seen = {};
+    const out = [];
+    (list || []).forEach((r) => {
+      if (!r) return;
+      if (r.slot != null) {
+        if (seen['s' + r.slot]) return;
+        seen['s' + r.slot] = true;
+      }
+      out.push(r);
+    });
+    return out;
+  }
+
   function goSettle() {
     const s = ST().get();
+    /* v10: 이미 이 주를 정산해 화면에 떠 있으면 다시 만들지 않는다(중복 결산·코인 이중 차감 방지). */
+    if (pendingSettle && s && pendingSettle.week === s.week && current === 'settle') return;
+    const already = !!(s && s.flags && s.flags.settledWeek === s.week && s._lastSettle && s._lastSettle.week === s.week);
     clearScreens();
     const settle = ST().finishWeek();
     pendingSettle = settle;
     azitSceneForOutcome();
     setBubble(null);
-    if (settle.newCards && settle.newCards.length) notifyCards(settle.newCards);
+    if (!already && settle.newCards && settle.newCards.length) notifyCards(settle.newCards);
 
     const lines = el('div', { class: 'settle-list' });
-    const results = settle.results.filter((r) => r.id !== 'eval');
+    /* v10: 활동 줄은 3칸 = 최대 3줄 — 오래된 세이브에 중복 기록이 있어도 한 칸 한 줄만 */
+    const results = dedupeBySlot(settle.results).filter((r) => r.id !== 'eval');
     results.forEach((r) => {
       lines.appendChild(
         el('div', { class: 'settle-line' }, [
@@ -13517,7 +13866,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const nextBtn = el('button', {
       class: 'btn btn-primary',
       text: settle.endedEarly ? '결과 보기' : isLast ? `${ST().weekTotal()}주 마무리` : '다음 주로',
-      onclick: () => afterSettle()
+      onclick: once(() => afterSettle())
     });
 
     const node = el('div', { class: 'screen active', 'data-screen': 'settle' }, [
@@ -13543,11 +13892,12 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     U.popFx(stage.clientWidth / 2, stage.clientHeight * 0.44, 'spark', 6);
   }
 
-  function watchAd(btn, mode) {
+  function watchAd(btn, mode, onDone) {
     if (!CM.ads || adOverlay) return;
     const emergency = mode === 'emergency';
+    const shop = mode === 'shop';
     CM.ads.showRewarded({
-      placement: emergency ? 'emergency-snack' : 'settle-food',
+      placement: shop ? 'shop-poor' : emergency ? 'emergency-snack' : 'settle-food',
       onStart: () => {
         adOverlay = el('div', { class: 'ad-overlay' }, [
           el('div', { class: 'ad-title', text: '광고 준비 중…' }),
@@ -13561,20 +13911,24 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
         if (bar) bar.style.width = `${Math.round(r * 100)}%`;
       },
       onReward: () => {
-        const reward = emergency ? ST().grantEmergencyAd() : ST().grantAdReward();
+        const reward = shop ? ST().grantShopAd() : emergency ? ST().grantEmergencyAd() : ST().grantAdReward();
         if (adOverlay) {
           adOverlay.remove();
           adOverlay = null;
         }
-        U.toast(emergency ? `긴급 간식 지원금 🪙 +${reward}` : `사료 지원 🪙 +${reward}`);
+        U.toast(shop ? `광고 보상 🪙 +${reward}` : emergency ? `긴급 간식 지원금 🪙 +${reward}` : `사료 지원 🪙 +${reward}`);
         CM.audio.play('coin');
-        if (!emergency && btn) {
+        if (!emergency && !shop && btn) {
           btn.disabled = true;
           btn.textContent = '오늘의 광고는 끝났어요';
         }
         const hudCoin = screenRoot.querySelector('.hud .coin');
         if (hudCoin) hudCoin.textContent = `🪙 ${ST().get().coins}`;
         syncCoinUI();
+        if (shop) {
+          if (onDone) onDone(reward);
+          return;
+        }
         if (emergency) {
           document.querySelectorAll('[data-ad="emergency"]').forEach((n) => n.remove());
           if (current === 'plan') goPlan();
@@ -13820,13 +14174,13 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
         el('button', {
           class: 'btn btn-primary',
           text: isLast ? `${ST().weekTotal()}주 마무리` : '다음 주로',
-          onclick: () => {
+          onclick: once(() => {
             if (isLast) showEnding(ST().evaluateEnding(), false);
             else {
               ST().advanceWeek();
               goPlan();
             }
-          }
+          })
         })
       ])
     ]);
@@ -14430,6 +14784,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     openShop,
     openDecorSheet,
     purchaseConfirm,
+    shopPoorModal,
     syncCoinUI,
     showPlaceEvent: (slotIndex, placeId) => showPlaceEvent(slotIndex, placeId),
     showEndingProbe: (kind) => {
