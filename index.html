@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#fbf5ea" />
 <title>길냥이 메이커 M3</title>
-<!-- build: 2026-12-18 03:34 -->
+<!-- build: 2026-12-18 03:48 -->
 <style>
 /* 길냥이 메이커 M1 — 세로 9:16 수채화 UI
    화면 단위: 9:16 스테이지 1개, 그 안에서 스크린이 바뀐다. */
@@ -5457,9 +5457,13 @@ window.__CM_BGM_BASE__ = "assets/";
     if (fixed) return fixed;
     const used = (S._usedEvents = S._usedEvents || []);
     const pool = EVT.random.filter((e) => e.weeks.indexOf(S.week) >= 0 && used.indexOf(e.id) < 0);
-    if (!pool.length) return null;
-    const e = pick(pool);
+    /* v12: 그 주 후보를 한 바퀴 다 겪었으면(사건 40종·52주) 가장 오래전에 나온 사건부터 다시 꺼낸다.
+       후반 주차가 '사건 없는 주'로 비지 않도록. 바로 앞 주 사건만은 피한다. */
+    const source = pool.length ? pool : EVT.random.filter((e) => e.weeks.indexOf(S.week) >= 0 && e.id !== used[used.length - 1]);
+    if (!source.length) return null;
+    const e = pick(source);
     used.push(e.id);
+    if (used.length > 40) used.splice(0, used.length - 40);
     return e;
   }
 
