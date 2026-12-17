@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#fbf5ea" />
 <title>길냥이 메이커 M3</title>
-<!-- build: 2026-12-17 15:47 -->
+<!-- build: 2026-12-18 00:18 -->
 <style>
 /* 길냥이 메이커 M1 — 세로 9:16 수채화 UI
    화면 단위: 9:16 스테이지 1개, 그 안에서 스크린이 바뀐다. */
@@ -371,6 +371,54 @@ body {
 .eff.coin { background: rgba(217, 164, 65, 0.2); color: #8a6317; }
 .eff.bond { background: rgba(221, 143, 157, 0.22); color: #a3485c; }
 .eff.flat { background: rgba(61, 50, 44, 0.08); color: var(--ink-soft); }
+/* v9: 자동 모드 감소율·최종 적용률 칩 */
+.eff.auto { background: rgba(96, 112, 168, 0.16); color: #44507f; }
+
+/* v9: 결산 코인 내역(항목별) */
+.coin-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(217, 164, 65, 0.10);
+  margin: 2px 0 8px;
+}
+.coin-ledger .cl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #8a6317;
+  padding-bottom: 2px;
+}
+.coin-ledger .cl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 1px 0;
+  border-bottom: 1px dashed rgba(61, 50, 44, 0.10);
+}
+.coin-ledger .cl-row:last-of-type { border-bottom: 0; }
+.coin-ledger .cl-row .lbl { color: var(--ink-soft); }
+.coin-ledger .cl-row .amt { font-variant-numeric: tabular-nums; }
+.coin-ledger .cl-row .amt.plus { color: #4d6940; }
+.coin-ledger .cl-row .amt.minus { color: #a44638; }
+.coin-ledger .cl-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  font-weight: 800;
+  padding-top: 4px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(138, 99, 23, 0.35);
+}
+.coin-ledger .cl-total b { font-size: 13px; }
 
 .eff-chips.compact .eff { font-size: 8.5px; padding: 1px 5px; }
 
@@ -1185,6 +1233,31 @@ body {
 .ad-overlay .ad-sub { font-size: 12.5px; opacity: 0.8; font-weight: 600; }
 .ad-overlay .ad-bar { width: 66%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.18); overflow: hidden; }
 .ad-overlay .ad-bar i { display: block; height: 100%; width: 0; background: #f0c268; transition: width 0.2s linear; }
+
+/* v9: 전면(월별) 광고 카드 */
+.ad-overlay.interstitial .ad-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: min(82%, 320px);
+  padding: 24px 20px;
+  border-radius: 22px;
+  background: rgba(38, 30, 26, 0.94);
+  border: 1px solid rgba(240, 194, 104, 0.42);
+  box-shadow: var(--shadow-md);
+}
+.ad-overlay.interstitial .ad-badge {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(240, 194, 104, 0.9);
+  color: #3a2b16;
+}
+.ad-overlay.interstitial .ad-bar { width: 100%; }
+.ad-overlay.interstitial .ad-note { font-size: 10.5px; opacity: 0.62; font-weight: 600; line-height: 1.4; }
 
 /* ---------- 토스트 ---------- */
 #toastRoot {
@@ -2384,7 +2457,7 @@ html.netlify-badge .game-tip {
 </div>
 <script>
 window.__CM_DATA__ = {"balance": {"version": 7, "weeks": {"total": 52}, "economy": {"startCoins": 18, "foodCostBands": [{"from": 1, "to": 8, "cost": 6}, {"from": 9, "to": 20, "cost": 7}, {"from": 21, "to": 34, "cost": 8}, {"from": 35, "to": 52, "cost": 9}], "adReward": 8, "adPerWeek": 3, "shop": [{"id": "snack", "type": "food", "glyph": "🐟", "name": "참치 간식", "price": 6, "effects": {"full": 10, "mood": 8}, "line": "냠냠, 꼬리가 살랑여요", "art": "act_can_lick"}, {"id": "medicine", "type": "food", "glyph": "💊", "name": "영양제", "price": 9, "effects": {"health": 12, "fatigue": -6}, "line": "쌉싸름한데… 기운이 나요", "art": "act_medicine_grimace"}], "emergencyAdBelow": 10, "emergencyAdReward": 25, "arrearsCap": 18}, "decor": {"slots": 4, "weekly": {"mood": 0, "fatigue": 0}, "items": [{"id": "box_house", "name": "종이상자 집", "price": 42, "art": "m2/item_box_house.png", "line": "둥근 문을 낸 종이상자 집", "width": 0.34, "perk": "피로 -3 · 유대감 +1", "bonus": {"fatigue": 3, "bond": 1}, "act": "act_box_peek", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "cushion", "name": "푹신한 방석", "price": 36, "art": "m2/item_cushion.png", "line": "가운데가 푹 꺼진 크림색 방석", "width": 0.3, "perk": "기분 +4", "bonus": {"mood": 4}, "act": "act_cushion_loaf", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "cat_tower", "name": "미니 캣타워", "price": 46, "art": "m2/item_cat_tower.png", "line": "2단 원목 캣타워와 방울 장난감", "width": 0.26, "perk": "기분 +2 · 건강 +1 · 야성 +1", "bonus": {"mood": 2, "health": 1, "wild": 1}, "act": "act_tower_top", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "blanket_worn", "name": "낡은 모포", "price": 32, "art": "m2/item_blanket_worn.png", "line": "기운 자국이 있는 낡은 모포", "width": 0.3, "perk": "피로 -2 · 기분 +1", "bonus": {"fatigue": 2, "mood": 1}, "act": "act_blanket_burrito", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "hammock", "name": "고양이 해먹", "price": 44, "art": "m2/item_hammock.png", "line": "천과 밧줄로 만든 해먹", "width": 0.32, "perk": "피로 -3 · 기분 +1", "bonus": {"fatigue": 3, "mood": 1}, "act": "act_hammock_dangle", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "catnip_pot", "name": "캣닢 화분", "price": 28, "art": "m2/item_catnip_pot.png", "line": "테라코타 화분에 자란 캣닢", "width": 0.2, "perk": "유대감 +2 · 기분 +1", "bonus": {"bond": 2, "mood": 1}, "act": "act_catnip_roll", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "feather_rod", "name": "깃털 낚시대", "price": 26, "art": "m2/item_feather_rod.png", "line": "깃털과 방울이 달린 낚시대", "width": 0.26, "perk": "기분 +2 · 유대감 +1", "bonus": {"mood": 2, "bond": 1}, "act": "act_feather_jump", "duration": "구매·배치 시 매주 영구 적용"}, {"id": "stove", "name": "작은 난로", "price": 50, "art": "m2/item_stove.png", "line": "불빛이 비치는 작은 무쇠 난로", "width": 0.22, "perk": "기분 +2 · 겨울 한파 체력 피해 -4", "bonus": {"mood": 2, "winterGuard": 4}, "act": "act_stove_doze", "duration": "구매·배치 시 매주 영구 적용"}], "durationNote": "구매·배치 시 매주 영구 적용"}, "autoMode": {"grade": "성공", "efficiency": 0.7, "delayMs": 900, "manualBonus": 1.28, "manualGreatBonus": 1.35, "evalScoreBase": 380, "evalScorePerStat": 7, "coinEfficiency": 0.9, "manualCoinCap": 1.12}, "stats": {"max": 100, "weeklyDecay": {"full": 12, "clean": 7, "mood": 5, "fatigue": 6}, "stageDecay": [{"stage": 1, "full": 12, "clean": 6, "mood": 4, "fatigue": 6}, {"stage": 2, "full": 14, "clean": 7, "mood": 5, "fatigue": 6}, {"stage": 3, "full": 18, "clean": 8, "mood": 6, "fatigue": 7}, {"stage": 4, "full": 21, "clean": 9, "mood": 6, "fatigue": 7}], "seasonDecay": {"봄": {"full": 0, "clean": 0, "mood": 0}, "여름": {"full": 1, "clean": 1, "mood": 0}, "가을": {"full": 1, "clean": 0, "mood": 1}, "겨울": {"full": 2, "clean": 1, "mood": 1}}, "decayCap": {"full": 22, "clean": 11, "mood": 8, "fatigue": 9}, "lowFull": 22, "lowFullPenalty": {"mood": -7, "health": -7}, "dirtyPenalty": {"mood": -4}, "basicFeedOnShort": true}, "activities": {"pet": {"name": "쓰다듬기 교감", "input": "문지르기", "icon": "hand", "desc": "손끝으로 마음을 나눠요", "needs": ["mood", "bond"], "fatigue": 8, "coins": 0, "effects": {"mood": 15, "health": 2, "wild": -4, "clean": 6}, "scene": "alley", "bond": 4}, "hunt": {"name": "사냥 연습", "input": "탭", "icon": "paw", "desc": "움직이는 것을 쫓아가요", "needs": ["mood", "wild"], "fatigue": 15, "coins": [10, 15], "effects": {"mood": 4, "health": 3, "clean": -4, "wild": 5}, "scene": "street", "minWeek": 5, "bond": 1}, "feed": {"name": "밥그릇 채우기", "input": "드래그", "icon": "bowl", "desc": "성장할수록 더 많이 담아요", "needs": ["full"], "fatigue": 3, "coins": -2, "effects": {"full": 14, "health": 5, "clean": -3}, "scene": "alley", "minWeek": 5, "bond": 2, "recoverByStage": [14, 20, 26, 30], "autoSteady": true, "guaranteed": ["full"]}, "rest": {"name": "낮잠 재우기", "input": "길게 누르기", "icon": "moon", "desc": "포근한 낮잠을 재워요", "needs": ["fatigue"], "fatigue": -30, "coins": 0, "effects": {"mood": 7, "health": 4, "full": -3, "clean": 10}, "scene": "dusk", "bond": 2}, "groom": {"name": "몸단장", "input": "드래그", "icon": "brush", "desc": "빗으로 털을 골라 청결을 올려요", "needs": ["clean"], "fatigue": 5, "coins": 0, "effects": {"clean": 30, "mood": 5, "health": 1}, "scene": "room", "minWeek": 5, "bond": 2, "art": "act_brush_groom", "guaranteed": ["clean"]}, "wall": {"name": "담벼락 점프", "input": "탭", "icon": "wall", "desc": "지붕 틈과 웅덩이를 넘어요", "needs": ["health", "wild"], "fatigue": 14, "coins": [10, 15], "effects": {"health": 8, "mood": 4, "clean": -3, "wild": 4}, "scene": "wall", "minWeek": 5, "bond": 1}, "rain": {"name": "빗방울 피하기", "input": "드래그", "icon": "rain", "desc": "처마 밑으로 몸을 피해요", "needs": ["clean"], "fatigue": 9, "coins": [8, 12], "effects": {"clean": 10, "health": 4, "mood": 3, "wild": 2}, "scene": "summer", "minWeek": 5, "bond": 1}, "punch": {"name": "영역 싸움 냥펀치", "input": "탭", "icon": "paw2", "desc": "예비 동작을 읽고 받아쳐요", "needs": ["mood", "wild"], "fatigue": 13, "coins": [11, 16], "effects": {"health": 5, "mood": 6, "clean": -4, "wild": 7}, "scene": "rooftop", "minWeek": 5, "bond": 1}, "outing": {"name": "동네 외출", "input": "선택", "icon": "map", "desc": "네 곳 중 한 곳으로 나가요", "needs": ["mood"], "fatigue": 6, "coins": [5, 9], "effects": {"mood": 6, "full": 4}, "scene": "spring", "special": "outing", "minWeek": 5, "bond": 2}, "suckle": {"name": "쭙쭙이", "input": "탭", "icon": "milk", "desc": "따뜻한 우유를 꿀꺽꿀꺽", "needs": ["full"], "fatigue": 2, "coins": [4, 7], "effects": {"full": 22, "health": 6, "mood": 6}, "scene": "room", "babyOnly": true, "bond": 2, "autoSteady": true, "guaranteed": ["full"]}, "tumble": {"name": "형제들과 뒹굴기", "input": "탭", "icon": "tumble", "desc": "형제들과 몸을 부대껴요", "needs": ["mood"], "fatigue": 8, "coins": [4, 6], "effects": {"mood": 14, "health": 4, "wild": 3}, "scene": "room", "babyOnly": true, "bond": 2}, "butterfly": {"name": "나비·먼지 잡기", "input": "탭", "icon": "butterfly", "desc": "코앞을 팔랑이는 것을 톡톡", "needs": ["mood"], "fatigue": 7, "coins": [4, 6], "effects": {"mood": 9, "health": 4, "wild": 4}, "scene": "spring", "babyOnly": true, "bond": 2}, "first_step": {"name": "첫 걸음마 균형", "input": "탭", "icon": "step", "desc": "기우는 몸을 잡아 줘요", "needs": ["health"], "fatigue": 9, "coins": [4, 6], "effects": {"health": 10, "mood": 5, "wild": 3}, "scene": "alley", "babyOnly": true, "bond": 2}}, "gradeScale": {"대성공": 1.0, "성공": 0.75, "아쉬움": 0.45, "실패": 0.18}, "repeatScale": [1.0, 0.55, 0.35], "fatigueRule": {"warn": 70, "penalty": 80, "penaltyScale": 0.5, "coldHealth": -9, "coldMood": -4}, "risk": {"hungryWeeksForBad": 2, "sickWeeksForBad": 2, "winterColdHealth": 20}, "evaluation": {"weeks": [12, 24, 36, 52], "prize": {"S": 50, "A": 30, "B": 18, "C": 10}, "rivalBase": 700, "rivalStep": 14, "rivalNames": ["치즈 대장", "도도한 턱시도", "날쌘 고등어", "밤의 까망"], "gradeCut": {"S": 0.82, "A": 0.62, "B": 0.42}, "statWeight": 0.55, "games": ["hunt", "wall", "punch"], "roundPoints": {"대성공": 420, "성공": 320, "아쉬움": 190, "실패": 100}, "rivalLines": ["흥, 신입이 제법이라던데? 3종 대결로 실력을 보여 봐.", "도도한 걸음걸이 하나는 인정하지. 하지만 내 발톱을 따라올 수 있을까?", "빠르기로는 내가 둘째가라면 서럽지. 오늘 누가 더 빠른지 보자고.", "골목의 밤은 내가 지킨다. 어둠 속에서도 흔들리지 않는 건 누구일까?"]}, "growth": [{"week": 1, "stage": 1, "label": "젖먹이", "scale": 0.8}, {"week": 6, "stage": 1, "label": "새끼 냥이", "scale": 0.8}, {"week": 14, "stage": 2, "label": "어린 냥이", "scale": 0.9}, {"week": 22, "stage": 2, "label": "개구쟁이", "scale": 0.9}, {"week": 30, "stage": 3, "label": "청년 냥이", "scale": 1.0}, {"week": 38, "stage": 3, "label": "한창 냥이", "scale": 1.0}, {"week": 45, "stage": 4, "label": "어른 냥이", "scale": 1.08}, {"week": 50, "stage": 4, "label": "노년 냥이", "scale": 1.08}], "seasons": [{"from": 1, "to": 13, "name": "봄", "tint": "rgba(255, 190, 205, 0.14)", "bg": "spring", "particle": "petal"}, {"from": 14, "to": 26, "name": "여름", "tint": "rgba(160, 210, 150, 0.14)", "bg": "summer", "particle": "firefly"}, {"from": 27, "to": 39, "name": "가을", "tint": "rgba(230, 170, 90, 0.16)", "bg": "autumn", "particle": "leaf"}, {"from": 40, "to": 52, "name": "겨울", "tint": "rgba(150, 190, 230, 0.18)", "bg": "winter", "particle": "snow"}], "needs": {"full": {"low": 35, "line": "배가 꼬르륵… 밥그릇을 봐요", "bubble": "배고파…", "bubbles": ["배고파…", "밥그릇 봐요…", "꼬르륵… 밥!"]}, "mood": {"low": 35, "line": "심심한가 봐요. 손길을 기다려요", "bubble": "놀아줘…", "bubbles": ["놀아줘…", "심심해…", "손 한 번만…"]}, "clean": {"low": 35, "line": "털이 뭉쳤어요. 몸단장이 필요해요", "bubble": "털이 텁텁해", "bubbles": ["털이 텁텁해", "그루밍 할래", "몸이 찝찝해…"]}, "fatigue": {"high": 65, "line": "눈꺼풀이 무거워 보여요", "bubble": "졸려…", "bubbles": ["졸려…", "낮잠 자고 싶어", "하아암…"]}, "health": {"low": 40, "line": "기운이 없어 보여요", "bubble": "몸이 무거워", "bubbles": ["몸이 무거워…", "기운이 없어", "약이 필요할지도"]}}, "endings": {"happy": {"title": "따뜻한 이불", "art": "room", "artM3": "end_happy_home", "kind": "happy", "hint": "건강과 기분을 잘 돌보고 평가전을 잘 치르면", "line": "골목 끝에서 만난 사람이, 이제 너의 사람이 되었다. 우산을 씌워 주던 그 손이, 형제 냥이와 함께 너를 기다린다."}, "normal": {"title": "동네 명물", "art": "lot", "artM3": "act_door_greet", "kind": "happy", "hint": "무사히 52주를 보내면", "line": "골목의 모두가 너를 알아본다. 오늘도 잘 살아냈다."}, "wild": {"title": "골목의 왕", "art": "street", "artM3": "rnd_autumn_sunset_roof", "kind": "happy", "hint": "야생 성향이 360(상한 500의 72%) 이상이면", "line": "누구의 것도 아닌, 골목 전체가 너의 영역이다."}, "bad_hunger": {"title": "떠난 발자국", "art": "alley", "artM3": "end_bad_starve", "kind": "bad", "hint": "사료값이 모자라 굶주린 주가 이어지면", "line": "빈 밥그릇만 남았다. 너는 다른 골목으로 걸어갔다."}, "bad_sick": {"title": "차가운 밤", "art": "vet", "artM3": "st_emo_lonely_rain", "kind": "bad", "hint": "건강이 바닥난 채로 두 주를 보내면", "line": "손을 써 보기도 전에, 온기가 떠났다."}, "bad_cold": {"title": "한파의 밤", "art": "winter", "artM3": "end_bad_cold", "kind": "bad", "hint": "겨울에 무리해서 체력이 바닥나면", "line": "겨울이 너무 길었다. 눈 위에 남은 발자국이 이내 지워졌다."}, "hidden": {"title": "추억 수집가", "art": "lot", "artM3": "end_wanderer", "kind": "hidden", "hint": "추억 앨범(엔딩 컷 제외)을 80% 이상 모으고 사계절을 함께 보내면", "line": "사진첩을 한 장씩 넘길 때마다 그날의 냄새가 났다. 봄, 여름, 가을, 겨울—우리는 사계절을 온전히 함께 보냈다."}, "npc_fish": {"title": "생선가게 마스코트", "art": "fish", "artM3": "end_fish_mascot", "kind": "npc", "hint": "생선가게 할머니와의 인연을 끝까지 쌓으면", "line": "할머니의 발밑, 신문지 깐 자리가 이제 네 자리다. 골목의 비린내가 집 냄새가 되었다."}, "npc_conv": {"title": "편의점 단골 스타", "art": "conv", "artM3": "end_conv_star", "kind": "npc", "hint": "편의점 야간 알바와의 인연을 끝까지 쌓으면", "line": "새벽 두 시의 불빛 아래, 알바생과 나누는 인사가 하루의 시작이 되었다. 유리문엔 네 사진이 걸려 있다."}, "npc_vet": {"title": "수의사 곁의 조수", "art": "vet", "artM3": "end_vet_helper", "kind": "npc", "hint": "동물병원 수의사와의 인연을 끝까지 쌓으면", "line": "하얀 가운의 손이 머리를 쓸어 준다. 이제 아픈 곳을 말없이 알아봐 주는 사이가 되었다."}, "boss_street": {"title": "최강 길대장", "art": "roof", "artM3": "end_alley_king", "kind": "happy", "hint": "공터 대장과 지붕 노장의 인연을 완성하고 평가전을 석권하면 (야생 225 이상)", "line": "공터의 대장을 넘어 지붕의 노장까지 인정했다. 이 골목의 가장 높은 자리가 네 것이다."}, "hidden_dad": {"title": "🦁 아빠냥이의 비밀 — 전설의 혈통", "art": "rooftop", "artM3": "end_dad_secret", "kind": "hidden", "hint": "20주차와 38주차의 복선을 놓치지 않고, 야성 300·호기심 300 이상으로 키우면", "line": "노을 진 옥상에서, 멀리서 지켜보던 아빠냥이가 마침내 다가와 코를 맞댔다. 네 아빠는 옛날 이 동네를 지키던 전설의 수호냥이였다."}}, "curiosity": {"start": 90, "outing": 4, "outingStory": 2, "play": 3, "dadMin": 300, "dadWildMin": 300}, "bond": {"start": 36, "max": 500, "pet": 5, "care": 2, "play": 1.5, "outing": 2.5, "story": 2}, "chatter": ["오늘도 골목은 평화로워", "햇살이 딱 좋은데?", "꼬리가 저절로 살랑여", "바람 냄새가 바뀌었어", "네가 불러 주면 달려갈게", "골목에서 본 게 있어", "수염이 간질간질해", "아지트가 제일 포근해", "오늘은 어떤 하루가 될까", "괜히 네 옆에 붙어 있고 싶어", "밖에서 참새가 울었어", "꼬리 끝이 근질근질해", "기지개 한 번 켜 볼까", "네 손 냄새가 좋아", "골목 끝까지 산책하고 싶어"], "_balanceNote": "v7: 다회차 앨범 영구 보존 · 회복 보장(밥그릇·몸단장) · 사료값 미납=기본 사료 급식+소액 외상 · 활동 코인 보상 상향 · 코인<10 긴급 간식 지원금(+25)", "hunger": {"dangerFull": 20, "warnFull": 34, "rescueFull": 55, "rescueHealth": 8, "rescueMood": 6, "rescueOnce": true, "rescueTitle": "이웃의 사료 나눔", "rescueLine": "옆집 아주머니가 문을 열고 사료 봉지를 내밀었다. \"먹고 기운 차려.\" 밥그릇이 다시 채워졌다.", "rescueFree": "무료 · 회복"}, "growthStats": {"max": 500, "startWild": 96, "tameIsInverseWild": true}, "endingRules": {"wildEndingMin": 360, "bossWildMin": 225, "happyHealthMin": 45, "happyMoodMin": 45, "happyBondMin": 180}}, "events": {"_comment": "고정 스토리(story: week 지정)와 랜덤 이벤트(random: weeks 목록). artM3는 assets_v2/m3_art/ 일러스트 키(없으면 art 배경으로 폴백). choice.flag는 S.flags에 기록되어 복선·앨범 조건이 된다.", "story": [{"id": "w2_sibling", "week": 2, "art": "box", "title": "상자 속 세 형제", "text": "종이 상자에 형제들이 옹기종기 모여 있다. 한 마리가 네 자리를 빼앗으려 한다.", "choices": [{"label": "자리를 양보한다", "result": "네가 비켜 주자 형제가 네 옆에 바짝 붙는다. 상자의 온기가 조금 넓어졌다.", "effects": {"mood": 6, "health": -2}, "wild": -20, "coins": 0}, {"label": "버티고 지킨다", "result": "고개를 치켜들고 버텼다. 형제가 물러나고, 네 몸집이 조금 커 보인다.", "effects": {"health": 3, "mood": -3}, "wild": 20, "coins": 0}], "artM3": "act_box_peek", "bg": "room"}, {"id": "w6_rain", "week": 6, "art": "street", "artM3": "rnd_summer_shower_eaves", "title": "장맛비", "text": "비가 쏟아진다. 처마 밑에 몸을 말았지만 발이 젖었다. 저 멀리 가게 불빛이 보인다.", "choices": [{"label": "처마 밑에서 기다린다", "result": "몸을 말고 버텼다. 조금 추웠지만 골목의 지형이 익었다.", "effects": {"health": -5, "clean": -6}, "wild": 12, "coins": 2}, {"label": "가게 문 앞에 간다", "result": "\"어여 들어와.\" 주인이 발밑에 마른 수건을 깔아 주었다.", "effects": {"mood": 8, "clean": 8}, "wild": -16, "coins": 0}], "bg": "rain"}, {"id": "w10_cold", "week": 10, "art": "alley", "artM3": "ev_frost_night", "title": "꽃샘추위", "text": "봄인데 밤바람이 뼛속까지 시리다. 상자 안에 서리가 내려앉았다. 누군가 문을 열어 두고 너를 부르는 소리가 들린다.", "choices": [{"label": "부르는 쪽으로 간다", "result": "문 안쪽은 따뜻했다. 낯선 냄새가 무섭지 않았다.", "effects": {"health": 8, "mood": 8}, "wild": -20, "coins": 0}, {"label": "상자를 지킨다", "result": "이 자리는 내 거야. 서리를 맞으며 몸을 말았다.", "effects": {"health": -10, "mood": 4}, "wild": 28, "coins": 0}], "bg": "spring"}, {"id": "dadClue1", "week": 20, "art": "street", "artM3": "ev_dad_bell", "title": "낡은 금빛 방울과 어르신의 기억", "text": "골목 구석에서 낡은 금빛 방울 흔적을 발견했다. 지나가던 동네 어르신이 너를 보고 멈칫한다. \"눈매가 옛날 이 구역을 지키던 전설의 아빠냥을 꼭 닮았네!\"", "choices": [{"label": "방울 냄새를 꼼꼼히 맡아 기억해 둔다", "result": "낡은 쇠 냄새 속에 오래된 바람 냄새가 섞여 있었다. 가슴 한쪽이 묘하게 두근거린다.", "effects": {"mood": 6, "health": 2}, "wild": 10, "curiosity": 16, "flag": "dadClue1", "coins": 0}, {"label": "어르신 발치에 앉아 이야기를 더 듣는다", "result": "\"그 양반은 겨울에도 이 골목을 한 번도 비운 적이 없었지.\" 이야기를 들을수록 마음이 따뜻해진다.", "effects": {"mood": 8, "clean": 2}, "wild": 0, "curiosity": 12, "flag": "dadClue1", "coins": 2}], "bg": "street"}, {"id": "dadClue2", "week": 38, "art": "roof", "artM3": "ev_dad_rooftop", "title": "담장 위에서 지켜보던 낯선 성묘", "text": "추운 저녁, 담장 위에서 위풍당당한 낯선 성묘가 너를 조용히 내려다보고 있었다. 눈이 마주치자 생선 한 토막을 슬쩍 내려놓고 사라졌다… 혹시 아빠냥이?!", "choices": [{"label": "뒤따라가며 힘차게 울어 인사를 건넨다", "result": "성묘가 잠시 멈춰 뒤돌아보았다. 낡은 금빛 방울이 찰랑였다. 확실해, 저 분은…", "effects": {"full": 12, "mood": 8}, "wild": 12, "curiosity": 16, "flag": "dadClue2", "coins": 0}, {"label": "남겨준 선물을 감사히 먹으며 기억한다", "result": "생선 살코기는 아직 따뜻했다. 어떤 덫에 걸려도 기억할 수 있게, 그 냄새를 마음에 새겼다.", "effects": {"full": 16, "health": 6}, "wild": 4, "curiosity": 10, "flag": "dadClue2", "coins": 2}], "bg": "rooftop"}], "random": [{"id": "r_kind_hand", "weeks": [3, 5, 7, 9, 11], "art": "bench", "title": "낯선 손길", "text": "지나가던 사람이 손을 내민다. 손바닥에서 고소한 냄새가 난다.", "choices": [{"label": "냄새를 맡으며 다가간다", "result": "손등이 따뜻했다. 조금은 사람이 무섭지 않아졌다.", "effects": {"mood": 7, "full": 6}, "wild": -16, "coins": 0}, {"label": "뒷걸음친다", "result": "네가 싫어한다는 걸 알아차린 것 같다. 그래, 이게 너의 골목이다.", "effects": {"health": 2}, "wild": 16, "coins": 0}], "artM3": "st_emo_grateful_rub", "bg": "street"}, {"id": "r_sparrow", "weeks": [3, 5, 7, 9, 11], "art": "street", "title": "참새 떼", "text": "골목에 참새 떼가 내려앉았다. 너보다 큰 녀석들이 먹이를 쪼고 있다.", "choices": [{"label": "조심스럽게 다가간다", "result": "낮게 엎드려 다가갔다. 참새들이 푸드덕 날아 오르고, 뿌듯하다.", "effects": {"clean": -3}, "wild": 18, "coins": 4}, {"label": "구경만 한다", "result": "도도하게 꼬리를 접고 지켜봤다.", "effects": {"mood": 3}, "wild": 0, "coins": 0}], "artM3": "act_window_bird", "bg": "street"}, {"id": "r_old_lady", "weeks": [3, 5, 7, 9, 11], "art": "bench", "title": "벤치의 할머니", "text": "할머니가 벤치에 앉아 너를 부른다. 바구니 안에 비닐봉지 소리가 난다.", "choices": [{"label": "무릎에 올라간다", "result": "할머니의 손이 따뜻했고, 사료가 두 줌이나 나왔다.", "effects": {"full": 10, "mood": 6}, "wild": -16, "coins": 3}, {"label": "거리에서 지켜본다", "result": "멀찍이 지켜보다, 할머니가 남긴 봉지 하나를 발견했다.", "effects": {"full": 6}, "wild": 10, "coins": 5}], "artM3": "st_friend_grandma", "bg": "lot"}, {"id": "r_territory", "weeks": [3, 5, 7, 9, 11], "art": "alley", "title": "골목의 경계", "text": "큰 수컷 고양이가 천천히 다가온다. 골목 안쪽이 그의 영역인 듯하다.", "choices": [{"label": "눈싸움을 한다", "result": "털을 부스스 세우고 버텼다. 그가 먼저 눈을 돌렸다.", "effects": {"health": -4, "mood": 5}, "wild": 28, "coins": 2}, {"label": "몸을 낮춘다", "result": "낮게 엎드려 길을 내줬다. 그는 스쳐 지나갔다. 몸은 편하다.", "effects": {"health": 4}, "wild": -12, "coins": 0}], "artM3": "ev_rival", "bg": "street"}, {"id": "r_cold_nose", "weeks": [3, 5, 7, 9, 11], "art": "sleep", "title": "목에 걸린 비닐", "text": "다른 골목에서 온 새끼가 목에 비닐을 걸고 헤매고 있다.", "choices": [{"label": "비닐을 물어뜯어 준다", "result": "몇 번 물어뜯자 비닐이 벗겨졌다. 새끼가 네 옆을 따라온다.", "effects": {"mood": 8, "health": -2}, "wild": -8, "coins": 5}, {"label": "모른 척한다", "result": "골목은 살아남기 바쁘다. 그러다 뒤에서 작은 소리가 들렸다.", "effects": {"mood": -4}, "wild": 8, "coins": 0}], "artM3": "act_carrier_nap", "bg": "alley"}, {"id": "r_cherry_night", "weeks": [3, 4, 12, 13], "art": "spring", "artM3": "ev_cherry_night", "title": "밤 벚꽃 아래", "text": "가로등 불빛 아래 벚꽃잎이 눈처럼 흩날린다. 꽃잎 하나가 코끝에 내려앉았다.", "choices": [{"label": "꽃잎을 앞발로 잡아 본다", "result": "꽃잎은 살랑 빠져나갔다. 한참을 쫓아다니다 웃음이 났다.", "effects": {"mood": 8, "clean": 2}, "wild": 6, "curiosity": 6, "coins": 1}, {"label": "가로등 아래 앉아 꽃비를 본다", "result": "골목이 잠시 분홍빛으로 물들었다. 가슴이 포근해진다.", "effects": {"mood": 6, "fatigue": -5}, "wild": -4, "coins": 0}], "bg": "cherry_night", "bgM3": "ev_cherry_night", "bgNote": "밤 벚꽃 장면 일러스트(있으면) · 없으면 밤 배경 + 내 냥이"}, {"id": "r_umbrella", "weeks": [7, 8, 15, 16, 17, 19, 25, 26, 34, 35], "art": "street", "artM3": "ev_umbrella", "title": "비 오는 날 우산을 씌워준 사람", "text": "비에 젖어 몸을 웅크리고 있는데, 누군가 조용히 다가와 노란 우산을 기울여 비를 막아 주며 따뜻한 간식을 내민다.", "choices": [{"label": "조심스레 다가가 손등에 볼을 비빈다", "result": "\"어머, 젖었네.\" 우산이 네 쪽으로 더 기울어졌다. 간식 봉지가 손끝에 따뜻하다.", "effects": {"full": 12, "mood": 10, "clean": 6}, "wild": -16, "coins": 4, "flag": "umbrella1"}, {"label": "조금 떨어져 눈인사로 고마움을 전한다", "result": "우산 주인이 빙긋 웃었다. 빗소리 사이로 \"또 보자\" 하는 말이 들렸다.", "effects": {"full": 8, "mood": 6}, "wild": 4, "curiosity": 6, "coins": 1, "flag": "umbrella1"}], "bg": "rain"}, {"id": "r_typhoon", "weeks": [17, 18, 21, 22, 23], "art": "summer", "artM3": "ev_typhoon", "title": "태풍의 밤", "text": "바람이 골목을 뒤집는다. 처마 밑 자그마한 상자 하나가 빗물에 흔들린다.", "choices": [{"label": "상자 안에서 몸을 말고 버틴다", "result": "천둥이 울리고, 이내 잠이 들었다. 아침에 보니 골목은 그대로였다.", "effects": {"health": -4, "fatigue": -8, "mood": 2}, "wild": 8, "coins": 0}, {"label": "말라 있는 처마 안쪽으로 자리를 옮긴다", "result": "조금 높은 처마가 비를 막아 주었다. 골목의 지형을 하나 더 익혔다.", "effects": {"clean": 4, "health": 2}, "wild": 4, "curiosity": 4, "coins": 2}], "bg": "rain"}, {"id": "r_autumn_market", "weeks": [28, 29, 30, 31, 32, 33, 36, 37], "art": "autumn", "artM3": "ev_autumn_market", "title": "가을 시장 골목", "text": "단풍잎이 흩날리는 시장 골목. 군고구마 냄새와 낙엽 냄새가 뒤섞여 있다.", "choices": [{"label": "낙엽 더미 속으로 폴짝 뛰어든다", "result": "바스락! 발밑에서 단풍잎이 폭죽처럼 튀었다. 시장 아주머니들이 웃었다.", "effects": {"mood": 8, "health": 3, "clean": -3}, "wild": 8, "curiosity": 6, "coins": 1}, {"label": "노점 발밑에서 떨어진 고구마 조각을 찾는다", "result": "따끈한 고구마 한 조각을 발견했다. 달콤한 냄새가 입안 가득 퍼진다.", "effects": {"full": 10, "mood": 4}, "wild": -4, "coins": 2}], "bg": "autumn"}, {"id": "r_snow_play", "weeks": [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51], "art": "winter", "artM3": "ev_snow_play", "title": "첫눈 위 발자국", "text": "하얀 눈이 소복이 쌓였다. 한 걸음 내디딜 때마다 동그란 발자국이 선명하게 찍힌다.", "choices": [{"label": "눈송이를 앞발로 잡아 본다", "result": "눈송이가 앞발에 닿자마자 사르르 녹았다. 이상하게 기분이 좋다.", "effects": {"mood": 9, "clean": -2}, "wild": 4, "curiosity": 6, "coins": 1}, {"label": "따뜻한 아지트로 돌아간다", "result": "눈을 맞으며 걸었더니 몸이 얼었을 뻔했다. 따뜻한 곳이 최고다.", "effects": {"health": 4, "fatigue": -6}, "wild": -4, "coins": 0}], "bg": "winter"}, {"id": "r_night_sky", "weeks": [22, 31, 42, 43], "art": "roof", "artM3": "ev_night_sky", "title": "별 쏟아지는 지붕", "text": "기와 지붕 꼭대기 위로 별이 쏟아질 듯하다. 골목의 불빛이 멀리서 잔잔히 반짝인다.", "choices": [{"label": "별을 세다가 잠이 든다", "result": "바람이 등을 토닥였다. 꿈에 별이 가득했다.", "effects": {"fatigue": -10, "mood": 6}, "wild": 0, "coins": 0}, {"label": "별을 향해 길게 울어 본다", "result": "야옹— 골목 너머에서 누군가 짧게 답했다. 세상에 혼자가 아니라는 기분.", "effects": {"mood": 8, "health": 2}, "wild": 8, "curiosity": 4, "coins": 2}], "bg": "night"}, {"id": "r_reunion", "weeks": [46, 47, 48], "art": "winter", "artM3": "ev_reunion_winter", "title": "우산을 씌워 주던 그 사람과의 재회", "text": "겨울 끝자락, 눈이 그친 골목에 그 사람이 다시 나타났다. 여름날 노란 우산을 기울여 주던 손이다. \"잘 지냈구나! 우리 집에 같이 갈래?\"", "choices": [{"label": "꼬리를 세우고 다정하게 다가간다", "result": "손등이 그대로 따뜻했다. \"아직은 골목 친구들이 걱정되면 언제든 다시 오너라.\" 기적 같은 재회였다.", "effects": {"mood": 12, "full": 8}, "wild": -12, "coins": 4, "flag": "umbrella2"}, {"label": "고맙지만 아직 골목 친구들과 더 있고 싶다", "result": "그 사람은 아쉽게 웃으며 간식을 두고 갔다. \"다음에 또 올게.\" 골목이 아직 네 집이다.", "effects": {"mood": 8, "health": 2}, "wild": 12, "coins": 2, "flag": "umbrella2"}], "bg": "winter"}], "nights": ["저녁 바람이 골목을 조용히 쓸고 갔다.", "상자 안 냄새가 아직 따뜻했다.", "어디선가 낮은 골골송이 들려온다.", "간판 불빛이 발밑에 길게 누웠다.", "누군가 남긴 물그릇에 물결이 잦아든다."]}, "album": {"_comment": "폴라로이드 추억 앨범. cond 하나가 만족되면 해금된다. art.m2가 있으면 assets_v2/m2/의 새 일러스트를 쓰고, 없으면 v2 → v1 순서로 폴백한다.", "cards": [{"id": "first_meet", "kind": "시작", "title": "첫 만남", "diary": "골목 상자 안에서 처음 마주친 눈. 그날부터 내 하루에 네가 생겼다.", "hint": "1주차에 자동으로 남는 사진", "art": {"m3": "act_onb_box_wary", "m2": "album_cherry_alley.jpg"}, "cond": {"week": 1}}, {"id": "week5", "kind": "시작", "title": "골목의 아침", "diary": "5주가 지났다. 이제 이 골목의 냄새를 네가 먼저 알아본다.", "hint": "5주차가 되면", "art": {"m3": "st_grow_baby_wobble", "v2": "bg_room_warm.jpg"}, "cond": {"week": 5}}, {"id": "spring", "kind": "계절", "title": "벚꽃이 지는 골목", "diary": "꽃잎이 바닥에 쌓였다. 네 발자국이 그 위에 작은 길을 냈다.", "hint": "봄(1~13주)에", "art": {"m3": "ev_cherry_night", "m2": "album_cherry_alley.jpg"}, "cond": {"season": "봄"}}, {"id": "summer", "kind": "계절", "title": "여름의 시작", "diary": "아스팔트가 뜨겁다. 그늘을 찾아 걷는 너를 따라 나도 땀을 흘렸다.", "hint": "여름(14~26주)이 오면", "art": {"m3": "rnd_summer_cicada", "v2": "bg_alley_summer.jpg"}, "cond": {"season": "여름"}}, {"id": "autumn", "kind": "계절", "title": "가을 골목", "diary": "낙엽이 발밑에서 바스락거린다. 너는 그 소리가 좋은지 자꾸 밟았다.", "hint": "가을(27~39주)이 오면", "art": {"m3": "ev_autumn_market", "m2": "album_autumn_leaves.jpg"}, "cond": {"season": "가을"}}, {"id": "winter", "kind": "계절", "title": "첫눈", "diary": "첫눈이 왔다. 코끝에 눈송이가 앉자 너는 고개를 세차게 흔들었다.", "hint": "겨울(40~52주)이 오면", "art": {"m3": "rnd_winter_first_snow_prints", "m2": "album_first_snow.jpg"}, "cond": {"season": "겨울"}}, {"id": "week52", "kind": "시작", "title": "오십이 주", "diary": "한 해가 지났다. 골목은 그대로인데, 너는 처음의 네가 아니다.", "hint": "52주차가 되면", "art": {"m3": "st_grow_senior_window", "v2": "bg_alley_winter.jpg"}, "cond": {"week": 52}}, {"id": "fish", "kind": "외출", "title": "생선가게 할머니", "diary": "할머니는 네 이름을 아직 모르지만, 벌써 세 번째로 참치를 떼어 주셨다.", "hint": "생선가게 앞에 처음 나가면", "art": {"m3": "st_friend_grandma", "m2": "album_fishshop_wait.jpg"}, "cond": {"place": "fish"}}, {"id": "conv", "kind": "외출", "title": "편의점 골목의 밤", "diary": "자판기 불빛 아래에서 알바생과 눈이 마주쳤다. 다음엔 이름을 물어볼까.", "hint": "편의점 골목에 처음 나가면", "art": {"m3": "ev_conv_worker", "m2": "album_store_snack.jpg"}, "cond": {"place": "conv"}}, {"id": "lot", "kind": "외출", "title": "햇살 공터", "diary": "풀밭에 배를 대고 누웠다. 세상에서 제일 편한 자세를 찾은 날.", "hint": "햇살 공터에 처음 나가면", "art": {"m3": "rnd_summer_shade", "m2": "loc_sunny_lot.jpg"}, "cond": {"place": "lot"}}, {"id": "roof", "kind": "외출", "title": "높은 지붕의 별", "diary": "골목 전체가 발아래였다. 별을 일곱 개 세고 잠이 들었다.", "hint": "높은 지붕에 처음 오르면", "art": {"m3": "ev_night_sky", "m2": "album_rooftop_sunset.jpg"}, "cond": {"place": "roof"}}, {"id": "vet", "kind": "외출", "title": "동물병원 앞", "diary": "유리문 너머에서 하얀 가운이 손을 흔들었다. 무섭지 않았다.", "hint": "동물병원 앞에 처음 나가면", "art": {"m3": "ev_vet", "m2": "loc_vet_front.jpg"}, "cond": {"place": "vet"}}, {"id": "outing3", "kind": "외출", "title": "동네의 얼굴들", "diary": "이제는 골목을 걸으면 아는 냄새가 먼저 인사를 한다.", "hint": "동네 외출을 3번 하면", "art": {"m3": "st_friend_child", "v2": "bg_alley_autumn.jpg"}, "cond": {"outingCount": 3}}, {"id": "friend", "kind": "외출", "title": "길냥이 친구", "diary": "담장 위에서 만난 녀석과 코를 맞췄다. 말 없이 통하는 게 있다.", "hint": "야생이 300 이상이 되면", "art": {"m3": "st_friend_share_bowl", "m2": "loc_store_alley.jpg"}, "cond": {"stat": {"key": "wild", "min": 300}}}, {"id": "rain", "kind": "외출", "title": "비 오는 날", "diary": "비를 피해 처마 밑에 앉아 빗줄기를 바라봤다. 빗소리가 유난히 컸다.", "hint": "빗방울 피하기에서 대성공", "art": {"m3": "rnd_summer_shower_eaves", "m2": "album_rain_eaves.jpg"}, "cond": {"grade": {"activity": "rain", "grade": "대성공"}}}, {"id": "wall", "kind": "손맛", "title": "담벼락 위에서", "diary": "지붕 틈을 한 번에 뛰어넘었다. 심장이 아직도 두근거린다.", "hint": "담벼락 점프에서 대성공", "art": {"m3": "rnd_spring_wall_nap", "m2": "loc_tile_roof.jpg"}, "cond": {"grade": {"activity": "wall", "grade": "대성공"}}}, {"id": "punch", "kind": "손맛", "title": "골목 대장", "diary": "예비 동작을 읽고 받아쳤다. 오늘부터 이 골목의 위쪽은 내 자리다.", "hint": "영역 싸움에서 대성공", "art": {"m3": "rnd_daily_dog_standoff", "m2": "loc_tile_roof.jpg"}, "cond": {"grade": {"activity": "punch", "grade": "대성공"}}}, {"id": "contest", "kind": "손맛", "title": "평가전 무대", "diary": "사람들이 둘러섰다. 떨렸지만 고개를 들었다. 나는 이 골목의 고양이다.", "hint": "평가전에서 S등급", "art": {"m3": "st_contest_crowd", "m2": "loc_tile_roof.jpg"}, "cond": {"eval": "S"}}, {"id": "great3", "kind": "손맛", "title": "손끝의 기적", "diary": "세 번 연속 완벽했다. 손끝이 네 마음을 읽은 것 같았다.", "hint": "직접 플레이로 대성공 3회", "art": {"m3": "act_toy_mouse_pounce", "m2": "album_nap_sunlight.jpg"}, "cond": {"manualGreat": 3}}, {"id": "great8", "kind": "손맛", "title": "통하는 손", "diary": "이제는 네가 먼저 머리를 들이민다. 손이 기억하는 게 있다.", "hint": "직접 플레이로 대성공 8회", "art": {"m3": "act_brush_groom", "v2": "bg_room_warm.jpg"}, "cond": {"manualGreat": 8}}, {"id": "mood90", "kind": "마음", "title": "골골송", "diary": "발밑에 몸을 비비며 골골송이 멈추지 않는다. 오늘은 내가 자랑스럽다.", "hint": "기분이 90 이상일 때", "art": {"m3": "st_emo_grateful_rub", "v2": "bg_room_warm.jpg"}, "cond": {"stat": {"key": "mood", "min": 90}}}, {"id": "clean92", "kind": "마음", "title": "반짝이는 털", "diary": "햇살에 털 한 올 한 올이 빛난다. 오늘 거울을 본 것 같다.", "hint": "청결이 92 이상일 때", "art": {"m3": "st_grow_adult_coat", "m2": "album_cherry_alley.jpg"}, "cond": {"stat": {"key": "clean", "min": 92}}}, {"id": "calm", "kind": "마음", "title": "편안한 잠", "diary": "피로가 다 가셨다. 새근새근 잠든 얼굴을 한참 봤다.", "hint": "피로가 8 이하일 때", "art": {"m3": "st_grow_senior_rest", "m2": "album_nap_sunlight.jpg"}, "cond": {"stat": {"key": "fatigue", "max": 8}}}, {"id": "typhoon", "kind": "계절", "title": "태풍의 밤", "diary": "바람이 골목을 뒤집었다. 처마 밑 마루에 나란히 앉아 아침을 기다렸다.", "hint": "여름 태풍의 밤(24주차 무렵)", "art": {"m3": "ev_typhoon", "v2": "bg_alley_summer.jpg"}, "cond": {"week": 24}}, {"id": "decor_box", "kind": "아지트", "title": "상자 집", "diary": "상자를 세워 두었더니 하루 종일 들어갔다 나왔다. 문이 마음에 든 모양이다.", "hint": "상자 집을 아지트에 배치", "art": {"m3": "act_box_peek", "m2": "item_box_house.png"}, "cond": {"decor": "box_house"}}, {"id": "decor_bed", "kind": "아지트", "title": "방석", "diary": "방석 위에서 몸이 쏙 꺼졌다. 이제 여기가 네 자리다.", "hint": "방석을 아지트에 배치", "art": {"m3": "act_cushion_loaf", "m2": "item_cushion.png"}, "cond": {"decor": "cushion"}}, {"id": "decor_tower", "kind": "아지트", "title": "캣타워", "diary": "꼭대기에 올라가 세상을 내려다본다. 오늘은 네가 이 집의 주인이다.", "hint": "미니 캣타워를 아지트에 배치", "art": {"m3": "act_tower_top", "m2": "item_cat_tower.png"}, "cond": {"decor": "cat_tower"}}, {"id": "decor_full", "kind": "아지트", "title": "나만의 아지트", "diary": "상자, 방석, 담요, 캣타워. 네 물건이 넷이 되었다. 이제 진짜 집이다.", "hint": "아지트 아이템 4개를 배치", "art": {"m3": "act_sunbeam_spot", "m2": "album_nap_sunlight.jpg"}, "cond": {"decorCount": 4}}, {"id": "ending_happy", "kind": "엔딩", "title": "따뜻한 이불", "diary": "골목 끝에서 만난 사람이, 이제 너의 사람이 되었다.", "hint": "해피 엔딩", "art": {"m3": "end_happy_home", "v2": "bg_room_warm.jpg"}, "cond": {"ending": "happy"}}, {"id": "ending_normal", "kind": "엔딩", "title": "동네 명물", "diary": "골목의 모두가 너를 알아본다. 오늘도 잘 살아냈다.", "hint": "노멀 엔딩", "art": {"m3": "act_door_greet", "m2": "album_autumn_leaves.jpg"}, "cond": {"ending": "normal"}}, {"id": "ending_wild", "kind": "엔딩", "title": "골목의 왕", "diary": "누구의 것도 아닌, 골목 전체가 너의 영역이다.", "hint": "야생 엔딩", "art": {"m3": "end_alley_king", "m2": "loc_tile_roof.jpg"}, "cond": {"ending": "wild"}}, {"id": "ending_hunger", "kind": "엔딩", "title": "떠난 발자국", "diary": "빈 밥그릇만 남았다. 너는 다른 골목으로 걸어갔다.", "hint": "굶주림 배드 엔딩", "art": {"m3": "end_bad_starve", "m2": "album_rain_eaves.jpg"}, "cond": {"ending": "bad_hunger"}}, {"id": "ending_sick", "kind": "엔딩", "title": "차가운 밤", "diary": "손을 써 보기도 전에, 온기가 떠났다.", "hint": "병 배드 엔딩", "art": {"m3": "st_emo_lonely_rain", "m2": "loc_vet_front.jpg"}, "cond": {"ending": "bad_sick"}}, {"id": "ending_cold", "kind": "엔딩", "title": "한파의 밤", "diary": "겨울이 너무 길었다. 눈 위에 남은 발자국이 이내 지워졌다.", "hint": "겨울 한파 배드 엔딩", "art": {"m3": "end_bad_cold", "m2": "album_first_snow.jpg"}, "cond": {"ending": "bad_cold"}}, {"id": "ending_hidden", "kind": "엔딩", "title": "추억 수집가", "diary": "사진첩을 한 장씩 넘길 때마다 그날의 냄새가 났다. 봄, 여름, 가을, 겨울—우리는 사계절을 온전히 함께 보냈다.", "hint": "추억 앨범(엔딩 컷 제외) 80% 이상 + 사계절 완주", "art": {"m3": "end_wanderer", "m2": "album_winter_bungeoppang.jpg"}, "cond": {"ending": "hidden"}}, {"id": "bond_fish", "kind": "인연", "title": "생선가게의 식구", "diary": "할머니가 신문지 깐 자리를 내어 주었다. 이제 생선가게 계단이 제일 편한 자리다.", "hint": "생선가게 할머니와의 인연을 완성하면", "art": {"m3": "ev_fish_grandma", "m2": "album_fishshop_wait.jpg"}, "cond": {"npcBond": "fish"}}, {"id": "bond_conv", "kind": "인연", "title": "자판기 앞 단골", "diary": "새벽 두 시 자판기 불빛. 알바생이 손을 흔들면 꼬리가 저절로 올라간다.", "hint": "편의점 야간 알바와의 인연을 완성하면", "art": {"m3": "rnd_daily_vending_coin", "m2": "album_store_snack.jpg"}, "cond": {"npcBond": "conv"}}, {"id": "bond_lot", "kind": "인연", "title": "공터의 새 대장", "diary": "공터 한가운데 담벼락 위. 이제 이 높은 자리가 내 것이다.", "hint": "공터 대장 얼룩이와의 인연을 완성하면", "art": {"m3": "rnd_autumn_sunset_roof", "m2": "loc_sunny_lot.jpg"}, "cond": {"npcBond": "lot"}}, {"id": "bond_roof", "kind": "인연", "title": "지붕의 후계자", "diary": "별이 쏟아지는 지붕 위, 구름이 옆자리에 나란히 앉았다.", "hint": "지붕의 노장 구름과의 인연을 완성하면", "art": {"m3": "st_ending_fullmoon_wish", "m2": "album_rooftop_sunset.jpg"}, "cond": {"npcBond": "roof"}}, {"id": "bond_vet", "kind": "인연", "title": "하얀 가운의 친구", "diary": "병원 문이 무섭지 않다. 하얀 가운의 손등이 먼저 인사를 건넨다.", "hint": "동물병원 수의사와의 인연을 완성하면", "art": {"m3": "ev_vaccine", "m2": "loc_vet_front.jpg"}, "cond": {"npcBond": "vet"}}, {"id": "dad_clue1", "kind": "인연", "title": "금빛 방울의 흔적", "diary": "골목 구석에서 발견한 낡은 금빛 방울. 어르신이 전설의 아빠냥을 닮았다고 했다.", "hint": "20주차 무렵, 골목의 복선을 따라가면", "art": {"m3": "ev_dad_bell", "m2": "album_autumn_leaves.jpg"}, "cond": {"flag": "dadClue1"}}, {"id": "dad_clue2", "kind": "인연", "title": "담장 위의 낯선 성묘", "diary": "추운 저녁 담장 위에서 생선 한 토막을 내려놓은 위풍당당한 실루엣.", "hint": "38주차 무렵, 담장 위를 올려다보면", "art": {"m3": "ev_dad_rooftop", "m2": "album_rooftop_sunset.jpg"}, "cond": {"flag": "dadClue2"}}, {"id": "umbrella_reunion", "kind": "인연", "title": "기적의 재회", "diary": "여름날 노란 우산을 기울여 주던 그 사람이 겨울 끝자락 다시 골목에 나타났다.", "hint": "비 오는 날 우산을 씌워 준 인연이 이어지면", "art": {"m3": "ev_umbrella", "m2": "album_cherry_alley.jpg"}, "cond": {"flag": "umbrella2"}}, {"id": "ending_npc_fish", "kind": "엔딩", "title": "생선가게 마스코트", "diary": "할머니의 발밑, 신문지 깐 자리가 이제 네 자리다.", "hint": "생선가게 할머니와의 인연 엔딩", "art": {"m3": "end_fish_mascot", "m2": "album_fishshop_wait.jpg"}, "cond": {"ending": "npc_fish"}}, {"id": "ending_npc_conv", "kind": "엔딩", "title": "편의점 단골 스타", "diary": "새벽 두 시의 불빛 아래, 알바생과 나누는 인사가 하루의 시작이 되었다.", "hint": "편의점 야간 알바와의 인연 엔딩", "art": {"m3": "end_conv_star", "m2": "album_store_snack.jpg"}, "cond": {"ending": "npc_conv"}}, {"id": "ending_npc_vet", "kind": "엔딩", "title": "수의사 곁의 조수", "diary": "하얀 가운의 손이 머리를 쓸어 준다. 이제 아픈 곳을 말없이 알아봐 주는 사이가 되었다.", "hint": "동물병원 수의사와의 인연 엔딩", "art": {"m3": "end_vet_helper", "m2": "loc_vet_front.jpg"}, "cond": {"ending": "npc_vet"}}, {"id": "ending_boss_street", "kind": "엔딩", "title": "최강 길대장", "diary": "공터의 대장을 넘어 지붕의 노장까지 인정했다. 이 골목의 가장 높은 자리가 네 것이다.", "hint": "공터 대장과 지붕 노장의 인연 + 평가전 석권", "art": {"m3": "st_contest_trophy", "m2": "loc_tile_roof.jpg"}, "cond": {"ending": "boss_street"}}, {"id": "ending_hidden_dad", "kind": "엔딩", "title": "아빠냥이의 비밀", "diary": "노을 진 옥상에서, 멀리서 지켜보던 아빠냥이가 마침내 다가와 코를 맞댔다.", "hint": "20·38주차 복선 + 높은 야성과 호기심", "art": {"m3": "end_dad_secret", "m2": "album_rooftop_sunset.jpg"}, "cond": {"ending": "hidden_dad"}}, {"id": "bond20", "kind": "마음", "title": "첫 골골송", "diary": "손끝에서 짜 주는 간식을 먹으며 처음으로 낮은 골골송이 울렸다. 이제 이 사람이 조금은 편한가 보다.", "hint": "유대감이 100 이상이 되면", "art": {"m3": "act_churu_slurp", "m2": "album_nap_sunlight.jpg"}, "cond": {"stat": {"key": "bond", "min": 100}}}, {"id": "bond45", "kind": "마음", "title": "마음이 통한 날", "diary": "내가 먼저 다가가 눈을 맞춘다. 말이 없어도 통하는 게 있다.", "hint": "유대감이 225 이상이 되면", "art": {"m3": "act_onb_eye_meet", "v2": "bg_room_warm.jpg"}, "cond": {"stat": {"key": "bond", "min": 225}}}]}, "places": {"_comment": "동네 외출 장소 5곳. 장소마다 단골 NPC가 있고 호감도(aff)가 쌓이면 4단계 연속 스토리(story)가 차례로 열린다. story가 모두 끝나거나 호감도가 모자라면 events(단골의 하루)가 주차에 따라 돌아가며 나온다. art는 M2 전용 일러스트(assets_v2/m2/loc_*.jpg).", "places": [{"id": "fish", "name": "생선가게 앞", "glyph": "🐟", "art": {"v2": "m2/loc_fish_shop.jpg"}, "line": "비린내와 소금 냄새, 할머니의 웃음소리.", "npc": {"id": "grandma", "name": "생선가게 할머니", "role": "골목 생선가게 주인", "glyph": "👵", "stages": ["낯선 길냥이", "얼굴 아는 손님", "신문지 깐 단골", "가게 식구"]}, "story": [{"chapter": 1, "need": 0, "title": "할머니와의 첫 인사", "text": "생선가게 앞에 서자 할머니가 손가락을 튕긴다. \"어여 와, 오늘은 참치 뱃살이 남았어.\" 등 뒤에서 다른 길냥이들이 눈치를 본다.", "choices": [{"label": "얌전히 앉아 기다린다", "result": "할머니가 살코기를 한 점 떼어 발밑에 놓았다. \"이 녀석은 참을 줄 알아.\" 따뜻한 손등이 머리를 한 번 쓸고 갔다.", "effects": {"full": 12, "mood": 6, "clean": -2}, "coins": 2, "wild": -8, "aff": 3}, {"label": "먼저 다가가 머리를 비빈다", "result": "\"아이고, 이 녀석.\" 할머니가 크게 웃으시며 뱃살을 두 점이나 얹어 주셨다. \"우리 집 고양이처럼 굴어!\"", "effects": {"full": 10, "mood": 10}, "coins": 3, "wild": -16, "aff": 3}, {"label": "진열대 위 고등어를 노린다", "result": "할머니의 눈썹이 씰룩했다. \"이 녀석은 손버릇이 나쁘구나.\" 그래도 떨어진 비늘 한 조각은 물었다.", "effects": {"full": 6, "mood": 3, "health": -2}, "coins": 5, "wild": 16, "aff": 1}], "artM3": "ev_fish_grandma"}, {"chapter": 2, "need": 3, "title": "신문지 깐 자리", "text": "할머니가 가게 앞 계단에 신문지를 깔아 준다. \"여기 앉아. 다른 애들한테 뺏기지 마.\" 저 멀리 고등어 도둑 냥이들이 시샘한다.", "choices": [{"label": "자리를 지키고 할머니를 기다린다", "result": "할머니가 기다렸다는 듯 살코기를 올려 주셨다. 신문지 위가 햇볕처럼 따뜻하다.", "effects": {"full": 12, "mood": 8, "fatigue": -4}, "coins": 2, "wild": -4, "aff": 3}, {"label": "다른 새끼 냥이에게 자리를 나눠 준다", "result": "할머니가 흐뭇하게 웃었다. \"마음씨까지 닮았네.\" 살코기는 둘이서 반씩 나눠 먹었다.", "effects": {"full": 8, "mood": 10}, "coins": 1, "wild": -12, "aff": 2}, {"label": "신문지를 물고 골목으로 달아난다", "result": "할머니가 허리 짚고 웃으셨다. \"야옹아, 그건 내 거야!\" 신문지 위에서 낮잠을 자니 기분은 좋았다.", "effects": {"mood": 4, "fatigue": -5}, "coins": 3, "wild": 16, "aff": 1}], "artM3": "ev_fish_grandma"}, {"chapter": 3, "need": 6, "title": "비 오는 날의 우산", "text": "장맛비가 쏟아진다. 할머니가 장바구니를 든 채 우산을 기울여 주신다. \"집까지 따라올래? 가게 안에 상자가 하나 있단다.\"", "choices": [{"label": "우산 밑을 따라 할머니 집까지 간다", "result": "처마 끝 처마 끝으로 빗방울이 떨어졌다. 할머니가 마른 수건으로 등을 닦아 주셨다.", "effects": {"health": 6, "clean": 10, "mood": 10, "fatigue": -6}, "coins": 2, "wild": -12, "aff": 3}, {"label": "빗속을 가르고 골목으로 뛴다", "result": "빗줄기를 뚫고 담을 넘었다. 온몸이 젖었지만 심장이 쿵쿵 뛰는 게 살아 있는 기분이다.", "effects": {"health": -4, "mood": 4, "fatigue": 4}, "coins": 4, "wild": 20, "aff": 1}], "artM3": "ev_fish_grandma"}, {"chapter": 4, "need": 9, "final": true, "title": "가게 간판의 고양이", "text": "할머니가 새 간판을 가리킨다. 간판 한쪽엔 생선 그림 옆에 고양이 그림이 그려져 있다. \"우리 가게 마스코트가 되어 줄래? 밥도, 자리도, 내가 다 챙겨 줄게.\"", "choices": [{"label": "할머니 품에 안긴다", "result": "할머니가 네 목에 작은 방울 목걸이를 걸어 주셨다. 간판 속 고양이가 이제 네 이름이다.", "effects": {"full": 12, "mood": 14, "health": 4}, "coins": 4, "wild": -28, "aff": 3, "bond": true}, {"label": "고개를 젓고 골목으로 나선다", "result": "할머니는 씁쓸히 웃으며 참치 몇 점을 손에 쥐여 주셨다. 넌 여전히 바람을 좋아하니까.", "effects": {"mood": -2, "full": 8}, "coins": 4, "wild": 24, "aff": 0}], "artM3": "ev_fish_grandma"}], "events": [{"title": "생선가게 할머니", "text": "할머니가 손가락을 튕긴다. \"어여 와, 오늘은 참치 뱃살이 남았어.\" 등 뒤에서 다른 길냥이들이 눈치를 본다.", "choices": [{"label": "얌전히 앉아 기다린다", "result": "할머니가 살코기를 한 점 떼어 발밑에 놓아 주셨다. 따뜻한 손등이 머리를 한 번 쓸고 갔다.", "effects": {"full": 14, "mood": 8, "clean": -2}, "coins": 3, "wild": -12}, {"label": "먼저 다가가 머리를 비빈다", "result": "\"아이고, 이 녀석.\" 할머니가 크게 웃으시고 봉투 하나를 통째로 열어 주셨다.", "effects": {"full": 10, "mood": 12}, "coins": 5, "wild": -20}], "artM3": "st_friend_grandma"}, {"title": "진열대 위의 고등어", "text": "얼음 위에 누운 고등어가 은빛으로 번뜩인다. 손이 닿을 듯 말 듯한 높이다.", "choices": [{"label": "조용히 발끝으로 훔쳐 본다", "result": "발끝이 미끄러졌지만, 떨어진 비늘 한 조각을 물고 도망쳤다. 심장이 두근거린다.", "effects": {"full": 6, "mood": 4, "health": -2}, "coins": 6, "wild": 20}, {"label": "할머니 눈치를 살피며 기다린다", "result": "할머니가 \"이 녀석 봐라\" 하며 웃으시고 작은 조각을 던져 주셨다.", "effects": {"mood": 6, "full": 6}, "coins": 2, "wild": -8}], "artM3": "ev_fish_grandma"}]}, {"id": "conv", "name": "편의점 골목", "glyph": "🏪", "art": {"v2": "m2/loc_store_alley.jpg"}, "line": "자판기 불빛이 밤에도 환하다.", "npc": {"id": "clerk", "name": "야간 알바 민지", "role": "편의점 야간 알바생", "glyph": "🧑‍🍳", "stages": ["자판기 손님", "새벽의 얼굴", "깜짝 단골", "편의점 스타"]}, "story": [{"chapter": 1, "need": 0, "title": "자판기 아래 그늘", "text": "자판기가 웅웅거린다. 바닥의 따뜻한 바람이 등을 덥힌다. 알바생이 문을 열고 무언가를 내려놓는다.", "choices": [{"label": "따뜻한 바람에 몸을 맡긴다", "result": "젖은 털이 서서히 말랐다. 알바생이 작은 물그릇도 놓아 주었다. \"천천히 마셔.\"", "effects": {"clean": 10, "health": 4, "fatigue": -6}, "coins": 2, "wild": -12, "aff": 3}, {"label": "내려놓은 봉투를 살핀다", "result": "반쯤 남은 참치 샌드위치였다. 세상에, 이렇게 고소한 냄새가. 알바생이 웃으며 고개를 끄덕였다.", "effects": {"full": 12, "mood": 4, "clean": -3}, "coins": 2, "wild": 4, "aff": 2}], "artM3": "ev_conv_worker"}, {"chapter": 2, "need": 3, "title": "새벽 두 시의 이름", "text": "자판기 불빛 아래에서 알바생이 쪼그려 앉는다. \"너, 맨날 이 시간에 오네? 이름 하나 붙여 줄까?\" 손가락으로 바닥에 글자를 쓴다.", "choices": [{"label": "뜻을 알아듣고 울음으로 답한다", "result": "\"야옹!\" 알바생이 손뼉을 쳤다. \"좋아, 오늘부터 너는 우리 편의점 명예 알바생!\"", "effects": {"mood": 10, "fatigue": -4}, "coins": 3, "wild": -12, "aff": 3}, {"label": "가만히 앉아 꼬리만 흔든다", "result": "알바생이 혼자 웃으며 작은 이름표를 자판기에 붙였다. 마음이 슬그머니 놓였다.", "effects": {"mood": 6, "health": 2}, "coins": 1, "wild": -4, "aff": 2}, {"label": "진열대 삼각김밥을 물고 튄다", "result": "알바생이 \"야, 그거 내 저녁이야!\" 하며 쫓아왔다. 잡히진 않았지만 웃음소리는 따라왔다.", "effects": {"full": 10, "mood": 2}, "coins": 4, "wild": 16, "aff": 1}], "artM3": "ev_conv_worker"}, {"chapter": 3, "need": 6, "title": "알바생의 도시락", "text": "알바생이 새벽 두 시에 편의점 뒷문에 쪼그려 앉아 도시락을 연다. \"오늘은 치킨이야. 내가 먹다 남긴 게 아니라, 진짜 너 줄 거야.\"", "choices": [{"label": "한 점씩 같이 나눠 먹는다", "result": "한 점 먹고, 알바생을 보고, 또 한 점. 둘 다 배불러서 한참을 웃었다.", "effects": {"full": 14, "mood": 10, "clean": 4}, "coins": 1, "wild": -12, "aff": 3}, {"label": "한 번에 싹 먹어 치운다", "result": "먹성 좋다는 소리를 들으며 냄비 뚜껑까지 핥았다. 배가 터질 것 같다.", "effects": {"full": 16, "clean": -4, "health": 2}, "coins": 2, "wild": 4, "aff": 2}], "artM3": "ev_conv_worker"}, {"chapter": 4, "need": 9, "final": true, "title": "벽에 붙은 단골 냥이", "text": "알바생이 유리문 앞에 폴라로이드를 붙인다. 그 사진 속엔 자판기 앞에서 눈을 반짝이는 네가 있다. \"우리 편의점 단골 스타. 매일 이 시간에 와 줄 거지?\"", "choices": [{"label": "자판기 위에 올라가 포즈를 잡는다", "result": "찰칵. 알바생이 사진 옆에 별 스티커를 붙였다. \"우리 가게 최고의 모델 탄생!\"", "effects": {"mood": 14, "clean": 6}, "coins": 6, "wild": -20, "aff": 3, "bond": true}, {"label": "알바생 손등에 이마를 비빈다", "result": "알바생이 꾹 참다가 소리 내어 웃었다. \"매일 새벽, 여기 불 켜 놓고 기다릴게.\"", "effects": {"mood": 12, "full": 8, "health": 2}, "coins": 3, "wild": -24, "aff": 3, "bond": true}, {"label": "사진을 한 번 보고 그대로 사라진다", "result": "알바생이 어이없다는 듯 웃었다. 바람 부는 골목이 오늘도 너를 부른다.", "effects": {"mood": -2}, "coins": 4, "wild": 24, "aff": 0}], "artM3": "ev_conv_worker"}], "events": [{"title": "자판기 아래 그늘", "text": "자판기가 웅웅거린다. 바닥의 따뜻한 바람이 등을 덥힌다. 알바생이 문을 열고 무언가를 내려놓는다.", "choices": [{"label": "따뜻한 바람에 몸을 맡긴다", "result": "젖은 털이 서서히 말랐다. 알바생이 작은 물그릇도 놓아 주었다.", "effects": {"clean": 12, "health": 5, "fatigue": -5}, "coins": 2, "wild": -12}, {"label": "내려놓은 봉투를 살핀다", "result": "반쯤 남은 참치 샌드위치였다. 세상에, 이렇게 고소한 냄새가.", "effects": {"full": 16, "mood": 6, "clean": -3}, "coins": 4, "wild": 8}], "artM3": "ev_conv_worker"}, {"title": "택배 상자", "text": "골목에 버려진 큰 택배 상자. 안쪽이 아직 종이 냄새로 가득하다.", "choices": [{"label": "상자 안으로 들어간다", "result": "몸이 쏙 들어갔다. 여기는 내 방이다. 발라당 뒤집어졌다.", "effects": {"mood": 10, "fatigue": -6, "clean": -4}, "coins": 0, "wild": 4}, {"label": "상자를 밀어 아지트로 끌고 간다", "result": "질질 끌고 와서 상자를 세워 두었다. 아지트가 조금 넓어졌다.", "effects": {"mood": 7, "health": -2, "fatigue": 3}, "coins": 3, "wild": 0}], "artM3": "act_box_peek"}]}, {"id": "lot", "name": "햇살 공터", "glyph": "☀️", "art": {"v2": "m2/loc_sunny_lot.jpg"}, "line": "풀냄새가 진한, 아이들이 뛰어놀던 빈터.", "npc": {"id": "boss", "name": "공터 대장 얼룩이", "role": "동네 길냥이 대장", "glyph": "🐈", "stages": ["새 얼굴", "시합 상대", "사냥 동료", "공터의 새 대장"]}, "story": [{"chapter": 1, "need": 0, "title": "공터의 대장", "text": "햇살 공터 한가운데에 큰 얼룩고양이가 앉아 있다. 꼬리가 천천히 흔들린다. \"처음 보는 냄새군. 여기가 누구 자린지 아나?\"", "choices": [{"label": "거리를 두고 고개를 숙여 인사한다", "result": "얼룩이가 눈을 천천히 깜빡였다. \"예의는 아는 녀석이군.\" 꼬리 끝이 살짝 올라갔다.", "effects": {"mood": 6, "health": 2}, "coins": 2, "wild": -4, "aff": 3}, {"label": "눈을 똑바로 맞대고 버틴다", "result": "한참을 눈싸움했다. 얼룩이가 먼저 입꼬리를 올렸다. \"눈빛은 마음에 드는군.\"", "effects": {"health": -3, "mood": 5}, "coins": 2, "wild": 20, "aff": 2}, {"label": "같은 자리에 나란히 앉아 본다", "result": "나란히 앉아 한참을 해를 쬐었다. 말은 없었지만 나쁘지 않았다.", "effects": {"mood": 8, "fatigue": -4}, "coins": 2, "wild": 0, "aff": 2}], "artM3": "ev_rival"}, {"chapter": 2, "need": 3, "title": "영역 다툼", "text": "얼룩이가 공터 모서리의 생선 상자를 발로 툭툭 건드린다. \"여기까지 오면 내 영역이야. 그래도 일양이면 시합 한 번은 봐줄게.\"", "choices": [{"label": "냥펀치 시합을 정정당당히 받는다", "result": "두 발을 번갈아 뻗었다. 얼룩이가 턱을 맞고도 웃음을 지었다. \"된다, 너.\"", "effects": {"health": 6, "mood": 6}, "coins": 4, "wild": 12, "aff": 3}, {"label": "상자를 양보하고 거리를 둔다", "result": "얼룩이가 고개를 갸웃했다. \"겁쟁이는 아니고… 영리한 녀석이네.\"", "effects": {"mood": -2, "health": 2}, "coins": 0, "wild": -8, "aff": 1}, {"label": "상자를 끌고 도망친다", "result": "씩씩대는 소리가 등 뒤에서 들렸다. 상자 안 생선은 맛있었다.", "effects": {"full": 10, "clean": -3}, "coins": 5, "wild": 20, "aff": 0}], "artM3": "ev_rival"}, {"chapter": 3, "need": 6, "title": "같이 사냥하는 오후", "text": "얼룩이가 공터 너머를 턱으로 가리킨다. \"참새 떼가 왔어. 혼자선 놓치니 같이 해 보자. 한 마리씩 나눠 먹는 거다.\"", "choices": [{"label": "얼룩이의 신호에 맞춰 몸을 낮춘다", "result": "둘의 그림자가 나란히 풀숲을 가로질렀다. 잡은 먹이는 반씩 나눴다. 이상하게 더 맛있었다.", "effects": {"full": 10, "mood": 8, "health": 4}, "coins": 4, "wild": 8, "aff": 3}, {"label": "먼저 달려가 혼자 잡는다", "result": "얼룩이가 어이없다는 듯 콧방귀를 뀌었다. \"빠르긴 하네. 다음엔 같이 가자고.\"", "effects": {"full": 12, "mood": 2}, "coins": 5, "wild": 16, "aff": 1}], "artM3": "ev_rival"}, {"chapter": 4, "need": 9, "final": true, "title": "새 대장의 자리", "text": "얼룩이가 공터 가운데의 높은 담벼락에 올라가 내려다본다. \"내가 여기 앉은 지도 오래됐어. 이제 다음 대장을 정할 때가 온 것 같군.\"", "choices": [{"label": "나란히 올라가 대장 자리를 이어받는다", "result": "얼룩이가 옆자리에 나란히 앉았다. \"오늘부터 위쪽은 네 자리다.\" 골목 전체가 한눈에 들어온다.", "effects": {"health": 6, "mood": 12}, "coins": 4, "wild": 16, "aff": 3, "bond": true}, {"label": "같이 있을 수는 없냐고 묻는다", "result": "얼룩이가 잠시 멈칫하다 크게 웃었다. \"둘 다 대장인 공터라… 나쁘지 않네.\"", "effects": {"mood": 14}, "coins": 3, "wild": -12, "aff": 3, "bond": true}, {"label": "대장 자리를 거절하고 지붕으로 간다", "result": "얼룩이가 고개를 끄덕였다. \"높은 곳을 좋아하는 녀석이군. 그 길도 나쁘지 않아.\"", "effects": {"mood": 2}, "coins": 3, "wild": 20, "aff": 0}], "artM3": "ev_rival"}], "events": [{"title": "나비가 많은 오후", "text": "공터 가득 나비가 날아다닌다. 몸이 저절로 낮아진다.", "choices": [{"label": "마음껏 쫓아간다", "result": "한참을 뛰었다. 나비는 못 잡았지만 다리가 튼튼해진 기분이다.", "effects": {"health": 8, "mood": 6, "fatigue": 6, "clean": -4}, "coins": 4, "wild": 20}, {"label": "풀밭에 배를 대고 눕는다", "result": "햇살이 등을 덥혔다. 세상에서 제일 편한 자세를 찾았다.", "effects": {"mood": 9, "fatigue": -8, "clean": -3}, "coins": 1, "wild": -8}], "artM3": "rnd_spring_butterfly"}, {"title": "다른 길냥이와 마주침", "text": "키가 큰 수컷이 공터 가운데에 앉아 있다. 이곳은 그의 자리인 모양이다.", "choices": [{"label": "거리를 두고 인사한다", "result": "눈을 천천히 깜빡였다. 그도 따라 깜빡이고, 몸을 돌려 자리를 비켜 주었다.", "effects": {"mood": 6, "health": 2}, "coins": 3, "wild": 8}, {"label": "같이 앉아 본다", "result": "나란히 앉아 한참을 해를 쬐었다. 말은 없었지만 나쁘지 않았다.", "effects": {"mood": 10, "fatigue": -4}, "coins": 5, "wild": -4}], "artM3": "ev_rival"}]}, {"id": "roof", "name": "높은 지붕", "glyph": "🌙", "art": {"v2": "m2/loc_tile_roof.jpg"}, "line": "골목 전체가 발아래. 바람이 시원하다.", "npc": {"id": "elder", "name": "지붕의 노장 구름", "role": "지붕을 지키는 늙은 길냥이", "glyph": "🌫️", "stages": ["올라온 손님", "별 보는 친구", "지붕 길잡이", "지붕의 후계자"]}, "story": [{"chapter": 1, "need": 0, "title": "지붕의 노장", "text": "높은 지붕 위, 흰 털이 반쯤 센 늙은 고양이가 별을 보고 있다. \"조용히 올라오는 녀석은 오랜만이야. 바람을 등지고 앉아라.\"", "choices": [{"label": "옆에 앉아 바람을 함께 맞는다", "result": "구름이가 꼬리를 살짝 옮겨 자리를 내어 주었다. 지붕 위의 바람은 생각보다 따뜻했다.", "effects": {"mood": 8, "fatigue": -6}, "coins": 2, "wild": 4, "aff": 3}, {"label": "경계하며 거리를 두고 앉는다", "result": "구름이가 낮게 웃었다. \"경계는 좋은 습관이지. 살아남으려면.\"", "effects": {"health": 2}, "coins": 1, "wild": 8, "aff": 1}], "artM3": "ev_night_sky"}, {"chapter": 2, "need": 3, "title": "별이 보이는 밤", "text": "구름이가 별을 하나씩 가리킨다. \"저 별은 겨울에 가장 밝아. 겨울을 나 본 고양이만 그 별을 알아보지.\"", "choices": [{"label": "조용히 별을 세며 이야기를 듣는다", "result": "일곱 개를 셀 때쯤 꿈이 포근해졌다. 구름이의 낮은 골골송이 들렸다.", "effects": {"mood": 10, "clean": 4, "fatigue": -8}, "coins": 2, "wild": 0, "aff": 3}, {"label": "멀리 있는 고양이에게 야옹 하고 답한다", "result": "대답이 돌아왔다. 짧고 낮은 울음. 구름이가 \"저기 저 녀석은 내 옛 친구야\" 하고 웃었다.", "effects": {"mood": 6, "health": 2}, "coins": 3, "wild": 8, "aff": 2}, {"label": "별은 됐다며 지붕을 뛰어다닌다", "result": "구름이가 고개를 저었다. \"젊음이란.\" 그래도 기와 위를 달리니 세상이 다 내 것 같다.", "effects": {"health": 4, "fatigue": 5, "mood": 4}, "coins": 2, "wild": 16, "aff": 1}], "artM3": "ev_night_sky"}, {"chapter": 3, "need": 6, "title": "지붕 위의 지도", "text": "구름이가 골목 전체를 내려다보며 알려준다. \"동물병원 담은 약하고, 생선가게 처마는 비가 샐 때 넘으면 미끄럽지. 이 골목에서 살아남는 법이란다.\"", "choices": [{"label": "하나하나 고개를 끄덕이며 익힌다", "result": "지붕의 길이 머릿속에 그려졌다. 구름이가 흡족하게 눈을 가늘게 떴다.", "effects": {"health": 5, "clean": 4, "mood": 4}, "coins": 2, "wild": 4, "aff": 3}, {"label": "직접 지붕을 넘어 확인하러 간다", "result": "발끝이 미끄러질 뻔했지만 몸이 알아서 균형을 잡았다. 구름이가 뒤에서 웃는 소리가 들렸다.", "effects": {"health": 6, "fatigue": 8}, "coins": 4, "wild": 20, "aff": 2}], "artM3": "ev_night_sky"}, {"chapter": 4, "need": 9, "final": true, "title": "지붕을 물려받는 밤", "text": "구름이가 지붕 끝자리를 발로 톡톡 두드린다. \"내가 이 자리를 오래 지켰다. 이제 너에게 물려줄 수 있을 것 같구나. 이 높이를 지켜 줄 테냐?\"", "choices": [{"label": "고개를 숙여 약속한다", "result": "구름이가 이마를 살짝 맞댔다. \"이제 이 지붕도 네 몫이야.\" 별이 유난히 밝다.", "effects": {"mood": 12, "health": 4}, "coins": 3, "wild": 8, "aff": 3, "bond": true}, {"label": "구름이 옆에 바짝 붙어 앉는다", "result": "구름이가 오랜만에 크게 골골송을 울렸다. 지붕 위의 밤이 이렇게 따뜻한 줄 몰랐다.", "effects": {"mood": 14, "fatigue": -8}, "coins": 2, "wild": -8, "aff": 3, "bond": true}, {"label": "아직 준비가 안 됐다고 고개를 젓는다", "result": "구름이가 조용히 고개를 끄덕였다. \"언제든 준비가 되면 다시 오너라.\"", "effects": {"mood": 2}, "coins": 3, "wild": 16, "aff": 0}], "artM3": "ev_night_sky"}], "events": [{"title": "지붕 위의 저녁", "text": "기와가 아직 따뜻하다. 골목의 불빛이 하나씩 켜진다. 멀리서 누군가 너를 부르는 것 같다.", "choices": [{"label": "불빛을 오래 바라본다", "result": "가슴 한쪽이 묘하게 저렸다. 이 골목이 내 것이라는 생각이 들었다.", "effects": {"mood": 8, "health": 3}, "coins": 2, "wild": 16}, {"label": "지붕을 넘어 더 멀리 간다", "result": "발끝이 조심스러웠다. 담을 넘을 때마다 세상이 조금씩 넓어졌다.", "effects": {"health": 6, "fatigue": 5, "mood": 4}, "coins": 6, "wild": 28}], "artM3": "rnd_autumn_sunset_roof"}, {"title": "별이 보이는 밤", "text": "구름이 걷히고 별이 몇 개 보인다. 골목에서는 절대 볼 수 없던 하늘이다.", "choices": [{"label": "조용히 별을 센다", "result": "일곱 개를 셀 때쯤 잠이 들었다. 꿈에 따뜻한 손이 나왔다.", "effects": {"fatigue": -14, "mood": 6, "clean": 4}, "coins": 0, "wild": -4}, {"label": "멀리 있는 고양이에게 야옹 한다", "result": "대답이 돌아왔다. 짧고 낮은 울음. 같은 골목의 누군가다.", "effects": {"mood": 9, "health": 2}, "coins": 4, "wild": 12}], "artM3": "st_ending_fullmoon_wish"}]}, {"id": "vet", "name": "동물병원 앞", "glyph": "🏥", "art": {"v2": "m2/loc_vet_front.jpg"}, "line": "유리문 너머로 하얀 가운이 보인다.", "npc": {"id": "vet", "name": "수의사 선생님", "role": "골목 동물병원 원장", "glyph": "🧑‍⚕️", "stages": ["병원 앞 손님", "벤치 친구", "작은 도우미", "수의사의 조수"]}, "story": [{"chapter": 1, "need": 0, "title": "하얀 가운의 손등", "text": "병원 유리문이 열리고 하얀 가운의 수의사가 나온다. 손등을 내밀자 약 냄새와 따뜻한 체온이 함께 풍긴다. \"참 오랜만이네. 여기 앉아 볼래?\"", "choices": [{"label": "냄새를 맡고 손등에 이마를 댄다", "result": "수의사가 조심스럽게 귀 뒤를 긁어 주었다. \"많이 건강해졌구나.\" 마음이 놓였다.", "effects": {"mood": 8, "health": 4}, "coins": 2, "wild": -12, "aff": 3}, {"label": "한 발 물러서서 눈치를 본다", "result": "수의사가 손을 내린 채 웃었다. \"그럼 오늘은 여기까지. 다음에 또 보자.\"", "effects": {"health": 2}, "coins": 1, "wild": 8, "aff": 1}], "artM3": "ev_vet"}, {"chapter": 2, "need": 3, "title": "벤치 위의 처방전", "text": "병원 앞 벤치에 마른 수건과 작은 약봉지가 놓여 있다. \"골목 친구들 몸이 차가울 때 챙겨 먹으라고 둔 거야. 너도 먹어 볼래?\"", "choices": [{"label": "약봉지를 뜯어 조심히 먹는다", "result": "쌉싸름한데 몸속이 서서히 따뜻해졌다. 수의사가 메모지에 무언가를 적었다.", "effects": {"health": 10, "fatigue": -8}, "coins": 1, "wild": -8, "aff": 3}, {"label": "수건 위에 몸을 말고 잠시 쉰다", "result": "수건이 해 냄새를 머금고 있었다. 몸이 금세 포근해졌다.", "effects": {"clean": 12, "fatigue": -10, "mood": 4}, "coins": 0, "wild": -4, "aff": 2}, {"label": "약봉지를 물고 다른 냥이에게 가져다준다", "result": "골목 끝에서 떨고 있던 친구가 약을 받고 고개를 끄덕였다. 수의사가 멀리서 엄지를 들었다.", "effects": {"mood": 10, "full": 4}, "coins": 3, "wild": -4, "aff": 2}], "artM3": "ev_vaccine"}, {"chapter": 3, "need": 6, "title": "작은 손님의 간호", "text": "이동장 안에 겁먹은 새끼 고양이가 있다. 자세히 보니 2주차 상자에서 헤어진 형제다. 수의사가 어쩔 줄 몰라 쩔쩔매자, 너를 돌아본다. \"네가 옆에 있어 주면 이 아이도 조금 덜 무서울 거야.\"", "choices": [{"label": "이동장 옆에 앉아 조용히 곁을 지킨다", "result": "한참을 앉아 있었다. 형제가 조금씩 몸을 폈다. 코끝이 살짝 맞닿았다. 가슴이 묘하게 먹먹하다.", "effects": {"mood": 12, "fatigue": 2}, "coins": 1, "wild": -12, "aff": 3}, {"label": "앞발을 내밀어 새끼 냄새를 맡게 한다", "result": "형제가 네 앞발 냄새를 맡고 울음을 멈췄다. 수의사가 안도의 숨을 내쉬었다.", "effects": {"mood": 10, "health": 2}, "coins": 2, "wild": -8, "aff": 3}, {"label": "신경 쓰지 않고 화분 냄새를 맡는다", "result": "흙 냄새가 좋았다. 캣닢인지도 모르겠다. 기분이 몽글몽글해졌다.", "effects": {"mood": 4, "clean": -2}, "coins": 2, "wild": 8, "aff": 0}], "artM3": "ev_vet"}, {"chapter": 4, "need": 9, "final": true, "title": "수의사의 조수", "text": "수의사가 작은 청진기를 꺼내 흔들어 보인다. \"골목 아이들이 병원만 보면 도망가는 게 문제야. 네가 도와줄래? 병원 문 앞 안내견… 아니, 안내 고양이 말이야.\"", "choices": [{"label": "청진기 냄새를 맡고 병원 문 앞에 앉는다", "result": "수의사가 웃으며 작은 이름표를 만들어 주었다. \"오늘부터 우리 병원 조수님이네.\"", "effects": {"health": 8, "mood": 12}, "coins": 3, "wild": -20, "aff": 3, "bond": true}, {"label": "수의사 품에 폭 안긴다", "result": "하얀 가운에서 약 냄새와 햇볕 냄새가 났다. 수의사가 한참을 안고 있었다. \"고마워, 우리 조수.\"", "effects": {"mood": 14, "health": 4, "full": 6}, "coins": 2, "wild": -24, "aff": 3, "bond": true}, {"label": "병원은 좁다며 고개를 젓는다", "result": "수의사가 아쉽게 웃었다. \"언제든 문은 열려 있어.\"", "effects": {"mood": -2}, "coins": 3, "wild": 20, "aff": 0}], "artM3": "ev_vet"}], "events": [{"title": "벤치에 놓인 수건", "text": "병원 앞 벤치에 마른 수건이 놓여 있다. 누군가 일부러 둔 것 같다.", "choices": [{"label": "수건 위에서 몸을 말린다", "result": "수건이 해 냄새를 머금고 있었다. 몸이 금세 따뜻해졌다.", "effects": {"clean": 14, "health": 6, "fatigue": -6}, "coins": 2, "wild": -12}, {"label": "문 앞에서 안을 살핀다", "result": "하얀 가운이 다가와 손등을 내밀었다. 냄새를 맡자 마음이 놓였다.", "effects": {"mood": 8, "health": 4}, "coins": 3, "wild": -16}], "artM3": "ev_vet"}, {"title": "작은 손님", "text": "이동장에 든 새끼 고양이가 저를 본다. 무섭다는 듯 몸을 웅크리고 있다.", "choices": [{"label": "이동장 옆에 앉아 준다", "result": "한참을 앉아 있었다. 새끼가 조금씩 몸을 폈다. 나도 이상하게 마음이 편했다.", "effects": {"mood": 10, "fatigue": 2}, "coins": 0, "wild": -8}, {"label": "문 앞 화분 냄새를 맡는다", "result": "흙 냄새가 좋았다. 캣닢인지도 모르겠다. 기분이 몽글몽글해졌다.", "effects": {"mood": 8, "clean": -2}, "coins": 4, "wild": 4}], "artM3": "act_carrier_nap"}]}]}};
-window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)는 assets_v2/ 아래 일러스트 키 맵. 빌드 시 번들에 없는 키는 m3Pending으로 표시되어 기존 m2/v2/v1로 폴백.", "base": {"v1": "assets/", "v2": "assets_v2/", "preferV2": true}, "backgrounds": {"alley": {"v1": null, "v2": "m2/loc_store_alley.jpg", "focus": "50% 55%"}, "dusk": {"v1": null, "v2": "m2/loc_tile_roof.jpg", "focus": "50% 55%"}, "street": {"v1": null, "v2": "m2/loc_sunny_lot.jpg", "focus": "50% 55%"}, "vet": {"v1": null, "v2": "m2/loc_vet_front.jpg", "focus": "50% 55%"}, "spring": {"v1": null, "v2": "bg_alley_spring.jpg", "focus": "50% 55%"}, "summer": {"v1": null, "v2": "bg_alley_summer.jpg", "focus": "50% 55%"}, "autumn": {"v1": null, "v2": "bg_alley_autumn.jpg", "focus": "50% 55%"}, "winter": {"v1": null, "v2": "bg_alley_winter.jpg", "focus": "50% 55%"}, "wall": {"v1": null, "v2": "m2/loc_tile_roof.jpg", "focus": "50% 45%"}, "lot": {"v1": null, "v2": "m2/loc_sunny_lot.jpg", "focus": "50% 55%"}, "rooftop": {"v1": null, "v2": "m2/loc_tile_roof.jpg", "focus": "50% 40%"}, "room": {"v1": null, "v2": "bg_room_warm.jpg", "focus": "50% 55%"}, "rain": {"v1": null, "v2": "bg_rain.jpg", "focus": "50% 45%"}, "night": {"v1": null, "v2": "bg_rooftop_night.jpg", "focus": "50% 40%"}, "cherry_night": {"v1": null, "v2": "bg_cherry_night.jpg", "focus": "50% 50%"}}, "cats": {"cheese": {"name": "치즈태비", "short": "치즈", "tag": "느긋한 햇살", "tone": "#e0a058", "cuts": {"happy": "breeds/cheese/cat_cheese_happy.png", "sleepy": "breeds/cheese/cat_cheese_sleepy.png", "hungry": "breeds/cheese/cat_cheese_hungry.png", "angry": "breeds/cheese/cat_cheese_angry.png", "hunt": "breeds/cheese/cat_cheese_hunt.png", "jump": "breeds/cheese/cat_cheese_jump.png"}}, "calico": {"name": "삼색이", "short": "삼색이", "tag": "부드러운 마음", "tone": "#c98d5c", "cuts": {"happy": "cat_emo_happy.png", "sleepy": "cat_emo_sleepy.png", "angry": "cat_emo_angry.png", "hunt": "cat_action_hunt.png", "jump": "cat_action_jump.png", "hungry": "cat_emo_hungry.png"}}, "tabby": {"name": "고등어태비", "short": "고등어", "tag": "날쌘 발놀림", "tone": "#9a938a", "cuts": {"happy": "breeds/tabby/cat_tabby_happy.png", "sleepy": "breeds/tabby/cat_tabby_sleepy.png", "hungry": "breeds/tabby/cat_tabby_hungry.png", "angry": "breeds/tabby/cat_tabby_angry.png", "hunt": "breeds/tabby/cat_tabby_hunt.png", "jump": "breeds/tabby/cat_tabby_jump.png"}}, "tuxedo": {"name": "턱시도", "short": "턱시도", "tag": "도도한 걸음", "tone": "#8d8d95", "cuts": {"happy": "breeds/tuxedo/cat_tuxedo_happy.png", "sleepy": "breeds/tuxedo/cat_tuxedo_sleepy.png", "hungry": "breeds/tuxedo/cat_tuxedo_hungry.png", "angry": "breeds/tuxedo/cat_tuxedo_angry.png", "hunt": "breeds/tuxedo/cat_tuxedo_hunt.png", "jump": "breeds/tuxedo/cat_tuxedo_jump.png"}}, "brown": {"name": "갈냥이", "short": "갈냥이", "tag": "묵직한 존재감", "tone": "#7a6a58", "cuts": {"happy": "breeds/brown/cat_brown_happy.png", "sleepy": "breeds/brown/cat_brown_sleepy.png", "hungry": "breeds/brown/cat_brown_hungry.png", "angry": "breeds/brown/cat_brown_angry.png", "hunt": "breeds/brown/cat_brown_hunt.png", "jump": "breeds/brown/cat_brown_jump.png"}}, "black": {"name": "까망", "short": "까망", "tag": "조용한 밤", "tone": "#4a4a52", "cuts": {"happy": "breeds/black/cat_black_happy.png", "sleepy": "breeds/black/cat_black_sleepy.png", "hungry": "breeds/black/cat_black_hungry.png", "angry": "breeds/black/cat_black_angry.png", "hunt": "breeds/black/cat_black_hunt.png", "jump": "breeds/black/cat_black_jump.png"}}, "white": {"name": "흰둥이", "short": "흰둥이", "tag": "새하얀 수줍음", "tone": "#d8d2c8", "cuts": {"happy": "breeds/white/cat_white_happy.png", "sleepy": "breeds/white/cat_white_sleepy.png", "hungry": "breeds/white/cat_white_hungry.png", "angry": "breeds/white/cat_white_angry.png", "hunt": "breeds/white/cat_white_hunt.png", "jump": "breeds/white/cat_white_jump.png"}}}, "decor": {"box_house": {"v2": "m2/item_box_house.png"}, "cushion": {"v2": "m2/item_cushion.png"}, "cat_tower": {"v2": "m2/item_cat_tower.png"}, "blanket_worn": {"v2": "m2/item_blanket_worn.png"}, "hammock": {"v2": "m2/item_hammock.png"}, "catnip_pot": {"v2": "m2/item_catnip_pot.png"}, "feather_rod": {"v2": "m2/item_feather_rod.png"}, "stove": {"v2": "m2/item_stove.png"}}, "minigames": {"pot": {"v2": "m2/mg_obstacle_pot.png"}, "puddle": {"v2": "m2/mg_obstacle_puddle.png"}, "cloud": {"v2": "m2/mg_rain_cloud.png"}, "rival": {"v2": "m2/mg_rival_cat.png"}}, "baby": {"milk": {"v2": "baby/baby_milk.jpg", "sprite": "cat_age_baby.png"}, "siblings": {"v2": "baby/baby_siblings.jpg", "sprite": "cat_age_baby.png"}, "butterfly": {"v2": "baby/baby_butterfly.jpg", "sprite": "cat_age_baby.png"}, "first_step": {"v2": "baby/baby_first_step.jpg", "sprite": "cat_age_baby.png"}}, "m3art": {"end_dad_secret": "m3_art/end_dad_secret.jpg", "end_fish_mascot": "m3_art/end_fish_mascot.jpg", "end_conv_star": "m3_art/end_conv_star.jpg", "end_vet_helper": "m3_art/end_vet_helper.jpg", "end_alley_king": "m3_art/end_alley_king.jpg", "end_happy_home": "m3_art/end_happy_home.jpg", "end_wanderer": "m3_art/end_wanderer.jpg", "end_miracle": "m3_art/end_miracle.jpg", "end_bad_starve": "m3_art/end_bad_starve.jpg", "end_bad_cold": "m3_art/end_bad_cold.jpg", "ev_dad_bell": "m3_art/ev_dad_bell.jpg", "ev_dad_rooftop": "m3_art/ev_dad_rooftop.jpg", "ev_fish_grandma": "m3_art/ev_fish_grandma.jpg", "ev_conv_worker": "m3_art/ev_conv_worker.jpg", "ev_vet": "m3_art/ev_vet.jpg", "ev_rival": "m3_art/ev_rival.jpg", "ev_typhoon": "m3_art/ev_typhoon.jpg", "ev_umbrella": "m3_art/ev_umbrella.jpg", "ev_vaccine": "m3_art/ev_vaccine.jpg", "ev_snow_play": "m3_art/ev_snow_play.jpg", "ev_cherry_night": "m3_art/ev_cherry_night.jpg", "ev_autumn_market": "m3_art/ev_autumn_market.jpg", "ev_eval_stage": "m3_art/ev_eval_stage.jpg", "ev_night_sky": "m3_art/ev_night_sky.jpg"}, "m3Pending": [], "pack300": {"act_bed_burrow": "pack300/act_bed_burrow.jpg", "act_blanket_burrito": "pack300/act_blanket_burrito.jpg", "act_bowl_wait": "pack300/act_bowl_wait.jpg", "act_box_peek": "pack300/act_box_peek.jpg", "act_brush_groom": "pack300/act_brush_groom.jpg", "act_can_lick": "pack300/act_can_lick.jpg", "act_carrier_nap": "pack300/act_carrier_nap.jpg", "act_catnip_roll": "pack300/act_catnip_roll.jpg", "act_churu_slurp": "pack300/act_churu_slurp.jpg", "act_collar_buckle": "pack300/act_collar_buckle.jpg", "act_cushion_loaf": "pack300/act_cushion_loaf.jpg", "act_door_greet": "pack300/act_door_greet.jpg", "act_feather_jump": "pack300/act_feather_jump.jpg", "act_hammock_dangle": "pack300/act_hammock_dangle.jpg", "act_kibble_munch": "pack300/act_kibble_munch.jpg", "act_medicine_grimace": "pack300/act_medicine_grimace.jpg", "act_milk_saucer": "pack300/act_milk_saucer.jpg", "act_onb_box_wary": "pack300/act_onb_box_wary.jpg", "act_onb_eye_meet": "pack300/act_onb_eye_meet.jpg", "act_onb_hand_sniff": "pack300/act_onb_hand_sniff.jpg", "act_scratch_post": "pack300/act_scratch_post.jpg", "act_stove_doze": "pack300/act_stove_doze.jpg", "act_sunbeam_spot": "pack300/act_sunbeam_spot.jpg", "act_tower_top": "pack300/act_tower_top.jpg", "act_toy_mouse_pounce": "pack300/act_toy_mouse_pounce.jpg", "act_water_drink": "pack300/act_water_drink.jpg", "act_window_bird": "pack300/act_window_bird.jpg", "act_yarn_tangle": "pack300/act_yarn_tangle.jpg", "dad_breed_black": "pack300/dad_breed_black.jpg", "dad_breed_brown": "pack300/dad_breed_brown.jpg", "dad_breed_calico": "pack300/dad_breed_calico.jpg", "dad_breed_cheese": "pack300/dad_breed_cheese.jpg", "dad_breed_tabby": "pack300/dad_breed_tabby.jpg", "dad_breed_tuxedo": "pack300/dad_breed_tuxedo.jpg", "dad_breed_white": "pack300/dad_breed_white.jpg", "rnd_autumn_chestnut": "pack300/rnd_autumn_chestnut.jpg", "rnd_autumn_dragonfly": "pack300/rnd_autumn_dragonfly.jpg", "rnd_autumn_ginkgo": "pack300/rnd_autumn_ginkgo.jpg", "rnd_autumn_maple": "pack300/rnd_autumn_maple.jpg", "rnd_autumn_night_walk": "pack300/rnd_autumn_night_walk.jpg", "rnd_autumn_persimmon": "pack300/rnd_autumn_persimmon.jpg", "rnd_autumn_sunset_roof": "pack300/rnd_autumn_sunset_roof.jpg", "rnd_daily_delivery_box": "pack300/rnd_daily_delivery_box.jpg", "rnd_daily_dog_standoff": "pack300/rnd_daily_dog_standoff.jpg", "rnd_daily_laundry": "pack300/rnd_daily_laundry.jpg", "rnd_daily_milk_delivery": "pack300/rnd_daily_milk_delivery.jpg", "rnd_daily_vending_coin": "pack300/rnd_daily_vending_coin.jpg", "rnd_spring_butterfly": "pack300/rnd_spring_butterfly.jpg", "rnd_spring_dandelion": "pack300/rnd_spring_dandelion.jpg", "rnd_spring_rain_puddle": "pack300/rnd_spring_rain_puddle.jpg", "rnd_spring_wall_nap": "pack300/rnd_spring_wall_nap.jpg", "rnd_summer_cicada": "pack300/rnd_summer_cicada.jpg", "rnd_summer_fan": "pack300/rnd_summer_fan.jpg", "rnd_summer_firefly": "pack300/rnd_summer_firefly.jpg", "rnd_summer_shade": "pack300/rnd_summer_shade.jpg", "rnd_summer_shower_eaves": "pack300/rnd_summer_shower_eaves.jpg", "rnd_winter_bird_feeder": "pack300/rnd_winter_bird_feeder.jpg", "rnd_winter_boiler_vent": "pack300/rnd_winter_boiler_vent.jpg", "rnd_winter_bungeoppang_steam": "pack300/rnd_winter_bungeoppang_steam.jpg", "rnd_winter_first_snow_prints": "pack300/rnd_winter_first_snow_prints.jpg", "rnd_winter_frozen_puddle": "pack300/rnd_winter_frozen_puddle.jpg", "rnd_winter_icicle": "pack300/rnd_winter_icicle.jpg", "rnd_winter_snowman": "pack300/rnd_winter_snowman.jpg", "st_contest_crowd": "pack300/st_contest_crowd.jpg", "st_contest_medal": "pack300/st_contest_medal.jpg", "st_contest_rival_reconcile": "pack300/st_contest_rival_reconcile.jpg", "st_contest_trophy": "pack300/st_contest_trophy.jpg", "st_emo_grateful_rub": "pack300/st_emo_grateful_rub.jpg", "st_emo_lonely_rain": "pack300/st_emo_lonely_rain.jpg", "st_emo_proud_ribbon": "pack300/st_emo_proud_ribbon.jpg", "st_emo_shy_hide": "pack300/st_emo_shy_hide.jpg", "st_ending_fullmoon_wish": "pack300/st_ending_fullmoon_wish.jpg", "st_ending_quiet_age": "pack300/st_ending_quiet_age.jpg", "st_ending_spring_reunion": "pack300/st_ending_spring_reunion.jpg", "st_friend_child": "pack300/st_friend_child.jpg", "st_friend_grandma": "pack300/st_friend_grandma.jpg", "st_friend_share_bowl": "pack300/st_friend_share_bowl.jpg", "st_grow_adult_coat": "pack300/st_grow_adult_coat.jpg", "st_grow_baby_eyes": "pack300/st_grow_baby_eyes.jpg", "st_grow_baby_wobble": "pack300/st_grow_baby_wobble.jpg", "st_grow_senior_rest": "pack300/st_grow_senior_rest.jpg", "st_grow_senior_window": "pack300/st_grow_senior_window.jpg", "st_grow_young_lanky": "pack300/st_grow_young_lanky.jpg"}, "scenes": {"act_bed_burrow": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_blanket_burrito": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_bowl_wait": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "act_box_peek": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_brush_groom": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_can_lick": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "act_churu_slurp": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_cushion_loaf": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_door_greet": {"bg": "alley", "pose": "happy", "w": 44, "b": 5}, "act_kibble_munch": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "act_medicine_grimace": {"bg": "room", "pose": "angry", "w": 44, "b": 5}, "act_milk_saucer": {"bg": "room", "pose": "hungry", "w": 46, "b": 5}, "act_onb_box_wary": {"bg": "alley", "pose": "angry", "w": 46, "b": 5}, "act_onb_eye_meet": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_onb_hand_sniff": {"bg": "alley", "pose": "hungry", "w": 46, "b": 5}, "act_scratch_post": {"bg": "room", "pose": "jump", "w": 42, "b": 5}, "act_stove_doze": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_sunbeam_spot": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_tower_top": {"bg": "room", "pose": "happy", "w": 44, "b": 5}, "act_toy_mouse_pounce": {"bg": "room", "pose": "hunt", "w": 46, "b": 5}, "act_water_drink": {"bg": "room", "pose": "hungry", "w": 44, "b": 5}, "act_window_bird": {"bg": "room", "pose": "hunt", "w": 44, "b": 5}, "act_yarn_tangle": {"bg": "room", "pose": "hunt", "w": 44, "b": 5}, "end_alley_king": {"bg": "rooftop", "pose": "happy", "w": 44, "b": 4}, "end_bad_cold": {"bg": "winter", "pose": "sleepy", "w": 44, "b": 5}, "end_bad_starve": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "end_conv_star": {"bg": "conv", "pose": "happy", "w": 42, "b": 5}, "end_fish_mascot": {"bg": "fish", "pose": "sleepy", "w": 42, "b": 5}, "end_happy_home": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "end_miracle": {"bg": "spring", "pose": "happy", "w": 40, "b": 5}, "end_vet_helper": {"bg": "vet", "pose": "happy", "w": 42, "b": 5}, "end_wanderer": {"bg": "autumn", "pose": "happy", "w": 40, "b": 5}, "ev_autumn_market": {"bg": "autumn", "pose": "happy", "w": 42, "b": 5}, "ev_autumn_market2": {"bg": "autumn", "pose": "happy", "w": 42, "b": 5}, "ev_cherry_night": {"bg": "cherry_night", "pose": "happy", "w": 42, "b": 5, "fx": "firefly", "tint": "rgba(70,70,130,0.10)", "focus": "50% 50%"}, "ev_conv_worker": {"bg": "conv", "pose": "happy", "w": 42, "b": 5}, "ev_dad_bell": {"bg": "alley", "pose": "angry", "w": 44, "b": 5}, "ev_dad_rooftop": {"bg": "night", "pose": "angry", "w": 44, "b": 4}, "ev_eval_stage": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "ev_fish_grandma": {"bg": "fish", "pose": "happy", "w": 42, "b": 5}, "ev_night_sky": {"bg": "night", "pose": "happy", "w": 42, "b": 4}, "ev_rival": {"bg": "lot", "pose": "angry", "w": 44, "b": 5}, "ev_snow_play": {"bg": "winter", "pose": "jump", "w": 42, "b": 5}, "ev_typhoon": {"bg": "rain", "pose": "angry", "w": 40, "b": 5, "tint": "rgba(28, 36, 64, 0.42)", "fx": "rain"}, "ev_umbrella": {"bg": "rain", "pose": "sleepy", "w": 44, "b": 5}, "ev_vaccine": {"bg": "vet", "pose": "angry", "w": 42, "b": 5}, "ev_vet": {"bg": "vet", "pose": "angry", "w": 42, "b": 5}, "rnd_autumn_chestnut": {"bg": "autumn", "pose": "hunt", "w": 44, "b": 5}, "rnd_autumn_dragonfly": {"bg": "autumn", "pose": "hunt", "w": 44, "b": 5}, "rnd_autumn_ginkgo": {"bg": "autumn", "pose": "happy", "w": 44, "b": 5}, "rnd_autumn_maple": {"bg": "autumn", "pose": "happy", "w": 44, "b": 5}, "rnd_autumn_night_walk": {"bg": "night", "pose": "happy", "w": 42, "b": 5}, "rnd_autumn_persimmon": {"bg": "autumn", "pose": "hungry", "w": 44, "b": 5}, "rnd_autumn_sunset_roof": {"bg": "rooftop", "pose": "happy", "w": 44, "b": 4}, "rnd_daily_delivery_box": {"bg": "alley", "pose": "hunt", "w": 44, "b": 5}, "rnd_daily_dog_standoff": {"bg": "street", "pose": "angry", "w": 44, "b": 5}, "rnd_daily_laundry": {"bg": "alley", "pose": "sleepy", "w": 46, "b": 5}, "rnd_daily_milk_delivery": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "rnd_daily_vending_coin": {"bg": "alley", "pose": "happy", "w": 44, "b": 5}, "rnd_spring_butterfly": {"bg": "spring", "pose": "hunt", "w": 44, "b": 5}, "rnd_spring_dandelion": {"bg": "spring", "pose": "happy", "w": 44, "b": 5}, "rnd_spring_rain_puddle": {"bg": "rain", "pose": "hungry", "w": 44, "b": 5}, "rnd_spring_wall_nap": {"bg": "dusk", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_cicada": {"bg": "summer", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_fan": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_firefly": {"bg": "night", "pose": "happy", "w": 42, "b": 5}, "rnd_summer_shade": {"bg": "lot", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_shower_eaves": {"bg": "rain", "pose": "sleepy", "w": 44, "b": 5}, "rnd_winter_bird_feeder": {"bg": "winter", "pose": "hunt", "w": 44, "b": 5}, "rnd_winter_boiler_vent": {"bg": "winter", "pose": "sleepy", "w": 46, "b": 5}, "rnd_winter_bungeoppang_steam": {"bg": "winter", "pose": "hungry", "w": 44, "b": 5}, "rnd_winter_first_snow_prints": {"bg": "winter", "pose": "jump", "w": 42, "b": 5}, "rnd_winter_frozen_puddle": {"bg": "winter", "pose": "angry", "w": 44, "b": 5}, "rnd_winter_icicle": {"bg": "winter", "pose": "happy", "w": 44, "b": 5}, "rnd_winter_snowman": {"bg": "winter", "pose": "jump", "w": 42, "b": 5}, "st_contest_crowd": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_contest_medal": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_contest_rival_reconcile": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_contest_trophy": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_emo_grateful_rub": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "st_emo_lonely_rain": {"bg": "rain", "pose": "sleepy", "w": 44, "b": 5}, "st_emo_proud_ribbon": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "st_emo_shy_hide": {"bg": "room", "pose": "angry", "w": 44, "b": 5}, "st_ending_fullmoon_wish": {"bg": "night", "pose": "happy", "w": 42, "b": 4}, "st_ending_quiet_age": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "st_ending_spring_reunion": {"bg": "spring", "pose": "happy", "w": 42, "b": 5}, "st_friend_child": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_friend_grandma": {"bg": "fish", "pose": "happy", "w": 42, "b": 5}, "st_friend_share_bowl": {"bg": "alley", "pose": "happy", "w": 44, "b": 5}, "st_grow_adult_coat": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "st_grow_baby_eyes": {"bg": "room", "pose": "hungry", "w": 44, "b": 5}, "st_grow_baby_wobble": {"bg": "alley", "pose": "jump", "w": 40, "b": 5}, "st_grow_senior_rest": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "st_grow_senior_window": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "st_grow_young_lanky": {"bg": "street", "pose": "jump", "w": 42, "b": 5}, "ev_frost_night": {"bg": "spring", "pose": "sleepy", "w": 44, "b": 5, "tint": "rgba(150, 175, 210, 0.18)", "fx": "snow"}, "ev_reunion_winter": {"bg": "winter", "pose": "happy", "w": 44, "b": 5, "tint": "rgba(120, 140, 180, 0.14)", "fx": "snow"}}, "_scenesNote": "artKey → {bg(고양이 없는 배경 key 또는 장소 id), pose(내 품종 스프라이트 컷), w(사진 폭 대비 %), b(바닥선 %), night(밤 연출)}. UI가 배경+품종 스프라이트로 합성한다(v7 전 품종 일치)."};
+window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)는 assets_v2/ 아래 일러스트 키 맵. 빌드 시 번들에 없는 키는 m3Pending으로 표시되어 기존 m2/v2/v1로 폴백.", "base": {"v1": "assets/", "v2": "assets_v2/", "preferV2": true}, "backgrounds": {"alley": {"v1": null, "v2": "m2/loc_store_alley.jpg", "focus": "50% 55%"}, "dusk": {"v1": null, "v2": "m2/loc_tile_roof.jpg", "focus": "50% 55%"}, "street": {"v1": null, "v2": "m2/loc_sunny_lot.jpg", "focus": "50% 55%"}, "vet": {"v1": null, "v2": "m2/loc_vet_front.jpg", "focus": "50% 55%"}, "spring": {"v1": null, "v2": "bg_alley_spring.jpg", "focus": "50% 55%"}, "summer": {"v1": null, "v2": "bg_alley_summer.jpg", "focus": "50% 55%"}, "autumn": {"v1": null, "v2": "bg_alley_autumn.jpg", "focus": "50% 55%"}, "winter": {"v1": null, "v2": "bg_alley_winter.jpg", "focus": "50% 55%"}, "wall": {"v1": null, "v2": "m2/loc_tile_roof.jpg", "focus": "50% 45%"}, "lot": {"v1": null, "v2": "m2/loc_sunny_lot.jpg", "focus": "50% 55%"}, "rooftop": {"v1": null, "v2": "m2/loc_tile_roof.jpg", "focus": "50% 40%"}, "room": {"v1": null, "v2": "bg_room_warm.jpg", "focus": "50% 55%"}, "rain": {"v1": null, "v2": "bg_rain.jpg", "focus": "50% 45%"}, "night": {"v1": null, "v2": "bg_rooftop_night.jpg", "focus": "50% 40%"}, "cherry_night": {"v1": null, "v2": "bg_cherry_night.jpg", "focus": "50% 50%"}, "onb_box": {"v1": null, "v2": "onb_box_empty.jpg", "focus": "50% 60%"}}, "cats": {"cheese": {"name": "치즈태비", "short": "치즈", "tag": "느긋한 햇살", "tone": "#e0a058", "cuts": {"happy": "breeds/cheese/cat_cheese_happy.png", "sleepy": "breeds/cheese/cat_cheese_sleepy.png", "hungry": "breeds/cheese/cat_cheese_hungry.png", "angry": "breeds/cheese/cat_cheese_angry.png", "hunt": "breeds/cheese/cat_cheese_hunt.png", "jump": "breeds/cheese/cat_cheese_jump.png"}}, "calico": {"name": "삼색이", "short": "삼색이", "tag": "부드러운 마음", "tone": "#c98d5c", "cuts": {"happy": "cat_emo_happy.png", "sleepy": "cat_emo_sleepy.png", "angry": "cat_emo_angry.png", "hunt": "cat_action_hunt.png", "jump": "cat_action_jump.png", "hungry": "cat_emo_hungry.png"}}, "tabby": {"name": "고등어태비", "short": "고등어", "tag": "날쌘 발놀림", "tone": "#9a938a", "cuts": {"happy": "breeds/tabby/cat_tabby_happy.png", "sleepy": "breeds/tabby/cat_tabby_sleepy.png", "hungry": "breeds/tabby/cat_tabby_hungry.png", "angry": "breeds/tabby/cat_tabby_angry.png", "hunt": "breeds/tabby/cat_tabby_hunt.png", "jump": "breeds/tabby/cat_tabby_jump.png"}}, "tuxedo": {"name": "턱시도", "short": "턱시도", "tag": "도도한 걸음", "tone": "#8d8d95", "cuts": {"happy": "breeds/tuxedo/cat_tuxedo_happy.png", "sleepy": "breeds/tuxedo/cat_tuxedo_sleepy.png", "hungry": "breeds/tuxedo/cat_tuxedo_hungry.png", "angry": "breeds/tuxedo/cat_tuxedo_angry.png", "hunt": "breeds/tuxedo/cat_tuxedo_hunt.png", "jump": "breeds/tuxedo/cat_tuxedo_jump.png"}}, "brown": {"name": "갈냥이", "short": "갈냥이", "tag": "묵직한 존재감", "tone": "#7a6a58", "cuts": {"happy": "breeds/brown/cat_brown_happy.png", "sleepy": "breeds/brown/cat_brown_sleepy.png", "hungry": "breeds/brown/cat_brown_hungry.png", "angry": "breeds/brown/cat_brown_angry.png", "hunt": "breeds/brown/cat_brown_hunt.png", "jump": "breeds/brown/cat_brown_jump.png"}}, "black": {"name": "까망", "short": "까망", "tag": "조용한 밤", "tone": "#4a4a52", "cuts": {"happy": "breeds/black/cat_black_happy.png", "sleepy": "breeds/black/cat_black_sleepy.png", "hungry": "breeds/black/cat_black_hungry.png", "angry": "breeds/black/cat_black_angry.png", "hunt": "breeds/black/cat_black_hunt.png", "jump": "breeds/black/cat_black_jump.png"}}, "white": {"name": "흰둥이", "short": "흰둥이", "tag": "새하얀 수줍음", "tone": "#d8d2c8", "cuts": {"happy": "breeds/white/cat_white_happy.png", "sleepy": "breeds/white/cat_white_sleepy.png", "hungry": "breeds/white/cat_white_hungry.png", "angry": "breeds/white/cat_white_angry.png", "hunt": "breeds/white/cat_white_hunt.png", "jump": "breeds/white/cat_white_jump.png"}}}, "decor": {"box_house": {"v2": "m2/item_box_house.png"}, "cushion": {"v2": "m2/item_cushion.png"}, "cat_tower": {"v2": "m2/item_cat_tower.png"}, "blanket_worn": {"v2": "m2/item_blanket_worn.png"}, "hammock": {"v2": "m2/item_hammock.png"}, "catnip_pot": {"v2": "m2/item_catnip_pot.png"}, "feather_rod": {"v2": "m2/item_feather_rod.png"}, "stove": {"v2": "m2/item_stove.png"}}, "minigames": {"pot": {"v2": "m2/mg_obstacle_pot.png"}, "puddle": {"v2": "m2/mg_obstacle_puddle.png"}, "cloud": {"v2": "m2/mg_rain_cloud.png"}, "rival": {"v2": "m2/mg_rival_cat.png"}}, "baby": {"milk": {"v2": "baby/baby_milk.jpg", "sprite": "cat_age_baby.png"}, "siblings": {"v2": "baby/baby_siblings.jpg", "sprite": "cat_age_baby.png"}, "butterfly": {"v2": "baby/baby_butterfly.jpg", "sprite": "cat_age_baby.png"}, "first_step": {"v2": "baby/baby_first_step.jpg", "sprite": "cat_age_baby.png"}}, "babyCuts": {"calico": "cat_age_baby.png", "cheese": "cat_age_baby_cheese.png", "tabby": "cat_age_baby_tabby.png", "tuxedo": "cat_age_baby_tuxedo.png", "brown": "cat_age_baby_brown.png", "black": "cat_age_baby_black.png", "white": "cat_age_baby_white.png"}, "m3art": {"end_dad_secret": "m3_art/end_dad_secret.jpg", "end_fish_mascot": "m3_art/end_fish_mascot.jpg", "end_conv_star": "m3_art/end_conv_star.jpg", "end_vet_helper": "m3_art/end_vet_helper.jpg", "end_alley_king": "m3_art/end_alley_king.jpg", "end_happy_home": "m3_art/end_happy_home.jpg", "end_wanderer": "m3_art/end_wanderer.jpg", "end_miracle": "m3_art/end_miracle.jpg", "end_bad_starve": "m3_art/end_bad_starve.jpg", "end_bad_cold": "m3_art/end_bad_cold.jpg", "ev_dad_bell": "m3_art/ev_dad_bell.jpg", "ev_dad_rooftop": "m3_art/ev_dad_rooftop.jpg", "ev_fish_grandma": "m3_art/ev_fish_grandma.jpg", "ev_conv_worker": "m3_art/ev_conv_worker.jpg", "ev_vet": "m3_art/ev_vet.jpg", "ev_rival": "m3_art/ev_rival.jpg", "ev_typhoon": "m3_art/ev_typhoon.jpg", "ev_umbrella": "m3_art/ev_umbrella.jpg", "ev_vaccine": "m3_art/ev_vaccine.jpg", "ev_snow_play": "m3_art/ev_snow_play.jpg", "ev_cherry_night": "m3_art/ev_cherry_night.jpg", "ev_autumn_market": "m3_art/ev_autumn_market.jpg", "ev_eval_stage": "m3_art/ev_eval_stage.jpg", "ev_night_sky": "m3_art/ev_night_sky.jpg"}, "m3Pending": [], "pack300": {"act_bed_burrow": "pack300/act_bed_burrow.jpg", "act_blanket_burrito": "pack300/act_blanket_burrito.jpg", "act_bowl_wait": "pack300/act_bowl_wait.jpg", "act_box_peek": "pack300/act_box_peek.jpg", "act_brush_groom": "pack300/act_brush_groom.jpg", "act_can_lick": "pack300/act_can_lick.jpg", "act_carrier_nap": "pack300/act_carrier_nap.jpg", "act_catnip_roll": "pack300/act_catnip_roll.jpg", "act_churu_slurp": "pack300/act_churu_slurp.jpg", "act_collar_buckle": "pack300/act_collar_buckle.jpg", "act_cushion_loaf": "pack300/act_cushion_loaf.jpg", "act_door_greet": "pack300/act_door_greet.jpg", "act_feather_jump": "pack300/act_feather_jump.jpg", "act_hammock_dangle": "pack300/act_hammock_dangle.jpg", "act_kibble_munch": "pack300/act_kibble_munch.jpg", "act_medicine_grimace": "pack300/act_medicine_grimace.jpg", "act_milk_saucer": "pack300/act_milk_saucer.jpg", "act_onb_box_wary": "pack300/act_onb_box_wary.jpg", "act_onb_eye_meet": "pack300/act_onb_eye_meet.jpg", "act_onb_hand_sniff": "pack300/act_onb_hand_sniff.jpg", "act_scratch_post": "pack300/act_scratch_post.jpg", "act_stove_doze": "pack300/act_stove_doze.jpg", "act_sunbeam_spot": "pack300/act_sunbeam_spot.jpg", "act_tower_top": "pack300/act_tower_top.jpg", "act_toy_mouse_pounce": "pack300/act_toy_mouse_pounce.jpg", "act_water_drink": "pack300/act_water_drink.jpg", "act_window_bird": "pack300/act_window_bird.jpg", "act_yarn_tangle": "pack300/act_yarn_tangle.jpg", "dad_breed_black": "pack300/dad_breed_black.jpg", "dad_breed_brown": "pack300/dad_breed_brown.jpg", "dad_breed_calico": "pack300/dad_breed_calico.jpg", "dad_breed_cheese": "pack300/dad_breed_cheese.jpg", "dad_breed_tabby": "pack300/dad_breed_tabby.jpg", "dad_breed_tuxedo": "pack300/dad_breed_tuxedo.jpg", "dad_breed_white": "pack300/dad_breed_white.jpg", "rnd_autumn_chestnut": "pack300/rnd_autumn_chestnut.jpg", "rnd_autumn_dragonfly": "pack300/rnd_autumn_dragonfly.jpg", "rnd_autumn_ginkgo": "pack300/rnd_autumn_ginkgo.jpg", "rnd_autumn_maple": "pack300/rnd_autumn_maple.jpg", "rnd_autumn_night_walk": "pack300/rnd_autumn_night_walk.jpg", "rnd_autumn_persimmon": "pack300/rnd_autumn_persimmon.jpg", "rnd_autumn_sunset_roof": "pack300/rnd_autumn_sunset_roof.jpg", "rnd_daily_delivery_box": "pack300/rnd_daily_delivery_box.jpg", "rnd_daily_dog_standoff": "pack300/rnd_daily_dog_standoff.jpg", "rnd_daily_laundry": "pack300/rnd_daily_laundry.jpg", "rnd_daily_milk_delivery": "pack300/rnd_daily_milk_delivery.jpg", "rnd_daily_vending_coin": "pack300/rnd_daily_vending_coin.jpg", "rnd_spring_butterfly": "pack300/rnd_spring_butterfly.jpg", "rnd_spring_dandelion": "pack300/rnd_spring_dandelion.jpg", "rnd_spring_rain_puddle": "pack300/rnd_spring_rain_puddle.jpg", "rnd_spring_wall_nap": "pack300/rnd_spring_wall_nap.jpg", "rnd_summer_cicada": "pack300/rnd_summer_cicada.jpg", "rnd_summer_fan": "pack300/rnd_summer_fan.jpg", "rnd_summer_firefly": "pack300/rnd_summer_firefly.jpg", "rnd_summer_shade": "pack300/rnd_summer_shade.jpg", "rnd_summer_shower_eaves": "pack300/rnd_summer_shower_eaves.jpg", "rnd_winter_bird_feeder": "pack300/rnd_winter_bird_feeder.jpg", "rnd_winter_boiler_vent": "pack300/rnd_winter_boiler_vent.jpg", "rnd_winter_bungeoppang_steam": "pack300/rnd_winter_bungeoppang_steam.jpg", "rnd_winter_first_snow_prints": "pack300/rnd_winter_first_snow_prints.jpg", "rnd_winter_frozen_puddle": "pack300/rnd_winter_frozen_puddle.jpg", "rnd_winter_icicle": "pack300/rnd_winter_icicle.jpg", "rnd_winter_snowman": "pack300/rnd_winter_snowman.jpg", "st_contest_crowd": "pack300/st_contest_crowd.jpg", "st_contest_medal": "pack300/st_contest_medal.jpg", "st_contest_rival_reconcile": "pack300/st_contest_rival_reconcile.jpg", "st_contest_trophy": "pack300/st_contest_trophy.jpg", "st_emo_grateful_rub": "pack300/st_emo_grateful_rub.jpg", "st_emo_lonely_rain": "pack300/st_emo_lonely_rain.jpg", "st_emo_proud_ribbon": "pack300/st_emo_proud_ribbon.jpg", "st_emo_shy_hide": "pack300/st_emo_shy_hide.jpg", "st_ending_fullmoon_wish": "pack300/st_ending_fullmoon_wish.jpg", "st_ending_quiet_age": "pack300/st_ending_quiet_age.jpg", "st_ending_spring_reunion": "pack300/st_ending_spring_reunion.jpg", "st_friend_child": "pack300/st_friend_child.jpg", "st_friend_grandma": "pack300/st_friend_grandma.jpg", "st_friend_share_bowl": "pack300/st_friend_share_bowl.jpg", "st_grow_adult_coat": "pack300/st_grow_adult_coat.jpg", "st_grow_baby_eyes": "pack300/st_grow_baby_eyes.jpg", "st_grow_baby_wobble": "pack300/st_grow_baby_wobble.jpg", "st_grow_senior_rest": "pack300/st_grow_senior_rest.jpg", "st_grow_senior_window": "pack300/st_grow_senior_window.jpg", "st_grow_young_lanky": "pack300/st_grow_young_lanky.jpg"}, "scenes": {"act_bed_burrow": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_blanket_burrito": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_bowl_wait": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "act_box_peek": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_brush_groom": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_can_lick": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "act_churu_slurp": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_cushion_loaf": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_door_greet": {"bg": "alley", "pose": "happy", "w": 44, "b": 5}, "act_kibble_munch": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "act_medicine_grimace": {"bg": "room", "pose": "angry", "w": 44, "b": 5}, "act_milk_saucer": {"bg": "room", "pose": "hungry", "w": 46, "b": 5}, "act_onb_box_wary": {"bg": "alley", "pose": "angry", "w": 46, "b": 5}, "act_onb_eye_meet": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "act_onb_hand_sniff": {"bg": "alley", "pose": "hungry", "w": 46, "b": 5}, "act_scratch_post": {"bg": "room", "pose": "jump", "w": 42, "b": 5}, "act_stove_doze": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_sunbeam_spot": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "act_tower_top": {"bg": "room", "pose": "happy", "w": 44, "b": 5}, "act_toy_mouse_pounce": {"bg": "room", "pose": "hunt", "w": 46, "b": 5}, "act_water_drink": {"bg": "room", "pose": "hungry", "w": 44, "b": 5}, "act_window_bird": {"bg": "room", "pose": "hunt", "w": 44, "b": 5}, "act_yarn_tangle": {"bg": "room", "pose": "hunt", "w": 44, "b": 5}, "end_alley_king": {"bg": "rooftop", "pose": "happy", "w": 44, "b": 4}, "end_bad_cold": {"bg": "winter", "pose": "sleepy", "w": 44, "b": 5}, "end_bad_starve": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "end_conv_star": {"bg": "conv", "pose": "happy", "w": 42, "b": 5}, "end_fish_mascot": {"bg": "fish", "pose": "sleepy", "w": 42, "b": 5}, "end_happy_home": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "end_miracle": {"bg": "spring", "pose": "happy", "w": 40, "b": 5}, "end_vet_helper": {"bg": "vet", "pose": "happy", "w": 42, "b": 5}, "end_wanderer": {"bg": "autumn", "pose": "happy", "w": 40, "b": 5}, "ev_autumn_market": {"bg": "autumn", "pose": "happy", "w": 42, "b": 5}, "ev_autumn_market2": {"bg": "autumn", "pose": "happy", "w": 42, "b": 5}, "ev_cherry_night": {"bg": "cherry_night", "pose": "happy", "w": 42, "b": 5, "fx": "firefly", "tint": "rgba(70,70,130,0.10)", "focus": "50% 50%"}, "ev_conv_worker": {"bg": "conv", "pose": "happy", "w": 42, "b": 5}, "ev_dad_bell": {"bg": "alley", "pose": "angry", "w": 44, "b": 5}, "ev_dad_rooftop": {"bg": "night", "pose": "angry", "w": 44, "b": 4}, "ev_eval_stage": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "ev_fish_grandma": {"bg": "fish", "pose": "happy", "w": 42, "b": 5}, "ev_night_sky": {"bg": "night", "pose": "happy", "w": 42, "b": 4}, "ev_rival": {"bg": "lot", "pose": "angry", "w": 44, "b": 5}, "ev_snow_play": {"bg": "winter", "pose": "jump", "w": 42, "b": 5}, "ev_typhoon": {"bg": "rain", "pose": "angry", "w": 40, "b": 5, "tint": "rgba(28, 36, 64, 0.42)", "fx": "rain"}, "ev_umbrella": {"bg": "rain", "pose": "sleepy", "w": 44, "b": 5}, "ev_vaccine": {"bg": "vet", "pose": "angry", "w": 42, "b": 5}, "ev_vet": {"bg": "vet", "pose": "angry", "w": 42, "b": 5}, "rnd_autumn_chestnut": {"bg": "autumn", "pose": "hunt", "w": 44, "b": 5}, "rnd_autumn_dragonfly": {"bg": "autumn", "pose": "hunt", "w": 44, "b": 5}, "rnd_autumn_ginkgo": {"bg": "autumn", "pose": "happy", "w": 44, "b": 5}, "rnd_autumn_maple": {"bg": "autumn", "pose": "happy", "w": 44, "b": 5}, "rnd_autumn_night_walk": {"bg": "night", "pose": "happy", "w": 42, "b": 5}, "rnd_autumn_persimmon": {"bg": "autumn", "pose": "hungry", "w": 44, "b": 5}, "rnd_autumn_sunset_roof": {"bg": "rooftop", "pose": "happy", "w": 44, "b": 4}, "rnd_daily_delivery_box": {"bg": "alley", "pose": "hunt", "w": 44, "b": 5}, "rnd_daily_dog_standoff": {"bg": "street", "pose": "angry", "w": 44, "b": 5}, "rnd_daily_laundry": {"bg": "alley", "pose": "sleepy", "w": 46, "b": 5}, "rnd_daily_milk_delivery": {"bg": "alley", "pose": "hungry", "w": 44, "b": 5}, "rnd_daily_vending_coin": {"bg": "alley", "pose": "happy", "w": 44, "b": 5}, "rnd_spring_butterfly": {"bg": "spring", "pose": "hunt", "w": 44, "b": 5}, "rnd_spring_dandelion": {"bg": "spring", "pose": "happy", "w": 44, "b": 5}, "rnd_spring_rain_puddle": {"bg": "rain", "pose": "hungry", "w": 44, "b": 5}, "rnd_spring_wall_nap": {"bg": "dusk", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_cicada": {"bg": "summer", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_fan": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_firefly": {"bg": "night", "pose": "happy", "w": 42, "b": 5}, "rnd_summer_shade": {"bg": "lot", "pose": "sleepy", "w": 46, "b": 5}, "rnd_summer_shower_eaves": {"bg": "rain", "pose": "sleepy", "w": 44, "b": 5}, "rnd_winter_bird_feeder": {"bg": "winter", "pose": "hunt", "w": 44, "b": 5}, "rnd_winter_boiler_vent": {"bg": "winter", "pose": "sleepy", "w": 46, "b": 5}, "rnd_winter_bungeoppang_steam": {"bg": "winter", "pose": "hungry", "w": 44, "b": 5}, "rnd_winter_first_snow_prints": {"bg": "winter", "pose": "jump", "w": 42, "b": 5}, "rnd_winter_frozen_puddle": {"bg": "winter", "pose": "angry", "w": 44, "b": 5}, "rnd_winter_icicle": {"bg": "winter", "pose": "happy", "w": 44, "b": 5}, "rnd_winter_snowman": {"bg": "winter", "pose": "jump", "w": 42, "b": 5}, "st_contest_crowd": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_contest_medal": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_contest_rival_reconcile": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_contest_trophy": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_emo_grateful_rub": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "st_emo_lonely_rain": {"bg": "rain", "pose": "sleepy", "w": 44, "b": 5}, "st_emo_proud_ribbon": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "st_emo_shy_hide": {"bg": "room", "pose": "angry", "w": 44, "b": 5}, "st_ending_fullmoon_wish": {"bg": "night", "pose": "happy", "w": 42, "b": 4}, "st_ending_quiet_age": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "st_ending_spring_reunion": {"bg": "spring", "pose": "happy", "w": 42, "b": 5}, "st_friend_child": {"bg": "lot", "pose": "happy", "w": 44, "b": 5}, "st_friend_grandma": {"bg": "fish", "pose": "happy", "w": 42, "b": 5}, "st_friend_share_bowl": {"bg": "alley", "pose": "happy", "w": 44, "b": 5}, "st_grow_adult_coat": {"bg": "room", "pose": "happy", "w": 46, "b": 5}, "st_grow_baby_eyes": {"bg": "room", "pose": "hungry", "w": 44, "b": 5}, "st_grow_baby_wobble": {"bg": "alley", "pose": "jump", "w": 40, "b": 5}, "st_grow_senior_rest": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "st_grow_senior_window": {"bg": "room", "pose": "sleepy", "w": 46, "b": 5}, "st_grow_young_lanky": {"bg": "street", "pose": "jump", "w": 42, "b": 5}, "ev_frost_night": {"bg": "spring", "pose": "sleepy", "w": 44, "b": 5, "tint": "rgba(150, 175, 210, 0.18)", "fx": "snow"}, "ev_reunion_winter": {"bg": "winter", "pose": "happy", "w": 44, "b": 5, "tint": "rgba(120, 140, 180, 0.14)", "fx": "snow"}}, "_scenesNote": "artKey → {bg(고양이 없는 배경 key 또는 장소 id), pose(내 품종 스프라이트 컷), w(사진 폭 대비 %), b(바닥선 %), night(밤 연출)}. UI가 배경+품종 스프라이트로 합성한다(v7 전 품종 일치)."};
 </script>
 <script>
 /* ==== core.js ==== */
@@ -3158,6 +3231,15 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     return resolve(manifest.decor && manifest.decor[id]);
   }
 
+  /* v9: 아기(1~4주) 모습 — 선택한 품종의 아기 컷.
+     예전에는 모든 품종이 삼색이 아기(cat_age_baby) 하나를 썼기 때문에 치즈·까망을 키워도 삼색이가 나왔다. */
+  function babyCut(coatId) {
+    const m = (manifest && manifest.babyCuts) || {};
+    const f = m[coatId] || m.calico || 'cat_age_baby.png';
+    if (f.indexOf('data:') === 0) return f;
+    return v2Url(f);
+  }
+
   /* 앨범 카드 그림: m2(새 일러스트) → v2 → v1 */
   function albumArt(card) {
     if (!card || !card.art) return null;
@@ -3200,6 +3282,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     sceneUrl,
     fileV2: v2Url,
     decorUrl,
+    babyCut,
     m3Url,
     albumArt,
     preloadCoat,
@@ -3212,22 +3295,26 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 })();
 
 /* ==== ads.js ==== */
-/* ads.js — 보상형 광고 인터페이스 (v8)
+/* ads.js — 광고 인터페이스 (v9)
+ *
+ *   보상형(rewarded) : 코인 10 미만 '긴급 간식 지원금', 평가 주차 '사료 지원'
+ *   전면형(interstitial) : 매달 결산 후 1회 (4·8·12·…·52주)
  *
  * 웹 빌드에서는 '모의 광고'로 동작하고, Android(.aab)에서는 같은 인터페이스에
  * AdMob 어댑터만 끼워 넣으면 화면 코드(ui.js)를 한 줄도 고치지 않아도 된다.
  *
- *   CM.ads.init({ mode: 'mock' | 'admob', rewardedUnitId, adapter })
+ *   CM.ads.init({ mode: 'mock' | 'admob', rewardedUnitId, interstitialUnitId, adapter })
  *   CM.ads.preload()                          // 다음 광고 미리 준비 (선택)
  *   CM.ads.showRewarded({ onStart, onProgress, onReward, onFail, onClose })
+ *   CM.ads.showInterstitial({ onStart, onProgress, onClose, onFail })
  *   CM.ads.setAdapter(adapter)                // 런타임 교체(테스트·플러그인)
  *
  * adapter 규격(모두 선택):
- *   { prepare(), show(ctx), isReady() }
+ *   { prepare(), show(ctx), showInterstitial(ctx), isReady(), isInterstitialReady() }
  *   ctx = { onStart, onProgress(r), onReward, onFail(reason), onClose(completed) }
  *   - 보상은 반드시 ctx.onReward() 한 번으로만 준다(중복 지급 방지).
  *   - 실패는 ctx.onFail('no-fill' | 'network' | 'unavailable' | ...)로 알린다.
- *   - 닫힘은 ctx.onClose(보상 여부)로 알린다.
+ *   - 닫힘은 ctx.onClose(보상 여부)로 알린다. 전면 광고는 보상이 없으므로 onClose(true)만 쓴다.
  */
 (function () {
   'use strict';
@@ -3239,10 +3326,19 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     publisherId: 'pub-4484542779583734',
     // 실제 보상형 광고 단위 ID는 AdMob 콘솔에서 만든 뒤 여기에 넣는다.
     rewardedUnitId: null,
-    mockDurationMs: 3200
+    /* 전면(interstitial) 광고 단위 ID — 매달 결산 후 1회 노출에 쓴다 */
+    interstitialUnitId: null,
+    mockDurationMs: 3200,
+    mockInterstitialMs: 4200,
+    /* false로 두면 월별 전면 광고를 건너뛴다(QA·테스트용 스위치, 기본은 켜짐) */
+    interstitialEnabled: true,
+    /* 전면 광고 최소 간격(ms) — 화면 전환에서 실수로 두 번 뜨지 않게 한다 */
+    interstitialGapMs: 60000
   };
 
   let busy = false;
+  let busyInterstitial = false;
+  let lastInterstitialAt = 0;
   let adapter = null;
 
   /* ---- 모의 광고 어댑터: 진행률만 흉내 내고 보상을 준다 (웹 빌드 기본값) ---- */
@@ -3263,6 +3359,20 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
             if (ctx.onReward) ctx.onReward();
             if (ctx.onClose) ctx.onClose(true);
           }
+        };
+        setTimeout(tick, 60);
+      },
+      /* 전면(모의): 보상 없이 진행률만 보여 주고 닫힌다 */
+      isInterstitialReady: () => true,
+      showInterstitial(ctx) {
+        const total = CONFIG.mockInterstitialMs;
+        const t0 = performance.now();
+        if (ctx.onStart) ctx.onStart();
+        const tick = () => {
+          const r = Math.min(1, (performance.now() - t0) / total);
+          if (ctx.onProgress) ctx.onProgress(r);
+          if (r < 1) setTimeout(tick, 60);
+          else if (ctx.onClose) ctx.onClose(true);
         };
         setTimeout(tick, 60);
       }
@@ -3316,6 +3426,37 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
           cleanup();
           if (ctx.onFail) ctx.onFail('exception');
         }
+      },
+      isInterstitialReady: () => !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob),
+      /* 전면 광고 — AdMob 플러그인의 InterstitialAd 계열 API를 같은 콜백 규격으로 감싼다 */
+      showInterstitial(ctx) {
+        const P = window.Capacitor && window.Capacitor.Plugins;
+        if (!P || !P.AdMob) {
+          if (ctx.onFail) ctx.onFail('unavailable');
+          return;
+        }
+        const { AdMob } = P;
+        const offs = [];
+        const cleanup = () => offs.splice(0).forEach((h) => { try { typeof h === 'function' ? h() : h.remove(); } catch (e) {} });
+        try {
+          if (AdMob.addListener && P.InterstitialAdPluginEvents) {
+            offs.push(AdMob.addListener(P.InterstitialAdPluginEvents.Showed, () => ctx.onStart && ctx.onStart()));
+            offs.push(AdMob.addListener(P.InterstitialAdPluginEvents.Dismissed, () => {
+              cleanup();
+              if (ctx.onClose) ctx.onClose(true);
+            }));
+            offs.push(AdMob.addListener(P.InterstitialAdPluginEvents.FailedToShow, (e) => {
+              cleanup();
+              if (ctx.onFail) ctx.onFail((e && e.message) || 'network');
+            }));
+          }
+          if (AdMob.prepareInterstitial) AdMob.prepareInterstitial({ adId: CONFIG.interstitialUnitId });
+          if (AdMob.showInterstitial) AdMob.showInterstitial();
+          else if (ctx.onFail) ctx.onFail('unavailable');
+        } catch (e) {
+          cleanup();
+          if (ctx.onFail) ctx.onFail('exception');
+        }
       }
     };
   }
@@ -3342,8 +3483,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     }
   }
 
-  function showRewarded(opts) {
-    const o = opts || {};
+  function showRewarded(opts) {    const o = opts || {};
     if (!CONFIG.enabled || busy || !adapter) {
       if (o.onFail) o.onFail('unavailable');
       return;
@@ -3376,16 +3516,59 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     }
   }
 
+  /* ---------- 전면(interstitial) 광고 ----------
+     보상이 없고, 닫힘만 알린다. 매달 결산 후 1회만 노출한다(ui.js의 maybeMonthlyAd). */
+  function showInterstitial(opts) {
+    const o = opts || {};
+    const now = Date.now();
+    if (!CONFIG.enabled || busyInterstitial || !adapter || typeof adapter.showInterstitial !== 'function') {
+      if (o.onFail) o.onFail('unavailable');
+      return false;
+    }
+    if (lastInterstitialAt && now - lastInterstitialAt < CONFIG.interstitialGapMs) {
+      if (o.onFail) o.onFail('too-soon');
+      return false;
+    }
+    busyInterstitial = true;
+    lastInterstitialAt = now;
+    let closed = false;
+    const done = () => {
+      if (closed) return;
+      closed = true;
+      busyInterstitial = false;
+      if (o.onClose) o.onClose(true);
+    };
+    const ctx = {
+      onStart: () => o.onStart && o.onStart(),
+      onProgress: (r) => o.onProgress && o.onProgress(r),
+      onFail: (reason) => {
+        if (closed) return;
+        closed = true;
+        busyInterstitial = false;
+        if (o.onFail) o.onFail(reason || 'unavailable');
+      },
+      onClose: () => done()
+    };
+    try {
+      adapter.showInterstitial(ctx);
+    } catch (e) {
+      ctx.onFail('exception');
+    }
+    return true;
+  }
+
   CM.ads = {
     CONFIG,
     init,
     preload,
     setAdapter,
     showRewarded,
+    showInterstitial,
     mockAdapter,
     admobAdapter,
     get adapter() { return adapter; },
-    get busy() { return busy; }
+    get busy() { return busy; },
+    get busyInterstitial() { return busyInterstitial; }
   };
 
   // 기본은 모의 광고로 즉시 사용 가능한 상태
@@ -3404,7 +3587,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   /* 앨범 해금 목록은 엔딩 도감처럼 기기에 영구 보관한다(v7).
      '다른 아이 키우기'로 새 고양이를 시작해도 이전 회차에 모은 추억이 잠기지 않는다. */
   const ALBUM_KEY = 'catmaker.m1.album';
-  const VERSION = 7;
+  const VERSION = 8;
 
   let BAL = null;
   let EVT = null;
@@ -3420,6 +3603,43 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   const rand = (a, b) => a + rnd() * (b - a);
   const randInt = (a, b) => Math.floor(rand(a, b + 1));
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+
+  /* ---------- v9: 이번 주 코인 내역 장부 ----------
+     이번 주에 코인이 어디서 늘고 어디서 줄었는지 항목별로 쌓아 둔다.
+     표시 전용 장부라 수입·비용 '금액'은 전혀 바뀌지 않는다(밸런스 불변). */
+  const COIN_CATS = [
+    ['activity', '활동 수입'],
+    ['eval', '평가전 상금'],
+    ['outing', '동네 외출'],
+    ['event', '사건 선택'],
+    ['ad', '광고 보상'],
+    ['snack', '간식 · 약'],
+    ['decor', '아지트 소품'],
+    ['food', '사료값'],
+    ['feed', '밥그릇 먹이값'],
+    ['arrears', '외상 상환']
+  ];
+  function addCoin(key, amount) {
+    if (!S || !amount) return;
+    if (!S.coinLedger) S.coinLedger = {};
+    S.coinLedger[key] = (S.coinLedger[key] || 0) + amount;
+  }
+  function resetCoinLedger() {
+    if (S) S.coinLedger = {};
+  }
+  /* 총 변화(total)와 항목 합이 다르면 그 차액을 '기타'로 붙여 합계가 항상 맞는다 */
+  function coinLedgerRows(total) {
+    const led = (S && S.coinLedger) || {};
+    const rows = COIN_CATS.filter(([k]) => Math.round(led[k] || 0) !== 0).map(([k, label]) => ({
+      key: k,
+      label,
+      amount: Math.round(led[k] || 0)
+    }));
+    const sum = rows.reduce((a, r) => a + r.amount, 0);
+    const rest = Math.round((total || 0) - sum);
+    if (rest) rows.push({ key: 'other', label: '기타', amount: rest });
+    return rows;
+  }
 
   function init(balance, events, album, places) {
     BAL = balance;
@@ -3468,6 +3688,10 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       npcs: {},
       evals: [],
       adsThisWeek: 0,
+      /* v9: 이번 주 코인 내역(항목별) — 결산 화면에서 '왜 늘고 줄었는지' 항목별로 보여 준다 */
+      coinLedger: {},
+      /* v9: 마지막으로 전면(월별) 광고를 본 주차 — 같은 달에 두 번 나오지 않게 */
+      monthAdWeek: 0,
       ending: null,
       settings: { autoRun: false },
       decor: { owned: [], placed: [null, null, null, null] },
@@ -3529,6 +3753,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     if (p.weekStartCoins == null) p.weekStartCoins = p.coins || 0;
     if (!p.weekStartStats || typeof p.weekStartStats !== 'object') p.weekStartStats = Object.assign({}, p.stats);
     if (p.weekStartWeek == null) p.weekStartWeek = p.week;
+    if (!p.coinLedger || typeof p.coinLedger !== 'object') p.coinLedger = {};
+    if (p.monthAdWeek == null) p.monthAdWeek = 0;
     if (!p.npcs || typeof p.npcs !== 'object') p.npcs = {};
     p.settings = Object.assign({ autoRun: false }, p.settings || {});
     p.decor = Object.assign({ owned: [], placed: [null, null, null, null] }, p.decor || {});
@@ -3933,6 +4159,21 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     return eff;
   }
 
+  /* ---------- v9: 자동 모드 감소율을 한 곳에 모은다 ----------
+     활동 카드의 '⚡ 자동 70%' 표기가 실제 적용과 같은 값을 쓰도록, 코드에 흩어져 있던
+     감소율을 이 함수 하나에서만 꺼내 쓴다. (값 자체는 v8까지와 100% 동일) */
+  function autoRates() {
+    const a = BAL.autoMode || {};
+    return {
+      stat: a.efficiency != null ? a.efficiency : 0.7,
+      coin: a.coinEfficiency != null ? a.coinEfficiency : 0.85,
+      bond: a.bondEfficiency != null ? a.bondEfficiency : 0.85,
+      wild: a.wildEfficiency != null ? a.wildEfficiency : 0.85,
+      manualBond: a.manualBondBonus != null ? a.manualBondBonus : 1.1,
+      repeat: (BAL.repeatScale || [1, 0.55, 0.35]).slice()
+    };
+  }
+
   /* 성장 단계별 화면 배율 — 메인 스테이지 고양이가 단계마다 커진다 */
   function stageScale() {
     const g = stage();
@@ -3951,7 +4192,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const repScale = BAL.repeatScale[Math.min(rep, BAL.repeatScale.length - 1)];
     const fatigueScale = S.flags.coldActive ? BAL.fatigueRule.penaltyScale : 1;
     const auto = !!o.auto;
-    const autoEff = auto ? BAL.autoMode.efficiency : 1;
+    const rates = autoRates();
+    const autoEff = auto ? rates.stat : 1;
     /* 자동 모드 효율(0.7)은 손맛이 필요한 활동에만 적용한다.
        밥그릇·수유처럼 '양'이 정해진 활동은 자동이어도 회복량이 줄지 않아야 자동 모드가 굶지 않는다. */
     const autoScale = auto && !a.autoSteady ? autoEff : 1;
@@ -3977,7 +4219,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       S.stats[k] = (S.stats[k] || 0) + d;
       deltas[k] = d;
     }
-    if (a.effects.wild) S.wild = U.clamp(S.wild + a.effects.wild * (0.5 + gScale * 0.5) * (auto ? 0.85 : 1), 0, growthMax());
+    if (a.effects.wild) S.wild = U.clamp(S.wild + a.effects.wild * (0.5 + gScale * 0.5) * (auto ? rates.wild : 1), 0, growthMax());
 
     /* 피로: 활동은 시도한 만큼 소모되고, 낮잠은 잘할수록 더 회복된다 */
     if (a.fatigue) {
@@ -3991,11 +4233,12 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     let dueCost = 0;
     /* 코인 보상 배율: 등급 배율 × (자동 0.85 / 직접 최대 1.12) — 직접 플레이가 조금 더 벌되,
        자동 모드로도 사료값을 감당할 수 있게 두 배율의 간격을 좁혔다. */
-    const coinAutoEff = BAL.autoMode.coinEfficiency != null ? BAL.autoMode.coinEfficiency : 0.85;
+    const coinAutoEff = rates.coin;
     const coinManualCap = BAL.autoMode.manualCoinCap != null ? BAL.autoMode.manualCoinCap : 1.12;
     if (Array.isArray(a.coins)) {
       coins = Math.round(rand(a.coins[0], a.coins[1]) * (0.55 + gScale * 0.75) * (auto ? coinAutoEff : Math.min(bonus, coinManualCap)));
       S.coins += coins;
+      addCoin('activity', coins);
     } else if (a.coins < 0) {
       /* 카드·슬롯에 표시한 금액 그대로(밥그릇 채우기 -2) 후불 합산 */
       dueCost = Math.abs(a.coins);
@@ -4003,6 +4246,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     } else if (a.coins) {
       coins = Math.round(a.coins * Math.max(0.2, gScale) * (auto ? coinAutoEff : Math.min(bonus, coinManualCap)));
       S.coins += coins;
+      addCoin('activity', coins);
     }
 
     clampStats();
@@ -4027,7 +4271,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       if (id === 'pet') bondGain = bCfg.pet != null ? bCfg.pet : 9;
       else if (id === 'feed' || id === 'rest' || id === 'suckle' || id === 'tumble') bondGain = bCfg.care != null ? bCfg.care : 3;
     }
-    S.bond = U.clamp(Math.round(bondBefore + bondGain * (0.5 + gScale * 0.5) * (auto ? 0.85 : 1.1)), 0, bCfg.max || 100);
+    S.bond = U.clamp(Math.round(bondBefore + bondGain * (0.5 + gScale * 0.5) * (auto ? rates.bond : rates.manualBond)), 0, bCfg.max || 100);
     const bondDelta = S.bond - Math.round(bondBefore);
 
     const result = {
@@ -4061,7 +4305,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     /* 호기심: 바깥을 탐험하는 활동으로 조금씩 자란다 (아빠냥이 히든 엔딩 조건) */
     if (id === 'hunt' || id === 'butterfly' || id === 'wall' || id === 'rain') {
       const curCfg = BAL.curiosity || { play: 3 };
-      S.curiosity = U.clamp((S.curiosity || 0) + Math.round((curCfg.play || 3) * (0.5 + gScale * 0.5) * (auto ? 0.85 : 1)), 0, growthMax());
+      S.curiosity = U.clamp((S.curiosity || 0) + Math.round((curCfg.play || 3) * (0.5 + gScale * 0.5) * (auto ? rates.wild : 1)), 0, growthMax());
     }
 
     result.newCards = checkAlbum({ type: 'grade', activity: id, grade, auto });
@@ -4186,6 +4430,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     for (const k in plan.stats) S.stats[k] = (S.stats[k] || 0) + plan.stats[k];
     S.wild = U.clamp((S.wild || 0) + plan.wild, 0, growthMax());
     S.coins += plan.coins;
+    addCoin('outing', plan.coins);
     S.curiosity = U.clamp((S.curiosity || 0) + plan.curiosity, 0, growthMax());
 
     /* 유대감: 외출로도 조금씩 자란다 */
@@ -4366,6 +4611,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
     const prize = E.prize[grade] || 0;
     S.coins += prize;
+    addCoin('eval', prize);
     const ev = {
       week: S.week,
       score: mine,
@@ -4456,6 +4702,10 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       });
     }
     S.feedDebt = 0;
+    /* v9: 사료값·밥그릇 먹이값·외상 상환도 결산 코인 내역에 항목별로 남긴다 */
+    addCoin('food', -foodPaid);
+    addCoin('feed', -feedPaid);
+    addCoin('arrears', -arrearsPaid);
 
     const isWinter = season().name === '겨울';
 
@@ -4601,6 +4851,13 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       coinStart,
       coinEnd,
       coinDelta: coinEnd - coinStart,
+      /* v9: 이번 주 코인 내역(항목별) — 합계가 coinDelta와 항상 같도록 '기타'로 보정한다 */
+      coinLedger: {
+        rows: coinLedgerRows(coinEnd - coinStart),
+        total: coinEnd - coinStart,
+        start: coinStart,
+        end: coinEnd
+      },
       bondMax: (BAL.bond && BAL.bond.max) || 500,
       decay: decayInfo,
       notes,
@@ -4631,6 +4888,23 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     settle.newCards = checkAlbum({ type: 'week' });
     save();
     return settle;
+  }
+
+  /* ---------- v9: 월별(4주마다) 전면 광고 ----------
+     평가 주차(12·24·36·48)에만 몰려 있던 전면 광고를 '매달 결산 후'(4·8·…·52주)로 고르게 편다.
+     같은 달에 두 번 나오지 않도록 마지막으로 본 주차를 세이브에 남긴다. */
+  function isMonthEndWeek() {
+    return !!S && S.week % 4 === 0;
+  }
+  function monthlyAdDue() {
+    if (!S || !isMonthEndWeek()) return false;
+    return (S.monthAdWeek || 0) !== S.week;
+  }
+  function markMonthAd() {
+    if (!S) return 0;
+    S.monthAdWeek = S.week;
+    save();
+    return S.monthAdWeek;
   }
 
   function averageGrade(results) {
@@ -4696,6 +4970,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     for (const k in plan.stats) S.stats[k] = (S.stats[k] || 0) + plan.stats[k];
     S.wild = U.clamp((S.wild || 0) + plan.wild, 0, growthMax());
     S.coins += plan.coins;
+    addCoin('event', plan.coins);
     S.curiosity = U.clamp((S.curiosity || 0) + plan.curiosity, 0, growthMax());
     /* 복선 플래그(dadClue1·dadClue2·umbrella1·umbrella2 등) 저장 */
     if (ch.flag) {
@@ -4743,6 +5018,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     S.adsThisWeek += 1;
     const reward = emergencyAdReward();
     S.coins += reward;
+    addCoin('ad', reward);
     S.coinsGiven = (S.coinsGiven || 0) + reward;
     save();
     return reward;
@@ -4753,6 +5029,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     S.adsThisWeek += 1;
     const reward = BAL.economy.adReward;
     S.coins += reward;
+    addCoin('ad', reward);
     save();
     return reward;
   }
@@ -4781,6 +5058,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     if (!item) return { ok: false, reason: 'no-item' };
     if (S.coins < item.price) return { ok: false, reason: 'poor' };
     S.coins -= item.price;
+    addCoin('snack', -item.price);
     const before = Object.assign({}, S.stats);
     for (const k in item.effects) S.stats[k] = (S.stats[k] || 0) + item.effects[k];
     clampStats();
@@ -4837,6 +5115,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     if (S.decor.owned.indexOf(itemId) >= 0) return { ok: false, reason: 'owned' };
     if (S.coins < item.price) return { ok: false, reason: 'poor' };
     S.coins -= item.price;
+    addCoin('decor', -item.price);
     S.decor.owned.push(itemId);
     const newCards = checkAlbum({ type: 'decor' });
     save();
@@ -5007,8 +5286,18 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       const p = npcProgress(cond.npcBond);
       if (!p) return out(0, 1, '0 / 1', false);
       if (p.bond) return out(p.totalChapters, p.totalChapters, `인연 완성 · ${p.stageName}`, true);
-      const need = p.need != null ? p.need : 9;
-      return out(p.stage, p.totalChapters, `인연 ${p.stage}/${p.totalChapters}장 · 호감 ${Math.min(p.aff, need)}/${need}`, false);
+      /* v9: 1장은 '호감 조건 없음'(need 0)이라 '호감 0/0'으로 나오던 표기 오류를 고쳤다 —
+         조건이 없으면 0으로 나누는 대신 무엇을 하면 열리는지 알려 준다. */
+      const total = p.totalChapters;
+      let need = p.need;
+      if (need == null) {
+        const pl = placeById(cond.npcBond);
+        const story = (pl && pl.story) || [];
+        need = story.length ? story[story.length - 1].need || 0 : 0;
+        if (!need) need = 9;
+      }
+      if (!need) return out(p.stage, total, `인연 ${p.stage}/${total}장 · 이 장소를 찾아가면 이야기가 시작돼요`, false);
+      return out(p.stage, total, `인연 ${p.stage}/${total}장 · 호감 ${Math.min(p.aff, need)}/${need}`, false);
     }
     if (cond.flag) {
       const done = !!(S.flags && S.flags[cond.flag]);
@@ -5078,6 +5367,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     S.weekStartWeek = S.week;
     S.weekStartBond = Math.round(S.bond || 0);
     S.weekStartCoins = S.coins;
+    resetCoinLedger();
     S.plan = [null, null, null];
     S.slotDone = [false, false, false];
     S.results = [];
@@ -5265,6 +5555,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     emergencyAdReward,
     grantEmergencyAd,
     albumArchive,
+    autoRates,
     archiveAlbum,
     mergeAlbumArchive,
     albumArchiveCount,
@@ -5314,6 +5605,10 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     stageScale,
     evalStatFactor,
     evalDisplayScore,
+    isMonthEndWeek,
+    monthlyAdDue,
+    markMonthAd,
+    coinLedger: () => coinLedgerRows((S && S.coins) || 0)
   };
 })();
 
@@ -10952,6 +11247,11 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     return cutOf(coatId, 'happy') || '';
   }
 
+  /* v9: 선택한 품종의 아기(1~4주) 모습 — 품종별 아기 컷이 없으면 공용 아기 컷으로 폴백 */
+  function babySprite(coatId) {
+    return CM.assets.babyCut ? CM.assets.babyCut(coatId) : CM.assets.fileV2('cat_age_baby.png');
+  }
+
   /* opts: { coatId, pose, width, bottom, alt, cls } */
   function scenePhoto(artKey, opts) {
     const o = opts || {};
@@ -10963,9 +11263,10 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const s = ST().get();
     const coatId = o.coatId || (s ? s.cat.coat : 'cheese');
     const pose = o.pose || def.pose || 'happy';
-    /* v8: 온보딩·아기 성장 카드처럼 아기 시절 장면은 성모 스프라이트 대신 아기 모습으로 */
+    /* v8: 온보딩·아기 성장 카드처럼 아기 시절 장면은 성모 스프라이트 대신 아기 모습으로
+       v9: 그 아기 모습도 선택한 품종의 아기 컷을 쓴다(예전에는 모든 품종이 삼색이 아기 하나를 썬다) */
     const babyArt = def.baby || /^(act_onb_|st_grow_baby_|act_box_peek$)/.test(artKey || '');
-    const sprite = babyArt ? CM.assets.fileV2('cat_age_baby.png') : sceneSpriteUrl(coatId, pose);
+    const sprite = babyArt ? babySprite(coatId) : sceneSpriteUrl(coatId, pose);
     const w = o.width || def.w || 44;
     const b = o.bottom != null ? o.bottom : def.b != null ? def.b : 5;
     const bg = sceneBgUrl(def.bg);
@@ -11196,7 +11497,36 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
   /* 활동의 핵심 효과 칩 — 슬롯 요약·선택 카드·연습장 어디서든 같은 목록을 보여 준다.
      수치는 '대성공' 기준 기본값이고, 등급·반복·자동 여부에 따라 실제 적용량은 줄어든다(카드 아래 안내 문구).
-     코인 보상(또는 먹이값)과 유대감 +N까지 빠짐없이 같은 기준으로 표시한다. */
+     코인 보상(또는 먹이값)과 유대감 +N까지 빠짐없이 같은 기준으로 표시한다.
+     v9: 야생이 오르면 순응이 그만큼 내려가는 연동(순응 = 상한 − 야생)을 한 칩에 같이 보여 준다. */
+  function wildTameChip(w) {
+    if (!w) return null;
+    const gmax = ST().growthMax ? ST().growthMax() : 300;
+    const s = ST().get() || {};
+    const wild = Math.round(s.wild || 0);
+    const tame = gmax - wild;
+    const d = Math.round(w);
+    const nextWild = U.clamp(wild + d, 0, gmax);
+    const nextTame = gmax - nextWild;
+    /* 실제로 반영되는 변화(상한에서 잘리는 부분 제외)를 그대로 적는다 */
+    const realWild = nextWild - wild;
+    const realTame = nextTame - tame;
+    if (!realWild) return { t: `야생 ${wild} · 순응 ${tame} (변화 없음)`, tone: 'flat' };
+    return {
+      t: `야생 ${realWild > 0 ? '+' : ''}${realWild} · 순응 ${realTame > 0 ? '+' : ''}${realTame}`,
+      tone: 'flat',
+      wild: realWild,
+      tame: realTame
+    };
+  }
+
+  /* 야생 변화 한 줄 표기 — 순응은 야생의 반대(순응 = 상한 − 야생)라 항상 같이 보여 준다 */
+  function wildTameText(d) {
+    const v = Math.round(d || 0);
+    if (!v) return '';
+    return `야생 ${v > 0 ? '+' : ''}${v} · 순응 ${-v > 0 ? '+' : ''}${-v}`;
+  }
+
   function activityChipList(id, opts) {
     const a = BAL.activities[id];
     if (!a) return [];
@@ -11211,8 +11541,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     };
     ['full', 'mood', 'clean', 'health'].forEach((k) => put(k, (eff || {})[k]));
     if ((a.effects || {}).wild) {
-      const w = a.effects.wild;
-      chips.push({ t: w > 0 ? `야생 +${w}` : `순응 +${-w}`, tone: 'flat' });
+      const wt = wildTameChip(a.effects.wild);
+      if (wt) chips.push(wt);
     }
     put('fatigue', a.fatigue);
     /* 코인 보상·비용 */
@@ -11222,8 +11552,27 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     /* 유대감 +N (기본치, 등급·자동 여부에 따라 조금 달라짐) */
     const bondBase = a.bond != null ? a.bond : (BAL.bond && BAL.bond.play) || 2;
     chips.push({ t: `유대감 +${bondBase}`, tone: 'bond', reward: true });
+    /* v9: 자동 모드면 '얼마로 줄어드는지'를 카드에서 바로 보여 준다(실제 적용과 같은 값) */
+    const rates = ST().autoRates ? ST().autoRates() : null;
+    const autoOn = o.auto != null ? !!o.auto : !!(ST().settings && ST().settings().autoRun);
+    if (autoOn && rates) {
+      chips.push(
+        a.autoSteady
+          ? { t: '⚡ 자동도 100% (양이 정해진 돌봄)', tone: 'auto', auto: 1 }
+          : { t: `⚡ 자동 ${Math.round(rates.stat * 100)}%`, tone: 'auto', auto: rates.stat }
+      );
+    }
     /* 같은 주에 같은 활동을 또 고를 때의 감소 안내 */
-    if (o.repeat != null) chips.push({ t: `반복 ${Math.round(o.repeat * 100)}%`, tone: 'flat' });
+    if (o.repeat != null) {
+      const pct = Math.round(o.repeat * 100);
+      chips.push({ t: `반복 ${o.repeatN ? o.repeatN + '번째 · ' : ''}${pct}%`, tone: 'flat', repeat: pct });
+    }
+    /* 반복·자동이 같이 걸리면 최종 적용률도 알려 준다 */
+    if (o.repeat != null && autoOn && rates && !a.autoSteady) {
+      chips.push({ t: `→ 최종 ${Math.round(o.repeat * rates.stat * 100)}%`, tone: 'auto' });
+    } else if (o.repeat != null) {
+      chips.push({ t: `→ 최종 ${Math.round(o.repeat * 100)}%`, tone: 'flat' });
+    }
     return chips;
   }
 
@@ -11261,7 +11610,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
         const good = k === 'fatigue' ? d < 0 : d > 0;
         chips.push({ t: `${STAT_LABEL[k]} ${d > 0 ? '+' : ''}${d}`, tone: good ? 'up' : 'down' });
       });
-      if (plan.wild) chips.push({ t: plan.wild > 0 ? `야생 +${plan.wild}` : `순응 +${-plan.wild}`, tone: 'flat' });
+      if (plan.wild) chips.push({ t: wildTameText(plan.wild), tone: 'flat' });
       if (plan.curiosity) chips.push({ t: `호기심 +${plan.curiosity}`, tone: 'flat' });
       if (plan.coins) chips.push({ t: `코인 ${plan.coins > 0 ? '+' : ''}${plan.coins}`, tone: 'coin' });
       if (plan.bond) chips.push({ t: `유대감 +${plan.bond}`, tone: 'bond' });
@@ -11796,7 +12145,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
           el('span', { class: 'idx', text: `${i + 1}` }),
           el('span', { class: 'glyph', text: glyphOf(id) }),
           el('span', { class: 'name', text: a.name }),
-          done ? el('span', { class: 'input', text: '완료' }) : activityChips(id, true)
+          done ? el('span', { class: 'input', text: '완료' }) : activityChips(id, true, { auto: false })
         ]
       );
     }
@@ -11835,6 +12184,27 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   }
 
   /* ---------- 활동 고르기 시트 ---------- */
+  /* 자동 모드·반복에서 효과가 얼마로 줄어드는지 — 실제 적용에 쓰는 값(state.autoRates)에서 그대로 만든다 */
+  function autoHintText() {
+    const rates = ST().autoRates ? ST().autoRates() : null;
+    if (!rates) return '';
+    const on = ST().settings().autoRun;
+    const stat = Math.round(rates.stat * 100);
+    const coin = Math.round(rates.coin * 100);
+    const aux = Math.round(rates.bond * 100);
+    return `⚡ 자동 모드${on ? ' 켜짐' : ' 켜면'}: 스탯 효과 ${stat}% · 코인 ${coin}% · 유대감·야생 ${aux}% (밥그릇·쭙쪘이처럼 양이 정해진 돌봄은 100%)`;
+  }
+
+  function repeatHintText() {
+    const rates = ST().autoRates ? ST().autoRates() : { repeat: [1, 0.55, 0.35] };
+    const rep = rates.repeat || [1, 0.55, 0.35];
+    const parts = [];
+    for (let i = 1; i < rep.length; i++) {
+      parts.push(`${i + 1}번째 ${Math.round(rep[i] * 100)}%`);
+    }
+    return `같은 활동을 한 주에 또 고르면 ${parts.join(' · ')}로 줄어요(자동이면 여기에 ${Math.round((rates.stat || 0.7) * 100)}%가 한 번 더).`;
+  }
+
   function openPicker(slotIndex) {
     const s = ST().get();
     const backdrop = el('div', { class: 'sheet-backdrop' });
@@ -11881,7 +12251,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
               el('div', { class: 'title' }, [a.name, el('span', { class: 'tag', text: locked ? ST().lockedReason(id) : a.input })]),
               el('div', { class: 'desc', text: a.desc }),
               /* 효과 칩 하나로 코인·유대감까지 모두 보여 준다(오른쪽 코인 표기 중복 제거) */
-              activityChips(id, false, repScale != null ? { repeat: repScale } : null)
+              activityChips(id, false, { repeat: repScale != null ? repScale : null, repeatN: rep + 1, auto: ST().settings().autoRun })
             ]),
             locked ? el('div', { class: 'cost' }, [el('div', { class: 'cost-coin', text: '잠금' })]) : null
           ]
@@ -11894,7 +12264,8 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
         el('h3', { text: `${slotIndex + 1}번째 칸` }),
         el('div', { class: 'hint', text: '고르면 바로 그 활동을 직접 하게 돼요 · 자동 모드면 미니게임 없이 진행' }),
         el('div', { class: 'hint', text: '칩의 수치는 대성공 기준이에요. 등급이 낮으면 효과가 줄어들어요.' }),
-        el('div', { class: 'hint', text: '같은 활동을 한 주에 또 고르면 2번째 55% · 3번째 35%로 줄어요.' }),
+        el('div', { class: 'hint auto-hint', text: autoHintText() }),
+        el('div', { class: 'hint', text: repeatHintText() }),
         el('div', { class: 'hint', text: '밥그릇 채우기의 코인 -2는 주간 정산 때 사료값과 함께 후불로 차감돼요.' }),
         list,
         el('button', { class: 'btn btn-quiet', style: { marginTop: '10px' }, text: '닫기', onclick: close })
@@ -12490,7 +12861,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const babyStage = s.week < 5;
     const babyKey = babyStage ? BABY_ART[kind] : null;
     const babyBg = babyKey ? await babyArt(babyKey) : null;
-    const spriteUrl = babyKey ? CM.assets.fileV2('cat_age_baby.png') : cutOf(coatId, cutName);
+    const spriteUrl = babyKey ? babySprite(coatId) : cutOf(coatId, cutName);
     const bgKey = cfg.kind === 'eval' ? 'street' : cfg.scene || 'alley';
     const bgUrl = babyBg || CM.assets.background(bgKey);
 
@@ -12865,7 +13236,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     azitSceneForOutcome();
     const chips = deltaChips(res.deltas);
     if (res.coins) chips.appendChild(el('span', { class: 'chip coin', text: `🪙 ${res.coins > 0 ? '+' : ''}${res.coins}` }));
-    if (res.wild) chips.appendChild(el('span', { class: 'chip flat', text: res.wild > 0 ? `야생 +${res.wild}` : `순응 +${Math.abs(res.wild)}` }));
+    if (res.wild) chips.appendChild(el('span', { class: 'chip flat', text: wildTameText(res.wild) }));
     if (res.curiosity) chips.appendChild(el('span', { class: 'chip flat', text: `호기심 +${res.curiosity}` }));
     if (res.bondDelta) chips.appendChild(el('span', { class: 'chip flat', text: `유대감 +${res.bondDelta}` }));
 
@@ -13053,6 +13424,39 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     return el('div', { class: 'settle-delta-wrap' }, [chips, parts.length ? decay : null]);
   }
 
+  /* v9: 주간 결산 '코인 내역' — 항목별 합계가 시작→종료 순변화와 항상 같다 */
+  function settleCoinLedger(settle, s) {
+    const led = settle.coinLedger || { rows: [], total: settle.coinDelta || 0, start: settle.coinStart || 0, end: settle.coinEnd || (s ? s.coins : 0) };
+    const total = led.total != null ? led.total : (led.end || 0) - (led.start || 0);
+    const box = el('div', { class: 'coin-ledger', 'data-coin-ledger': '1', 'data-total': String(total) });
+    box.appendChild(
+      el('div', { class: 'cl-head' }, [
+        el('span', { text: '🪙 이번 주 코인 내역' }),
+        el('span', { text: `${Math.round(led.start || 0)} → ${Math.round(led.end || 0)}` })
+      ])
+    );
+    (led.rows || []).forEach((r) => {
+      const amt = Math.round(r.amount || 0);
+      if (!amt) return;
+      box.appendChild(
+        el('div', { class: 'cl-row', 'data-ledger-key': r.key }, [
+          el('span', { class: 'lbl', text: r.label }),
+          el('span', { class: 'amt ' + (amt > 0 ? 'plus' : 'minus'), text: `${amt > 0 ? '+' : ''}${amt}` })
+        ])
+      );
+    });
+    if (!(led.rows || []).length) {
+      box.appendChild(el('div', { class: 'cl-row' }, [el('span', { class: 'lbl', text: '이번 주 코인 변화 없음' }), el('span', { class: 'amt', text: '±0' })]));
+    }
+    box.appendChild(
+      el('div', { class: 'cl-total' }, [
+        el('span', { text: `합계 ${total === 0 ? '±0' : total > 0 ? '+' + total : total}` }),
+        el('b', { text: `🪙 ${s ? s.coins : Math.round(led.end || 0)}` })
+      ])
+    );
+    return box;
+  }
+
   /* ---------- 저녁 결산 ---------- */
   function goSettle() {
     const s = ST().get();
@@ -13086,9 +13490,13 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
        (순변화 기준 + 자연 감소는 보조 설명) */
     const settleDeltas = settleDeltaBlock(settle);
 
+    /* v9: 코인이 왜 늘고 줄었는지 '항목별'로 분리한 코인 내역 — 활동 수입·평가전 상금·광고 보상·
+       소품 구매·사료값 등이 한데 뭉치지 않게 따로 적는다. */
+    const coinLedger = settleCoinLedger(settle, s);
+    /* 결산 요약 줄(고정) — 사료값/먹이값 정산 결과와 지금 코인 */
     const foodTotal = settle.food + (settle.feedDue || 0);
     const foodPayTotal = settle.foodPaid + (settle.feedPaid || 0);
-    const ledger = el('div', { class: 'ledger' }, [
+    const ledgerBar = el('div', { class: 'ledger' }, [
       el('span', { text: `사료값${settle.feedDue ? ` + 먹이값(-${settle.feedDue})` : ''} · ${foodPayTotal}/${foodTotal}` }),
       el('b', { text: `🪙 ${s.coins}` })
     ]);
@@ -13122,9 +13530,9 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
           el('h2', { text: `${s.week}주차 저녁` }),
           el('span', { class: 'sub', text: settle.cold ? '몸이 안 좋아요' : `${ST().season().name} · 하루를 마무리해요` })
         ]),
-        el('div', { class: 'grow' }, [lines]),
+        el('div', { class: 'grow' }, [lines, coinLedger]),
         settleDeltas,
-        ledger,
+        ledgerBar,
         nextBtn,
         adBtn
       ])
@@ -13204,7 +13612,54 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
       showRescue(settle);
       return;
     }
-    continueAfterSettle(s, settle);
+    /* v9: 매달(4·8·…·52주) 결산을 마친 뒤 전면 광고 1회 — 평가 주차에만 몰려 있던 광고를 고르게 편다 */
+    maybeMonthlyAd(() => continueAfterSettle(s, settle));
+  }
+
+  /* v9: 월별 전면 광고 — 달이 끝나는 주(4의 배수) 결산 뒤에 한 번만 보여 준다.
+     같은 달에 두 번 나오지 않도록 본 주차는 세이브에 남기고(state.markMonthAd),
+     광고를 못 띄우는 상황(no-fill 등)에서도 게임 진행을 막지 않는다. */
+  function maybeMonthlyAd(next) {
+    const go = next || (() => {});
+    if (!ST().monthlyAdDue || !ST().monthlyAdDue()) return go();
+    if (!CM.ads || !CM.ads.showInterstitial) return go();
+    if (CM.ads.CONFIG && CM.ads.CONFIG.interstitialEnabled === false) return go();
+    const week = ST().get() ? ST().get().week : 0;
+    let overlay = null;
+    let closed = false;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      if (overlay) {
+        overlay.remove();
+        overlay = null;
+      }
+      ST().markMonthAd();
+      go();
+    };
+    const started = CM.ads.showInterstitial({
+      placement: 'monthly-interstitial',
+      onStart: () => {
+        const secs = Math.round(((CM.ads.CONFIG && CM.ads.CONFIG.mockInterstitialMs) || 4200) / 1000);
+        overlay = el('div', { class: 'ad-overlay interstitial', 'data-ad': 'interstitial', 'data-week': String(week) }, [
+          el('div', { class: 'ad-card' }, [
+            el('div', { class: 'ad-badge', text: 'AD' }),
+            el('div', { class: 'ad-title', text: '광고' }),
+            el('div', { class: 'ad-sub', text: `${week}주차 결산 · 매달 한 번 나와요` }),
+            el('div', { class: 'ad-bar' }, [el('i')]),
+            el('div', { class: 'ad-note', text: `모의 광고 ${secs}초 · 실제 AdMob 전면 광고는 배포 빌드에서 연결` })
+          ])
+        ]);
+        stage.appendChild(overlay);
+      },
+      onProgress: (r) => {
+        const bar = overlay && overlay.querySelector('.ad-bar i');
+        if (bar) bar.style.width = `${Math.round(r * 100)}%`;
+      },
+      onClose: finish,
+      onFail: finish
+    });
+    if (!started) finish();
   }
 
   function continueAfterSettle(s, settle) {
@@ -13301,10 +13756,11 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     const pose = basePose === 'sleepy' ? 'tired' : basePose === 'angry' ? 'sulk' : basePose === 'hungry' ? 'hungry' : basePose;
     /* 사건 전용 배경은 바닥선이 달라 고양이를 그 위에 세운다(빗길·밤 지붕) */
     const catBottom = rain ? '40%' : night ? '34%' : def ? '52%' : '54%';
-    /* v8: 1~4주(아기 시절) 사건에는 성모 스프라이트가 아니라 아기 모습을 쓴다 */
+    /* v8: 1~4주(아기 시절) 사건에는 성모 스프라이트가 아니라 아기 모습을 쓴다
+       v9: 아기 모습도 선택한 품종의 아기 컷(없으면 공용) — 삼색이 고정 제거 */
     const babyNow = s && s.week < 5;
     if (babyNow) {
-      setCat(CM.assets.fileV2('cat_age_baby.png'), 'idle', { width: '40%', bottom: catBottom });
+      setCat(babySprite(s.cat.coat), 'idle', { width: '40%', bottom: catBottom });
     } else {
       setCat(sceneSpriteUrl(s.cat.coat, basePose), pose, { width: '46%', bottom: catBottom });
     }
@@ -13349,7 +13805,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     applyEventScene(res.event);
     const chips = deltaChips(res.deltas);
     if (res.coins) chips.appendChild(el('span', { class: 'chip coin', text: `🪙 ${res.coins > 0 ? '+' : ''}${res.coins}` }));
-    if (res.wild) chips.appendChild(el('span', { class: 'chip flat', text: res.wild > 0 ? `야생 +${res.wild}` : `순응 +${Math.abs(res.wild)}` }));
+    if (res.wild) chips.appendChild(el('span', { class: 'chip flat', text: wildTameText(res.wild) }));
     if (res.curiosity) chips.appendChild(el('span', { class: 'chip flat', text: `호기심 +${res.curiosity}` }));
     if (res.newCards && res.newCards.length) notifyCards(res.newCards);
 
@@ -13658,7 +14114,9 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
   const TUTORIAL = [
     {
       art: 'alley',
+      bgKey: 'onb_box',
       artM3: 'act_onb_box_wary',
+      baby: true,
       emotion: 'hunt',
       bubble: '…누구세요?',
       title: '상자 속의 작은 울음',
@@ -13667,6 +14125,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     {
       art: 'alley',
       artM3: 'act_onb_hand_sniff',
+      baby: true,
       emotion: 'hungry',
       bubble: '킁킁…',
       title: '조심스레 내민 손끝',
@@ -13675,6 +14134,7 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
     {
       art: 'street',
       artM3: 'act_onb_eye_meet',
+      baby: true,
       emotion: 'happy',
       bubble: '냐옹!',
       title: '처음 눈을 맞춘 날',
@@ -13739,15 +14199,23 @@ window.__CM_ASSETS__ = {"_comment": "에셋 목록. m3art(24종)/pack300(83종)�
 
     function render() {
       const slide = TUTORIAL[idx];
-      const m3 = CM.assets.m3Url(slide.artM3);
-      art.style.backgroundImage = `url("${m3 || CM.assets.background(bgForArt(slide.art))}")`;
+      const def = sceneDef(slide.artM3);
+      /* v9: 온보딩도 '내 품종'으로 통일 — 통이미지(삼색이) 일러스트를 배경으로 쓰지 않고,
+         장면 배경(고양이 없는 배경) + 선택 품종의 아기/성모 스프라이트를 합성한다.
+         slide.bgKey가 있으면 그 배경을 우선 쓴다(예: 고양이만 지운 빈 상자 골목). */
+      const bgKey = slide.bgKey || (def ? def.bg : bgForArt(slide.art));
+      const bgUrl = CM.assets.background(bgKey) || CM.assets.background(bgForArt(slide.art));
+      art.style.backgroundImage = `url("${bgUrl || ''}")`;
       art.dataset.tutArt = slide.artM3;
-      art.dataset.tutCat = m3 ? 'scene' : 'sprite';
-      /* 웹(일러스트 포함): 첫 만남 일러스트가 고양이를 보여 주고, 미포함(미니앱)이면 내 품종 스프라이트가 고양이 역할 */
+      art.dataset.tutBg = bgKey;
       const coatId = (ST().get() && ST().get().cat.coat) || 'cheese';
       const emo = slide.emotion || 'happy';
-      catImg.src = cutOf(coatId, emo) || '';
-      catImg.style.display = m3 ? 'none' : '';
+      const isBaby = !!slide.baby;
+      catImg.src = isBaby ? babySprite(coatId) : cutOf(coatId, emo) || '';
+      catImg.style.display = '';
+      catImg.style.width = isBaby ? '40%' : '54%';
+      catImg.dataset.breed = coatId;
+      art.dataset.tutCat = isBaby ? 'baby' : 'sprite';
       bubbleChip.textContent = slide.bubble || '';
       titleEl.textContent = slide.title;
       textEl.textContent = slide.text;
