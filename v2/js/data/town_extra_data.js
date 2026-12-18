@@ -31,11 +31,11 @@ export const TOWN_EVENTS_EXTRA = [
     type: "npc_quest",
     title: "찻집 주인의 따뜻한 대추차 향기",
     conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["autumn", "winter"], weathers: ["sunny", "cloudy"], minBond: 75 },
-    description: "찻집 주인이 댓돌에 앉아 고운 찻잔을 데우며 '오늘 바람이 차네, 잠깐 마루 밑에서 몸 좀 녹일래?' 하고 부른다.",
+    description: "찻집 주인이 댓돌에 앉아 고운 찻잔을 데우며 '오늘 바람이 차네, 잠깐 평상 밑에서 몸 좀 녹일래?' 하고 부른다.",
     choices: [
       { label: "댓돌 위 양지바른 곳에 둥글게 말고 앉아 인사를 건넨다", statDelta: { obedience: 6, bond: 7, stamina: 10 }, giveItem: "warm_milk", setFlag: "TEAHOUSE_REGULAR", reply: "댓돌 위 양지에 둥글게 앉아 고개를 숙여 인사했다. 찻집 주인이 따뜻한 우유 한 사발을 내밀었다." },
 
-      { label: "차 향기만 살짝 맡고 처마 끝 풍경 소리를 들으러 오른다", statDelta: { curiosity: 6, wild: 3 }, reply: "마루 끝으로 올라가 차 향기를 맡으며 풍경 소리를 들었다. 딸랑거리는 소리에 귀가 한결 시원해졌다." }
+      { label: "차 향기만 살짝 맡고 처마 끝 풍경 소리를 들으러 오른다", statDelta: { curiosity: 6, wild: 3 }, reply: "평상 끝으로 올라가 차 향기를 맡으며 풍경 소리를 들었다. 딸랑거리는 소리에 귀가 한결 시원해졌다." }
 
     ]
   },
@@ -49,7 +49,7 @@ export const TOWN_EVENTS_EXTRA = [
     choices: [
       { label: "폴짝 뛰어올라 흔들리는 물고기 그림자를 앞발로 건드린다", statDelta: { curiosity: 7, wild: 4, stamina: -4 }, unlockAlbum: "ALBUM_TEAHOUSE_CHIME", reply: "폴짝 뛰어올라 흔들리는 물고기 그림자를 앞발로 쳤다. 딸랑, 맑은 소리가 나며 그림자가 찰랑거렸다." },
 
-      { label: "마루 그늘에 누워 풍경 소리를 자장가 삼아 눈을 감는다", statDelta: { stamina: 8, obedience: 4 }, reply: "마루 그늘에 배를 깔고 누웠다. 바람에 흔들리는 풍경 소리에 맞춰 눈꺼풀이 스르르 내려앉았다." }
+      { label: "평상 그늘에 누워 풍경 소리를 자장가 삼아 눈을 감는다", statDelta: { stamina: 8, obedience: 4 }, reply: "평상 그늘에 배를 깔고 누웠다. 바람에 흔들리는 풍경 소리에 맞춰 눈꺼풀이 스르르 내려앉았다." }
 
     ]
   },
@@ -57,13 +57,13 @@ export const TOWN_EVENTS_EXTRA = [
     id: "TEA_03_RAIN_VERANDA",
     nodeId: "teahouse",
     type: "encounter",
-    title: "비 오는 날 툇마루 아래 낙수 구경",
+    title: "비 오는 날 처마 평상 아래 낙수 구경",
     conditions: { timeOfDay: ["morning", "night"], seasons: ["all"], weathers: ["rainy"], minBond: 50 },
-    description: "기와 끝에서 떨어지는 빗방울이 돌확 속 수면에 동그란 파문을 만든다. 툇마루 아래는 빗방울 하나 들이치지 않는다.",
+    description: "기와 끝에서 떨어지는 빗방울이 돌확 속 수면에 동그란 파문을 만든다. 처마 평상 아래는 빗방울 하나 들이치지 않는다.",
     choices: [
       { label: "돌확 가장자리에 앉아 물결이 퍼지는 걸 한참 들여다본다", statDelta: { curiosity: 6, bond: 4 }, reply: "돌확 가장자리에 앉아 동그랗게 퍼지는 파문을 한참 들여다봤다. 빗방울 하나 떨어질 때마다 물결이 출렁였다." },
 
-      { label: "빗소리에 맞춰 조용히 그루밍을 하며 체력을 아낀다", statDelta: { stamina: 10, obedience: 3 }, reply: "툇마루 아래에 앉아 앞발을 핥으며 빗소리를 들었다. 고요한 빗소리에 지친 몸이 차분히 가라앉았다." }
+      { label: "빗소리에 맞춰 조용히 그루밍을 하며 체력을 아낀다", statDelta: { stamina: 10, obedience: 3 }, reply: "처마 평상 아래에 앉아 앞발을 핥으며 빗소리를 들었다. 고요한 빗소리에 지친 몸이 차분히 가라앉았다." }
 
     ]
   },

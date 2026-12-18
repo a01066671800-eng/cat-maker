@@ -7,6 +7,9 @@ import { evaluateNgPlusPerks } from '../data/ng_plus_data.js';
 import { showNgPlusNotice } from './ng_plus_notice.js';
 import { CAT_RECOMMENDED_NAMES } from '../data/cat_names_data.js';
 import { getUnlockedChallengeModes, CHALLENGE_MODES } from '../data/challenge_modes_data.js';
+import { hasPreservedProgress, collectionCounts } from '../core/collection.js';
+import { openResetConfirmModal } from './confirm_reset_ui.js';
+import { APP_VERSION } from '../core/version.js';
 
 /**
  * cat_names_data.js 의 품종 키(cheese_tabby · mackerel_tabby · tortoiseshell · all_black · cream_white …)를
@@ -140,21 +143,36 @@ export function renderOnboard(shell) {
   drawChallengeModes();
 
   const startBtn = el('button', {
-    class: 'btn primary',
+    class: 'btn primary onboard-start-btn',
     text: '이 아이와 52주를 시작하기',
     onclick: () => {
       const n = (nameInput.value || '나비').trim().slice(0, 8) || '나비';
       localStorage.setItem('catmaker.v2.lastName', n);
       localStorage.setItem('catmaker.v2.lastBreed', breed);
-      const engine = Engine.startNew({ catName: n, breed, challengeMode });
-      shell.use(engine);
-      shell.mount('home');
-      const go = () => import('./story_flow.js').then((m) => m.runPending(shell));
-      if ((engine.ngPlusApplied || []).length) {
-        // 2회차 이상: 누적 기록으로 해금된 뉴게임+ 특전을 알리고 시작
-        showNgPlusNotice(shell, engine, go);
+      const begin = () => {
+        const engine = Engine.startNew({ catName: n, breed, challengeMode });
+        shell.use(engine);
+        shell.mount('home');
+        const go = () => import('./story_flow.js').then((m) => m.runPending(shell));
+        if ((engine.ngPlusApplied || []).length) {
+          // 2회차 이상: 누적 기록으로 해금된 뉴게임+ 특전을 알리고 시작
+          showNgPlusNotice(shell, engine, go);
+        } else {
+          go();
+        }
+      };
+      // v2.3 P0-2 — 타이틀에서 새로 시작하는 경로도 보존 수량 확인창을 거친다 (보존 기록이 없으면 바로 시작)
+      if (hasPreservedProgress(null)) {
+        openResetConfirmModal({
+          mode: 'preserve',
+          counts: collectionCounts(null),
+          title: '새로운 고양이로 시작할까요?',
+          confirmText: '새 고양이 시작',
+        }).then((ok) => {
+          if (ok) begin();
+        });
       } else {
-        go();
+        begin();
       }
     },
   });
@@ -164,13 +182,14 @@ export function renderOnboard(shell) {
       el('div', { class: 'brand' }, [
         el('div', { class: 'logo', text: '🐈' }),
         el('h1', { text: '길냥이 메이커 2.0' }),
-        el('p', { text: '골목에서 만난 작은 인연과 52주 · 9점대 리빌드' }),
+        el('p', { class: 'app-version-line', text: `골목에서 만난 작은 인연과 52주 · ${APP_VERSION}` }),
+        el('span', { class: 'app-version-badge', text: APP_VERSION }),
       ]),
       el('div', {}, [el('label', { text: '고양이 이름' }), el('div', { class: 'name-row' }, [nameInput, recBtn]), recNote]),
       el('div', {}, [el('label', { text: '품종' }), grid, note]),
       challengeHost,
       startBtn,
-      el('div', { class: 'note', text: '봄·여름·가을·겨울 1년 동안 아지트 돌봄 · 동네 탐험(7개 지역) · 주간 의뢰 · 연속 서사 8세트로 12종 엔딩과 72장 앨범 · 업적 24종 · 도감 30종을 모읍니다.' }),
+      el('div', { class: 'note', text: `봄·여름·가을·겨울 1년 동안 아지트 돌봄 · 동네 탐험(7개 지역) · 주간 의뢰 · 연속 서사 8세트로 12종 엔딩과 72장 앨범 · 업적 24종 · 도감 30종을 모읍니다. (${APP_VERSION})` }),
       ngPlusNote ? el('div', { class: 'note ngp-note', text: ngPlusNote }) : null,
     ])
   );

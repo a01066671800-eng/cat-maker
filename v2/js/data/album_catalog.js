@@ -136,7 +136,7 @@ export const ALBUM_CATALOG = [
     "kind": "외출",
     "title": "길냥이 친구",
     "diary": "담장 위에서 만난 녀석과 코를 맞췄다. 말 없이 통하는 게 있다.",
-    "hint": "야생이 300 이상이 되면",
+    "hint": "야생 300/500 이상이 되면",
     "cond": {
       "stat": {
         "key": "wild",
@@ -218,7 +218,7 @@ export const ALBUM_CATALOG = [
     "kind": "마음",
     "title": "골골송",
     "diary": "발밑에 몸을 비비며 골골송이 멈추지 않는다. 오늘은 내가 자랑스럽다.",
-    "hint": "기분이 90 이상일 때",
+    "hint": "기분 90/100 이상일 때",
     "cond": {
       "stat": {
         "key": "mood",
@@ -231,7 +231,7 @@ export const ALBUM_CATALOG = [
     "kind": "마음",
     "title": "반짝이는 털",
     "diary": "햇살에 털 한 올 한 올이 빛난다. 오늘은 유난히 윤기가 흐른다.",
-    "hint": "청결이 92 이상일 때",
+    "hint": "청결 92/100 이상일 때",
     "cond": {
       "stat": {
         "key": "clean",
@@ -244,7 +244,7 @@ export const ALBUM_CATALOG = [
     "kind": "마음",
     "title": "편안한 잠",
     "diary": "피로가 다 가셨다. 새근새근 잠든 얼굴을 한참 봤다.",
-    "hint": "피로가 8 이하일 때",
+    "hint": "피로 8/100 이하(체력 92 이상)일 때",
     "cond": {
       "stat": {
         "key": "fatigue",
@@ -256,7 +256,7 @@ export const ALBUM_CATALOG = [
     "id": "typhoon",
     "kind": "계절",
     "title": "태풍의 밤",
-    "diary": "바람이 골목을 뒤집었다. 처마 밑 마루에 나란히 앉아 아침을 기다렸다.",
+    "diary": "바람이 골목을 뒤집었다. 처마 밑 평상에 나란히 앉아 아침을 기다렸다.",
     "hint": "여름 태풍의 밤(24주차 무렵)",
     "cond": {
       "week": 24
@@ -507,7 +507,7 @@ export const ALBUM_CATALOG = [
     "kind": "마음",
     "title": "첫 골골송",
     "diary": "손끝에서 짜 주는 간식을 먹으며 처음으로 낮은 골골송이 울렸다. 이제 이 사람이 조금은 편한가 보다.",
-    "hint": "유대감이 100 이상이 되면",
+    "hint": "유대감 100/500 이상이 되면",
     "cond": {
       "stat": {
         "key": "bond",
@@ -520,7 +520,7 @@ export const ALBUM_CATALOG = [
     "kind": "마음",
     "title": "마음이 통한 날",
     "diary": "내가 먼저 다가가 눈을 맞춘다. 말이 없어도 통하는 게 있다.",
-    "hint": "유대감이 225 이상이 되면",
+    "hint": "유대감 225/500 이상이 되면",
     "cond": {
       "stat": {
         "key": "bond",
@@ -601,8 +601,8 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u08_teahouse_teacup",
     "kind": "돌발",
-    "title": "한옥 찻집 마루 위 찻잔과 햇살",
-    "diary": "한옥 찻집 마루 위, 찻잔 옆에 얌전히 앉아 햇살을 받았다. 대추차 향이 하루를 천천히 데워 주었다.",
+    "title": "한옥 찻집 평상 위 찻잔과 햇살",
+    "diary": "한옥 찻집 평상 위, 찻잔 옆에 얌전히 앉아 햇살을 받았다. 대추차 향이 하루를 천천히 데워 주었다.",
     "hint": "한옥 찻집 앞 「찻집 주인의 따뜻한 대추차 향기」를 겪으면",
     "cond": {
       "event": "TEA_01_OWNER_WARM_MILK"
@@ -642,7 +642,7 @@ export const ALBUM_CATALOG = [
     "id": "album_u12_window_sparrow_chatter",
     "kind": "서사",
     "title": "처마 끝 참새 구경",
-    "diary": "처마 끝 참새가 뾰족하게 울면 너도 마루 끝에 앞발을 걸치고 더듬더듬 대답했다. 그 새가 처음 만난 봄의 친구다.",
+    "diary": "처마 끝 참새가 뾰족하게 울면 너도 평상 끝에 앞발을 걸치고 더듬더듬 대답했다. 그 새가 처음 만난 봄의 친구다.",
     "hint": "연속 서사 「비 오는 날의 작은 생명」을 마치면",
     "cond": {
       "chain": "CHAIN_RAIN_SPARROW"
@@ -693,7 +693,7 @@ export const ALBUM_CATALOG = [
     "kind": "돌발",
     "title": "찻집 축음기 위 돌아가는 LP판 구경",
     "diary": "돌아가는 LP판을 보며 고개를 꺾은 채 한참을 서 있었다. 세상에 저렇게 둥근 물건이 또 있을까.",
-    "hint": "돌발 사건 「찻집 마루의 낡은 축음기」를 겪으면",
+    "hint": "돌발 사건 「찻집 평상의 낡은 축음기」를 겪으면",
     "cond": {
       "event": "extra_evt_02"
     }

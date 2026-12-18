@@ -102,12 +102,13 @@ export function encConditionLabel(cond) {
   return c;
 }
 
-/** 항목별 해금 여부를 붙여 돌려준다 (카테고리 필터 가능) */
+/** 항목별 해금 여부를 붙여 돌려준다 (카테고리 필터 가능) — v2.3: 새 고양이로 시작해도 보존된 도감 아카이브 포함 */
 export function encyclopediaStatus(state, meta = {}, category = null) {
   const list = category && category !== 'all' ? getEncyclopediaByCategory(category) : CAT_ENCYCLOPEDIA;
+  const archived = new Set(meta.archivedCodex || []);
   return list.map((item) => ({
     ...item,
-    unlocked: encConditionMet(item.unlockCondition, state, meta),
+    unlocked: encConditionMet(item.unlockCondition, state, meta) || archived.has(item.id),
     conditionLabel: encConditionLabel(item.unlockCondition),
   }));
 }

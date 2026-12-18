@@ -328,6 +328,15 @@ export const ENDING_ART_FILES = {
     "mackerel",
     "tuxedo",
     "white"
+  ],
+  "end_warm_blanket": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
   ]
 };
 
@@ -857,4 +866,4 @@ export const LEGENDARY_COUNT = LEGENDARY_FILES.length;
 export const FESTIVAL_COUNT = FESTIVAL_FILES.length;
 export const PROP_COUNT = PROP_FILES.length;
 export const BG_COUNT = BG_FILES.length;
-export const ART_FILE_COUNT = 527;
+export const ART_FILE_COUNT = 534;

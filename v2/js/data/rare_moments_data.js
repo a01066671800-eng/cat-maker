@@ -104,7 +104,7 @@ export const RARE_MOMENTS = [
   {
     id: 'rare_autumn_teahouse_moon',
     title: '보름달 뜬 다실 처마',
-    hint: '가을 맑은 밤, 금빛 방울 목걸이를 하고 한옥 찻집 마루를 찾아가 보세요.',
+    hint: '가을 맑은 밤, 금빛 방울 목걸이를 하고 한옥 찻집 평상를 찾아가 보세요.',
     condition: {
       season: 'autumn',
       weather: 'clear',
@@ -145,7 +145,7 @@ export const RARE_MOMENTS = [
   },
   {
     id: 'rare_winter_snow_grandma',
-    title: '눈발 속 따뜻한 툇마루',
+    title: '눈발 속 따뜻한 처마 평상',
     hint: '겨울 눈 오는 오후, 털모자를 쓰고 골목 끝 할머니 집을 찾아가 보세요.',
     condition: {
       season: 'winter',

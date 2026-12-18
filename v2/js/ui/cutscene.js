@@ -1,7 +1,8 @@
 // 비주얼 노벨풍 컷신 재생기 — 컷신 10종(기존 6 + 추가 4)을 타이핑 대사·표정·흔들림·BGM 전환과 함께 재생한다.
 import { el } from './dom.js';
 import { CUTSCENES, expressionSprite, resolveSpeaker } from '../data/cutscenes.js';
-import { sceneBg, sceneBgFit, bgHasCat } from '../data/art_map.js';
+import { sceneBg, sceneBgFit, bgHasCat, warmBlanketArt, endingArtById } from '../data/art_map.js';
+import { fillWeekTokens } from '../core/store.js';
 import { assetUrl } from './dom.js';
 
 const BGM_SCENE = [
@@ -122,15 +123,24 @@ export function playCutscene(shell, cutsceneId) {
       }, 30);
     }
     // v2.2 — 그림 안에 고양이가 그려진 컷(CS_07~10)은 블러 수채화(소프트) 판으로 바꿔 내 품종 스프라이트를 얹는다
+    // v2.3 — frame.art 가 있으면 품종별 전용 삽화(따뜻한 이불 · 아빠냥이)를 쓴다
     const fit = sceneBgFit(frame.bg, e.seasonId);
-    const src = fit.url;
+    let src = fit.url;
+    let bgCat = fit.cat;
+    if (frame.art === 'warm_blanket') {
+      const a = warmBlanketArt(e.breed.artSuffix);
+      if (a) { src = a; bgCat = 'drawn'; }
+    } else if (frame.art === 'father_secret') {
+      const a = endingArtById('hidden_dad', e.breed.artSuffix);
+      if (a) { src = a; bgCat = 'drawn'; }
+    }
     if (bgEl.dataset.key !== src) {
       bgEl.dataset.key = src;
       bgEl.style.backgroundImage = `url("${assetUrl(src)}")`;
     }
-    bgEl.dataset.bgCat = fit.cat;
+    bgEl.dataset.bgCat = bgCat;
     // 표정 스프라이트 — 소프트 판이 없어 고양이가 그려진 원본을 그대로 쓰는 컷(drawn)·hideCatSprite 이면 덮지 않는다
-    const bgHasDrawnCat = frame.hideCatSprite === true || fit.cat === 'drawn' || (fit.cat === 'none' && false);
+    const bgHasDrawnCat = frame.hideCatSprite === true || bgCat === 'drawn' || (bgCat === 'none' && false);
     const spriteSrc = expressionSprite(frame.expression, spritePrefix);
     spriteEl.dataset.catSprite = bgHasDrawnCat ? 'hidden' : 'shown';
     if (spriteSrc && frame.expression !== 'hidden' && !bgHasDrawnCat) {
@@ -197,7 +207,7 @@ export function playCutscene(shell, cutsceneId) {
     renderProgress();
     speakerEl.textContent = resolveSpeaker(f.speaker, e.state.catName);
     applyEffects(f);
-    typeText(f.text.replace('{CAT_NAME}', e.state.catName));
+    typeText(fillWeekTokens(String(f.text || '').replace('{CAT_NAME}', e.state.catName), e.state.week || 52));
   }
 
   function advance() {

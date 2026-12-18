@@ -57,11 +57,14 @@ export function openSettle(shell) {
       catArt,
       el('div', { class: 'wk', text: `${res.finishedWeek}주차 마감 · 다음은 ${res.nextWeek}주차` }),
       el('h2', { text: `${res.finishedWeek}주를 함께 보냈어요` }),
+      res.settleMessage && res.settleMessage.text
+        ? el('div', { class: 'settle-msg', 'data-settle-week': String(res.finishedWeek), text: res.settleMessage.text })
+        : null,
       el('div', { class: 'settle-rows' }, [...rows, ...rewardList]),
       res.interstitial
         ? el('div', { class: 'ad-slot' }, [
-            el('b', { text: '전면 광고 자리 (4주 주기)' }),
-            el('span', { text: 'IAP adFree 를 사면 이 자리가 사라집니다 · 지금은 개발용 자리표시자입니다.' }),
+            el('b', { text: '잠깐 쉬어가는 시간' }),
+            el('span', { text: '다음 주에도 골목에서 만나요 — 잠시 숨을 고르는 시간이에요.' }),
           ])
         : null,
       (res.newAlbum || []).length
@@ -77,7 +80,7 @@ export function openSettle(shell) {
       res.freeFoodWeekUsed
         ? el('div', { class: 'town-tip free-food-settle-tip', text: `🥣 벨라의 최고급 사료 — 이번 주 사료비 0엽전 (${res.freeFoodWeeks}주 남음)` })
         : null,
-      el('div', { class: 'town-tip', text: '아지트로 돌아가 고양이를 쓰다듬고, 동네 지도에서 남은 하루를 보내 보세요.' }),
+      el('div', { class: 'town-tip', text: '아지트로 돌아가 고양이와 다음 한 주를 준비해 보세요.' }),
     ]),
   ]);
 

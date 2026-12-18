@@ -170,9 +170,10 @@ export const CUTSCENE_DATA = {
       {
         cut: 2,
         bg: "cs05_cut1",
+        art: "father_secret",
         speaker: "어른 고양이(아빠냥이)",
         text: "……잘 자랐구나. (큰 흉터가 남은 얼굴로 조용히 고개를 끄덕이며, 네 목덜미를 한 번 핥아 준다.) 그가 남기고 갔던 청동 방울은 버림의 흔적이 아니었다. 어린 네가 더 좋은 세상을 만나길 바랐던 마지막 선물이었던 것이다.",
-        expression: "emotional",
+        expression: "hidden",
         effects: { fade: "white_flash", shake: "none", bgm: "bgm_emotional_peak", sfx: "sfx_soft_chime" }
       },
       {

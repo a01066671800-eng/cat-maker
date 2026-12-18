@@ -4,6 +4,7 @@ import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 import { propArt } from '../data/art_map.js';
 import { shopItemById, decorKeyOf } from '../core/engine.js';
 import { STAT_LABEL } from '../core/store.js';
+import { APP_VERSION } from '../core/version.js';
 
 const ITEM_ICON = {
   decor_hanji_lamp: '🏮',
@@ -207,7 +208,7 @@ export function openShop(shell) {
   draw();
   shell.open(
     el('div', { class: 'sheet' }, [
-      el('div', { class: 'sheet-head' }, [el('h3', { text: '아지트 상점' }), el('span', { class: 'badge-type', text: '9점대 확장' })]),
+      el('div', { class: 'sheet-head' }, [el('h3', { text: '아지트 상점' }), el('span', { class: 'badge-type', text: `새 골목 이야기 · ${APP_VERSION}` })]),
       tabsEl,
       body,
       el('div', { class: 'sheet-foot' }, [el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => shell.close() })]),

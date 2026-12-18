@@ -68,15 +68,15 @@ export const NPC_REPLY_LETTERS = [
     npcName: '골목 끝 할머니',
     giftId: 'gift_pinecone',
     flag: 'npc_gift_grandma_done',
-    letterTitle: '마루에 둔 솔방울 향기',
+    letterTitle: '평상에 둔 솔방울 향기',
     letterBody:
-      '꼬마야, 네가 물어다 준 솔방울을 툇마루 화분 옆에 두었더니 마루 끝까지 숲 내음이 가득하구나. 추운 날엔 언제든 마루 밑 따뜻한 방석으로 들어오렴.',
+      '꼬마야, 네가 물어다 준 솔방울을 처마 평상 화분 옆에 두었더니 평상 끝까지 숲 내음이 가득하구나. 추운 날엔 언제든 평상 밑 따뜻한 방석으로 들어오렴.',
     rewards: {
       bond: 30,
       coins: 40,
       propId: 'prop_check_cushion',
       titleId: 'title_grandma_darling',
-      titleName: '툇마루의 작은 손님',
+      titleName: '처마 평상의 작은 손님',
     },
   },
   {

@@ -49,7 +49,7 @@ export const TOWN_BOARD_POSTS = [
     triggerCondition: { visitedNodes: ["tiled_roof"], minStats: { wild: 325 }, label: "기와지붕 방문 + 야생성 325 이상" },
     author: "사진 찍는 대학생",
     title: "노을 지는 기와지붕 위의 작은 호랑이",
-    body: "해 질 녘 기와지붕 마루 끝에 우뚝 서서 동네를 내려다보는 실루엣을 찍었습니다. 눈빛이 얼마나 당당하고 멋지던지 한 폭의 수채화 같았어요.",
+    body: "해 질 녘 기와지붕 평상 끝에 우뚝 서서 동네를 내려다보는 실루엣을 찍었습니다. 눈빛이 얼마나 당당하고 멋지던지 한 폭의 수채화 같았어요.",
     likes: 64
   },
   {
@@ -88,8 +88,8 @@ export const TOWN_BOARD_POSTS = [
     id: "BOARD_11_TEAHOUSE_CALM",
     triggerCondition: { visitedNodes: ["teahouse"], label: "한옥 찻집 앞 방문" },
     author: "한옥 찻집 주인",
-    title: "마루 끝에 자주 놀러 오는 반가운 손님",
-    body: "처마 밑 풍경 소리가 울릴 때마다 마루 구석에서 조용히 쉬었다 가는 아이가 있습니다. 손님들도 이 고양이 보러 찻집에 다시 온다고 하시네요.",
+    title: "평상 끝에 자주 놀러 오는 반가운 손님",
+    body: "처마 밑 풍경 소리가 울릴 때마다 평상 구석에서 조용히 쉬었다 가는 아이가 있습니다. 손님들도 이 고양이 보러 찻집에 다시 온다고 하시네요.",
     likes: 49
   },
   {

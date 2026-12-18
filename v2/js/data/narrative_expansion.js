@@ -101,7 +101,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "SHELTER_BUILT_EARLY",
         title: "장마철 쉼터 방수 점검",
         description:
-          "여름 장마가 시작되려는 20주차, 봄에 만들어 둔 상자 지붕 틈으로 빗물이 스며들 조짐이 보인다. 보수해 둘까?",
+          "여름 장마가 시작되려는 {WEEK}주차, 봄에 만들어 둔 상자 지붕 틈으로 빗물이 스며들 조짐이 보인다. 보수해 둘까?",
         choices: [
           {
             label: "주변 비닐과 돌멩이로 지붕을 단단히 눌러 보강한다",
@@ -128,7 +128,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "SHELTER_WEATHERPROOFED",
         title: "첫 한파를 버텨낸 따뜻한 기적",
         description:
-          "46주차 영하의 한파. 보강해 둔 겨울 상자 안에 누군가 핫팩과 새 담요를 넣어 주었고, 어린 길냥이 두 마리가 그 안에서 무사히 밤을 보내고 있다.",
+          "{WEEK}주차 영하의 한파. 보강해 둔 겨울 상자 안에 누군가 핫팩과 새 담요를 넣어 주었고, 어린 길냥이 두 마리가 그 안에서 무사히 밤을 보내고 있다.",
         choices: [
           {
             label: "입구 앞에서 보초를 서며 작은 녀석들과 함께 추위를 이겨낸다",
@@ -147,7 +147,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "SHELTER_SKIPPED_EARLY",
         title: "눈보라 속 홀로 선 지붕의 왕",
         description:
-          "46주차 매서운 눈보라. 따뜻한 상자 대신 1년 내내 지붕과 바람을 타며 단련한 두꺼운 겨울 털이 몸을 감싸 준다.",
+          "{WEEK}주차 매서운 눈보라. 따뜻한 상자 대신 1년 내내 지붕과 바람을 타며 단련한 두꺼운 겨울 털이 몸을 감싸 준다.",
         choices: [
           {
             label: "눈발을 가르고 지붕 꼭대기에서 동네를 굽어본다",
@@ -203,7 +203,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "MUSICIAN_FAN",
         title: "한여름 밤의 자장가",
         description:
-          "열대야가 이어지는 25주차 밤, 그 청년이 훨씬 늘은 연주 실력으로 돌아왔다. 이번엔 고양이와 밤바람을 주제로 만든 자작곡을 들려준다.",
+          "열대야가 이어지는 {WEEK}주차 밤, 그 청년이 훨씬 늘은 연주 실력으로 돌아왔다. 이번엔 고양이와 밤바람을 주제로 만든 자작곡을 들려준다.",
         choices: [
           {
             label: "청년의 운동화 옆에 기대어 멜로디에 맞춰 골골송을 보탠다",
@@ -222,7 +222,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "MUSICIAN_MUSE",
         title: "연말 거리 공연의 특별한 첫 줄",
         description:
-          "44주차, 작은 거리 공연에 사람들과 모인 청년이 앵콜 곡 직전 관객들 사이로 나를 알아보고 손을 흔든다.",
+          "{WEEK}주차, 작은 거리 공연에 사람들과 모인 청년이 앵콜 곡 직전 관객들 사이로 나를 알아보고 손을 흔든다.",
         choices: [
           {
             label: "무대 앞 지정석에 당당히 앉아 마지막 곡을 함께 빛낸다",
@@ -241,7 +241,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "MUSICIAN_DISTANT",
         title: "멀리서 들려오는 낯익은 멜로디",
         description:
-          "44주차 겨울밤, 기와지붕 위를 걷는데 저 아래 골목에서 봄에 들었던 그 청년의 기타 소리가 한층 단단해져 울려 퍼진다.",
+          "{WEEK}주차 겨울밤, 기와지붕 위를 걷는데 저 아래 골목에서 봄에 들었던 그 청년의 기타 소리가 한층 단단해져 울려 퍼진다.",
         choices: [
           {
             label: "지붕 위에서 조용히 귀를 기울이다 밤길 순찰을 이어간다",
@@ -268,7 +268,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         step: 1,
         triggerWeekRange: [3, 7],
         requiredFlag: null,
-        title: "툇마루 옆 새싹 화분과의 첫 대면",
+        title: "처마 평상 옆 새싹 화분과의 첫 대면",
         description:
           "옆집 할아버지가 햇볕 잘 드는 담장 턱에 초록빛 새싹이 돋은 화분을 내놓으셨다. 잎 끝을 건드리면 기분이 좋아지는 풀이다.",
         choices: [
@@ -297,7 +297,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "GARDEN_GENTLE_VISITOR",
         title: "비바람 앞의 화분 지키기",
         description:
-          "21주차 돌풍이 부는 날, 담장 위 화분이 비틀거리자 할아버지가 허리가 불편해 급히 나오지 못하시는 것 같다.",
+          "{WEEK}주차 돌풍이 부는 날, 담장 위 화분이 비틀거리자 할아버지가 허리가 불편해 급히 나오지 못하시는 것 같다.",
         choices: [
           {
             label: "안쪽 벽면으로 화분을 밀어 안전하게 기댄 뒤 크게 야옹 부른다",
@@ -316,7 +316,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "GARDEN_PROTECTOR",
         title: "가을·겨울을 함께 나는 초록빛 선물",
         description:
-          "41주차, 할아버지가 아지트 문 앞에 정성껏 키운 싱싱한 캣그라스 화분과 말린 멸치 봉지를 놓아 두셨다.",
+          "{WEEK}주차, 할아버지가 아지트 문 앞에 정성껏 키운 싱싱한 캣그라스 화분과 말린 멸치 봉지를 놓아 두셨다.",
         choices: [
           {
             label: "대문 앞까지 찾아가 할아버지 바짓단에 꼬리를 감으며 인사한다",
@@ -335,7 +335,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "GARDEN_RAIDER",
         title: "철망이 쳐진 화분과 능청맞은 화해",
         description:
-          "41주차, 할아버지 화분 위에는 어느새 튼튼한 철망이 씌워져 있다. 그래도 화분 옆 접시에는 작은 물그릇이 놓여 있다.",
+          "{WEEK}주차, 할아버지 화분 위에는 어느새 튼튼한 철망이 씌워져 있다. 그래도 화분 옆 접시에는 작은 물그릇이 놓여 있다.",
         choices: [
           {
             label: "이번엔 철망 밖으로 삐져나온 잎만 얌전히 맛보고 물 한 모금을 마신다",

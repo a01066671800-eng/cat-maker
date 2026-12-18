@@ -61,6 +61,8 @@ export function openSettingsSheet(options = {}) {
     storageKey = "catmaker_v2_settings",
     onChange = null,
     onReplayTutorial = null,
+    onNewCat = null,
+    onResetAll = null,
     onClose = null
   } = options;
 
@@ -165,7 +167,26 @@ export function openSettingsSheet(options = {}) {
   tutBtn.className = "set-action-btn";
   tutBtn.textContent = "📖 첫 1주차 튜토리얼 다시 보기";
 
+  // v2.3 — 새 고양이 시작(보존 경로) · 전체 초기화(삭제 경로). 누르면 공용 확인창을 거친다
+  const newCatBtn = document.createElement("button");
+  newCatBtn.type = "button";
+  newCatBtn.className = "set-action-btn set-new-cat-btn";
+  newCatBtn.textContent = "🐣 새 고양이로 시작 (앨범·도감·엔딩 보존)";
+
+  const resetAllBtn = document.createElement("button");
+  resetAllBtn.type = "button";
+  resetAllBtn.className = "set-action-btn set-reset-all-btn";
+  resetAllBtn.style.cssText = "border-color:#e2b4ae;background:#fbeeed;color:#8f2a20";
+  resetAllBtn.textContent = "🗑️ 전체 초기화 (모든 기록 삭제)";
+
   body.append(bgmRow, sfxRow, vibRow, lowRow, langRow, tutBtn);
+  if (typeof onNewCat === "function") body.append(newCatBtn);
+  if (typeof onResetAll === "function") body.append(resetAllBtn);
+  const verNote = document.createElement("div");
+  verNote.className = "set-sub set-version-note";
+  verNote.style.textAlign = "center";
+  verNote.textContent = "길냥이 메이커 2.0 v2.3";
+  body.append(verNote);
   sheet.append(head, body);
   backdrop.appendChild(sheet);
   container.appendChild(backdrop);
@@ -218,6 +239,13 @@ export function openSettingsSheet(options = {}) {
   tutBtn.addEventListener("click", () => {
     close();
     if (typeof onReplayTutorial === "function") onReplayTutorial();
+  });
+
+  newCatBtn.addEventListener("click", () => {
+    if (typeof onNewCat === "function") onNewCat();
+  });
+  resetAllBtn.addEventListener("click", () => {
+    if (typeof onResetAll === "function") onResetAll();
   });
 
   closeBtn.addEventListener("click", close);

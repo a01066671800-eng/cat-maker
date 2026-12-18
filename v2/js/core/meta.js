@@ -13,6 +13,9 @@ export function defaultMeta() {
     totalTapCount: 0,
     runsStarted: 0,
     challengeCleared: [], // 클리어한 챌린지 모드 id
+    // v2.3 — 새 고양이를 시작해도 보존되는 수집 기록(앨범·도감)
+    archivedAlbums: [],
+    archivedCodex: [],
   };
 }
 
@@ -24,7 +27,7 @@ export function loadMeta() {
     const base = defaultMeta();
     const out = Object.assign(base, parsed);
     // 배열 필드는 항상 배열로 보정
-    for (const k of ['unlockedEndings', 'unlockedAchievements', 'clearedBreeds', 'seenEventIds', 'challengeCleared']) {
+    for (const k of ['unlockedEndings', 'unlockedAchievements', 'clearedBreeds', 'seenEventIds', 'challengeCleared', 'archivedAlbums', 'archivedCodex']) {
       if (!Array.isArray(out[k])) out[k] = [];
     }
     out.totalClears = Number(out.totalClears) || 0;

@@ -2,11 +2,11 @@
 // 엔딩 12종 (v12 balance.json endings 그대로 · 판정 규칙은 core/endings_rule.js)
 export const ENDINGS = {
   "happy": {
-    "title": "따뜻한 아지트",
+    "title": "따뜻한 이불",
     "art": "room",
     "artM3": "end_happy_home",
     "kind": "happy",
-    "hint": "건강과 기분을 잘 돌보고 평가전을 잘 치르면",
+    "hint": "민지의 집 초대를 받아들이고 순응·유대가 높으면 최우선 — 또는 건강과 기분을 잘 돌보고 아지트에서 지내는 시간이 많은 해",
     "line": "골목 끝에서 만난 사람이, 이제 너의 사람이 되었다. 우산을 씌워 주던 그 손이, 형제 냥이와 함께 너를 기다린다."
   },
   "normal": {

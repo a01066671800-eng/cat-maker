@@ -87,7 +87,7 @@ export function mountAlbum(shell, root, opts = {}) {
     }
 
     // 놓친 앨범 힌트 (album_hint_guide.js)
-    const catalog = ALBUM_CATALOG.filter((c) => c.cond && c.cond.stat).map((c) => ({
+    const catalog = ALBUM_CATALOG.filter((c) => c.cond && c.cond.stat && typeof c.cond.stat.min === 'number').map((c) => ({
       id: c.id,
       title: c.title,
       category: c.kind,

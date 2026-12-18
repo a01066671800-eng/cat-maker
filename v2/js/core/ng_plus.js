@@ -34,9 +34,10 @@ function applyToV2State(perkId, state) {
     }
     case 'ngp_stamina_saver': {
       state.stats = state.stats || {};
-      state.maxStamina = (state.maxStamina ?? 100) + 10;
-      state.stats.stamina = Math.min(state.maxStamina, (state.stats.stamina || 0) + 10);
-      return `체력 +10 (상한 ${state.maxStamina})`;
+      // v2.3 — 체력 상한은 100 으로 고정 (101~118 표시 차단)
+      state.maxStamina = 100;
+      state.stats.stamina = Math.min(100, (state.stats.stamina || 0) + 10);
+      return '체력 +10 (상한 100)';
     }
     case 'ngp_all_breed_crown': {
       state.modifiers = {

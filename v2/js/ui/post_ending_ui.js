@@ -36,6 +36,7 @@ export function mountPostEndingBanner(container, options = {}) {
     cycleCount = 1,
     reminisceLines = DEFAULT_REMINISCE_LINES,
     onStartNewGamePlus,
+    requestConfirm = false, // v2.3 — 공용 보존 수량 확인창(confirm_reset_ui)을 쓰도록 홈에서 넘긴다
   } = options;
 
   container.innerHTML = '';
@@ -193,7 +194,14 @@ export function mountPostEndingBanner(container, options = {}) {
   }
 
   reminisceBtn.addEventListener('click', openReminisceModal);
-  ngPlusBtn.addEventListener('click', openNgPlusConfirmModal);
+  ngPlusBtn.addEventListener('click', () => {
+    if (requestConfirm) {
+      // v2.3 — 홈의 onStartNewGamePlus 가 보존 수량 확인창을 띄운다
+      if (typeof onStartNewGamePlus === 'function') onStartNewGamePlus(cycleCount + 1);
+    } else {
+      openNgPlusConfirmModal();
+    }
+  });
 
   return {
     destroy() {

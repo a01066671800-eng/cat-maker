@@ -3,7 +3,7 @@
 // 품종별 고유 성격 이벤트 14종(7품종×2)은 해당 품종으로 탐험할 때 가끔 열린다.
 import { TOWN_NODES as BASE_NODES, TOWN_EVENTS as BASE_EVENTS } from './town_map_data.js';
 import { TOWN_NODES_EXTRA, TOWN_EVENTS_EXTRA } from './town_extra_data.js';
-import { pickRandomEvent, pickExtraRandomEvent, EVENT_COOLDOWN_WEEKS } from './random_events.js';
+import { pickRandomEvent, pickExtraRandomEvent, EVENT_COOLDOWN_WEEKS, EVENT_MAX_REPEAT } from './random_events.js';
 import { NPC_LINES } from './npc_lines.js';
 import { NPC_DIALOGUES_EXTRA } from './shop_npc_extra_data.js';
 import { BREED_EVENTS } from './breed_events_data.js';
@@ -87,11 +87,16 @@ export function candidatesForNode(nodeId, ctx) {
   const all = eventsForNode(nodeId).filter((e) => conditionsMet(e, ctx));
   const seen = ctx.seen || [];
   const recent = ctx.recent || {};
+  const counts = ctx.counts || {};
   const week = ctx.week || 1;
   const cooldown = ctx.cooldownWeeks ?? EVENT_COOLDOWN_WEEKS;
-  const fresh = all.filter((e) => !seen.includes(e.id));
+  // v2.3 — 한 회차 반복 상한(EVENT_MAX_REPEAT)을 넘은 사건은 후보에서 빼서 돌발 사건 풀로 넘긴다
+  const underCap = all.filter((e) => (Number(counts[e.id]) || 0) < EVENT_MAX_REPEAT);
+  const fresh = underCap.filter((e) => !seen.includes(e.id));
   if (fresh.length) return fresh;
-  return all.filter((e) => week - (typeof recent[e.id] === 'number' ? recent[e.id] : -999) >= cooldown);
+  const eligible = underCap.filter((e) => week - (typeof recent[e.id] === 'number' ? recent[e.id] : -999) >= cooldown);
+  // v2.3 — 쿨다운 안인 사건만 남았으면 후보를 비워 돌발 사건 풀로 넘긴다 (같은 사건이 8주 안에 다시 나오지 않게)
+  return eligible;
 }
 
 /** 지도 뱃지: '!' NPC 의뢰 · '?' 돌발 인카운터 · '✨' 숨은 아이템 · '' 없음 */
@@ -182,12 +187,14 @@ function convertRandomEvent(ev, nodeId) {
 export function rollNodeEvent(nodeId, ctx = {}) {
   const seen = ctx.seen || [];
   const recent = ctx.recent || {};
+  const counts = ctx.counts || {};
   const week = ctx.week || 1;
   const inCooldown = (id) => week - (typeof recent[id] === 'number' ? recent[id] : -999) < EVENT_COOLDOWN_WEEKS;
+  const capped = (id) => (Number(counts[id]) || 0) >= EVENT_MAX_REPEAT;
 
-  // 1) 품종 고유 성격 이벤트 (아직 안 본 것 중, 최근 본 것은 건너뜀)
+  // 1) 품종 고유 성격 이벤트 (아직 안 본 것 중, 최근 본 것·반복 상한은 건너뜀)
   if (ctx.breed) {
-    const bCands = unseenBreedEvents(ctx.breed, seen).filter((e) => !inCooldown(e.id));
+    const bCands = unseenBreedEvents(ctx.breed, seen).filter((e) => !inCooldown(e.id) && !capped(e.id));
     if (bCands.length && Math.random() < 0.3) {
       return convertBreedEvent(bCands[Math.floor(Math.random() * bCands.length)], nodeId);
     }
@@ -197,8 +204,8 @@ export function rollNodeEvent(nodeId, ctx = {}) {
   if (cands.length) {
     // 추가 돌발 사건 20종도 후보가 여럿일 때 가끔(12%) 끼어든다 (후보가 하나뿐이면 그 지역 이벤트를 확실히 보여 준다)
     if (cands.length > 1 && Math.random() < 0.12) {
-      const extra = pickExtraRandomEvent(seen, recent, week);
-      if (extra && !inCooldown(extra.id)) return convertRandomEvent(extra, nodeId);
+      const extra = pickExtraRandomEvent(seen, recent, week, EVENT_COOLDOWN_WEEKS, counts);
+      if (extra && !inCooldown(extra.id) && !capped(extra.id)) return convertRandomEvent(extra, nodeId);
     }
     // NPC 의뢰·숨은 아이템이 있으면 조금 더 자주 열리게
     const weighted = [];
@@ -209,8 +216,8 @@ export function rollNodeEvent(nodeId, ctx = {}) {
     }
     return weighted[Math.floor(Math.random() * weighted.length)];
   }
-  // 이 지역 이벤트를 전부 봤고 쿨다운 중이면, 돌발 사건 60종 풀에서 (같은 쿨다운·계절 조건으로) 고른다
-  return convertRandomEvent(pickRandomEvent(week, seen, recent), nodeId);
+  // 이 지역 이벤트를 전부 봤고 쿨다운·상한 중이면, 돌발 사건 60종 풀에서 (같은 쿨다운·상한·계절 조건으로) 고른다
+  return convertRandomEvent(pickRandomEvent(week, seen, recent, EVENT_COOLDOWN_WEEKS, counts), nodeId);
 }
 
 /** NPC 인연 대사 (장소별) — 기존 5곳 + 찻집 주인·등대지기 */

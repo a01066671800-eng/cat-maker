@@ -1,5 +1,6 @@
 // save_backup_ui.js — 세이브 백업/복원 시트 (알밤2호(@albam2ho9)님 비서 모듈 원문, 실제 세이브 키 catmaker.v2.save 기본값)
 import { decorateSheet } from './sheet_kit.js';
+import { openResetConfirmModal } from './confirm_reset_ui.js';
 /**
  * 〈길냥이 메이커 2.0〉 세이브 백업/복원 시트 (save_backup_ui.js)
  * - 바닐라 JS ES Module (외부 라이브러리 없음)
@@ -51,6 +52,8 @@ export function openSaveBackupSheet(options = {}) {
     container = document.body,
     storageKey = "catmaker.v2.save", // v2_rebuild 실제 세이브 키
     getSaveData = null,
+    getCounts = null,
+    counts = null,
     onRestore = null,
     onReset = null,
     onClose = null
@@ -135,12 +138,12 @@ export function openSaveBackupSheet(options = {}) {
   restoreBtn.textContent = "🔄 붙여넣은 데이터로 복원";
   restoreCard.append(textarea, restoreBtn);
 
-  // 3. 전체 초기화 (2중 확인)
+  // 3. 전체 초기화 (v2.3 — 보존 경로와 구분되는 공용 확인창에 삭제 수량을 숫자로 보여 준다)
   const resetCard = document.createElement("div");
   resetCard.className = "sbk-card";
   resetCard.innerHTML = `
     <h3 class="sbk-card-title">⚠️ 데이터 전체 초기화</h3>
-    <p class="sbk-desc">모든 저장 기록을 삭제하고 처음 1주차부터 다시 시작합니다. (되돌릴 수 없습니다)</p>
+    <p class="sbk-desc">모든 저장 기록(현재 고양이·앨범·도감·엔딩·업적)을 삭제하고 처음 1주차부터 다시 시작합니다. (되돌릴 수 없습니다)</p>
   `;
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
@@ -198,24 +201,14 @@ export function openSaveBackupSheet(options = {}) {
     }
   });
 
-  let resetArmed = false;
-  let resetTimer = null;
-
-  resetBtn.addEventListener("click", () => {
-    if (!resetArmed) {
-      resetArmed = true;
-      resetBtn.className = "sbk-btn is-danger-confirm";
-      resetBtn.textContent = "❗ 정말 초기화할까요? (한 번 더 클릭)";
-      resetTimer = setTimeout(() => {
-        resetArmed = false;
-        resetBtn.className = "sbk-btn is-danger";
-        resetBtn.textContent = "🗑️ 전체 초기화";
-      }, 4000);
+  resetBtn.addEventListener("click", async () => {
+    const liveCounts = typeof getCounts === "function" ? getCounts() : counts || {};
+    const ok = await openResetConfirmModal({ mode: "wipe", counts: liveCounts });
+    if (!ok) {
+      // 취소 — 세이브를 포함해 기존 데이터 100% 유지
+      showStatus("초기화를 취소했습니다. 기존 기록이 그대로 유지됩니다.");
       return;
     }
-
-    clearTimeout(resetTimer);
-    resetArmed = false;
     localStorage.removeItem(storageKey);
     if (typeof onReset === "function") onReset();
     resetBtn.className = "sbk-btn is-danger";
@@ -224,7 +217,6 @@ export function openSaveBackupSheet(options = {}) {
   });
 
   function close() {
-    clearTimeout(resetTimer);
     backdrop.remove();
     if (typeof onClose === "function") onClose();
   }

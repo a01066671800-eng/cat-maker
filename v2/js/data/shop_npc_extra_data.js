@@ -149,7 +149,7 @@ export const NPC_DIALOGUES_EXTRA = [
     npcName: "찻집 주인",
     affectionLevel: 3,
     minBond: 40,
-    line: "손님들이 우리 찻집 마스코트 보러 온다고 할 정도야. 빗소리 들리는 날엔 마루 끝 방석 네 자리로 비워 둘게."
+    line: "손님들이 우리 찻집 마스코트 보러 온다고 할 정도야. 빗소리 들리는 날엔 평상 끝 방석 네 자리로 비워 둘게."
   },
   {
     id: "NPC_TEA_LV4",

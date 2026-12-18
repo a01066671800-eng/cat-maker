@@ -22,7 +22,7 @@ export const CUTSCENE_DATA_EXTRA = {
       {
         speaker: "{CAT_NAME}",
         expr: "curious",
-        text: "냐아~ (방울져 떨어지는 처마 끝 빗물을 앞발로 톡 건드려 보더니, 이내 따뜻한 마루 끝 쪽을 기웃거린다.)",
+        text: "냐아~ (방울져 떨어지는 처마 끝 빗물을 앞발로 톡 건드려 보더니, 이내 따뜻한 평상 끝 쪽을 기웃거린다.)",
         fx: { fade: "none", shake: "none", sfx: "sfx_water_drop" }
       },
       {

@@ -42,19 +42,20 @@ export const LEGENDARY_ENCOUNTERS = {
         icon: '⚡',
         costCoins: 0,
         costLabel: '무료 · 용기 교감',
-        badge: '영구 강화',
+        badge: '체력 단련',
         highRisk: false,
-        riskText: '백전노장의 특훈으로 체력 한계가 넓어집니다.',
-        effectSummary: '체력 최대치 영구 +20 & 체력 완전 회복',
+        riskText: '백전노장의 특훈으로 지친 몸이 단단해지고 체력이 가득 찹니다.',
+        effectSummary: '체력 가득 회복 & 순응·호기심 +30 (체력 상한은 100 고정)',
         desc: '물러서지 않고 당당히 맞선 뒤, 은빛 갈기의 가혹하지만 따뜻한 특별 훈련을 따라 합니다.',
         reply:
           '하하, 겁먹지 않고 버텨 냈구나! 그 튼튼한 심장과 다리라면 어떤 계절이 와도 쓰러지지 않을 게다.',
         apply(state) {
-          // v2 상태 — 체력 상한(maxStamina, 기본 100)을 영구히 +20 넓히고 체력을 가득 채운다
-          state.maxStamina = (state.maxStamina ?? 100) + 20;
-          const cap = state.maxStamina;
-          state.stats.stamina = Math.min(100, cap);
-          return `은빛 갈기의 특훈을 버텨 냈다! (체력 최대치 영구 +20 → 상한 ${cap}, 체력 가득 회복)`;
+          // v2.3 — 체력은 0~100 을 벗어나지 않는다(101~120 표시 방지). 대신 체력을 가득 채우고 순응·호기심을 올려 준다
+          state.maxStamina = 100;
+          state.stats.stamina = 100;
+          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 30);
+          state.stats.curiosity = clampStat((state.stats.curiosity ?? 0) + 30);
+          return '은빛 갈기의 특훈을 버텨 냈다! (체력 가득 회복, 순응 +30, 호기심 +30 — 체력 상한 100)';
         },
       },
       {

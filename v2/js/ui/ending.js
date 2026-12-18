@@ -1,18 +1,26 @@
-// 52주 엔딩 화면 — 폴라로이드 공유 카드 + 에필로그 편지 + 놓친 앨범 힌트
-import { el, clear, assetUrl } from './dom.js';
+// 52주 엔딩 화면 — 폴라로이드 공유 카드 + 에필로그 편지 + 놓친 앨범 힌트 + 엔딩 선정 이유 + (따뜻한 이불) 전용 컷신
+import { el, assetUrl } from './dom.js';
 import { createEndingShareCard } from '../share/ending_share_card.js';
-import { endingArt, ENDING_ALBUM_KEY } from '../data/art_map.js';
+import { endingArt, ENDING_ALBUM_KEY, warmBlanketArt } from '../data/art_map.js';
 import { ALBUM_CATALOG } from '../data/album_catalog.js';
 import { ENDING_EPILOGUES } from '../data/ending_epilogues_data.js';
-import { scaledStat, clearState } from '../core/store.js';
+import { scaledStat, seasonName } from '../core/store.js';
+import { getEndingReasons } from '../core/endings_rule.js';
 import { analyzeAlbumAndNextRun } from '../util/album_hint_guide.js';
 import { openCreditsOverlay } from './credits_ui.js';
+import { playCutscene } from './cutscene.js';
+import { WARM_BLANKET_CUTSCENE_ID } from '../data/cutscenes.js';
+import { confirmNewCatFlow } from './reset_flows.js';
+import { APP_VERSION } from '../core/version.js';
 
 export function openEnding(shell, ending) {
   const e = shell.engine;
   const s = e.state;
   const got = new Set(s.albumUnlocked || []);
-  const art = endingArt(ENDING_ALBUM_KEY[ending.id] || '', e.breed.artSuffix);
+  const isWarm = ending.id === 'happy';
+  const warmArt = isWarm ? warmBlanketArt(e.breed.artSuffix) : null;
+  const art = warmArt || endingArt(ENDING_ALBUM_KEY[ending.id] || '', e.breed.artSuffix);
+  const reasons = Array.isArray(ending.reasons) && ending.reasons.length ? ending.reasons : getEndingReasons(ending.id, s);
   const body = el('div', { class: 'sheet-body' });
   const shareHost = el('div', { class: 'share-preview' });
   const epilogueHost = el('div', { class: 'epilogue-host' });
@@ -36,15 +44,45 @@ export function openEnding(shell, ending) {
     epilogueHost.appendChild(el('div', { class: 'btn-row' }, [btn]));
   }
 
+  // v2.3 — 왜 이 엔딩이 나왔는지 핵심 조건 2~3개를 명확히 보여 준다
+  const reasonsBox = el('div', { class: 'ending-reasons card', 'data-ending-id': ending.id }, [
+    el('h3', { text: '왜 이 엔딩이 나왔나요?' }),
+    el('div', { class: 'ending-reason-chips' }, reasons.slice(0, 3).map((r) => el('span', { class: 'ending-reason-chip', text: r }))),
+  ]);
+
+  // v2.3 — '따뜻한 이불' 전용 연출: 골목 → 집 안 → 이불 위 (전용 삽화 + 컷신 재생)
+  let warmSection = null;
+  if (isWarm) {
+    const frames = [
+      { src: 'assets/art/bg/bg_alley_winter.webp', cap: '① 골목에서 — 민지가 손을 내민다' },
+      { src: 'assets/art/bg/bg_room_warm.webp', cap: '② 집 안으로 — 따뜻한 불빛' },
+      { src: art || 'assets/art/bg/bg_room_warm.webp', cap: '③ 이불 위에서 — 포근한 잠' },
+    ];
+    warmSection = el('div', { class: 'ending-warm-cutscene', 'data-warm-cutscene': '1' }, [
+      el('div', { class: 'section-title' }, ['따뜻한 이불 전용 컷신', el('span', { text: '골목 → 집 안 → 이불 위' })]),
+      el('div', { class: 'warm-strip' }, frames.map((f) => el('figure', { class: 'warm-frame' }, [el('img', { src: assetUrl(f.src), alt: f.cap, loading: 'lazy' }), el('figcaption', { text: f.cap })]))),
+      el('div', { class: 'btn-row' }, [
+        el('button', {
+          class: 'btn primary grow ending-warm-cutscene-btn',
+          text: '🎬 따뜻한 이불 전용 컷신 보기',
+          onclick: () => playCutscene(shell, WARM_BLANKET_CUTSCENE_ID),
+        }),
+      ]),
+    ]);
+  }
+
   const page = el('div', { class: 'ending' }, [
-    el('div', { class: 'kicker', text: '52 WEEKS · ENDING' }),
+    el('div', { class: 'kicker', text: `52 WEEKS · ENDING · ${APP_VERSION}` }),
     el('h1', { text: ending.title }),
+    el('div', { class: 'ending-meta', text: `${seasonName(52)} · ${e.phaseName} · ${e.breed.label} ${s.catName}` }),
     el('div', { class: 'line', text: ending.line }),
-    el('div', { class: 'frame' }, [
+    el('div', { class: 'frame', 'data-ending-art': isWarm ? 'warm_blanket' : ending.id }, [
       art
         ? el('img', { src: assetUrl(art), alt: ending.title })
         : el('div', { style: { aspectRatio: '4/3', display: 'grid', placeItems: 'center', fontSize: '40px', background: 'linear-gradient(150deg,#f4dcc9,#d9e4d4)' } }, ['🐾']),
     ]),
+    reasonsBox,
+    warmSection,
     el('div', { class: 'stats' }, [
       el('div', {}, [el('b', { text: `${got.size}` }), '앨범']),
       el('div', {}, [el('b', { text: `${s.stats.bond}` }), '유대감']),
@@ -99,7 +137,7 @@ export function openEnding(shell, ending) {
     });
 
   /* ---- 놓친 앨범 TOP3 ---- */
-  const catalog = ALBUM_CATALOG.filter((c) => c.cond && c.cond.stat).map((c) => ({
+  const catalog = ALBUM_CATALOG.filter((c) => c.cond && c.cond.stat && typeof c.cond.stat.min === 'number').map((c) => ({
     id: c.id,
     title: c.title,
     category: c.kind,
@@ -174,11 +212,11 @@ export function openEnding(shell, ending) {
         },
       }),
       el('button', {
-        class: 'btn primary grow',
+        class: 'btn primary grow ending-new-cat-btn',
         text: '새 고양이 키우기',
         onclick: () => {
-          clearState();
-          location.reload();
+          // v2.3 — 앨범·도감·엔딩 보존 수량을 숫자로 보여 주는 확인창을 거친다 (취소 시 기존 기록 100% 유지)
+          confirmNewCatFlow(shell, { state: s });
         },
       }),
     ])

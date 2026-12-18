@@ -73,7 +73,7 @@ export const STORY_EVENT_CHAINS = [
         requiredFlag: "SPARROW_RESCUED",
         title: "가을바람을 타고 온 은혜 갚음",
         description:
-          "36주차, 낙엽이 흩날리는 오후. 아까 그 참새가 친구 새들을 데려와 시끄럽게 짖더니, 수풀 속에 숨어 있던 낯선 들개의 접근을 미리 알려 주었다!",
+          "{WEEK}주차, 낙엽이 흩날리는 오후. 아까 그 참새가 친구 새들을 데려와 시끄럽게 짖더니, 수풀 속에 숨어 있던 낯선 들개의 접근을 미리 알려 주었다!",
         choices: [
           {
             label: "참새들의 경고 덕분에 재빨리 담장 위로 피한다",
@@ -92,7 +92,7 @@ export const STORY_EVENT_CHAINS = [
         requiredFlag: "SPARROW_IGNORED",
         title: "빗소리가 남긴 고독한 직감",
         description:
-          "36주차, 가을비가 내리는 골목에서 낯선 들개와 마주쳤다. 아무도 경고해 주는 이 없지만, 길 위에서 단련된 야생의 감각이 등줄기를 세운다.",
+          "{WEEK}주차, 가을비가 내리는 골목에서 낯선 들개와 마주쳤다. 아무도 경고해 주는 이 없지만, 길 위에서 단련된 야생의 감각이 등줄기를 세운다.",
         choices: [
           {
             label: "낮은 으르렁거림과 함께 단숨에 담장을 박차고 오른다",
@@ -165,7 +165,7 @@ export const STORY_EVENT_CHAINS = [
         step: 3,
         triggerWeekRange: [24, 24],
         requiredFlag: "RIVAL_YIELDED",
-        title: "24주차: 꺾이지 않은 성장통",
+        title: "{WEEK}주차: 꺾이지 않은 성장통",
         description:
           "초봄에 양보했던 그 담벼락 아래에서 다시 얼룩이를 만났다. 한 뼘 더 자란 지금, 얼룩이가 네가 이 골목에 있을 자격이 있는지 시험하듯 앞을 막는다.",
         choices: [
@@ -184,7 +184,7 @@ export const STORY_EVENT_CHAINS = [
         step: 4,
         triggerWeekRange: [48, 48],
         requiredFlag: "RIVAL_RESPECT_BUILT",
-        title: "48주차: 골목의 왕좌를 넘겨받다",
+        title: "{WEEK}주차: 골목의 왕좌를 넘겨받다",
         description:
           "겨울 문턱, 얼룩이가 예전처럼 민첩하게 담장을 넘지 못하고 다리를 살짝 절뚝인다. 녀석은 네 앞에 앉아 조용히 자신의 명당 자리를 비켜 준다.",
         choices: [
@@ -267,7 +267,7 @@ export const STORY_EVENT_CHAINS = [
         step: 3,
         triggerWeekRange: [24, 24],
         requiredFlag: "MINJI_SHY_ONLY",
-        title: "24주차: 마지막 야간 근무 인사",
+        title: "{WEEK}주차: 마지막 야간 근무 인사",
         description:
           "오랜만에 들른 편의점. 민지가 짐을 싸며 '나 이제 다른 동네로 알바 옮겨. 늘 멀리서만 보던 너한테 꼭 인사하고 싶었어'라며 고급 캔을 내민다.",
         choices: [
@@ -286,7 +286,7 @@ export const STORY_EVENT_CHAINS = [
         step: 4,
         triggerWeekRange: [48, 48],
         requiredFlag: "MINJI_COMFORTED",
-        title: "48주차: 새벽의 기쁜 소식과 초대",
+        title: "{WEEK}주차: 새벽의 기쁜 소식과 초대",
         description:
           "한겨울 밤, 정장을 입은 민지가 편의점 앞에 서서 나를 찾고 있다! '나 드디어 정규직 합격했어! 이제 자취방도 넓어졌는데, 나랑 같이 살래?'",
         choices: [
@@ -325,7 +325,7 @@ export const STORY_EVENT_CHAINS = [
         requiredFlag: null,
         title: "데구르르 굴러온 붉은 털실",
         description:
-          "구옥 대청마루 아래, 할머니가 놓친 붉은 털실 뭉치가 마당까지 굴러 내려왔다. 뭉치를 물고 장난치고 싶은 충동이 일어난다.",
+          "구옥 대청 평상 아래, 할머니가 놓친 붉은 털실 뭉치가 마당까지 굴러 내려왔다. 뭉치를 물고 장난치고 싶은 충동이 일어난다.",
         choices: [
           {
             label: "망가뜨리지 않고 입에 물어서 할머니 발치에 가져다 놓는다",
@@ -350,7 +350,7 @@ export const STORY_EVENT_CHAINS = [
         step: 2,
         triggerWeekRange: [15, 20],
         requiredFlag: "GRANDMA_YARN_RETURNED",
-        title: "마루 끝의 낡은 바느질 바구니",
+        title: "평상 끝의 낡은 바느질 바구니",
         description:
           "할머니가 돋보기를 쓰고 작은 무언가를 열심히 뜨고 계신다. 옆에 놓인 손자 사진과 나란히 내 크기를 눈대중으로 재어 보시는 듯하다.",
         choices: [
@@ -369,12 +369,12 @@ export const STORY_EVENT_CHAINS = [
         step: 3,
         triggerWeekRange: [36, 36],
         requiredFlag: "GRANDMA_YARN_TANGLED",
-        title: "36주차: 가을볕 아래의 화해",
+        title: "{WEEK}주차: 가을볕 아래의 화해",
         description:
-          "봄에 실을 엉키게 했던 게 마음에 걸렸는지, 할머니 마당에 떨어진 감잎을 입에 물어 마루에 올려놓았다. 할머니가 웃으며 손짓하신다.",
+          "봄에 실을 엉키게 했던 게 마음에 걸렸는지, 할머니 마당에 떨어진 감잎을 입에 물어 평상에 올려놓았다. 할머니가 웃으며 손짓하신다.",
         choices: [
           {
-            label: "조심스레 마루로 올라가 할머니 손에 머리를 기댄다",
+            label: "조심스레 평상로 올라가 할머니 손에 머리를 기댄다",
             setFlag: "GRANDMA_SCARF_MEASURED",
             reply:
               "할머니가 '그래, 너도 다 컸구나' 하며 거친 손으로 등을 쓸어 주셨다.",
@@ -388,9 +388,9 @@ export const STORY_EVENT_CHAINS = [
         step: 4,
         triggerWeekRange: [48, 48],
         requiredFlag: "GRANDMA_SCARF_MEASURED",
-        title: "48주차: 첫눈과 빨간 손뜨개 목도리",
+        title: "{WEEK}주차: 첫눈과 빨간 손뜨개 목도리",
         description:
-          "첫눈이 흩날리는 48주차. 할머니가 1년 내내 조금씩 떠 두셨던 작고 보드라운 빨간 털목도리를 목에 둘러 주셨다.",
+          "첫눈이 흩날리는 {WEEK}주차. 할머니가 1년 내내 조금씩 떠 두셨던 작고 보드라운 빨간 털목도리를 목에 둘러 주셨다.",
         choices: [
           {
             label: "목도리를 두른 채 할머니 곁에서 늠름하게 포즈를 취한다",
@@ -463,7 +463,7 @@ export const STORY_EVENT_CHAINS = [
         step: 3,
         triggerWeekRange: [24, 24],
         requiredFlag: "FATHER_LEGEND_KNOWN",
-        title: "24주차: 철길 너머 낡은 정자",
+        title: "{WEEK}주차: 철길 너머 낡은 정자",
         description:
           "아빠의 냄새가 가장 짙게 배어 있는 동네 뒷산 정자. 돌기둥 아래에는 큰 발톱으로 새겨진 듯한 영역 표시와 오래된 간식 그릇이 남아 있다.",
         choices: [
@@ -482,7 +482,7 @@ export const STORY_EVENT_CHAINS = [
         step: 4,
         triggerWeekRange: [36, 36],
         requiredFlag: "FATHER_PATH_WALKED",
-        title: "36주차: 노을 진 언덕 위의 재회",
+        title: "{WEEK}주차: 노을 진 언덕 위의 재회",
         description:
           "가을 노을이 붉게 물든 언덕. 큼직하고 위엄 있는 어른 고양이 한 마리가 바위 위에 앉아 나를 내려다보고 있다. 청동 방울과 똑같은 냄새다.",
         choices: [

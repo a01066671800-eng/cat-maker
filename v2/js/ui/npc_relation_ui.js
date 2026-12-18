@@ -10,9 +10,9 @@ export const DEFAULT_NPCS = [
     id: 'grandma',
     name: '골목 끝 할머니',
     emoji: '👵',
-    spotName: '뒷골목 툇마루',
+    spotName: '뒷골목 처마 평상',
     giftHint: '소나무 아래서 주울 수 있는 은은한 향기의 물건',
-    defaultLine: '언제든 추울 땐 마루 밑 방석에 들어와 쉬었다 가렴.',
+    defaultLine: '언제든 추울 땐 평상 밑 방석에 들어와 쉬었다 가렴.',
   },
   {
     id: 'fish',

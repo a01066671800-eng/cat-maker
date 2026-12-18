@@ -44,6 +44,9 @@ import { MINIGAME_UNLOCK_SCHEDULE } from '../data/difficulty_scaling.js';
 import { STRAY_FRIENDS } from '../data/stray_friends_data.js';
 import { clearState } from '../core/store.js';
 import { STAT_GAIN_SCALE } from '../core/engine.js';
+import { clearMeta } from '../core/meta.js';
+import { seasonBadge, weatherDisplay } from '../core/display.js';
+import { confirmNewCatFlow, confirmWipeFlow, resetCountsFor } from './reset_flows.js';
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -71,15 +74,14 @@ export function mountHome(shell, root) {
   const e = shell.engine;
   const s = e.state;
 
+  const chipSeason = el('span', { text: seasonBadge(e.seasonId) });
+  const chipPhase = el('span', { text: `🕒 ${e.phaseName}` });
+  const chipWeather = el('span', { text: '' });
   const bubble = el('div', { class: 'bubble' });
   const stageWrap = el('div', { class: 'stage-wrap' }, [
     el('canvas', { id: 'stageCanvas' }),
     el('canvas', { id: 'fxCanvas' }),
-    el('div', { class: 'stage-chip' }, [
-      el('span', { text: `🌸 ${e.season.name}` }),
-      el('span', { text: `🕒 ${e.phaseName}` }),
-      el('span', { text: e.state.weather === 'rainy' ? '🌧️ 비' : e.state.weather === 'snowy' ? '❄️ 눈' : '☀️ 맑음' }),
-    ]),
+    el('div', { class: 'stage-chip' }, [chipSeason, chipPhase, chipWeather]),
     bubble,
   ]);
 
@@ -232,6 +234,12 @@ export function mountHome(shell, root) {
   /* ---------------------------------------------------------------- 화면 갱신 */
   function update() {
     const st = e.state;
+    // v2.3 — 계절 아이콘·특수 기상 우선 날씨 표기를 매 갱신마다 맞춘다 (겨울 🌸·함박눈 특보에 '맑음' 방지)
+    chipSeason.textContent = seasonBadge(e.seasonId);
+    chipPhase.textContent = `🕒 ${e.phaseName}`;
+    const wxNow = weatherDisplay(st);
+    chipWeather.textContent = `${wxNow.icon} ${wxNow.label}`;
+    chipWeather.dataset.special = wxNow.special ? '1' : '0';
     // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지
     postEndingHost.innerHTML = '';
     if (st.ending) {
@@ -240,9 +248,10 @@ export function mountHome(shell, root) {
         endingTitle: st.ending.title,
         cycleCount: st.playthroughCount || 1,
         onStartNewGamePlus: () => {
-          clearState();
-          location.reload();
+          // v2.3 — 새 회차도 앨범·도감·엔딩 보존 수량 확인창을 거친다
+          confirmNewCatFlow(shell);
         },
+        requestConfirm: true,
       });
       postEndingHost.appendChild(
         el('button', { class: 'btn ghost post-ending-credits-btn', text: '🎬 추억 크레딧 보기', onclick: () => openCredits(shell) })
@@ -772,6 +781,8 @@ function openSettings(shell) {
       shell.refresh();
     },
     onReplayTutorial: () => startTutorial(shell),
+    onNewCat: () => confirmNewCatFlow(shell),
+    onResetAll: () => confirmWipeFlow(shell),
     onClose: () => shell.refresh(),
   });
 }
@@ -782,6 +793,7 @@ function openBackup(shell) {
     container: document.body,
     storageKey: 'catmaker.v2.save',
     getSaveData: () => e.state,
+    getCounts: () => resetCountsFor(shell),
     onRestore: (parsed) => {
       import('../core/engine.js').then((m) => {
         const resumed = m.Engine.resume();
@@ -793,7 +805,9 @@ function openBackup(shell) {
       });
     },
     onReset: () => {
+      // v2.3 — 전체 초기화는 보존 기록(앨범·도감·엔딩)까지 삭제한다
       clearState();
+      clearMeta();
       location.reload();
     },
     onClose: () => shell.refresh(),

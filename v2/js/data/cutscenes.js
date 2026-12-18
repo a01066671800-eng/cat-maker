@@ -40,11 +40,50 @@ export function normalizeExtraCutscene(cs) {
   return { ...cs, frames };
 }
 
-/** 기존 6종 + 추가 4종 = 총 10종 */
+/** 기존 6종 + 추가 4종 = 10종 */
 export const CUTSCENES = {
   ...CUTSCENE_DATA,
   ...Object.fromEntries(Object.entries(CUTSCENE_DATA_EXTRA).map(([id, cs]) => [id, normalizeExtraCutscene(cs)])),
 };
+
+/**
+ * v2.3 P0-1 — '따뜻한 이불' 엔딩 전용 컷신 (골목 → 집 안 → 이불 위).
+ * 52주 루프의 자동 컷신(cutsceneFor)에는 넣지 않고, 엔딩 화면에서만 재생한다.
+ * 3번째 컷은 품종별 전용 삽화(end_warm_blanket__{품종})를 frame.art 로 얹는다.
+ */
+export const WARM_BLANKET_CUTSCENE_ID = 'CUTSCENE_11_WARM_BLANKET';
+export const WARM_BLANKET_CUTSCENE = {
+  id: WARM_BLANKET_CUTSCENE_ID,
+  title: '골목에서 집 안으로, 그리고 따뜻한 이불 위',
+  frames: [
+    {
+      cut: 1,
+      bg: 'bg_alley_winter',
+      speaker: '내레이션',
+      text: '한겨울 밤, 정장을 입은 민지가 골목 끝 편의점 앞에서 {CAT_NAME}를 부른다. “드디어 정규직 합격했어! 이제 자취방도 넓어졌는데, 나랑 같이 살래?”',
+      expression: 'curious',
+      effects: { fade: 'in_slow', shake: 'none', bgm: 'bgm_warm_home', sfx: 'sfx_wind_gentle' },
+    },
+    {
+      cut: 2,
+      bg: 'bg_room_warm',
+      speaker: '{CAT_NAME}',
+      text: '냐아~ (민지의 코트 품에서 내려와, 따뜻한 불빛이 넘치는 집 안으로 첫발을 내딛는다. 창밖에 함박눈이 소리 없이 내린다.)',
+      expression: 'happy',
+      effects: { fade: 'none', shake: 'none', bgm: 'bgm_warm_home', sfx: 'sfx_soft_chime' },
+    },
+    {
+      cut: 3,
+      bg: 'bg_room_warm',
+      art: 'warm_blanket',
+      speaker: '내레이션',
+      text: '그리고 세상에서 가장 포근한 이불 위. 민지의 손길이 등을 조용히 쓸어 준다. 찬 바람은 이제 문밖에 멀어졌다 — 이곳이 네 집이다.',
+      expression: 'hidden',
+      effects: { fade: 'white_flash', shake: 'none', bgm: 'bgm_warm_home', sfx: 'sfx_sparkle_chime' },
+    },
+  ],
+};
+CUTSCENES[WARM_BLANKET_CUTSCENE_ID] = WARM_BLANKET_CUTSCENE;
 
 export const EXTRA_CUTSCENE_IDS = Object.keys(CUTSCENE_DATA_EXTRA);
 

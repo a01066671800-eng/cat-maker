@@ -28,13 +28,13 @@ export const EXTRA_RANDOM_EVENTS = [
   {
     id: 'extra_evt_02',
     category: 'daily',
-    title: '찻집 마루의 낡은 축음기',
-    description: '한옥 찻집 툇마루에 놓인 낡은 축음기에서 검은 판이 뱅글뱅글 돌기 시작합니다. 따라 고개를 빙글빙글 돌리며 넋을 놓고 바라봅니다.',
+    title: '찻집 평상의 낡은 축음기',
+    description: '한옥 찻집 처마 평상에 놓인 낡은 축음기에서 검은 판이 뱅글뱅글 돌기 시작합니다. 따라 고개를 빙글빙글 돌리며 넋을 놓고 바라봅니다.',
     choices: [
       {
         label: '방해하지 않고 조용히 뒤에서 지켜본다',
         effects: { curiosity: 6, stamina: -2 },
-        result: '바늘이 판을 따라가며 흘리는 낮은 노래가 마루 끝까지 번졌다. 고개를 갸웃하며 한참을 그 자리에 앉아 있었다.',
+        result: '바늘이 판을 따라가며 흘리는 낮은 노래가 평상 끝까지 번졌다. 고개를 갸웃하며 한참을 그 자리에 앉아 있었다.',
       },
       {
         label: '찻집 주인의 치맛자락에 몸을 비비며 돌아가는 판을 가리킨다',
@@ -47,7 +47,7 @@ export const EXTRA_RANDOM_EVENTS = [
     id: 'extra_evt_03',
     category: 'heartwarming',
     title: '감기 기운 날의 수호자',
-    description: '찻집 주인이 감기 기운으로 툇마루에 기대어 있는 날, 하루 종일 옆을 떠나지 않고 옆자리에 앞발을 올린 채 골골송을 부릅니다.',
+    description: '찻집 주인이 감기 기운으로 처마 평상에 기대어 있는 날, 하루 종일 옆을 떠나지 않고 옆자리에 앞발을 올린 채 골골송을 부릅니다.',
     choices: [
       {
         label: '고마운 마음을 담아 조용히 이마를 비벼 준다',
@@ -133,7 +133,7 @@ export const EXTRA_RANDOM_EVENTS = [
         label: '입에 물어 찻집 처마 아래로 옮겨 둔다',
         effects: { bond: 9, curiosity: 2 },
         addFlags: ['evt_pressed_leaf'],
-        result: '나뭇잎을 찻집 마루 끝에 내려놓자 주인이 “어머, 선물이네” 하며 활짝 웃었다.',
+        result: '나뭇잎을 찻집 평상 끝에 내려놓자 주인이 “어머, 선물이네” 하며 활짝 웃었다.',
       },
     ],
   },
@@ -343,13 +343,13 @@ export const EXTRA_RANDOM_EVENTS = [
   {
     id: 'extra_evt_19',
     category: 'heartwarming',
-    title: '툇마루 할머니 곁에서 체온 나누기',
-    description: '찻집 툇마루에 앉아 차를 마시던 할머니 곁으로 조용히 다가가, 옆자리에 몸을 동그랗게 말고 깊이 잠듭니다.',
+    title: '처마 평상 할머니 곁에서 체온 나누기',
+    description: '찻집 처마 평상에 앉아 차를 마시던 할머니 곁으로 조용히 다가가, 옆자리에 몸을 동그랗게 말고 깊이 잠듭니다.',
     choices: [
       {
         label: '다리가 저려도 깨우지 않고 그대로 턱을 괴고 잠든다',
         effects: { bond: 9, stamina: 3 },
-        result: '할머니가 조용히 담요 자락을 끌어다 등에 덮어 주었다. 툇마루의 햇살이 유난히 따뜻하다.',
+        result: '할머니가 조용히 담요 자락을 끌어다 등에 덮어 주었다. 처마 평상의 햇살이 유난히 따뜻하다.',
       },
       {
         label: '고맙다는 듯 꼬리를 감고 골골송을 미리 부른다',

@@ -13,7 +13,10 @@ import {
   saveState,
   loadState,
   clearState,
+  clampStaminaState,
 } from './store.js';
+import { syncCollection, applyArchiveToState } from './collection.js';
+import { buildWeeklySettleMessage } from '../data/settle_messages.js';
 import { generateWeeklyQuests, bumpQuests, bumpQuestsAmount } from '../data/weekly_quests.js';
 import { evaluateAlbum } from './album_rules.js';
 import { judgeEnding, updateBadWeeks } from './endings_rule.js';
@@ -71,6 +74,7 @@ import { LEGENDARY_ENCOUNTERS, rollLegendaryEncounter, resolveLegendaryChoice } 
 
 const CARE_AP = { nap: 1 };
 const STAT_KEYS = ['obedience', 'wild', 'curiosity', 'bond', 'stamina'];
+const STAT_LABEL_KO = { obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력' };
 /**
  * 성장 능력치 4종(상한 500) 획득 배율 — 0.15배 과도한 축소를 걷어내고 500 스케일로 정상화.
  * 52주 완주 시 주력 스탯이 250~450대에 닿도록 원본 보상값의 절반을 적용한다.
@@ -181,11 +185,13 @@ export class Engine extends GameLoopStateMachine {
     s.maxAp = state?.maxAp ?? 3;
     s.maxWeeks = state?.maxWeeks ?? 52;
     this.state = s;
+    clampStaminaState(this.state);
     this.meta = loadMeta();
     this.state.pendingCutscene = cutsceneFor(s, this.meta);
     this.state.pendingChain = null;
     this._sim = false;
     this._newAchievements = [];
+    this._capNotes = [];
   }
 
   /* ---------------------------------------------------------------- 기본 정보 */
@@ -265,20 +271,37 @@ export class Engine extends GameLoopStateMachine {
 
   /** 스탯 변화 적용 — 성장 능력치 4종은 500 상한 스케일(STAT_GAIN_SCALE), 체력은 100 상한. 실제 반영한 변화량을 돌려준다. */
   _applyStatDelta(delta = {}) {
+    const s = this.state;
     const scaled = {};
     for (const [k, v] of Object.entries(delta)) {
       const n = Number(v) || 0;
       if (!n) continue;
       scaled[k] = n > 0 ? Math.max(1, Math.round(n * STAT_GAIN_SCALE)) : Math.min(-1, Math.round(n * STAT_GAIN_SCALE));
     }
+    // v2.3 — 상한에 막혀 덜 오르면 실제 반영분과 이유를 칩 옆에 보여 준다
+    const before = {};
+    for (const k of Object.keys(scaled)) if (typeof s.stats[k] === 'number') before[k] = s.stats[k];
     super._applyStatDelta(scaled);
+    const actual = {};
+    for (const [k, want] of Object.entries(scaled)) {
+      if (typeof before[k] !== 'number') continue;
+      const got = s.stats[k] - before[k];
+      if (got) actual[k] = got;
+      const cap = statCap(k);
+      const label = STAT_LABEL_KO[k] || k;
+      if (want > 0 && got < want) {
+        this._capNotes.push({ key: k, label, cap, requested: want, applied: got, reason: `${label} 상한 ${cap} 도달로 +${got}만 반영` });
+      } else if (want < 0 && got > want) {
+        this._capNotes.push({ key: k, label, cap, requested: want, applied: got, reason: `${label} 하한 0 도달로 ${got}만 반영` });
+      }
+    }
     // 확장 주간 의뢰: 스탯 상승량 누적 트랙(gain.<stat>)
     if (this.state && Array.isArray(this.state.quests)) {
       for (const [k, v] of Object.entries(scaled)) {
-        if (STAT_KEYS.includes(k) && v > 0) bumpQuestsAmount(this.state.quests, `gain.${k}`, v);
+        if (STAT_KEYS.includes(k) && v > 0) bumpQuestsAmount(this.state.quests, `gain.${k}`, actual[k] || 0);
       }
     }
-    return scaled;
+    return actual;
   }
 
   /** 상점 아이템 효과처럼 눅이지 않고 바로 더하는 상승폭 */
@@ -363,7 +386,7 @@ export class Engine extends GameLoopStateMachine {
     if (item.category === 'consumable') s.inventory[item.id] = owned - 1;
     if (item.statDelta) this._applyDirectStatDelta(item.statDelta);
     if (typeof item.staminaHeal === 'number') {
-      s.stats.stamina = clamp(s.stats.stamina + item.staminaHeal, 0, s.maxStamina || 100);
+      s.stats.stamina = clamp(s.stats.stamina + item.staminaHeal, 0, 100);
     }
     if (item.moodDelta) s.mood = clamp(s.mood + item.moodDelta);
     if (item.category === 'consumable') bumpQuests(s.quests, 'care.feed');
@@ -456,6 +479,8 @@ export class Engine extends GameLoopStateMachine {
     if (useNgPlus) ng = applyNgPlusToState(engine.state, engine.meta);
     engine.ngPlusApplied = ng.applied;
     if (!engine._sim) recordRunStarted(engine.meta);
+    // v2.3 — 새 고양이를 시작해도 보존된 앨범·엔딩 기록을 이어 붙인다
+    applyArchiveToState(engine.state, engine.meta);
     // 회차 수 (2회차 이상 히든 컷신 CS_10_HIDDEN_LETTER 조건)
     engine.state.playthroughCount = Math.max(engine.meta.totalClears || 0, engine.meta.runsStarted || 0);
     if (challengeMode) engine.applyChallengeMode(challengeMode);
@@ -473,6 +498,8 @@ export class Engine extends GameLoopStateMachine {
 
   save() {
     const s = this.state;
+    // v2.3 — 체력은 저장 시점에도 0~100 으로 고정
+    clampStaminaState(s);
     // 이번 주 최저 체력 갱신 (확장 의뢰: 체력 유지)
     s.weekMinStamina = Math.min(s.weekMinStamina ?? s.stats.stamina, s.stats.stamina);
     this._refreshSpecialQuests();
@@ -481,6 +508,10 @@ export class Engine extends GameLoopStateMachine {
       ...s,
       albumUnlocked: Array.isArray(s.albumUnlocked) ? s.albumUnlocked : Array.from(s.albumUnlocked || []),
     });
+    // v2.3 — 새 고양이로 시작해도 앨범·도감·엔딩이 남도록 누적 아카이브에 합친다
+    try {
+      if (!this._sim && this.meta) this.meta = syncCollection(this.meta, s);
+    } catch (e) {}
   }
 
   /** 조건형(특수) 확장 의뢰 진행도를 지금 상태에서 다시 계산한다 */
@@ -633,6 +664,7 @@ export class Engine extends GameLoopStateMachine {
       bond: s.stats.bond,
       seen: s.seenEvents,
       recent: s.eventLastSeen || {},
+      counts: s.eventCounts || {},
       breed: s.breed,
     };
     const event = rollNodeEvent(nodeId, ctx);
@@ -692,6 +724,7 @@ export class Engine extends GameLoopStateMachine {
     const choice = event.choices ? event.choices[choiceIndex] : null;
     const before = { ...s.stats };
     const applied = [];
+    this._capNotes = [];
 
     if (choice) {
       if (choice.statDelta) {
@@ -713,7 +746,10 @@ export class Engine extends GameLoopStateMachine {
       if (typeof choice.wild === 'number' && choice.wild) {
         applied.push(this._applyStatDelta({ wild: choice.wild }));
       }
-      if (choice.coins) s.coins += choice.coins;
+      if (choice.coins) {
+        s.coins += choice.coins;
+        applied.push({ coins: choice.coins });
+      }
       if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
       if (Array.isArray(choice.addFlags)) for (const f of choice.addFlags) s.storyFlags[f] = true;
       if (choice.giveItem) s.inventory[choice.giveItem] = (s.inventory[choice.giveItem] || 0) + 1;
@@ -721,6 +757,10 @@ export class Engine extends GameLoopStateMachine {
     } else if (event.reward) {
       if (event.reward.statDelta) {
         applied.push(this._applyStatDelta(event.reward.statDelta));
+      }
+      if (event.reward.coins) {
+        s.coins += event.reward.coins;
+        applied.push({ coins: event.reward.coins });
       }
       if (event.reward.giveItem) s.inventory[event.reward.giveItem] = (s.inventory[event.reward.giveItem] || 0) + 1;
       if (event.reward.unlockAlbum && !s.albumUnlocked.includes(event.reward.unlockAlbum)) {
@@ -732,6 +772,9 @@ export class Engine extends GameLoopStateMachine {
     // v2.2 — 중복 쿨다운: 어떤 주에 이 사건을 봤는지 기록한다(최근 6주 안에 본 사건은 다시 뽑지 않음)
     s.eventLastSeen = s.eventLastSeen || {};
     s.eventLastSeen[event.id] = s.week || 1;
+    // v2.3 — 이번 회차 사건별 등장 횟수 (반복 상한 판정용)
+    s.eventCounts = s.eventCounts || {};
+    s.eventCounts[event.id] = (s.eventCounts[event.id] || 0) + 1;
     if (!this._sim) recordEventSeen(this.meta, event.id);
     s.activeEvent = null;
     s.phaseIndex = Math.min(2, s.phaseIndex + 1);
@@ -752,6 +795,7 @@ export class Engine extends GameLoopStateMachine {
       reply: (choice && choice.reply) || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.'),
       applied,
       gained: Object.keys(s.stats).filter((k) => s.stats[k] !== before[k]),
+      capNotes: this._capNotes.slice(),
       questsDone: quests,
       newAlbum: fresh,
       ap: s.ap,
@@ -759,31 +803,38 @@ export class Engine extends GameLoopStateMachine {
     };
   }
 
-  /** v12 효과 키 → v2 게이지 */
+  /** v12 효과 키 → v2 게이지 (v2.3 — 실제 반영된 변화량만 돌려준다) */
   applyEffects(effects = {}) {
     const s = this.state;
     const out = {};
+    const before = {
+      mood: s.mood,
+      full: s.needs.full,
+      clean: s.needs.clean,
+      health: s.needs.health,
+      stamina: s.stats.stamina,
+      coins: s.coins,
+    };
     for (const [k, v] of Object.entries(effects)) {
       const n = Number(v) || 0;
-      if (k === 'mood') {
-        s.mood = clamp(s.mood + n);
-        out.mood = n;
-      } else if (k === 'full') {
-        s.needs.full = clamp(s.needs.full + n);
-        out.full = n;
-      } else if (k === 'clean') {
-        s.needs.clean = clamp(s.needs.clean + n);
-        out.clean = n;
-      } else if (k === 'health') {
-        s.needs.health = clamp(s.needs.health + n);
-        out.health = n;
-      } else if (k === 'fatigue') {
-        s.stats.stamina = clamp(s.stats.stamina + n);
-        out.stamina = n;
-      } else if (k === 'coins') {
-        s.coins += n;
-        out.coins = n;
-      }
+      if (k === 'mood') s.mood = clamp(s.mood + n);
+      else if (k === 'full') s.needs.full = clamp(s.needs.full + n);
+      else if (k === 'clean') s.needs.clean = clamp(s.needs.clean + n);
+      else if (k === 'health') s.needs.health = clamp(s.needs.health + n);
+      else if (k === 'fatigue') s.stats.stamina = clamp(s.stats.stamina + n, 0, 100);
+      else if (k === 'coins') s.coins += n;
+    }
+    const after = {
+      mood: s.mood,
+      full: s.needs.full,
+      clean: s.needs.clean,
+      health: s.needs.health,
+      stamina: s.stats.stamina,
+      coins: s.coins,
+    };
+    for (const k of Object.keys(before)) {
+      const d = Math.round(after[k] - before[k]);
+      if (d) out[k] = d;
     }
     return out;
   }
@@ -805,6 +856,7 @@ export class Engine extends GameLoopStateMachine {
     if (!step) return { ok: false, reason: 'NO_STEP' };
     const choice = step.choices ? step.choices[choiceIndex] : null;
     let applied = {};
+    this._capNotes = [];
     if (choice) {
       if (choice.statDelta) applied = this._applyStatDelta(choice.statDelta);
       if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
@@ -816,7 +868,7 @@ export class Engine extends GameLoopStateMachine {
     s.pendingChain = s.chainQueue.length ? s.chainQueue[0] : null;
     const fresh = evaluateAlbum(s);
     this.save();
-    return { ok: true, choice, applied, reply: choice ? choice.reply : '', newAlbum: fresh };
+    return { ok: true, choice, applied, capNotes: this._capNotes.slice(), reply: choice ? choice.reply : '', newAlbum: fresh };
   }
 
   /** 선택지 중 야생 수치가 가장 큰 것을 고른다(시뮬레이션 전략용) */
@@ -1086,7 +1138,7 @@ export class Engine extends GameLoopStateMachine {
       applied.push({ ...this._applyStatDelta(statDelta) });
     }
     if (typeof fx.stamina === 'number' && fx.stamina) {
-      s.stats.stamina = clamp(s.stats.stamina + fx.stamina, 0, s.maxStamina || 100);
+      s.stats.stamina = clamp(s.stats.stamina + fx.stamina, 0, 100);
       applied.push({ stamina: fx.stamina });
     }
     if (fx.coins) {
@@ -1314,7 +1366,7 @@ export class Engine extends GameLoopStateMachine {
     // 다른 이벤트(_applyStatDelta)와 같은 500 스케일 값 그대로 적용한다
     for (const [k, n] of Object.entries(scaleDreamEffects(choice.effects || {}))) {
       if (k === 'stamina') {
-        s.stats.stamina = clamp((s.stats.stamina || 0) + n, 0, s.maxStamina || 100);
+        s.stats.stamina = clamp((s.stats.stamina || 0) + n, 0, 100);
         applied.stamina = n;
       } else if (STAT_KEYS.includes(k)) {
         s.stats[k] = clamp((s.stats[k] || 0) + n, 0, statCap(k));
@@ -1969,6 +2021,29 @@ export class Engine extends GameLoopStateMachine {
     // 6차 배치 — 주간 결산 시 고양이 시점 한 줄 일기 자동 기록
     this._writeWeeklyDiary(seasonNow, s.week);
 
+    // v2.3 — 주간 정산 멘트를 계절·날씨·기분/건강·주요 활동에 맞게 조합한다(매주 같은 문장 반복 방지)
+    const outingsWeek = Math.max(0, (s.outingCount || 0) - (s.weekOutingStart || 0));
+    let mainActivity = 'balanced';
+    if (s.weekMinigameCount > 0 && s.weekMinigameCount >= Math.max(outingsWeek, Math.ceil((s.weekCareCount || 0) / 2))) mainActivity = 'minigame';
+    else if (outingsWeek >= 2) mainActivity = (s.stats.wild || 0) > (s.stats.bond || 0) ? 'hunt' : 'explore';
+    else if ((s.weekCareCount || 0) >= 2) mainActivity = 'rest';
+    const settleMsg = buildWeeklySettleMessage(
+      {
+        season: seasonNow,
+        weather: s.weather,
+        mood: s.mood,
+        fullness: s.needs.full,
+        stats: s.stats,
+        statusEffect: s.activeCondition || null,
+      },
+      {
+        weatherId: s.specialWeather || s.weather,
+        mainActivity,
+        lastSettleMessage: s.lastSettleMessage || '',
+      }
+    );
+    s.lastSettleMessage = settleMsg.text;
+
     if (s.week >= s.maxWeeks) {
       s.ending = judgeEnding(s);
       s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
@@ -2006,7 +2081,7 @@ export class Engine extends GameLoopStateMachine {
       }
       const endingAlbum = evaluateAlbum(s);
       this.save();
-      return { ending: s.ending, rewards, newAlbum: fresh.concat(endingAlbum), weeks: s.week, challengeResult: s.challengeResult || null, territory, freeFoodWeeks: s.freeFoodWeeks || 0 };
+      return { ending: s.ending, rewards, newAlbum: fresh.concat(endingAlbum), weeks: s.week, challengeResult: s.challengeResult || null, territory, freeFoodWeeks: s.freeFoodWeeks || 0, settleMessage: settleMsg };
     }
 
     const finishedWeek = s.week;
@@ -2028,6 +2103,7 @@ export class Engine extends GameLoopStateMachine {
       territory,
       freeFoodWeekUsed,
       freeFoodWeeks: s.freeFoodWeeks || 0,
+      settleMessage: settleMsg,
     };
   }
 
@@ -2187,15 +2263,16 @@ function requireChains() {
 
 /** 사람의 플레이 스타일 → 자동 시뮬레이션 규칙 */
 export const SIM_STYLES = {
-  balanced: { care: 'full', explore: 'rotate', choice: 'safe', minigame: false },
+  balanced: { care: 'full', explore: 'rotate', choice: 'safe', chainChoice: 'wildest', minigame: false },
   home: { care: 'full', explore: 'none', choice: 'safe', minigame: false },
-  explore: { care: 'active', explore: 'rotate', choice: 'safe', minigame: true },
+  explore: { care: 'active', explore: 'rotate', choice: 'safe', chainChoice: 'wildest', minigame: true },
   wild: { care: 'active', explore: 'vacant_lot', choice: 'wildest', minigame: false },
   npc_fish: { care: 'full', explore: 'alley', choice: 'flag:FISH_SHOP_HELPER', minigame: false },
-  npc_conv: { care: 'full', explore: 'convenience', choice: 'flag:MINJI_COMFORTED', minigame: false },
+  npc_conv: { care: 'full', explore: 'convenience', choice: 'flag:MINJI_COMFORTED', chainChoice: 'minji_decline', minigame: false },
   npc_vet: { care: 'full', explore: ['mountain_pavilion', 'mountain_pavilion', 'vacant_lot'], choice: 'flag:VET_PARTNER', minigame: false },
-  npc_roof: { care: 'active', explore: ['tiled_roof', 'tiled_roof', 'vacant_lot'], choice: 'flag:ROOF_PATROL_ALLY', chainChoice: 'safe', minigame: false },
-  npc_lot: { care: 'active', explore: 'vacant_lot', choice: 'wildest', chainChoice: 'flag:FATHER_CLUE_FOUND', minigame: false },
+  npc_roof: { care: 'active', explore: ['tiled_roof', 'tiled_roof', 'vacant_lot'], choice: 'flag:ROOF_PATROL_ALLY', chainChoice: 'safe_no_minji', minigame: false },
+  npc_lot: { care: 'active', explore: ['vacant_lot', 'vacant_lot', 'vacant_lot', 'teahouse'], choice: 'wildest', chainChoice: 'flag:FATHER_CLUE_FOUND', minigame: false },
+  minji_home: { care: 'full', explore: 'convenience', choice: 'flag:MINJI_COMFORTED', chainChoice: 'minji_home', minigame: false },
   reckless: { care: 'nonap', explore: 'rotate', choice: 'wildest', minigame: false },
   collector: { care: 'active', explore: 'rotate', choice: 'safe', chainChoice: 'flag:FATHER_CLUE_DISMISSED', minigame: true },
   sickly: { care: 'feed', explore: 'none', choice: 'safe', minigame: false },
@@ -2216,12 +2293,48 @@ export const SIM_CARE = {
 function pickSimChoice(holder, mode = 'safe') {
   const choices = (holder && holder.choices) || [];
   if (!choices.length) return 0;
+  const stepId = String((holder && holder.id) || '');
+  const isMinjiChain = stepId.startsWith('CHAIN_3');
+  if (mode === 'minji_home' || mode === 'minji_decline') {
+    // v2.3 — 민지 체인: 신뢰 → 위로 → (수락 | 거절) 플래그를 차례로 고른다
+    if (isMinjiChain) {
+      const wanted = mode === 'minji_home'
+        ? ['ENDING_BONUS_MINJI_HOME', 'MINJI_COMFORTED', 'MINJI_TRUSTED']
+        : ['MINJI_LIFELONG_FRIEND', 'MINJI_COMFORTED', 'MINJI_TRUSTED'];
+      for (const flag of wanted) {
+        const i = choices.findIndex((c) => c && c.setFlag === flag);
+        if (i >= 0) return i;
+      }
+    }
+    return pickSimChoice(holder, 'wildest');
+  }
+  if (mode === 'safe_no_minji') {
+    // 다른 체인은 safe(첫 선택), 민지 체인은 민지와 얕게 지나가는 선택(거절 루트)으로 빠진다
+    if (isMinjiChain) {
+      const i = choices.findIndex((c) => c && (c.setFlag === 'MINJI_SHY_ONLY' || c.setFlag === 'MINJI_LIFELONG_FRIEND'));
+      if (i >= 0) return i;
+    }
+    return 0;
+  }
   if (typeof mode === 'string' && mode.startsWith('flag:')) {
     const flag = mode.slice(5);
     const i = choices.findIndex((c) => c && c.setFlag === flag);
     if (i >= 0) return i;
     // 그 플래그 선택지가 없는 이벤트는 가장 과감한 선택으로 간다
     return pickSimChoice(holder, 'wildest');
+  }
+  if (mode === 'wildest') {
+    // v2.3 — flag: 대체 경로가 실제로 가장 과감한 선택을 고르도록 wildest 분기를 구현한다
+    let best = 0;
+    let bestWild = -1;
+    choices.forEach((c, i) => {
+      const w = (c && c.statDelta && c.statDelta.wild) || (c && c.wild) || 0;
+      if (w > bestWild) {
+        bestWild = w;
+        best = i;
+      }
+    });
+    return best;
   }
   if (mode === 'bond') {
     let best = 0;

@@ -831,8 +831,10 @@ body { display: flex; justify-content: center; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--tabs-h) + 22px);
-  transform: translate(-50%, 10px);
+  /* v2.3 — 하단 버튼·내레이션·탭을 가리지 않도록 상단 안전 여백(HUD 아래)으로 올린다 */
+  top: calc(env(safe-area-inset-top, 0px) + 58px);
+  bottom: auto;
+  transform: translate(-50%, -8px);
   background: rgba(46, 34, 24, 0.92);
   color: #fff6e7;
   font-size: 12px;
@@ -842,11 +844,41 @@ body { display: flex; justify-content: center; }
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: 120;
-  max-width: 82%;
+  max-width: 88%;
   text-align: center;
   line-height: 1.4;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ================================================================ v2.3 — P0·P1 표기·연출 보강 */
+/* 엔딩 선정 이유 */
+.ending .ending-meta { font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
+.ending-reasons { margin: 14px 0 2px; text-align: left; }
+.ending-reasons h3 { margin: 0 0 8px; font-size: 13px; }
+.ending-reason-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ending-reason-chip { display: inline-block; padding: 6px 10px; border-radius: 999px; background: #fff4df; border: 1px solid #e7cfaa; color: #6b4a24; font-size: 11.5px; font-weight: 800; }
+/* '따뜻한 이불' 전용 컷신 스트립 */
+.ending-warm-cutscene { margin: 14px 0 4px; text-align: left; }
+.warm-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 10px; }
+.warm-frame { margin: 0; border-radius: 12px; overflow: hidden; background: #fffdf8; border: 3px solid #fffdf8; box-shadow: var(--shadow-soft); }
+.warm-frame img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
+.warm-frame figcaption { font-size: 9.5px; line-height: 1.35; color: #6b5640; padding: 4px 5px 6px; text-align: center; }
+/* 스탯 상한 안내 */
+.cap-notes { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.cap-note { font-size: 11px; color: #8a4b1c; background: #fff3df; border: 1px solid #ecd2a8; border-radius: 8px; padding: 5px 8px; }
+/* 주간 정산 멘트 */
+.settle-msg { margin: 8px 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff6e6; border: 1px solid #ecd6b3; font-size: 12.5px; line-height: 1.6; color: #5b4630; text-align: left; word-break: keep-all; }
+/* 버전 표기 */
+.app-version-badge { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; background: #fff3df; border: 1px solid #e2c89f; color: #8a5a2b; font-size: 11px; font-weight: 800; letter-spacing: 0.4px; }
+/* 동네 지도 — 계절·시간대 반영 */
+.map-board[data-season="winter"] { box-shadow: inset 0 0 36px rgba(70, 100, 140, 0.28), var(--shadow-soft); }
+.map-board.has-bg[data-season="winter"]::before { background: linear-gradient(180deg, rgba(214, 232, 255, 0.16), rgba(140, 170, 210, 0.10) 45%, rgba(30, 40, 60, 0.26)); }
+.map-board[data-phase="night"] { filter: brightness(0.82) saturate(0.92) hue-rotate(8deg); }
+.map-board[data-phase="night"] .node .label { filter: brightness(1.15); }
+.map-board[data-season="autumn"] { filter: sepia(0.10) saturate(1.08); }
+.node.no-ap, .node:disabled { opacity: 0.55; cursor: not-allowed; }
+.node:disabled .pin { border-style: dashed; }
+.town-season-chip { font-weight: 700; color: #6b5640; }
 
 /* 가로가 넓은 화면(데스크톱 미리보기)에서도 세로 앱처럼 */
 @media (min-width: 700px) {

@@ -5,6 +5,7 @@ import { townBgUrl } from '../data/art_map.js';
 import { openEventSheet } from './event_card.js';
 import { npcLine } from '../data/town_map.js';
 import { PHASES } from '../core/store.js';
+import { seasonBadge, weatherDisplay } from '../core/display.js';
 import { getRivalBySeason } from '../data/rival_cats_data.js';
 import { openRivalSheet } from './rival.js';
 // 7차 확장 배치 — 동네 소문 게시판 · NPC 선물 전달(답례 편지)
@@ -23,7 +24,7 @@ export function mountTown(shell, root) {
   const tip = el('div', { class: 'town-tip' });
   const head = el('div', { class: 'town-head' }, [
     el('h2', { text: '동네 지도' }),
-    el('span', { class: 'sub', text: '지역을 눌러 직접 걸어가 보세요' }),
+    el('span', { class: 'sub town-season-chip', text: `${seasonBadge(e.seasonId)} · 지역을 눌러 직접 걸어가 보세요` }),
   ]);
 
   const npcHost = el('div');
@@ -35,6 +36,8 @@ export function mountTown(shell, root) {
 
   function render() {
     const s = e.state;
+    const seasonChip = head.querySelector('.town-season-chip');
+    if (seasonChip) seasonChip.textContent = `${seasonBadge(e.seasonId)} · 지역을 눌러 직접 걸어가 보세요`;
     const badges = nodeBadges({
       week: s.week,
       season: e.seasonId,
@@ -43,16 +46,19 @@ export function mountTown(shell, root) {
       bond: s.stats.bond,
       seen: s.seenEvents,
       recent: s.eventLastSeen || {},
+      counts: s.eventCounts || {},
     });
 
     clear(mapBoard);
     // 8차 — 동네 배경 20종(5지역 × 아침/낮/밤/비)을 지금 시간대·날씨에 맞춰 자동 적용
-    const bgCtx = { phase: e.phase, weather: s.weather };
+    // v2.3 — 계절도 넘겨 겨울·가을·여름 골목이 봄 골목으로 고정되지 않게 한다
+    const bgCtx = { phase: e.phase, weather: s.weather, season: e.seasonId };
     const artSuffix = e.breed?.artSuffix || null;
     const boardBg = townBgUrl('alley', bgCtx, artSuffix);
     mapBoard.style.backgroundImage = `url("${assetUrl(boardBg)}")`;
     mapBoard.dataset.bg = boardBg;
     mapBoard.dataset.phase = e.phase;
+    mapBoard.dataset.season = e.seasonId;
     mapBoard.dataset.weather = s.weather || 'sunny';
     mapBoard.classList.add('has-bg');
     mapBoard.appendChild(el('div', { class: 'hill' }));
@@ -77,15 +83,17 @@ export function mountTown(shell, root) {
       const btn = el(
         'button',
         {
-          class: `node${locked ? ' locked' : ''}${visited ? ' visited' : ''}`,
+          class: `node${locked ? ' locked' : ''}${visited ? ' visited' : ''}${s.ap <= 0 ? ' no-ap' : ''}`,
           style: { left: `${meta.x || 50}%`, top: `${meta.y || 50}%` },
-          title: locked ? `${node.unlockWeek}주차에 열립니다` : node.desc,
+          title: locked ? `${node.unlockWeek}주차에 열립니다` : s.ap <= 0 ? '행동력을 모두 썼어요 — 이번 주를 마감하세요' : node.desc,
         },
         [
           pin,
           el('span', { class: 'label', text: node.name }),
         ]
       );
+      // v2.3 — 행동력(AP) 0이면 탐험 버튼 자체를 막는다 (사건이 열리지 않는다)
+      if (s.ap <= 0 || locked) btn.disabled = true;
       if (!locked && badges[node.id]) btn.appendChild(el('span', { class: 'badge', text: badges[node.id] }));
       btn.addEventListener('click', () => visit(node, locked));
       mapBoard.appendChild(btn);
@@ -137,15 +145,17 @@ export function mountTown(shell, root) {
       tip.textContent = `행동력 ${s.ap}번 남음 · ${e.seasonLabel} · 체력 ${Math.round(s.stats.stamina)}`;
     }
 
-    // 오늘의 날씨 카드 — 탐험 손익을 미리 알려 준다
-    const wx = {
+    // 오늘의 날씨 카드 — 탐험 손익을 미리 알려 준다 (v2.3: 특수 기상 특보가 있으면 기본 날씨보다 우선)
+    const wxSpecial = weatherDisplay(s);
+    const wxBase = {
       sunny: { ico: '☀️', text: '맑음 — 탐험 체력 소모가 적고 좋은 인연이 잘 열립니다.' },
       cloudy: { ico: '☁️', text: '흐림 — 무난한 하루. 숨은 보물을 노려 보세요.' },
       rainy: { ico: '🌧️', text: '비 — 비 오는 날에만 열리는 인연이 있습니다. 체력 소모가 조금 큽니다.' },
       snowy: { ico: '❄️', text: '눈 — 겨울 풍경과 첫눈 이벤트. 체력 관리에 주의하세요.' },
     }[s.weather] || { ico: '🌤️', text: '고요한 하루입니다.' };
+    const wx = wxSpecial.special ? { ico: wxSpecial.icon, text: wxSpecial.text } : wxBase;
     weatherHost.innerHTML = '';
-    weatherHost.appendChild(el('div', { class: 'weather-card' }, [el('span', { class: 'ico', text: wx.ico }), el('div', { text: wx.text })]));
+    weatherHost.appendChild(el('div', { class: 'weather-card', 'data-special-weather': wxSpecial.special ? '1' : '0' }, [el('span', { class: 'ico', text: wx.ico }), el('div', { text: wx.text })]));
     // 8차 — 특수 기상 특보 칩(상세 효과 모달 포함)
     if (s.specialWeather) mountWeatherBanner(swHost, { weatherId: s.specialWeather, week: s.week });
     else swHost.innerHTML = '';
@@ -217,6 +227,11 @@ export function mountTown(shell, root) {
   function visit(node, locked) {
     if (locked) {
       shell.toast(`${node.unlockWeek}주차에 열리는 곳이에요.`);
+      return;
+    }
+    // v2.3 — AP 0 가드: 행동력이 없으면 탐험 사건을 열지 않는다
+    if ((e.state.ap || 0) <= 0) {
+      shell.toast('오늘의 행동력(AP)을 모두 썼어요. 이번 주를 마감하거나 다음 주에 다시 나와요.');
       return;
     }
     const res = e.explore(node.id);

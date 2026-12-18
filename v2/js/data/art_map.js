@@ -188,6 +188,12 @@ export function endingArtById(endingId, artSuffix) {
   return endingArt(ENDING_ALBUM_KEY[endingId] || '', artSuffix);
 }
 
+/** v2.3 — '따뜻한 이불' 엔딩 전용 컷신 삽화 (골목 → 집 안 → 이불 위, 7품종 전부) */
+export const WARM_BLANKET_ART = 'end_warm_blanket';
+export function warmBlanketArt(artSuffix) {
+  return artPath(WARM_BLANKET_ART, artSuffix, 'ending');
+}
+
 /** 전용 컷이 없는 엔딩 (파스텔 폴백으로 그려지는 것들) */
 export function endingsWithoutArt(artSuffix) {
   return Object.keys(ENDING_ALBUM_KEY).filter((id) => !endingArtById(id, artSuffix));
@@ -337,17 +343,18 @@ export const CUTSCENE_BG = {
   cs06_cut1: 'bg_cs06_cut1',
   cs06_cut2: 'bg_cs06_cut2',
   cs06_cut3: 'bg_cs06_cut3',
-  // 6차 배치 추가 컷신 4종(CS_07~CS_10) 의미 키 — 9차 배치에서 컷신별 전용 삽화 4장을 받았다
-  teahouse_rain_eaves: 'bg_cs07_towel',
-  teahouse_maru_warm: 'bg_cs07_towel',
-  teahouse_eaves_dusk: 'bg_cs07_towel',
-  seaside_sunset_walk: 'bg_cs08_wind',
-  seaside_lighthouse: 'bg_cs08_wind',
-  seaside_sunset_wide: 'bg_cs08_wind',
-  spring_night_blossom: 'bg_cs09_petal',
-  spring_night_path: 'bg_cs09_petal',
-  hideout_old_box: 'bg_cs10_locket',
-  hideout_old_letter: 'bg_cs10_locket',
+  // 6차 배치 추가 컷신 4종(CS_07~CS_10) 의미 키 — v2.3: 다른 품종 고양이가 크게 그려진 소프트 블러 대신
+  // 고양이 없는 중립 배경 + 내 품종 스프라이트로 재생한다 (거대한 다른 고양이 겹침 제거)
+  teahouse_rain_eaves: 'bg_alley_rainy',
+  teahouse_maru_warm: 'bg_alley_rainy',
+  teahouse_eaves_dusk: 'bg_alley_rainy',
+  seaside_sunset_walk: 'bg_alley_afternoon',
+  seaside_lighthouse: 'bg_alley_afternoon',
+  seaside_sunset_wide: 'bg_alley_afternoon',
+  spring_night_blossom: 'bg_cherry_night',
+  spring_night_path: 'bg_cherry_night',
+  hideout_old_box: 'bg_alley_night',
+  hideout_old_letter: 'bg_alley_night',
 };
 
 /** 9차 — 추가 컷신 4종(CS_07~CS_10) 전용 배경 4장 키 (bg_cs07_towel · bg_cs08_wind · bg_cs09_petal · bg_cs10_locket) */
@@ -493,9 +500,25 @@ export function townBgMood(ctx = {}) {
   return byIndex;
 }
 
-/** 지역 + {phase 또는 phaseIndex, weather} → bg_* 파일 키 */
+/** v2.3 — 계절별 골목 대표 배경 (동네 지도·사건 공용) */
+export const SEASON_ALLEY_BG = {
+  spring: 'bg_alley_spring',
+  summer: 'bg_alley_summer',
+  autumn: 'bg_alley_autumn',
+  winter: 'bg_alley_winter',
+};
+export function seasonAlleyBg(season) {
+  return SEASON_ALLEY_BG[season] || 'bg_alley_morning';
+}
+
+/** 지역 + {phase 또는 phaseIndex, weather} → bg_* 파일 키 (v2.3: 골목길은 계절 우선) */
 export function townBgKey(nodeId, ctx = {}) {
   const area = TOWN_BG_AREA[nodeId] || 'alley';
+  // v2.3 — 골목 지도 배경이 겨울에도 봄 골목으로 고정되지 않도록 계절 배경을 우선한다 (단 비 오면 비 골목)
+  if (area === 'alley' && ctx.season && ctx.weather !== 'rainy' && ctx.weather !== 'rain') {
+    const sk = seasonAlleyBg(ctx.season);
+    if (bgSet.has(sk)) return sk;
+  }
   const key = `bg_${area}_${townBgMood(ctx)}`;
   if (bgSet.has(key)) return key;
   // 혹시 모를 누락 분위기는 같은 지역의 다른 분위기 → 골목길 순으로 안전하게 떨어진다
@@ -734,6 +757,67 @@ export function sceneBg(key, season = 'spring', suffix = null) {
     if (list && list.includes(suffix)) return `assets/art/bg/${fit.key}__${suffix}.webp`;
   }
   return fit.url;
+}
+
+/**
+ * v2.3 — 돌발 사건 배경 메타데이터 게이트.
+ *  사건 데이터의 bg 키를 장소·계절·날씨·시간대 메타데이터에 맞춰 검증하고,
+ *  지금 상태와 맞는 그림이 없으면 다른 계절·품종 이미지 대신 '중립 배경(현재 계절 골목) + 내 품종 스프라이트'로 대체한다.
+ *  · 반환값 cat: 'none' → 내 고양이 스프라이트를 배경 위에 얹는다 / 'breed' → 내 품종이 그려진 전용 그림
+ */
+export function eventBgFit(event = {}, ctx = {}, artSuffix = null) {
+  const season = ctx.season || 'spring';
+  const phase = ctx.phase || 'morning';
+  const weather = ctx.weather || 'sunny';
+  const fallbackKey = seasonAlleyBg(season);
+  const fallback = { url: `assets/art/bg/${fallbackKey}.webp`, cat: 'none', key: fallbackKey, gated: false };
+  if (!event) return fallback;
+  // ① 계절 특별 장면 — 그 계절·내 품종 그림이 있을 때만
+  const special = eventSpecialArt(event.id, artSuffix, season);
+  if (special) return { url: special, cat: 'breed', key: special, gated: true, special: true };
+
+  // ② 지역 탐험 사건 — 지역·시간대·날씨 배경(pin)·계절 반영
+  if (event.nodeId) {
+    const fit = townBgFit(event.nodeId, { phase, weather, season }, artSuffix);
+    // 고양이가 그려진 원본(drawn)은 다른 품종이므로 쓰지 않는다
+    if (fit.cat === 'drawn') return fallback;
+    return { ...fit, gated: true };
+  }
+
+  const key = event.bg || null;
+  if (!key) return fallback;
+  const seasonKeyOf = { spring: 'bg_alley_spring', summer: 'bg_alley_summer', autumn: 'bg_alley_autumn', winter: 'bg_alley_winter' };
+  if (Object.prototype.hasOwnProperty.call(seasonKeyOf, key)) {
+    if (key !== season) return fallback; // 다른 계절 그림은 절대 보여 주지 않는다
+    return { url: `assets/art/bg/${seasonKeyOf[key]}.webp`, cat: 'none', key: seasonKeyOf[key], gated: true };
+  }
+  if (key === 'cherry_night') {
+    if (season !== 'spring' || phase !== 'night') return fallback;
+    return { url: 'assets/art/bg/bg_cherry_night.webp', cat: 'none', key: 'bg_cherry_night', gated: true };
+  }
+  if (key === 'rain') {
+    if (weather !== 'rainy') return fallback;
+    return { url: 'assets/art/bg/bg_rain.webp', cat: 'none', key: 'bg_rain', gated: true };
+  }
+  if (key === 'night') {
+    if (phase !== 'night') return fallback;
+    return { url: 'assets/art/bg/bg_alley_night.webp', cat: 'none', key: 'bg_alley_night', gated: true };
+  }
+  if (key === 'lot') {
+    const f = townBgFit('vacant_lot', { phase, weather, season }, artSuffix);
+    return { ...f, gated: true };
+  }
+  if (key === 'conv') {
+    const f = townBgFit('convenience', { phase, weather, season }, artSuffix);
+    return { ...f, gated: true };
+  }
+  if (key === 'roof') {
+    const f = townBgFit('tiled_roof', { phase, weather, season }, artSuffix);
+    return { ...f, gated: true };
+  }
+  if (key === 'vet') return { url: 'assets/art/bg/bg_vet_room.webp', cat: 'none', key: 'bg_vet_room', gated: true };
+  // alley · street · 그 밖의 키는 현재 계절 골목(중립)으로
+  return fallback;
 }
 
 /** 아직 그림이 없는 앨범/엔딩 (다음 배치 대상 목록) */

@@ -114,6 +114,7 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     doneSteps: [],
     seenEvents: [],
     eventLastSeen: {}, // v2.2 — 사건 id → 마지막으로 본 주차 (중복 쿨다운용)
+    eventCounts: {}, // v2.3 — 사건 id → 이번 회차에서 본 횟수 (반복 상한용)
     seenCutscenes: [],
     seenEndings: [],
     albumUnlocked: [],
@@ -258,6 +259,8 @@ export function loadState() {
     for (const k of ['seenDreams', 'dreamLog', 'giftsFound', 'giftsDelivered', 'rareMomentsUnlocked', 'rareMomentsLog']) {
       if (!Array.isArray(merged[k])) merged[k] = [];
     }
+    if (!merged.eventLastSeen || typeof merged.eventLastSeen !== 'object') merged.eventLastSeen = {};
+    if (!merged.eventCounts || typeof merged.eventCounts !== 'object') merged.eventCounts = {};
     if (!merged.boardLikes || typeof merged.boardLikes !== 'object') merged.boardLikes = {};
     if (typeof merged.ambientOn !== 'boolean') merged.ambientOn = true;
     if (!('pendingDream' in merged)) merged.pendingDream = null;
@@ -282,6 +285,9 @@ export function loadState() {
     if (typeof merged.weekCoinStart !== 'number') merged.weekCoinStart = merged.coins || 0;
     if (typeof merged.weekMinStamina !== 'number') merged.weekMinStamina = merged.stats.stamina ?? 82;
     if (typeof merged.maxStamina !== 'number') merged.maxStamina = 100;
+    // v2.3 — 체력은 어떤 경로로도 0~100 밖으로 나가지 않는다 (101~118 표시 차단)
+    merged.maxStamina = Math.min(100, merged.maxStamina);
+    merged.stats.stamina = Math.round(Math.max(0, Math.min(100, Number(merged.stats.stamina) || 0)));
     // 9차 — 사료 자리 버프·전설 조우·fx 키트 필드 보정(옛 세이브 호환)
     if (!('territoryBuff' in merged)) merged.territoryBuff = null;
     if (typeof merged.freeFoodWeeks !== 'number') merged.freeFoodWeeks = 0;
@@ -310,6 +316,20 @@ export function traitOf(state) {
   if (curious >= tame && curious >= wild) return 'curious';
   if (wild >= tame) return 'wild';
   return 'tame';
+}
+
+/** v2.3 — 서사 본문의 `{WEEK}` 토큰을 실제 주차로 바꾼다. */
+export function fillWeekTokens(text, week) {
+  if (!text) return text || '';
+  return String(text).replace(/\{WEEK\}/g, String(week ?? 1));
+}
+
+/** v2.3 — 체력을 항상 0~100 으로 맞춘다 */
+export function clampStaminaState(state) {
+  if (!state || !state.stats) return state;
+  state.stats.stamina = Math.max(0, Math.min(100, Math.round(Number(state.stats.stamina) || 0)));
+  if (typeof state.maxStamina === 'number' && state.maxStamina > 100) state.maxStamina = 100;
+  return state;
 }
 
 export function growthStage(week) {

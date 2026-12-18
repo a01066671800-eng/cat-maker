@@ -20,7 +20,7 @@ export const EXTRA_ART_PROMPTS = [
     id: "ART_EX_02_TEAHOUSE_MARU_NAP",
     category: "teahouse",
     aspectRatio: "1:1",
-    title: "찻집 툇마루 햇살 낮잠",
+    title: "찻집 처마 평상 햇살 낮잠",
     prompt: `A {breed} cat curled up asleep on a sunlit wooden maru veranda of a Korean teahouse, steaming celadon teacup beside a folded linen cloth, dappled plum blossom shadows on the wood grain, ${HANJI_STYLE_BASE}, aspect ratio 1:1`
   },
   {

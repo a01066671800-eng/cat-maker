@@ -1,8 +1,8 @@
 // 동네 탐험 이벤트 · 연속 서사 시트
 import { el } from './dom.js';
-import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, rareArt, rareArtOwnBreed, bgHasCat } from '../data/art_map.js';
+import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, eventBgFit, rareArt, rareArtOwnBreed, bgHasCat } from '../data/art_map.js';
 import { catSpriteEl, catCutForResult, catCutForEvent } from './cat_sprite.js';
-import { STAT_LABEL } from '../core/store.js';
+import { STAT_LABEL, fillWeekTokens } from '../core/store.js';
 import { NODE_META, TOWN_NODES } from '../data/town_map.js';
 import { assetUrl } from './dom.js';
 
@@ -41,7 +41,7 @@ function statChips(applied = {}, coins = 0) {
   for (const [k, v] of Object.entries(applied)) {
     if (!v) continue;
     const label = k === 'mood' ? '기분' : STAT_LABEL[k] || { full: '배부름', clean: '청결', health: '건강', coins: '엽전' }[k] || k;
-    push(label, Math.round(v), v < 0 ? 'bad' : '');
+    push(label, Math.round(v), k === 'coins' ? 'coin' : v < 0 ? 'bad' : '');
   }
   if (coins) push('엽전', coins, 'coin');
   return chips;
@@ -71,24 +71,11 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
   const meta = NODE_META[event.nodeId] || {};
   // 계절 특별 장면(벚꽃길·장마·첫눈·할머니 재회)이 이 품종 그림으로 있고 지금 계절에 맞을 때만 사건 그림으로 쓴다
   const season = shell.engine.seasonId;
-  const special = eventSpecialArt(event.id, shell.engine.breed.artSuffix, season);
-  // 8차 — 탐험 지역 배경 20종(5지역 × 아침/낮/밤/비)을 지금 시간대·날씨에 맞춰 자동 적용
-  // v2.2 — 찻집·바닷가처럼 고양이가 그려진 지역 배경은 내 품종 변형 → 블러 수채화(소프트) 판 → 원본 순으로 고른다
   const eState = shell.engine.state;
-  let bg;
-  let showCat;
-  if (special) {
-    bg = special;
-    showCat = false;
-  } else if (event.nodeId) {
-    const fit = townBgFit(event.nodeId, { phase: shell.engine.phase, weather: eState.weather }, shell.engine.breed.artSuffix);
-    bg = fit.url;
-    showCat = fit.cat === 'none' || fit.cat === 'soft';
-  } else {
-    const fit = sceneBgFit(event.bg || '', season);
-    bg = fit.url;
-    showCat = fit.cat === 'none' || fit.cat === 'soft';
-  }
+  // v2.3 — 이미지 메타데이터 게이트: 품종·계절·장소·시간대·날씨가 맞지 않으면 중립 배경 + 내 품종 스프라이트
+  const fitArt = eventBgFit(event, { season, phase: shell.engine.phase, weather: eState.weather }, shell.engine.breed.artSuffix);
+  const bg = fitArt.url;
+  const showCat = fitArt.cat === 'none' || fitArt.cat === 'soft';
 
   const body = el('div', { class: 'sheet-body' });
   const foot = el('div', { class: 'sheet-foot' });
@@ -191,6 +178,9 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     }
     const chips = statChips(res.applied && res.applied.length ? Object.assign({}, ...res.applied) : {}, 0);
     if (chips.length) body.appendChild(el('div', { class: 'reward-chips' }, chips));
+    if (res.capNotes && res.capNotes.length) {
+      body.appendChild(el('div', { class: 'cap-notes' }, res.capNotes.map((n) => el('span', { class: 'cap-note', text: `⚠️ ${n.reason}` }))));
+    }
     if (res.ap !== undefined) {
       body.appendChild(el('div', { class: 'town-tip', text: `행동력 ${res.ap} 남음 · 지금은 ${res.phase}` }));
     }
@@ -270,8 +260,9 @@ export function openChainSheet(shell, chain, step) {
   function drawIntro() {
     body.innerHTML = '';
     body.appendChild(chainArt('happy'));
-    body.appendChild(el('h3', { text: step.title, style: { margin: '0 0 6px', fontSize: '15px' } }));
-    body.appendChild(el('div', { class: 'ev-desc', text: step.description }));
+    const week = shell.engine.state.week || 1;
+    body.appendChild(el('h3', { text: fillWeekTokens(step.title, week), style: { margin: '0 0 6px', fontSize: '15px' } }));
+    body.appendChild(el('div', { class: 'ev-desc', text: fillWeekTokens(step.description, week) }));
     const list = el('div', { class: 'choice-list' });
     step.choices.forEach((c, i) => {
       list.appendChild(
@@ -290,10 +281,13 @@ export function openChainSheet(shell, chain, step) {
     const choice = step.choices[i];
     body.innerHTML = '';
     body.appendChild(chainArt(chainShowCat ? catCutForResult((res && res.applied) || {}) : 'happy'));
-    body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: (res.choice && res.choice.reply) || '' })]));
+    body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: fillWeekTokens((res.choice && res.choice.reply) || '', shell.engine.state.week || 1) })]));
 
     const chips = statChips((res && res.applied) || choice.statDelta || {});
     if (chips.length) body.appendChild(el('div', { class: 'reward-chips' }, chips));
+    if (res && res.capNotes && res.capNotes.length) {
+      body.appendChild(el('div', { class: 'cap-notes' }, res.capNotes.map((n) => el('span', { class: 'cap-note', text: `⚠️ ${n.reason}` }))));
+    }
     if (choice.setFlag) {
       body.appendChild(el('div', { class: 'town-tip', text: '이 선택은 몇 주 뒤에 다시 돌아옵니다.' }));
     }

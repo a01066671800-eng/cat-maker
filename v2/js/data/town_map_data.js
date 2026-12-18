@@ -269,7 +269,7 @@ export const TOWN_EVENTS = [
     choices: [
       { label: "얼룩이와 나란히 지붕을 넘으며 동네 질서를 지킨다", statDelta: { wild: 8, bond: 8, stamina: -6 }, setFlag: "ROOF_PATROL_ALLY", reply: "얼룩이와 나란히 기와를 넘으며 골목 구석까지 살폈다. 이상 없음을 확인하자 얼룩이가 턱으로 고개를 끄덕였다." },
 
-      { label: "더 높은 용마루까지 먼저 올라가 실력을 뽐낸다", statDelta: { wild: 10, curiosity: 5, stamina: -8 }, reply: "얼룩이를 제치고 더 높은 용마루에 먼저 올라섰다. 아래를 내려다보니 동네가 한눈에 들어온다. 얼룩이가 헛웃음을 지었다." }
+      { label: "더 높은 용평상까지 먼저 올라가 실력을 뽐낸다", statDelta: { wild: 10, curiosity: 5, stamina: -8 }, reply: "얼룩이를 제치고 더 높은 용평상에 먼저 올라섰다. 아래를 내려다보니 동네가 한눈에 들어온다. 얼룩이가 헛웃음을 지었다." }
 
     ]
   },
