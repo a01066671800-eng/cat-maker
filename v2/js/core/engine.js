@@ -126,8 +126,10 @@ const MODULE_REWARD_MULT = {
 
 /** 기존 v12 미니게임 등급별 기본 엽전 */
 const LEGACY_MINIGAME_COINS = { 대성공: 8, 성공: 5, 아쉬움: 2, 실패: 1 };
+/** v2.2 — 미니게임 엽전 보상에 곱하는 최종 배율 (수입 밸런스) */
+const MINIGAME_COIN_SCALE = 0.35;
 
-/** 상점 소품 id → 앨범 해금 조건(decor) 키. 캣타워는 앨범 decor_tower 가 'cat_tower' 를 본다. */
+/** 상점 소품 id → 앨범 해금 조건(decor) 키. 나무 전망대는 앨범 decor_tower 가 'cat_tower' 를 본다. */
 export const DECOR_KEY = {
   decor_cat_tower_mini: 'cat_tower',
 };
@@ -175,7 +177,7 @@ export class Engine extends GameLoopStateMachine {
     s.iap = base.iap;
     s.stats = base.stats;
     s.mood = clamp(state?.mood ?? 70);
-    s.rewardedAdUsedThisWeek = state?.rewardedAdUsedThisWeek || { extraAp: false, staminaRecover: false };
+    s.rewardedAdUsedThisWeek = state?.rewardedAdUsedThisWeek || { extraAp: false, staminaRecover: false, coin: 0 };
     s.maxAp = state?.maxAp ?? 3;
     s.maxWeeks = state?.maxWeeks ?? 52;
     this.state = s;
@@ -293,7 +295,8 @@ export class Engine extends GameLoopStateMachine {
     const s = this.state;
     const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
     if (ch && ch.rules?.forbidShopPurchase) return { ok: false, reason: 'CHALLENGE_FORBID' };
-    const price = { dryFood: 2, churu: 4 }[item];
+    // v2.2 — 엽전 수급 밸런스: 사료·간식 값을 올려 아껴 쓰기(주간 의뢰·보상형 광고)가 의미 있게 한다
+    const price = { dryFood: 7, churu: 12 }[item];
     const basePrice = price;
     if (!basePrice) return { ok: false, reason: 'NO_ITEM' };
     // 9차 — 벨라의 '4주간 사료비 0엽전' · 영역 다툼 사료 자리 할인(30~50%)
@@ -390,7 +393,7 @@ export class Engine extends GameLoopStateMachine {
     s.ap = s.maxAp;
     s.homeCareBonusLeft = 3;
     s.visitedThisWeek = [];
-    s.rewardedAd = { extraAp: false, staminaRecover: false };
+    s.rewardedAd = { extraAp: false, staminaRecover: false, coin: 0 };
     s.weekGroomed = false;
     s.weather = this._rollSeasonWeather(this.getSeason());
     // 8차 — 이번 주 특수 기상(6종) 추첨: 계절별로 어울리는 특보가 확률적으로 뜨고, UI 상단 배너로 보인다
@@ -629,6 +632,7 @@ export class Engine extends GameLoopStateMachine {
       weather: s.weather,
       bond: s.stats.bond,
       seen: s.seenEvents,
+      recent: s.eventLastSeen || {},
       breed: s.breed,
     };
     const event = rollNodeEvent(nodeId, ctx);
@@ -645,12 +649,12 @@ export class Engine extends GameLoopStateMachine {
     let weatherCoins = 0;
     const wMult = swDef?.exploreBonus?.coinMultiplier || 1;
     if (wMult > 1) {
-      weatherCoins = Math.round((wMult - 1) * 10);
+      weatherCoins = Math.max(1, Math.round((wMult - 1) * 4)); // v2.2 — 특수 기상 보너스 엽전 축소(주 수입 조정)
       s.coins += weatherCoins;
     }
     let companionCoins = 0;
     if (compBonus?.effects?.coinMultiplier) {
-      companionCoins = Math.round((compBonus.effects.coinMultiplier - 1) * 6);
+      companionCoins = Math.max(1, Math.round((compBonus.effects.coinMultiplier - 1) * 2)); // v2.2 — 동반 산책 보너스 엽전 축소
       s.coins += companionCoins;
     }
     // 8차 — 탐험 재료 줍기 (특수 기상은 희귀 아이템 확률 보정)
@@ -725,6 +729,9 @@ export class Engine extends GameLoopStateMachine {
     }
 
     if (!s.seenEvents.includes(event.id)) s.seenEvents.push(event.id);
+    // v2.2 — 중복 쿨다운: 어떤 주에 이 사건을 봤는지 기록한다(최근 6주 안에 본 사건은 다시 뽑지 않음)
+    s.eventLastSeen = s.eventLastSeen || {};
+    s.eventLastSeen[event.id] = s.week || 1;
     if (!this._sim) recordEventSeen(this.meta, event.id);
     s.activeEvent = null;
     s.phaseIndex = Math.min(2, s.phaseIndex + 1);
@@ -869,7 +876,8 @@ export class Engine extends GameLoopStateMachine {
     } else {
       coinBase = LEGACY_MINIGAME_COINS[grade] || 2;
     }
-    const coinBonus = Math.max(0, Math.round(coinBase * mult));
+    // v2.2 — 미니게임 엽전 보상도 축소(수입의 대부분을 차지하던 보상 밸런스 조정)
+    const coinBonus = Math.max(0, Math.round(coinBase * mult * MINIGAME_COIN_SCALE));
     if (coinBonus > 0) s.coins += coinBonus;
 
     // 8차 — 실전 야생 사냥: 잡은 먹이만큼 배부름 회복 + 수제 간식 재료 지급
@@ -1947,7 +1955,7 @@ export class Engine extends GameLoopStateMachine {
     }
 
     // 골목의 인심 — 탐험을 적게 해도 최소한의 사료값은 생긴다
-    s.coins += 3;
+    s.coins += 2;
 
     const fresh = evaluateAlbum(s);
     s.history.push({
@@ -2028,6 +2036,12 @@ export class Engine extends GameLoopStateMachine {
     const res = super.grantRewardedAd(type);
     if (res.ok) this.save();
     return res;
+  }
+
+  /** v2.2 — 이번 주 보상형 광고 엽전 사용 현황 { used, limit, left } */
+  adCoinInfo() {
+    const used = Number(this.state?.rewardedAd?.coin) || 0;
+    return { used, limit: 3, left: Math.max(0, 3 - used), reward: 25 };
   }
 
   /**
@@ -2120,7 +2134,7 @@ export class Engine extends GameLoopStateMachine {
         log.push({ week: s.week, chain: chain?.chainTitle, step: s.pendingChain?.stepId });
         continue;
       }
-      if (style.care !== 'none' && (s.inventory.dryFood || 0) < 2 && s.coins >= 2) this.buy('dryFood');
+      if (style.care !== 'none' && (s.inventory.dryFood || 0) < 2 && s.coins >= 7) this.buy('dryFood');
 
       if (s.ap > 0) {
         // 돌봄 — 스타일별로 챙기는 범위가 다르다

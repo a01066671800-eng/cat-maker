@@ -13,11 +13,36 @@ import {
   FESTIVAL_FILES,
   PROP_FILES,
   BG_FILES,
+  ALBUM_U_VARIANTS,
+  DREAM_VARIANTS,
+  RARE_VARIANTS,
+  FESTIVAL_VARIANTS,
+  BG_VARIANTS,
+  ALBUM_U_SINGLE_FILES,
+  DREAM_SINGLE_FILES,
+  RARE_SINGLE_FILES,
+  FESTIVAL_SINGLE_FILES,
 } from './art_manifest.js';
 
 /* ---------------------------------------------------------------- 파일 찾기 */
 
 const ART_DIRS = { album: ALBUM_ART_FILES, ending: ENDING_ART_FILES, special: SPECIAL_ART_FILES };
+
+/**
+ * v2.2 — 품종별 변형 파일(`{base}__{suffix}.webp`)이 있으면 그것을, 없으면 단일 파일(`{base}.webp`)을 돌려준다.
+ *  · variants : manifest 의 `*_VARIANTS` (base → [접미사…])
+ *  · singles  : 단일 파일만 있는 base 집합 (변형만 있는 base 는 단일 파일이 없다)
+ */
+function variantUrl(dir, base, suffix, variants, singles) {
+  const list = variants && variants[base];
+  if (list && suffix && list.includes(suffix)) return `assets/art/${dir}/${base}__${suffix}.webp`;
+  if (singles && singles.has(base)) return `assets/art/${dir}/${base}.webp`;
+  return null;
+}
+function singlesOf(files, variants) {
+  const v = variants || {};
+  return new Set((files || []).filter((b) => !v[b]));
+}
 
 /** `{dir}:{base}` 또는 `{base}` → 해당 품종(artSuffix) 그림 경로. 없으면 null. */
 function artPath(spec, suffix, defaultDir) {
@@ -70,18 +95,47 @@ export const ALBUM_ART = {
   // 엔딩컷 재사용 — 아지트 풍경(아지트의 왕) · 동네 아이들
   decor_full: 'ending:end_king',
   outing3: 'ending:end_npc_kids',
+  // v2.2 — 그동안 일러스트가 없어 '수채화 일러스트 준비 중'으로 비워 두었던 14장을 기존 7품종 수채화로 채운다
+  vet: 'ending:end_npc_vet', // 동물병원 앞 — 수의사 곁의 조수
+  friend: 'album:a_wall_dambeolrak', // 길냥이 친구 — 담벼락 위 길냥이
+  clean92: 'ending:end_happy_blanket', // 반짝이는 털 — 따뜻한 아지트
+  decor_box: 'album:album_first_meet_box', // 상자 집 — 첫 만남 상자
+  decor_bed: 'album:a_calm_pyeonan_jam', // 방석 — 편안한 잠
+  decor_tower: 'album:a_contest_pyeonggajeon', // 원목 2단 전망대 — 높이 오른 평가전 무대
+  bond_fish: 'ending:end_npc_fish', // 생선가게의 식구
+  bond_conv: 'ending:end_npc_conv', // 자판기 앞 단골
+  bond_lot: 'ending:end_boss', // 공터의 새 대장
+  bond_roof: 'album:album_roof_stars', // 지붕의 후계자 — 높은 지붕의 별
+  bond_vet: 'ending:end_npc_vet', // 하얀 가운의 친구
+  dad_clue1: 'ending:end_dad_secret', // 금빛 방울의 흔적 — 아빠냥이의 비밀
+  dad_clue2: 'album:a_wall_dambeolrak', // 담장 위의 낯선 성묘 — 담벼락 위
+  umbrella_reunion: 'special:sp_rain_eaves', // 기적의 재회 — 여름 장마 처마 밑
 };
 
-/** 앨범 카드 그림 — 품종별 그림이 있으면 그것을, 단일 고유 컷(album_u)이면 그 한 장을, 엔딩 카드는 엔딩컷을 돌려준다. 없으면 null(UI가 수채화 폴백 카드를 그린다). */
+/** 앨범 카드 그림 — 품종별 그림이 있으면 그것을, 고유 스토리 컷(album_u)은 내 품종 변형이 있으면 그것을,
+ *  없으면 단일 그림을 돌려준다. 엔딩 카드는 엔딩컷. 없으면 null(UI가 수채화 폴백 카드를 그린다). */
 export function albumArt(albumId, artSuffix) {
   if (ALBUM_ART[albumId]) return artPath(ALBUM_ART[albumId], artSuffix, 'album');
-  if (ALBUM_U_SET.has(albumId)) return `assets/art/album_u/${albumId}.webp`;
+  if (ALBUM_U_SET.has(albumId)) return variantUrl('album_u', albumId, artSuffix, ALBUM_U_VARIANTS, ALBUM_U_SINGLES);
   if (ENDING_ART[albumId]) return artPath(ENDING_ART[albumId], artSuffix, 'ending');
   return null;
 }
 
-/* ------------------------------------------------ 고유 스토리 앨범 22장 (album_u · 품종 없는 단일 컷) */
+/** 이 앨범 카드 그림이 '내 품종'으로 그려진 그림인지 — album/ending/special(7품종) · album_u 품종 변형이면 true.
+ *  단일 고유 컷(다른 품종 고양이가 그려진 그림)은 false → UI 가 '내 고양이' 스프라이트 배지를 함께 보여 준다. */
+export function albumArtOwnBreed(albumId, artSuffix) {
+  if (ALBUM_ART[albumId]) return !!artPath(ALBUM_ART[albumId], artSuffix, 'album');
+  if (ENDING_ART[albumId]) return !!artPath(ENDING_ART[albumId], artSuffix, 'ending');
+  if (ALBUM_U_SET.has(albumId)) {
+    const list = ALBUM_U_VARIANTS[albumId];
+    return !!(list && artSuffix && list.includes(artSuffix));
+  }
+  return false;
+}
+
+/* ------------------------------------------------ 고유 스토리 앨범 22장 (album_u · 품종별 변형 + 단일 컷) */
 const ALBUM_U_SET = new Set(ALBUM_U_FILES);
+const ALBUM_U_SINGLES = new Set(ALBUM_U_SINGLE_FILES);
 
 /** 이 앨범 카드가 품종별 컷인지 단일 고유 컷인지 */
 export function albumArtKind(albumId) {
@@ -110,7 +164,7 @@ export const ENDING_ALBUM_KEY = {
 
 /** 엔딩 앨범 카드 id → 원본 그림 base (기본 ending/) */
 export const ENDING_ART = {
-  ending_happy: 'end_happy_blanket', // 따뜻한 이불
+  ending_happy: 'end_happy_blanket', // 따뜻한 아지트
   ending_normal: 'end_normal_local', // 동네 명물
   ending_hidden_dad: 'end_dad_secret', // 아빠냥이의 비밀
   ending_wild: 'end_legend', // 골목의 왕 ← 길 위의 전설
@@ -180,6 +234,7 @@ export const SPECIAL_ART = {
     kind: '계절',
     hint: '봄(13주)을 지나면',
     when: (s) => (s.week || 1) >= 13,
+    season: 'spring',
     event: ['r_cherry_night', 's_spring_petal', 's_spring_dandelion'],
   },
   rain_eaves: {
@@ -188,6 +243,7 @@ export const SPECIAL_ART = {
     kind: '계절',
     hint: '여름(26주)을 지나면',
     when: (s) => (s.week || 1) >= 26,
+    season: 'summer',
     event: ['r_umbrella', 'r2_conv_umbrella', 'r_typhoon', 's_summer_shower'],
   },
   first_snow: {
@@ -196,6 +252,7 @@ export const SPECIAL_ART = {
     kind: '계절',
     hint: '겨울(40주)이 오면',
     when: (s) => (s.week || 1) >= 40,
+    season: 'winter',
     event: ['r_snow_play', 'r2_first_snow_window', 'r_reunion', 's_winter_snowman', 's_winter_lights'],
   },
   grandma_reunion: {
@@ -231,9 +288,13 @@ const SPECIAL_BY_EVENT = Object.entries(SPECIAL_ART).reduce((acc, [key, meta]) =
   return acc;
 }, {});
 
-export function eventSpecialArt(eventId, artSuffix) {
+/** v2.2 — 계절 특별 장면은 그 계절에만 쓴다 (여름에 벚꽃길·겨울집 그림이 뜨지 않게) */
+export function eventSpecialArt(eventId, artSuffix, season = null) {
   const key = SPECIAL_BY_EVENT[eventId];
-  return key ? specialArt(key, artSuffix) : null;
+  if (!key) return null;
+  const meta = SPECIAL_ART[key];
+  if (season && meta.season && meta.season !== season) return null;
+  return specialArt(key, artSuffix);
 }
 
 /* ---------------------------------------------------------------- 배경·사건 */
@@ -244,8 +305,8 @@ export const CUTSCENE_BG = {
   alley_box_closeup: 'onb_box_empty',
   alley_hand_reach: 'ev_friend_meet',
   alley_warm_sunrise: 'bg_alley_spring',
-  hideout_evening_lamp: 'bg_room_warm',
-  hideout_blanket_closeup: 'bg_room_warm',
+  hideout_evening_lamp: 'bg_alley_night',
+  hideout_blanket_closeup: 'bg_alley_autumn',
   stormy_alley_night: 'ev_typhoon',
   stormy_rooftop_shelter: 'bg_rooftop_night',
   dawn_puddle_rainbow: 'bg_rain',
@@ -310,7 +371,7 @@ const EVENT_BG = {
   lot: 'bg_lot_hunt',
   roof: 'bg_rooftop_night',
   vet: 'bg_vet_room',
-  room: 'bg_room_warm',
+  room: 'bg_alley_morning',
   fish: 'ev_fish_market',
   winter: 'bg_alley_winter',
   spring: 'bg_alley_spring',
@@ -373,9 +434,39 @@ export function bgKeyOf(pathOrKey = '') {
   return k;
 }
 
-/** 배경 파일 키·경로가 '고양이 이미 그려진 그림'인지 */
+/** 접미사(__suffix)를 떼어 낸 배경 파일 키 (예: bg_teahouse_rainy__soft → bg_teahouse_rainy) */
+export function bgBaseKey(pathOrKey = '') {
+  let k = bgKeyOf(pathOrKey);
+  const i = k.indexOf('__');
+  if (i >= 0) k = k.slice(0, i);
+  return k;
+}
+
+/** `bg_teahouse_rainy__cheese` 같은 변형 파일 키 → 접미사. 없으면 null */
+export function bgSuffixOf(pathOrKey = '') {
+  let k = String(pathOrKey || '');
+  const cut = k.lastIndexOf('/');
+  if (cut >= 0) k = k.slice(cut + 1);
+  k = k.replace(/\.(webp|png|jpg|jpeg)$/i, '');
+  const i = k.indexOf('__');
+  return i >= 0 ? k.slice(i + 2) : null;
+}
+
+/** 배경 파일 키·경로가 '고양이 이미 그려진 그림'인지 (품종 변형·소프트 변형은 고양이 없음으로 본다) */
 export function bgHasCat(pathOrKey) {
-  return BG_WITH_CAT.has(bgKeyOf(pathOrKey));
+  const k = bgKeyOf(pathOrKey);
+  const i = k.indexOf('__');
+  if (i >= 0) return false; // 변형(__cheese · __soft)은 그림 속 고양이를 내 품종으로 바꾸거나 지운 판
+  return BG_WITH_CAT.has(k);
+}
+
+/** 고양이가 그려진 배경의 '블러 수채화(소프트)' 판 — 있으면 경로, 없으면 null (v2.2) */
+export function bgSoftUrl(pathOrKey) {
+  const key = bgKeyOf(pathOrKey);
+  const base = bgBaseKey(key);
+  const list = BG_VARIANTS[base];
+  if (list && list.includes('soft')) return `assets/art/bg/${base}__soft.webp`;
+  return null;
 }
 
 /* ------------------------------------------------ 동네 배경 28종 (7지역 × 아침/낮/밤/비) */
@@ -412,8 +503,22 @@ export function townBgKey(nodeId, ctx = {}) {
   return same || 'bg_alley_morning';
 }
 
-export function townBgUrl(nodeId, ctx = {}) {
-  return `assets/art/bg/${townBgKey(nodeId, ctx)}.webp`;
+/**
+ * 동네 배경 URL — v2.2: 고양이가 그려진 지역 배경(찻집·바닷가)은
+ *  ① 내 품종 변형(__{artSuffix}) → ② 블러 수채화 소프트 판(__soft) → ③ 원본 순으로 고른다.
+ *  반환값: { url, cat: 'breed' | 'soft' | 'none' } — cat !== 'none' 이면 그 위에 내 고양이 스프라이트를 얹지 않는다.
+ */
+export function townBgFit(nodeId, ctx = {}, artSuffix = null) {
+  const key = townBgKey(nodeId, ctx);
+  if (!BG_WITH_CAT.has(key)) return { url: `assets/art/bg/${key}.webp`, cat: 'none' };
+  const list = BG_VARIANTS[key] || [];
+  if (artSuffix && list.includes(artSuffix)) return { url: `assets/art/bg/${key}__${artSuffix}.webp`, cat: 'breed' };
+  if (list.includes('soft')) return { url: `assets/art/bg/${key}__soft.webp`, cat: 'soft' };
+  return { url: `assets/art/bg/${key}.webp`, cat: 'drawn' };
+}
+
+export function townBgUrl(nodeId, ctx = {}, artSuffix = null) {
+  return townBgFit(nodeId, ctx, artSuffix).url;
 }
 
 /** 동네 배경 28종 이름 전부 */
@@ -441,11 +546,18 @@ export const DREAM_ART = {
   DREAM_12_TWO_SUNS: 'dream_12_twin_window_sunbeams',
 };
 const dreamSet = new Set(DREAM_FILES);
+const DREAM_SINGLES = new Set(DREAM_SINGLE_FILES);
 
-export function dreamArt(dreamId) {
+export function dreamArt(dreamId, artSuffix = null) {
   const base = DREAM_ART[dreamId];
   if (!base || !dreamSet.has(base)) return null;
-  return `assets/art/dream/${base}.webp`;
+  return variantUrl('dream', base, artSuffix, DREAM_VARIANTS, DREAM_SINGLES) || `assets/art/dream/${base}.webp`;
+}
+/** 꿈 그림이 내 품종으로 그려진 그림인지 (변형 없으면 false → 내 고양이 배지) */
+export function dreamArtOwnBreed(dreamId, artSuffix) {
+  const base = DREAM_ART[dreamId];
+  const list = base ? DREAM_VARIANTS[base] : null;
+  return !!(list && artSuffix && list.includes(artSuffix));
 }
 
 /* ------------------------------------------------ 희귀 스냅 12종 (9차 · rare_01~rare_12) */
@@ -466,12 +578,18 @@ export const RARE_ART = {
   rare_winter_clear_dawn: 'rare_12_paper_pinwheel_hill',
 };
 const rareSet = new Set(RARE_FILES);
+const RARE_SINGLES = new Set(RARE_SINGLE_FILES);
 
 /** 희귀 스냅 폴라로이드 그림 — 없으면 null(UI 가 기존 그라데이션 자리표시) */
-export function rareArt(momentId) {
+export function rareArt(momentId, artSuffix = null) {
   const base = RARE_ART[momentId];
   if (!base || !rareSet.has(base)) return null;
-  return `assets/art/rare/${base}.webp`;
+  return variantUrl('rare', base, artSuffix, RARE_VARIANTS, RARE_SINGLES) || `assets/art/rare/${base}.webp`;
+}
+export function rareArtOwnBreed(momentId, artSuffix) {
+  const base = RARE_ART[momentId];
+  const list = base ? RARE_VARIANTS[base] : null;
+  return !!(list && artSuffix && list.includes(artSuffix));
 }
 
 /** 희귀 스냅 id → 파일 키(폴더 포함 · 감사용) */
@@ -521,12 +639,13 @@ export const FESTIVAL_ART = {
   },
 };
 const festivalSet = new Set(FESTIVAL_FILES);
+const FESTIVAL_SINGLES = new Set(FESTIVAL_SINGLE_FILES);
 
 /** 축제 id + 단계 → 축제 일러스트 경로. 없으면 null(기존 계절 배경 유지) */
-export function festivalArt(festivalId, stage = 1) {
+export function festivalArt(festivalId, stage = 1, artSuffix = null) {
   const base = FESTIVAL_ART[festivalId]?.[stage];
   if (!base || !festivalSet.has(base)) return null;
-  return `assets/art/festival/${base}.webp`;
+  return variantUrl('festival', base, artSuffix, FESTIVAL_VARIANTS, FESTIVAL_SINGLES) || `assets/art/festival/${base}.webp`;
 }
 
 /* ------------------------------------------------ 아지트 소품 도감 10종 (9차 · props/prop_*) */
@@ -556,15 +675,15 @@ export function propArt(key) {
 /** 소품 도감 10종 메타(제목·설명 순서) */
 export const PROP_DEX = [
   { key: 'mood_lamp', title: '한지 달빛 무드등', desc: '은은한 노란빛이 아지트 밤을 포근하게 밝혀 주는 작은 한지 등.' },
-  { key: 'cat_grass', title: '싱싱한 캣그라스 화분', desc: '창턱의 초록 새싹을 아삭아삭, 기분 전환과 소화에 좋은 화분.' },
-  { key: 'cat_tower_2tier', title: '원목 2단 캣타워', desc: '창밖을 내다보기 좋은 높이의 튼튼한 편백나무 전망대.' },
+  { key: 'cat_grass', title: '싱싱한 캣그라스 화분', desc: '처마 아래 양지의 초록 새싹을 아삭아삭, 기분 전환과 소화에 좋은 화분.' },
+  { key: 'cat_tower_2tier', title: '원목 2단 나무 전망대', desc: '처마보다 한 뼘 높이에서 골목을 내려다보기 좋은 튼튼한 편백나무 전망대.' },
   { key: 'check_cushion', title: '손뜨개 체크 방석', desc: '골목 할머니 스타일의 포근한 털실 방석. 낮잠 효율이 올라간다.' },
   { key: 'water_fountain', title: '도자기 물레 급수기', desc: '맑은 물이 졸졸 흘러 호기심과 수분 섭취를 함께 채워 주는 그릇.' },
-  { key: 'catnip_pillow', title: '마따따비 인형 베개', desc: '개박하 향이 솔솔, 두 앞발로 끌어안고 뒹굴기 좋은 어항 모양 인형.' },
+  { key: 'catnip_pillow', title: '마따따비 인형 쿠션', desc: '개박하 향이 솔솔, 두 앞발로 끌어안고 뒹굴기 좋은 어항 모양 인형.' },
   { key: 'box_house', title: '종이박스 비밀기지', desc: '담요와 꼬마 전등을 넣어 만든 아지트 속 아지트.' },
   { key: 'name_tag', title: '자수 이름표 목걸이', desc: '작은 놋쇠 방울과 꽃 자수가 달린 포근한 천 목걸이.' },
   { key: 'feather_wand', title: '대나무 깃털 낚싯대', desc: '꿩 깃털이 깃털처럼 팔랑이는 대나무 장난감 낚싯대.' },
-  { key: 'window_hammock', title: '창가 해먹', desc: '노을 구름과 동네 지붕을 내려다보며 늘어지는 창가 해먹.' },
+  { key: 'window_hammock', title: '처마 해먹', desc: '노을 구름과 동네 지붕을 내려다보며 늘어지는 처마 끝 해먹.' },
 ];
 
 /* ------------------------------------------------ 꾹꾹이 · 눈키스 일러스트 2장 (album_u) */
@@ -575,27 +694,46 @@ export const KNEADING_ART = {
   event_slow_blink_kiss: 'album_slow_blink',
 };
 
-export function kneadingArt(eventId) {
+export function kneadingArt(eventId, artSuffix = null) {
   const base = KNEADING_ART[eventId];
   if (!base || !ALBUM_U_SET.has(base)) return null;
-  return `assets/art/album_u/${base}.webp`;
+  return variantUrl('album_u', base, artSuffix, ALBUM_U_VARIANTS, ALBUM_U_SINGLES);
 }
 
 export function artUrl(relPath) {
   return new URL(`../../assets/art/${relPath}`, import.meta.url).href;
 }
 
-export function bgUrl(key) {
-  const file = bgSet.has(key) ? key : 'bg_room_warm';
+export function bgUrl(key, suffix = null) {
+  let file = bgSet.has(key) ? key : 'bg_alley_morning';
+  if (suffix) {
+    const list = BG_VARIANTS[file];
+    if (list && list.includes(suffix)) return `assets/art/bg/${file}__${suffix}.webp`;
+  }
   return `assets/art/bg/${file}.webp`;
 }
 
-/** 컷신·사건 배경 — 어떤 키가 와도 배경 한 장은 나오게 한다. */
-export function sceneBg(key, season = 'spring') {
-  if (!key) return bgUrl(SEASON_BG[season] || 'bg_room_warm');
+/** 컷신·사건 배경 — 어떤 키가 와도 배경 한 장은 나오게 한다. (고양이가 그려진 그림이면 소프트 판으로 → 내 고양이 스프라이트와 함께) */
+export function sceneBgFit(key, season = 'spring') {
+  const fallback = SEASON_BG[season] || 'bg_alley_morning';
+  if (!key) return { url: bgUrl(fallback), cat: 'none', key: fallback };
   const mapped = CUTSCENE_BG[key] || EVENT_BG[key] || key;
-  if (bgSet.has(mapped)) return bgUrl(mapped);
-  return bgUrl(SEASON_BG[season] || 'bg_room_warm');
+  if (!bgSet.has(mapped)) return { url: bgUrl(fallback), cat: 'none', key: fallback };
+  if (BG_WITH_CAT.has(mapped)) {
+    const list = BG_VARIANTS[mapped] || [];
+    if (list.includes('soft')) return { url: `assets/art/bg/${mapped}__soft.webp`, cat: 'soft', key: mapped };
+    return { url: bgUrl(mapped), cat: 'drawn', key: mapped };
+  }
+  return { url: bgUrl(mapped), cat: 'none', key: mapped };
+}
+
+export function sceneBg(key, season = 'spring', suffix = null) {
+  const fit = sceneBgFit(key, season);
+  if (suffix && fit.cat === 'none') {
+    const list = BG_VARIANTS[fit.key];
+    if (list && list.includes(suffix)) return `assets/art/bg/${fit.key}__${suffix}.webp`;
+  }
+  return fit.url;
 }
 
 /** 아직 그림이 없는 앨범/엔딩 (다음 배치 대상 목록) */

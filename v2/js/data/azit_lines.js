@@ -1,6 +1,6 @@
 /* 자동 생성: cat-maker/v2_rebuild/tools/gen_data.py — 직접 고치지 말고 생성기를 고친다. */
 // 아지트 상호작용 대사 30종 (순응형 tame 10 · 야생형 wild 10 · 호기심형 curious 10)
-// anchor: touch(손길) · cushion(방석) · scratch(스크래처) · tower(캣타워) · rod(낚싯대) · toy(장난감)
+// anchor: touch(손길) · cushion(방석) · scratch(스크래처) · tower(나무 전망대) · rod(낚싯대) · toy(장난감)
 import { HOME_CARE_DIALOGUES_EXTRA } from './narrative_expansion.js';
 
 export const AZIT_LINES = [
@@ -44,7 +44,7 @@ export const AZIT_LINES = [
     "trait": "tame",
     "anchor": "tower",
     "action": "꼭대기 칸에서 아래를 내려다보며 꼬리를 살랑인다.",
-    "text": "높은 데서 보니까 집사님 모습이 한눈에 다 보여요."
+    "text": "높은 데서 보니까 골목 어귀가 한눈에 다 보여요."
   },
   {
     "id": "idle_tame_07",

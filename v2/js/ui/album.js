@@ -1,7 +1,7 @@
 // 추억 앨범 — 72장 폴라로이드(기본 50 + 고유 스토리 22) + 아깝게 놓친 앨범 TOP3 · 다음 회차 추천 + 업적/도감 입구
 import { el, clear, assetUrl } from './dom.js';
 import { ALBUM_CATALOG } from '../data/album_catalog.js';
-import { albumArt, specialScenes } from '../data/art_map.js';
+import { albumArt, albumArtOwnBreed, specialScenes } from '../data/art_map.js';
 import { scaledStat } from '../core/store.js';
 import { analyzeAlbumAndNextRun, renderAlbumHintCardHTML } from '../util/album_hint_guide.js';
 import { openAchievementsSheet } from './achievements.js';
@@ -34,20 +34,28 @@ export function mountAlbum(shell, root, opts = {}) {
     for (const card of ALBUM_CATALOG) {
       const owned = got.has(card.id);
       const art = owned ? albumArt(card.id, e.breed.artSuffix) : null;
+      const ownBreedArt = owned && art ? albumArtOwnBreed(card.id, e.breed.artSuffix) : false;
       const ph = el('div', { class: 'ph' });
       if (art) {
         ph.appendChild(el('img', { src: assetUrl(art), alt: card.title, loading: 'lazy' }));
+        // v2.2 — 내 품종 변형이 아직 없는 단일 그림(다른 품종이 그려진 삽화)에는 내 고양이 스프라이트 배지를 얹어 내 품종과 잇는다
+        if (owned && !ownBreedArt) {
+          ph.appendChild(
+            el('span', { class: 'own-breed-badge album-own-badge', 'data-own-badge': '1' }, [
+              el('img', { src: assetUrl(`assets/sprites/${e.breed.sprite}_happy.webp`), alt: '', 'aria-hidden': 'true' }),
+              el('span', { text: '내 고양이' }),
+            ])
+          );
+        }
       } else {
         ph.appendChild(el('span', { class: 'wash', text: owned ? '🐾' : '🔒' }));
       }
-      const node = el('div', { class: `polaroid${owned ? '' : ' locked'}`, 'data-album-id': card.id }, [
+      const node = el('div', { class: `polaroid${owned ? '' : ' locked'}`, 'data-album-id': card.id, 'data-own-breed': ownBreedArt ? '1' : '0' }, [
         ph,
         el('div', { class: 'cap', text: card.title }),
         el('div', { class: 'kind', text: card.kind }),
         owned ? el('div', { class: 'hintline', text: card.diary }) : el('div', { class: 'hintline', text: card.hint }),
       ]);
-      // 아직 통일일러스트가 없는 카드는 표시만 해 둔다(2차 배치 대상)
-      if (owned && !art) node.appendChild(el('div', { class: 'hintline', text: '수채화 일러스트 준비 중' }));
       grid.appendChild(node);
     }
 

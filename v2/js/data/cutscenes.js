@@ -1,6 +1,6 @@
 // 컷신 10종 — cutscene_data.js(기존 6종) + cutscene_data_extra.js(6차 배치 4종)의 프레임을 게임 상태에 맞춰 꺼내는 층.
 import { CUTSCENE_DATA } from './cutscene_data.js';
-import { bgHasCat } from './art_map.js';
+import { bgHasCat, bgSoftUrl } from './art_map.js';
 import { CUTSCENE_DATA_EXTRA } from './cutscene_data_extra.js';
 
 /** 추가 컷신 4종(CS_07~CS_10)의 컷별 배경 키 — art_map.js CUTSCENE_BG 에 의미 키로 매핑해 둔다 */
@@ -23,8 +23,9 @@ export function normalizeExtraCutscene(cs) {
     return {
       cut: i + 1,
       bg: bgKey,
-      // CS_07~CS_10 전용 삽화(bg_cs07_towel ~ bg_cs10_locket)는 그림 안에 고양이가 이미 그려져 있다 → 스프라이트 겹침 금지
-      hideCatSprite: bgHasCat(bgKey),
+      // CS_07~CS_10 전용 삽화(bg_cs07_towel ~ bg_cs10_locket)는 그림 안에 고양이가 그려져 있지만,
+      // v2.2 부터는 블러 수채화(소프트) 판 + 내 품종 스프라이트로 재생한다 → 스프라이트 겹침 금지 아님
+      hideCatSprite: bgHasCat(bgKey) && !bgSoftUrl(bgKey),
       speaker: line.speaker,
       text: line.text,
       expression: line.expr || 'calm',

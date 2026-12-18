@@ -1,7 +1,7 @@
 // 비주얼 노벨풍 컷신 재생기 — 컷신 10종(기존 6 + 추가 4)을 타이핑 대사·표정·흔들림·BGM 전환과 함께 재생한다.
 import { el } from './dom.js';
 import { CUTSCENES, expressionSprite, resolveSpeaker } from '../data/cutscenes.js';
-import { sceneBg, bgHasCat } from '../data/art_map.js';
+import { sceneBg, sceneBgFit, bgHasCat } from '../data/art_map.js';
 import { assetUrl } from './dom.js';
 
 const BGM_SCENE = [
@@ -121,13 +121,16 @@ export function playCutscene(shell, cutsceneId) {
         bgEl.style.opacity = '1';
       }, 30);
     }
-    const src = sceneBg(frame.bg, e.seasonId);
+    // v2.2 — 그림 안에 고양이가 그려진 컷(CS_07~10)은 블러 수채화(소프트) 판으로 바꿔 내 품종 스프라이트를 얹는다
+    const fit = sceneBgFit(frame.bg, e.seasonId);
+    const src = fit.url;
     if (bgEl.dataset.key !== src) {
       bgEl.dataset.key = src;
       bgEl.style.backgroundImage = `url("${assetUrl(src)}")`;
     }
-    // 표정 스프라이트 — 배경 삽화 자체에 고양이가 이미 그려진 컷(CS_07~10 등 · hideCatSprite)이면 덮지 않는다
-    const bgHasDrawnCat = frame.hideCatSprite === true || bgHasCat(src) || bgHasCat(frame.bg);
+    bgEl.dataset.bgCat = fit.cat;
+    // 표정 스프라이트 — 소프트 판이 없어 고양이가 그려진 원본을 그대로 쓰는 컷(drawn)·hideCatSprite 이면 덮지 않는다
+    const bgHasDrawnCat = frame.hideCatSprite === true || fit.cat === 'drawn' || (fit.cat === 'none' && false);
     const spriteSrc = expressionSprite(frame.expression, spritePrefix);
     spriteEl.dataset.catSprite = bgHasDrawnCat ? 'hidden' : 'shown';
     if (spriteSrc && frame.expression !== 'hidden' && !bgHasDrawnCat) {

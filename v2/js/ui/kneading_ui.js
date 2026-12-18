@@ -35,7 +35,7 @@ function ensureStyle() {
 
 const STAT_LABEL = { obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력' };
 
-export function openKneadingModal({ container = document.body, event, onChoose, onClose } = {}) {
+export function openKneadingModal({ container = document.body, event, onChoose, onClose, artSuffix = null } = {}) {
   if (!event) return null;
   ensureStyle();
   const backdrop = document.createElement('div');
@@ -62,7 +62,7 @@ export function openKneadingModal({ container = document.body, event, onChoose, 
     card.append(kicker, emoji, title);
 
     // 8차 — 이벤트 전용 일러스트 (꾹꾹이 → album_kneading · 눈키스 → album_slow_blink)
-    const art = kneadingArt(event.id);
+    const art = kneadingArt(event.id, artSuffix);
     if (art) {
       const artBox = document.createElement('div');
       artBox.className = 'kd-art';

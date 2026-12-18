@@ -2,7 +2,7 @@
 // 엔딩 12종 (v12 balance.json endings 그대로 · 판정 규칙은 core/endings_rule.js)
 export const ENDINGS = {
   "happy": {
-    "title": "따뜻한 이불",
+    "title": "따뜻한 아지트",
     "art": "room",
     "artM3": "end_happy_home",
     "kind": "happy",

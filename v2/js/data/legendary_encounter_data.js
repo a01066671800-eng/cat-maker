@@ -108,7 +108,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '순응 +225, 야생 -75',
         desc: '꼬리를 가지런히 말고 앞발을 모으는 귀족 집냥이만의 사랑받는 비법을 전수받습니다.',
         reply:
-          '호호, 참 총명하구나! 그 미소와 인사법이면 어느 집사라도 마음을 열 수밖에 없을 거야.',
+          '호호, 참 총명하구나! 그 미소와 인사법이면 어느 골목 단골이라도 마음을 열 수밖에 없을 거야.',
         apply(state) {
           state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 225);
           state.stats.wild = clampStat((state.stats.wild ?? 0) - 75);
@@ -127,7 +127,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '유대 +200, 기분 +30',
         desc: '소박한 정성을 건네자 벨라가 실크 스카프에 배어 있던 은은한 향기와 온기를 나누어 줍니다.',
         reply:
-          '마음이 참 따뜻한 아이네. 이 포근한 기운이 네 곁의 집사에게도 고스란히 전해질 거야.',
+          '마음이 참 따뜻한 아이네. 이 포근한 기운이 네 곁의 단골들에게도 고스란히 전해질 거야.',
         apply(state) {
           state.stats.bond = clampStat((state.stats.bond ?? 0) + 200);
           state.mood = clampStat((state.mood ?? 50) + 30, 100);

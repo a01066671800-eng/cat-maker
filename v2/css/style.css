@@ -1170,3 +1170,59 @@ body { display: flex; justify-content: center; }
 .mg-result-cat { position: relative; display: flex; justify-content: center; margin: 0 0 4px; }
 .mg-result-cat-sprite { height: 92px; width: auto; transform: scale(var(--cat-scale, 1)); transform-origin: bottom center; filter: drop-shadow(0 6px 10px rgba(70, 46, 22, 0.28)); }
 .mg-result-cat-shadow { position: absolute; top: 82px; width: 102px; height: 13px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(74, 50, 26, 0.28) 0%, rgba(74, 50, 26, 0.1) 50%, rgba(74, 50, 26, 0) 74%); }
+
+/* ================================================================ v2.2 — 내 고양이 배지 (단일 삽화 위에 내 품종 스프라이트를 얹어 잇는다) */
+.own-breed-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px 2px 2px;
+  border-radius: 99px;
+  background: rgba(255, 251, 241, 0.94);
+  border: 1px solid rgba(143, 108, 70, 0.35);
+  box-shadow: 0 2px 6px rgba(40, 28, 16, 0.22);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #5a4632;
+  line-height: 1.1;
+  pointer-events: none;
+  z-index: 3;
+}
+.own-breed-badge img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #efe3cd;
+  display: block;
+}
+.ev-rare-art { position: relative; }
+.album-own-badge { right: 4px; bottom: 4px; font-size: 8.5px; }
+.album-own-badge img { width: 15px; height: 15px; }
+
+/* ================================================================ v2.2 — 보상형 광고 엽전 버튼 · 모의 광고 자리 */
+.hud-ad-coin-btn {
+  width: auto !important;
+  padding: 0 6px !important;
+  font-size: 10.5px !important;
+  font-weight: 800;
+  color: #7a4b12;
+  background: #fff3d6 !important;
+  border: 1px solid #e6c27a !important;
+  white-space: nowrap;
+}
+.ad-coin-slot {
+  display: grid;
+  place-items: center;
+  height: 150px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px dashed #c9b18c;
+  background: repeating-linear-gradient(135deg, #fdf4e2, #fdf4e2 10px, #f6e6c9 10px, #f6e6c9 20px);
+  color: #7c6650;
+  font-size: 12px;
+  font-weight: 700;
+}

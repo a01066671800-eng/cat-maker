@@ -86,7 +86,7 @@ function startFallbackEndingMusic() {
  * @param {string} [options.breedLabel="코리안 숏헤어"]
  * @param {number} [options.week=52]
  * @param {string} [options.favoriteLocation="골목길"]
- * @param {string} [options.endingTitle="우리 집의 따뜻한 햇살"]
+ * @param {string} [options.endingTitle="골목의 따뜻한 햇살"]
  * @param {string[]} [options.earnedTitles=[]] - 달성 칭호 목록
  * @param {string[]} [options.friendsMet=[]] - 함께한 길냥이 친구 이름 목록
  * @param {Function} [options.onPlayMusic] - 커스텀 BGM 재생 콜백 (정지 함수 반환 가능)
@@ -119,7 +119,7 @@ export function openCreditsOverlay(options = {}) {
   const track = document.createElement("div");
   track.className = "crd-track";
 
-  const titlesText = earnedTitles.length > 0 ? earnedTitles.join(" · ") : "다정한 첫 집사";
+  const titlesText = earnedTitles.length > 0 ? earnedTitles.join(" · ") : "다정한 첫 친구";
   const friendsText = friendsMet.length > 0 ? friendsMet.join(", ") : "동네의 모든 고양이들";
 
   track.innerHTML = `
@@ -145,7 +145,7 @@ export function openCreditsOverlay(options = {}) {
       <div class="crd-value">「${escapeHtml(endingTitle)}」</div>
     </div>
     <div class="crd-block">
-      <div class="crd-label">획득한 집사 칭호</div>
+      <div class="crd-label">획득한 칭호</div>
       <div class="crd-list">${escapeHtml(titlesText)}</div>
     </div>
     <div class="crd-block">

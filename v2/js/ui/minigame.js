@@ -6,28 +6,43 @@ import { playCountdown } from '../minigames/minigame_fx_kit.js';
 import { catSpriteEl } from './cat_sprite.js';
 
 export const MINIGAMES = [
-  { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트' },
-  { kind: 'hunt', icon: '🐾', label: '사냥 연습', hint: '타이밍', cut: 'hunt', bg: 'bg_lot_hunt', scene: '공터' },
-  { kind: 'feed', icon: '🍚', label: '밥 먹이기', hint: '받아먹기', cut: 'hungry', bg: 'bg_room_warm', scene: '아지트' },
-  { kind: 'groom', icon: '🪮', label: '빗질 손질', hint: '쓸어내리기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트' },
-  { kind: 'wall', icon: '🧱', label: '담벼락 오르기', hint: '점프', cut: 'jump', bg: 'bg_wall_climb', scene: '골목' },
-  { kind: 'rest', icon: '😴', label: '낮잠 재우기', hint: '호흡', cut: 'sleepy', bg: 'bg_room_warm', scene: '아지트' },
+  { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래' },
+  { kind: 'hunt', icon: '🐾', label: '사냥 연습', hint: '타이밍', cut: 'hunt', bg: 'bg_lot', scene: '공터 풀숲' },
+  { kind: 'feed', icon: '🍚', label: '밥 먹이기', hint: '받아먹기', cut: 'hungry', bg: 'bg_alley', scene: '아지트 밥자리' },
+  { kind: 'groom', icon: '🪮', label: '빗질 손질', hint: '쓸어내리기', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래' },
+  { kind: 'wall', icon: '🧱', label: '담벼락 오르기', hint: '점프', cut: 'jump', bg: 'bg_alley', scene: '골목 담벼락' },
+  { kind: 'rest', icon: '😴', label: '낮잠 재우기', hint: '호흡', cut: 'sleepy', bg: 'bg_alley', scene: '아지트 담요 자리' },
   // 확장 미니게임 2종 (ES 모듈)
   { kind: 'star_walk', icon: '🌙', label: '밤 산책 별 모으기', hint: '좌우 받기', cut: 'happy', bg: 'bg_rooftop_night', scene: '밤 골목', v2: true },
-  { kind: 'mouse_combo', icon: '🐭', label: '쥐잡기 콤보', hint: '연속 터치', cut: 'hunt', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  { kind: 'mouse_combo', icon: '🐭', label: '쥐잡기 콤보', hint: '연속 터치', cut: 'hunt', bg: 'bg_alley', scene: '아지트 처마 아래', v2: true },
   // 6차 배치 확장 미니게임 2종 (ES 모듈) → 총 10종
-  { kind: 'fishing', icon: '🎣', label: '방파제 낚시', hint: '입질 타이밍', cut: 'hunt', bg: 'bg_alley_summer', scene: '바닷가 방파제', v2: true },
-  { kind: 'memory_snack', icon: '🍡', label: '간식 순서 기억', hint: '순서 기억', cut: 'hungry', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  { kind: 'fishing', icon: '🎣', label: '방파제 낚시', hint: '입질 타이밍', cut: 'hunt', bg: 'bg_alley', scene: '바닷가 방파제', v2: true },
+  { kind: 'memory_snack', icon: '🍡', label: '간식 순서 기억', hint: '순서 기억', cut: 'hungry', bg: 'bg_alley', scene: '아지트 처마 아래', v2: true },
   // 8차 최종 통합 — 신규 6종 (총 16종): 실전 야생 사냥 · 털실 러너 · 햇살 명당 · 반딧불이 · 기와지붕 균형 · 궁디팡팡
-  { kind: 'real_hunt', icon: '🌿', label: '실전 야생 사냥', hint: '타이밍 사냥 · 먹이/재료', cut: 'hunt', bg: 'bg_lot_hunt', scene: '공터 풀숲', v2: true },
-  { kind: 'yarn_roll', icon: '🧶', label: '털실 점프 러너', hint: '점프 · 2단 점프', cut: 'jump', bg: 'bg_room_warm', scene: '아지트', v2: true },
-  { kind: 'sunbeam_spot', icon: '☀️', label: '햇살 명당 차지하기', hint: '햇살 원 안에 머물기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트 창가', v2: true },
+  { kind: 'real_hunt', icon: '🌿', label: '실전 야생 사냥', hint: '타이밍 사냥 · 먹이/재료', cut: 'hunt', bg: 'bg_lot', scene: '공터 풀숲', v2: true },
+  { kind: 'yarn_roll', icon: '🧶', label: '털실 점프 러너', hint: '점프 · 2단 점프', cut: 'jump', bg: 'bg_alley', scene: '아지트 처마 아래', v2: true },
+  { kind: 'sunbeam_spot', icon: '☀️', label: '햇살 명당 차지하기', hint: '햇살 원 안에 머물기', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 끝', v2: true },
   { kind: 'firefly_catch', icon: '✨', label: '반딧불이 리듬 터치', hint: '리듬 터치', cut: 'happy', bg: 'bg_rooftop_night', scene: '밤 하늘', v2: true },
   { kind: 'roof_balance', icon: '🏮', label: '기와지붕 바람 균형', hint: '좌우 균형 잡기', cut: 'jump', bg: 'bg_rooftop_night', scene: '기와지붕', v2: true },
-  { kind: 'butt_pat', icon: '🍑', label: '궁디팡팡', hint: '꼬리 리듬 톡톡', cut: 'happy', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  { kind: 'butt_pat', icon: '🍑', label: '궁디팡팡', hint: '꼬리 리듬 톡톡', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래', v2: true },
   // 9차 최종 완성 — 17번째 미니게임: 야생 루트 영역 다툼 & 사료 자리 차지하기 (9주차 해금)
-  { kind: 'territory_fight', icon: '⚔️', label: '영역 다툼 · 사료 자리', hint: '가드 · 연타', cut: 'angry', bg: 'bg_lot_hunt', scene: '뒷골목', v2: true },
+  { kind: 'territory_fight', icon: '⚔️', label: '영역 다툼 · 사료 자리', hint: '가드 · 연타', cut: 'angry', bg: 'bg_lot', scene: '뒷골목', v2: true },
 ];
+
+/** v2.2 — 미니게임 배경은 계절에 맞춰 고른다(방 배경·다른 계절 그림 금지).
+ *  bg_alley → 그 계절의 골목 아지트, bg_lot → 봄·여름 푸른 공터 / 가을 황금 공터 / 겨울 눈 덮인 골목. */
+const SEASON_ALLEY_BG = { spring: 'bg_alley_spring', summer: 'bg_alley_summer', autumn: 'bg_alley_autumn', winter: 'bg_alley_winter' };
+const LOT_SEASON_BG = { spring: 'bg_lot_morning', summer: 'bg_lot_morning', autumn: 'bg_lot_hunt', winter: 'bg_alley_winter' };
+export function minigameBgKey(game, season = 'spring') {
+  const s = SEASON_ALLEY_BG[season] || 'bg_alley_spring';
+  if (game.bg === 'bg_alley') return s;
+  if (game.bg === 'bg_lot') return LOT_SEASON_BG[season] || 'bg_lot_morning';
+  return game.bg;
+}
+export function minigameSceneLabel(game, season = 'spring') {
+  if (game.kind === 'hunt' && season === 'winter') return '눈 덮인 골목';
+  return game.scene;
+}
 
 /** 확장 미니게임 kind → ES 모듈 경로 */
 const V2_MINIGAME_MODULES = {
@@ -76,10 +91,12 @@ export function openMinigame(shell, game) {
 
   const canvas = el('canvas', { id: 'gameCanvas' });
   const tip = el('div', { class: 'game-tip', text: '화면을 문지르거나 탭해서 놀이를 시작하세요.' });
+  const season = e.seasonId || 'spring';
+  const sceneLabel = minigameSceneLabel(game, season);
   const layer = el('div', { class: 'game-layer' }, [
     el('div', { class: 'game-top' }, [
       el('span', { class: 'g-name', text: game.label }),
-      el('span', { class: 'g-step', text: `${e.state.week}주 · ${game.scene}` }),
+      el('span', { class: 'g-step', text: `${e.state.week}주 · ${sceneLabel}` }),
       el('button', {
         class: 'g-quit',
         text: '그만두기',
@@ -99,7 +116,8 @@ export function openMinigame(shell, game) {
   let cancelled = false;
 
   const spriteUrl = assetUrl(`assets/sprites/${e.breed.sprite}_${CUT_OF[game.kind] || 'happy'}.webp`);
-  const bgUrl = assetUrl(`assets/art/bg/${game.bg}.webp`);
+  const bgKey = minigameBgKey(game, season);
+  const bgUrl = assetUrl(`assets/art/bg/${bgKey}.webp`);
   let host = null;
 
   Promise.all([loadImage(spriteUrl), loadImage(bgUrl), playCountdown(layer, { stepMs: 450, goMs: 300 })]).then(([sprite, bg]) => {
@@ -119,7 +137,7 @@ export function openMinigame(shell, game) {
       image: sprite,
       bg,
       sprites: {},
-      config: { name: game.label, kind: game.kind, scene: game.scene },
+      config: { name: game.label, kind: game.kind, scene: sceneLabel },
       coatId: e.breed.sprite,
       cut: CUT_OF[game.kind] || 'happy',
       stage: e.state.week,
@@ -149,7 +167,7 @@ function openV2Minigame(shell, game) {
   const layer = el('div', { class: 'game-layer' }, [
     el('div', { class: 'game-top' }, [
       el('span', { class: 'g-name', text: game.label }),
-      el('span', { class: 'g-step', text: `${e.state.week}주 · ${game.scene}` }),
+      el('span', { class: 'g-step', text: `${e.state.week}주 · ${minigameSceneLabel(game, e.seasonId || 'spring')}` }),
       el('button', {
         class: 'g-quit',
         text: '그만두기',

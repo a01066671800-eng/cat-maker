@@ -4,7 +4,7 @@
 //  · 인연 엔딩: 수의사 > 생선가게 > 편의점 고정 우선순위를 없애고, 조건을 만족한 NPC 중
 //    '인연이 가장 깊은 사람'을 고른다. 다른 인연과 4 이상 차이가 나야 인연 엔딩(집중)으로 본다.
 //  · normal(동네 명물) 도달 조건을 실제로 열어 둔다 — 어떤 서명(signature)도 두드러지지 않은 해.
-//  · happy(따뜻한 이불)는 '아지트 중심으로 잘 돌본 해'로 조건을 명확히 한다.
+//  · happy(따뜻한 아지트)는 '아지트 중심으로 잘 돌본 해'로 조건을 명확히 한다.
 //  · bad 3종은 '가장 먼저 무너진 게이지'로 갈린다(굶주림/질병/한파).
 import { ENDINGS } from '../data/endings_data.js';
 import { memoryRate } from './album_rules.js';
@@ -113,7 +113,7 @@ export function judgeEnding(state) {
   /* 6) 골목의 왕 */
   if (s.wild >= 330) return pick('wild', '야생 성향이 330을 넘었다');
 
-  /* 7) 따뜻한 이불 — 아지트에서 잘 돌본 해 */
+  /* 7) 따뜻한 아지트 — 아지트에서 잘 돌본 해 */
   if (n.health >= 55 && state.mood >= 55 && s.bond >= 300 && (state.outingCount || 0) <= 70) {
     return pick('happy', '건강과 기분을 잘 돌보고 유대감이 깊었다');
   }

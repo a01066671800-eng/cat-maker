@@ -44,7 +44,7 @@ export function openFestivalSheet(shell) {
 
   /** 축제 그림 영역 — 전용 축제 일러스트(고양이 포함)가 있으면 그것을, 없으면 계절 배경 + 내 고양이 스프라이트 */
   function festivalArtBlock(stage) {
-    const art = festivalArt(festival.id, stage);
+    const art = festivalArt(festival.id, stage, e.breed.artSuffix);
     if (art) {
       return el('div', { class: 'ev-art festival-art', 'data-art': art, 'data-cat-sprite': 'hidden', style: { backgroundImage: `url("${assetUrl(art)}")` } });
     }
@@ -68,7 +68,7 @@ export function openFestivalSheet(shell) {
     badge.textContent = `${stage} / ${totalStages}단계`;
     body.innerHTML = '';
     // 9차 — 4계절 축제 일러스트 6장(festival/fest_*)을 단계별로 1:1 연결. 없으면 기존 계절 배경으로 폴백
-    const festArt = festivalArt(festival.id, stage);
+    const festArt = festivalArt(festival.id, stage, e.breed.artSuffix);
     if (festArt || stage === 1) {
       body.appendChild(festivalArtBlock(stage));
     }

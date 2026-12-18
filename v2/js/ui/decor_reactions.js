@@ -53,7 +53,7 @@ export function openDecorReactionsSheet(shell) {
   body.appendChild(lineBox);
 
   if (!ownedDecor.length) {
-    body.appendChild(el('div', { class: 'town-tip', text: '아직 보유한 소품이 없어요. 🏪 상점에서 한지 달빛 무드등 · 원목 2단 캣타워 등을 구매해 보세요.' }));
+    body.appendChild(el('div', { class: 'town-tip', text: '아직 보유한 소품이 없어요. 🏪 상점에서 한지 달빛 무드등 · 원목 2단 나무 전망대 등을 구매해 보세요.' }));
   }
 
   const grid = el('div', { class: 'decor-grid' });

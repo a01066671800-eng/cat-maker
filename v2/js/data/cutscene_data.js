@@ -66,7 +66,7 @@ export const CUTSCENE_DATA = {
         cut: 2,
         bg: "cs02_cut2",
         speaker: "{CAT_NAME}",
-        text: "그르릉… 그르르릉… (무릎 담요 위에 둥글게 몸을 말고, 작고 규칙적인 진동을 울린다.)",
+        text: "그르릉… 그르르릉… (담요 방석 위에 둥글게 몸을 말고, 작고 규칙적인 진동을 울린다.)",
         expression: "bliss",
         effects: { fade: "none", shake: "none", bgm: "bgm_cozy_evening", sfx: "sfx_cat_purr_loop" }
       },

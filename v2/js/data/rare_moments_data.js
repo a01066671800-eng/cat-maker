@@ -5,7 +5,7 @@
 export const RARE_MOMENTS = [
   {
     id: 'rare_spring_petal_nap',
-    title: '벚꽃 이불 속 낮잠',
+    title: '벚꽃 담요 속 낮잠',
     hint: '봄날 맑은 오후, 꽃잎 목걸이를 두르고 공원 벤치를 찾아가 보세요.',
     condition: {
       season: 'spring',
@@ -103,7 +103,7 @@ export const RARE_MOMENTS = [
   },
   {
     id: 'rare_autumn_teahouse_moon',
-    title: '보름달 뜬 다실 창가',
+    title: '보름달 뜬 다실 처마',
     hint: '가을 맑은 밤, 금빛 방울 목걸이를 하고 한옥 찻집 마루를 찾아가 보세요.',
     condition: {
       season: 'autumn',

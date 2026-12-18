@@ -15,7 +15,7 @@
 export const NG_PLUS_PERKS = [
   {
     id: 'ngp_starter_coin',
-    title: '집사의 비상금',
+    title: '골목의 비상금',
     description: '새 회차 시작 시 초기 재화(엽전/골드) +200G(또는 +20 엽전)를 추가로 지급합니다.',
     conditionText: '엔딩 1회 이상 클리어',
     isUnlocked: (meta = {}) => (meta.totalClears ?? 0) >= 1,

@@ -42,12 +42,14 @@ export function mountTown(shell, root) {
       weather: s.weather,
       bond: s.stats.bond,
       seen: s.seenEvents,
+      recent: s.eventLastSeen || {},
     });
 
     clear(mapBoard);
     // 8차 — 동네 배경 20종(5지역 × 아침/낮/밤/비)을 지금 시간대·날씨에 맞춰 자동 적용
     const bgCtx = { phase: e.phase, weather: s.weather };
-    const boardBg = townBgUrl('alley', bgCtx);
+    const artSuffix = e.breed?.artSuffix || null;
+    const boardBg = townBgUrl('alley', bgCtx, artSuffix);
     mapBoard.style.backgroundImage = `url("${assetUrl(boardBg)}")`;
     mapBoard.dataset.bg = boardBg;
     mapBoard.dataset.phase = e.phase;
@@ -61,7 +63,7 @@ export function mountTown(shell, root) {
       const meta = NODE_META[node.id] || {};
       const visited = (s.visitedThisWeek || []).includes(node.id);
       const locked = s.week < (node.unlockWeek || 1);
-      const pinBg = townBgUrl(node.id, bgCtx);
+      const pinBg = townBgUrl(node.id, bgCtx, artSuffix);
       const pin = el('span', {
         class: 'pin',
         text: locked ? '🔒' : meta.icon || '📍',

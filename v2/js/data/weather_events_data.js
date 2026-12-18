@@ -47,7 +47,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['pine_leaf'],
       note: '사람이 적은 골목에서 떨어진 솔잎이나 따뜻한 구석 자리를 찾기 쉽습니다.',
     },
-    specialLine: '으슬으슬 춥네… 오늘은 네 무릎 위나 포근한 담요 속이 제일 좋겠어.',
+    specialLine: '으슬으슬 춥네… 오늘은 아지트 담요 방석이 제일 좋겠어.',
   },
   {
     id: 'after_spring_rain',
@@ -87,7 +87,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['sea_glass', 'mint_ice'],
       note: '시원한 밤바다 방파제나 편의점 앞 야간 산책 보상이 늘어납니다.',
     },
-    specialLine: '헥… 바닥이 너무 뜨거워. 시원한 물이랑 대리석 방석 좀 챙겨 줄래?',
+    specialLine: '헥… 바닥이 너무 뜨거워. 시원한 물이랑 그늘 자리 좀 챙겨 줄래?',
   },
   {
     id: 'rainbow_afternoon',
@@ -129,7 +129,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['red_maple', 'dried_anchovy'],
       note: '바람에 날려 온 희귀 낙엽과 단골 NPC의 비상 간식 선물을 얻기 쉽습니다.',
     },
-    specialLine: '바람 소리가 심상치 않아… 문단속 잘하고 오늘 밤은 꼭 붙어 있자.',
+    specialLine: '바람 소리가 심상치 않아… 처마 밑 자리 잘 잡고 오늘 밤은 꼭 붙어 있자.',
   },
   {
     id: 'winter_heavy_snow',

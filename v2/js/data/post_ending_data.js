@@ -23,7 +23,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "all",
     trigger: "pet",
     mood: "happy",
-    line: "52주 동안 닳도록 맡았던 집사 손길인데도, 오늘따라 유난히 더 따뜻하고 포근하다. (가르랑~)"
+    line: "52주 동안 닳도록 받아 온 골목 이웃들의 손길인데도, 오늘따라 유난히 더 따뜻하고 포근하다. (가르랑~)"
   },
   {
     id: "EPI_02",
@@ -37,7 +37,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "all",
     trigger: "idle",
     mood: "calm",
-    line: "이제는 달력을 넘기지 않아도 괜찮아. 창가에 들어온 오후 햇살만큼이나 느긋하게 쉬어도 되는 시간이다."
+    line: "이제는 달력을 넘기지 않아도 괜찮아. 처마 끝에 들어온 오후 햇살만큼이나 느긋하게 쉬어도 되는 시간이다."
   },
   {
     id: "EPI_04",
@@ -51,14 +51,14 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "bond",
     trigger: "recall",
     mood: "warm",
-    line: "비 오던 날 편의점 파라솔 밑에서 같이 떨던 기억, 아직도 선명해. 그때부터 내 세상은 집사 중심으로 돌기 시작했거든."
+    line: "비 오던 날 편의점 파라솔 밑에서 같이 떨던 기억, 아직도 선명해. 그때부터 내 세상은 이 골목의 단골들 중심으로 돌기 시작했거든."
   },
   {
     id: "EPI_06",
     endingCategory: "bond",
     trigger: "pet",
     mood: "happy",
-    line: "집사가 아지트 문을 열고 들어오자마자 문 앞까지 마중 나와 발목에 둥글게 몸을 감는다."
+    line: "아지트 어귀에 누군가의 발소리가 들리자마자 마중 나와 발목에 둥글게 몸을 감는다."
   },
   {
     id: "EPI_07",
@@ -72,7 +72,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "wild",
     trigger: "idle",
     mood: "playful",
-    line: "창밖으로 참새 그림자가 스치자 꼬리 끝이 살짝 씰룩거리지만, 금세 집사 쪽을 돌아보며 씨익 웃는 듯한 표정을 짓는다."
+    line: "처마 끝으로 참새 그림자가 스치자 꼬리 끝이 살짝 씰룩거리지만, 금세 곁을 지나는 이 쪽을 돌아보며 씨익 웃는 듯한 표정을 짓는다."
   },
   {
     id: "EPI_09",
@@ -86,7 +86,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "curiosity",
     trigger: "pet",
     mood: "curious",
-    line: "집사의 주머니에서 무슨 냄새가 나는지 코를 킁킁거리더니, 별것 없어도 기분이 좋은지 앞발로 톡톡 장난을 친다."
+    line: "지나가는 이의 주머니에서 무슨 냄새가 나는지 코를 킁킁거리더니, 별것 없어도 기분이 좋은지 앞발로 톡톡 장난을 친다."
   },
   {
     id: "EPI_11",
@@ -100,7 +100,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "obedience",
     trigger: "idle",
     mood: "calm",
-    line: "방석 위에 네 발을 가지런히 모으고 앉아 집사가 차 마시는 모습을 조용히 지켜본다."
+    line: "방석 위에 네 발을 가지런히 모으고 앉아 찻집 주인이 차 마시는 모습을 조용히 지켜본다."
   },
   {
     id: "EPI_13",

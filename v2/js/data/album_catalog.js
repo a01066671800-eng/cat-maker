@@ -230,7 +230,7 @@ export const ALBUM_CATALOG = [
     "id": "clean92",
     "kind": "마음",
     "title": "반짝이는 털",
-    "diary": "햇살에 털 한 올 한 올이 빛난다. 오늘 거울을 본 것 같다.",
+    "diary": "햇살에 털 한 올 한 올이 빛난다. 오늘은 유난히 윤기가 흐른다.",
     "hint": "청결이 92 이상일 때",
     "cond": {
       "stat": {
@@ -285,9 +285,9 @@ export const ALBUM_CATALOG = [
   {
     "id": "decor_tower",
     "kind": "아지트",
-    "title": "캣타워",
-    "diary": "꼭대기에 올라가 세상을 내려다본다. 오늘은 네가 이 집의 주인이다.",
-    "hint": "미니 캣타워를 아지트에 배치",
+    "title": "원목 2단 전망대",
+    "diary": "꼭대기에 올라가 세상을 내려다본다. 오늘은 네가 이 골목의 주인이다.",
+    "hint": "원목 2단 전망대를 아지트에 배치",
     "cond": {
       "decor": "cat_tower"
     }
@@ -296,7 +296,7 @@ export const ALBUM_CATALOG = [
     "id": "decor_full",
     "kind": "아지트",
     "title": "나만의 아지트",
-    "diary": "상자, 방석, 담요, 캣타워. 네 물건이 넷이 되었다. 이제 진짜 집이다.",
+    "diary": "상자, 방석, 담요, 나무 전망대. 네 물건이 넷이 되었다. 이제 진짜 아지트다.",
     "hint": "아지트 아이템 4개를 배치",
     "cond": {
       "decorCount": 4
@@ -305,7 +305,7 @@ export const ALBUM_CATALOG = [
   {
     "id": "ending_happy",
     "kind": "엔딩",
-    "title": "따뜻한 이불",
+    "title": "따뜻한 아지트",
     "diary": "골목 끝에서 만난 사람이, 이제 너의 사람이 되었다.",
     "hint": "해피 엔딩",
     "cond": {
@@ -542,7 +542,7 @@ export const ALBUM_CATALOG = [
     "id": "album_u02_busking_guitar_case",
     "kind": "서사",
     "title": "버스킹 기타 케이스 위 낮잠",
-    "diary": "저녁 무렵 공터 벤치 옆, 기타 케이스가 네 침대가 되었다. 청년의 노래가 끝나도 네 가슴은 일렁였다.",
+    "diary": "저녁 무렵 공터 벤치 옆, 기타 케이스가 네 낮잠 자리가 되었다. 청년의 노래가 끝나도 네 가슴은 일렁였다.",
     "hint": "연속 서사 「기타 소리 따라 흐르는 인연」을 마치면",
     "cond": {
       "chain": "CHAIN_STREET_MUSICIAN"
@@ -592,7 +592,7 @@ export const ALBUM_CATALOG = [
     "id": "album_u07_bakery_morning_scent",
     "kind": "돌발",
     "title": "동네 빵집 아침 식빵 굽는 향기",
-    "diary": "동네 부엌 창문에서 아침 냄새가 번져 나왔다. 고소한 향을 따라 발걸음을 옮기다 보니, 어느새 골목 끝이었다.",
+    "diary": "동네 빵집 아궁이 굴뚝에서 아침 냄새가 번져 나왔다. 고소한 향을 따라 발걸음을 옮기다 보니, 어느새 골목 끝이었다.",
     "hint": "돌발 사건 「할머니의 정성 어린 북어국 냄새」를 겪으면",
     "cond": {
       "event": "r2_grandma_soup"
@@ -611,9 +611,9 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u09_keyboard_loaf",
     "kind": "돌발",
-    "title": "키보드 위 식빵 굽기",
-    "diary": "키보드 한가운데에 식빵처럼 앉아 버렸다. 중요한 메모는 잠시 잊고, 너는 세상에서 제일 편안한 표정을 지었다.",
-    "hint": "돌발 사건 「키보드 위 긴급 점검」을 겪으면",
+    "title": "골목 벤치 위 식빵 굽기",
+    "diary": "골목 벤치 한가운데에 식빵처럼 앉아 버렸다. 옆에 놓인 종이컵의 따스한 김을 두고, 너는 세상에서 제일 편안한 표정을 지었다.",
+    "hint": "돌발 사건 「골목 벤치 위 긴급 점검」을 겪으면",
     "cond": {
       "event": "extra_evt_01"
     }
@@ -621,9 +621,9 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u10_robot_vacuum_captain",
     "kind": "돌발",
-    "title": "로봇청소기 위에 올라탄 선장",
-    "diary": "윙윙거리는 로봇청소기 위에 올라탄 채 거실을 한 바퀴. 오늘 네가 이 집의 선장이다.",
-    "hint": "돌발 사건 「무단 침입자 로봇청소기」를 겪으면",
+    "title": "골목 배달 로봇 위에 올라탄 선장",
+    "diary": "윙윙거리는 배달 로봇 위에 올라탄 채 골목을 한 바퀴. 오늘 네가 이 골목의 선장이다.",
+    "hint": "돌발 사건 「골목 배달 로봇 위의 선장」을 겪으면",
     "cond": {
       "event": "extra_evt_15"
     }
@@ -641,8 +641,8 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u12_window_sparrow_chatter",
     "kind": "서사",
-    "title": "창문 밖 참새 구경",
-    "diary": "창문 밖 참새가 뾰족하게 울면 너도 창가에 코를 대고 더듬더듬 대답했다. 그 새가 처음 만난 봄의 친구다.",
+    "title": "처마 끝 참새 구경",
+    "diary": "처마 끝 참새가 뾰족하게 울면 너도 마루 끝에 앞발을 걸치고 더듬더듬 대답했다. 그 새가 처음 만난 봄의 친구다.",
     "hint": "연속 서사 「비 오는 날의 작은 생명」을 마치면",
     "cond": {
       "chain": "CHAIN_RAIN_SPARROW"
@@ -661,8 +661,8 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u14_bell_collar_mirror",
     "kind": "서사",
-    "title": "방울 목걸이 거울 보기",
-    "diary": "낡은 청동 방울을 닮은 새 목걸이를 하고는, 거울 앞에서 앞발로 방울을 톡 건드려 보았다. 아빠냥이처럼 당당하게.",
+    "title": "방울 목걸이와 돌확 물에 비친 모습",
+    "diary": "낡은 청동 방울을 닮은 새 목걸이를 하고는, 돌확 물에 비친 제 모습에 앞발로 방울을 톡 건드려 보았다. 아빠냥이처럼 당당하게.",
     "hint": "연속 서사 「오래된 뱃지, 아빠의 기억」을 마치면",
     "cond": {
       "chain": "CHAIN_FATHER_TRACES"
@@ -673,7 +673,7 @@ export const ALBUM_CATALOG = [
     "kind": "돌발",
     "title": "대야 속 종이배와 물장난",
     "diary": "대야에 띄운 종이배를 앞발로 살짝 밀어 보았다. 잔물결 위로 아침 햇살이 반짝였다.",
-    "hint": "돌발 사건 「물그릇 찹찹 실험」을 겪으면",
+    "hint": "돌발 사건 「아지트 물그릇 찹찹 실험」을 겪으면",
     "cond": {
       "event": "extra_evt_10"
     }
@@ -691,9 +691,9 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u17_turntable_lp_spin",
     "kind": "돌발",
-    "title": "턴테이블 위 돌아가는 LP판 구경",
+    "title": "찻집 축음기 위 돌아가는 LP판 구경",
     "diary": "돌아가는 LP판을 보며 고개를 꺾은 채 한참을 서 있었다. 세상에 저렇게 둥근 물건이 또 있을까.",
-    "hint": "돌발 사건 「세탁기 탈수 구경」을 겪으면",
+    "hint": "돌발 사건 「찻집 마루의 낡은 축음기」를 겪으면",
     "cond": {
       "event": "extra_evt_02"
     }
@@ -711,9 +711,9 @@ export const ALBUM_CATALOG = [
   {
     "id": "album_u19_curtain_sunbeam_peek",
     "kind": "돌발",
-    "title": "레이스 커튼 틈새 숨바꼭질",
+    "title": "골목 빨래 줄 커튼 틈새 숨바꼭질",
     "diary": "햇살이 부풀어 오른 커튼 사이로 빼꼼 얼굴을 내밀었다. 숨바꼭질은 언제나 네가 이긴다.",
-    "hint": "돌발 사건 「모기장 스파이더냥」을 겪으면",
+    "hint": "돌발 사건 「골목 빨래 줄의 하얀 커튼」을 겪으면",
     "cond": {
       "event": "extra_evt_13"
     }
@@ -732,7 +732,7 @@ export const ALBUM_CATALOG = [
     "id": "album_kneading",
     "kind": "마음",
     "title": "작은 앞발의 꾹꾹이",
-    "diary": "무릎 담요 위에서 작은 앞발로 꾹꾹, 리듬을 새겼다. 오늘도 네 곁이 세상에서 제일 안전한 곳이다.",
+    "diary": "담요 방석 위에서 작은 앞발로 꾹꾹, 리듬을 새겼다. 오늘도 네 곁이 세상에서 제일 안전한 곳이다.",
     "hint": "꾹꾹이 순간을 맞으면",
     "cond": {
       "flagAny": [

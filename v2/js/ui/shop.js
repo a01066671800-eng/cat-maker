@@ -199,7 +199,7 @@ export function openShop(shell) {
     body.appendChild(
       el('p', {
         class: 'town-tip',
-        text: '아지트 소품을 모으면 앨범 「캣타워가 생겼다」·「나만의 아지트」가 열려요. 소품 효과는 배치 즉시 적용됩니다.',
+        text: '아지트 소품을 모으면 앨범 「원목 2단 전망대」·「나만의 아지트」가 열려요. 소품 효과는 배치 즉시 적용됩니다.',
       })
     );
   }

@@ -7,7 +7,7 @@ export const CHALLENGE_MODES = [
     id: 'zero_spend_frugal',
     emoji: '🪙',
     title: '무지출 구두쇠 챌린지',
-    subtitle: '엽전 한 냥도 허투루 쓰지 않는 자급자족 집사',
+    subtitle: '엽전 한 냥도 허투루 쓰지 않는 자급자족 길냥이',
     difficulty: 3,
     unlockRequirement: { minClearCount: 1 },
     startModifiers: {
@@ -30,10 +30,10 @@ export const CHALLENGE_MODES = [
     },
     reward: {
       goldTitleId: 'gold_frugal_master',
-      goldTitleName: '황금 구두쇠 집사',
+      goldTitleName: '황금 구두쇠 길냥이',
       badgeEmoji: '🏅',
       bonusCoins: 500,
-      desc: '특별 황금 칭호 [황금 구두쇠 집사] + 다음 회차 시작 엽전 +500냥',
+      desc: '특별 황금 칭호 [황금 구두쇠 길냥이] + 다음 회차 시작 엽전 +500냥',
     },
   },
   {
@@ -52,7 +52,7 @@ export const CHALLENGE_MODES = [
       forbidActions: ['indoor_discipline', 'polite_grooming'],
       maxObedienceCap: 175,
       wildGainMultiplier: 1.35,
-      description: '온순함 상한 175 제한 및 실내 예절 훈련 금지, 야생성 획득량 1.35배',
+      description: '온순함 상한 175 제한 및 아지트 예절 훈련 금지, 야생성 획득량 1.35배',
     },
     clearCondition: {
       minWeek: 52,
@@ -99,7 +99,7 @@ export const CHALLENGE_MODES = [
       goldTitleName: '황금 한파의 수호자',
       badgeEmoji: '❄️',
       unlockPropId: 'golden_hearth_blanket',
-      desc: '특별 황금 칭호 [황금 한파의 수호자] + 특별 소품 [황금 난로 담요] 해금',
+      desc: '특별 황금 칭호 [황금 한파의 수호자] + 특별 소품 [황금 화로 담요] 해금',
     },
   },
   {
@@ -161,10 +161,10 @@ export const CHALLENGE_MODES = [
     },
     reward: {
       goldTitleId: 'gold_pure_minimalist',
-      goldTitleName: '황금 무소유 집사',
+      goldTitleName: '황금 무소유 길냥이',
       badgeEmoji: '✨',
       bonusCoins: 400,
-      desc: '특별 황금 칭호 [황금 무소유 집사] + 다음 회차 시작 엽전 +400냥',
+      desc: '특별 황금 칭호 [황금 무소유 길냥이] + 다음 회차 시작 엽전 +400냥',
     },
   },
   {

@@ -448,6 +448,7 @@ function openRareMoments(shell) {
     unlockedFlags: flags,
     unlockedMomentIds: s.rareMomentsUnlocked || [],
     onClose: () => shell.refresh(),
+    artSuffix: e.breed.artSuffix,
   });
 }
 

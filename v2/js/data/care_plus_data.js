@@ -15,7 +15,7 @@ export const CAT_CONDITIONS = [
     treatments: [
       {
         id: 'treat_cold_rest',
-        label: '따뜻한 이불 속 푹 쉬기',
+        label: '따뜻한 담요 속 푹 쉬기',
         type: 'rest',
         costCoins: 0,
         cureChance: 0.75,
@@ -132,7 +132,7 @@ export const CAT_CONDITIONS = [
     treatments: [
       {
         id: 'treat_drowsy_rest',
-        label: '햇볕 드는 창가에서 낮잠 허용',
+        label: '햇볕 드는 처마 끝에서 낮잠 허용',
         type: 'rest',
         costCoins: 0,
         cureChance: 0.9,
@@ -185,7 +185,7 @@ export const CAT_CONDITIONS = [
         costCoins: 20,
         cureChance: 1.0,
         effects: { stamina: 12, bond: 5, obedience: 2 },
-        reactionLine: '구름처럼 보송보송한 털로 돌아왔다! 거울 앞을 지나가며 은근히 뽐내는 눈치다.',
+        reactionLine: '구름처럼 보송보송한 털로 돌아왔다! 골목을 지나가며 은근히 뽐내는 눈치다.',
       },
       {
         id: 'treat_fur_vet',

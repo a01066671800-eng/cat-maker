@@ -44,9 +44,9 @@ export const STORY_EVENT_CHAINS = [
         step: 2,
         triggerWeekRange: [14, 18],
         requiredFlag: "SPARROW_RESCUED",
-        title: "창턱 위의 낯익은 깃털",
+        title: "처마 끝의 낯익은 깃털",
         description:
-          "아지트 창턱에 반짝이는 유리 구슬 하나와 마른 깃털이 놓여 있다. 올려다보니 전봇대 위에서 통통하게 자란 참새 한 마리가 고개를 갸웃거리고 있다.",
+          "아지트 처마 끝에 반짝이는 유리 구슬 하나와 마른 깃털이 놓여 있다. 올려다보니 전봇대 위에서 통통하게 자란 참새 한 마리가 고개를 갸웃거리고 있다.",
         choices: [
           {
             label: "가볍게 야옹 인사하며 구슬을 아지트에 모은다",
@@ -253,7 +253,7 @@ export const STORY_EVENT_CHAINS = [
           "민지가 파라솔 아래 쭈그리고 앉아 스마트폰을 보며 훌쩍이고 있다. 취업 서류에서 또 떨어진 모양이다. 작은 발걸음으로 어떡할까?",
         choices: [
           {
-            label: "민지의 무릎 위에 가만히 앞발을 얹고 골골송을 불러 준다",
+            label: "민지 옆에 바짝 붙어 앉아 조용히 골골송을 불러 준다",
             setFlag: "MINJI_COMFORTED",
             reply:
               "민지가 눈물을 닦으며 나를 꼭 안아 주었다. '고마워, 너밖에 없네 정말…'",
@@ -355,7 +355,7 @@ export const STORY_EVENT_CHAINS = [
           "할머니가 돋보기를 쓰고 작은 무언가를 열심히 뜨고 계신다. 옆에 놓인 손자 사진과 나란히 내 크기를 눈대중으로 재어 보시는 듯하다.",
         choices: [
           {
-            label: "할머니 무릎 옆에 바짝 붙어 낮잠을 잔다",
+            label: "할머니 옆자리에 바짝 붙어 낮잠을 잔다",
             setFlag: "GRANDMA_SCARF_MEASURED",
             reply:
               "규칙적인 대바늘 소리가 자장가처럼 들린다. 세상에서 가장 느리고 포근한 오후였다.",

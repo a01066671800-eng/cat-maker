@@ -53,7 +53,7 @@ export const RIVAL_CATS = [
       curiosity: 210,
     },
     introLine: '가을은 사색과 예절의 계절이지. 턱시도를 입은 내 앞에서도 흐트러짐이 없을까?',
-    onPlayerWinLine: '훌륭하군. 집사와 쌓아 올린 단단한 신뢰가 걸음마다 묻어나는구나. 경의를 표하마옹.',
+    onPlayerWinLine: '훌륭하군. 골목 이웃과 쌓아 올린 단단한 신뢰가 걸음마다 묻어나는구나. 경의를 표하마옹.',
     onPlayerLoseLine: '조금 성급했군. 가을 낙엽처럼 차분함을 익힌 뒤에 다시 도전하게냥.',
     rewardTitle: {
       id: 'title_beat_rival_autumn',

@@ -21,6 +21,7 @@ export function openRareMomentsSheet(root = document.body, options = {}) {
     unlockedFlags = [],
     unlockedMomentIds = [],
     onClose,
+    artSuffix = null,
   } = options;
 
   let activeTab = 'moments'; // 'moments' | 'letters'
@@ -99,7 +100,7 @@ export function openRareMomentsSheet(root = document.body, options = {}) {
 
     if (selectedItem.type === 'moment') {
       const m = selectedItem.data;
-      const art = rareArt(m.id);
+      const art = rareArt(m.id, artSuffix);
       detail.innerHTML = `
         <div style="background:#fff;border:1px solid #e5dccb;padding:10px 10px 14px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,0.08);margin-bottom:10px;">
           ${
@@ -154,7 +155,7 @@ export function openRareMomentsSheet(root = document.body, options = {}) {
           unlocked ? '#d2be9e' : '#e5dccd'
         };background:${unlocked ? '#fffaf2' : '#f3ece0'};cursor:${unlocked ? 'pointer' : 'default'};`;
 
-        const art = rareArt(m.id);
+        const art = rareArt(m.id, artSuffix);
         card.innerHTML = unlocked
           ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                <div style="display:flex;align-items:center;gap:8px;min-width:0;">

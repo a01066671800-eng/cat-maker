@@ -52,7 +52,8 @@ export function openDreamModal(options = {}) {
     dreamEvent,
     onChoose = null,
     onClose = null,
-    getEffects = null
+    getEffects = null,
+    artSuffix = null
   } = options;
 
   if (!dreamEvent) return () => {};
@@ -63,7 +64,7 @@ export function openDreamModal(options = {}) {
 
   const card = document.createElement("div");
   card.className = "drm-card";
-  const art = dreamArt(dreamEvent.id);
+  const art = dreamArt(dreamEvent.id, artSuffix);
   card.innerHTML = `
     <div class="drm-cloud c1"></div>
     <div class="drm-cloud c2"></div>

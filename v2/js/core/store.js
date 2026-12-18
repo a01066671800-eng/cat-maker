@@ -113,6 +113,7 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     storyFlags: {},
     doneSteps: [],
     seenEvents: [],
+    eventLastSeen: {}, // v2.2 — 사건 id → 마지막으로 본 주차 (중복 쿨다운용)
     seenCutscenes: [],
     seenEndings: [],
     albumUnlocked: [],
@@ -125,7 +126,7 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     manualGreat: 0,
     quests: [],
     visitedThisWeek: [],
-    rewardedAd: { extraAp: false, staminaRecover: false },
+    rewardedAd: { extraAp: false, staminaRecover: false, coin: 0 },
     iap: { adFree: false },
     minigamePlays: 0,
     /* --- 9점대 확장 배치(신규지역·상점·업적·도감·뉴게임+)용 추가 필드 --- */

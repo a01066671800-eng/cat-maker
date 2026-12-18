@@ -1,3 +1,5 @@
+export const AD_COIN_REWARD = 25; // v2.2 — 보상형 광고 1회 엽전 보상
+export const AD_COIN_WEEKLY_LIMIT = 3; // 주 3회까지
 // game_loop_fsm.js — 9점대 코어 루프 상태머신 (알밤2호(@albam2ho9)님 비서 모듈 원문)
 /**
  * 〈길냥이 메이커〉 9점대 코어 루프 상태머신
@@ -204,7 +206,7 @@ export class GameLoopStateMachine {
     return this._afterApConsumed({ ok: true, choice });
   }
 
-  // 5) 보상형 광고 훅 (AP 추가 또는 체력 긴급 회복)
+  // 5) 보상형 광고 훅 (AP 추가 또는 체력 긴급 회복 · v2.2 엽전 +25)
   grantRewardedAd(rewardType) {
     if (rewardType === "extra_ap" && !this.state.rewardedAdUsedThisWeek.extraAp) {
       this.state.rewardedAdUsedThisWeek.extraAp = true;
@@ -215,6 +217,17 @@ export class GameLoopStateMachine {
       this.state.rewardedAdUsedThisWeek.staminaRecover = true;
       this.state.stats.stamina = Math.min(100, this.state.stats.stamina + 40);
       return { ok: true, stamina: this.state.stats.stamina };
+    }
+    // v2.2 — 엽전 +25 (주 3회까지, 주가 바뀌면 다시 찬다)
+    if (rewardType === "coin") {
+      const ad = this.state.rewardedAd || (this.state.rewardedAd = { extraAp: false, staminaRecover: false, coin: 0 });
+      const used = Number(ad.coin) || 0;
+      if (used >= AD_COIN_WEEKLY_LIMIT) {
+        return { ok: false, reason: "AD_COIN_LIMIT", used, limit: AD_COIN_WEEKLY_LIMIT };
+      }
+      ad.coin = used + 1;
+      this.state.coins = (this.state.coins || 0) + AD_COIN_REWARD;
+      return { ok: true, name: "coin", coins: this.state.coins, granted: AD_COIN_REWARD, used: ad.coin, remaining: AD_COIN_WEEKLY_LIMIT - ad.coin };
     }
     return { ok: false, reason: "ALREADY_USED_THIS_WEEK" };
   }

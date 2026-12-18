@@ -18,15 +18,15 @@ export const DREAM_EVENTS = [
         effects: { wild: 3, stamina: 5 }
       },
       {
-        label: "집사에게 가져다주려고 품에 꼭 안는다",
-        resultText: "두 발로 품을 감싸 쥔 채 잠에서 깨자, 방석 곁에 있던 집사의 손길이 더욱 포근하게 느껴졌다.",
+        label: "아지트 단골 할머니께 가져다드리려고 품에 꼭 안는다",
+        resultText: "두 발로 품을 감싸 쥔 채 잠에서 깨자, 방석 곁에 놓인 멸치 봉지 냄새가 더욱 포근하게 느껴졌다.",
         effects: { bond: 4, obedience: 2 }
       }
     ]
   },
   {
     id: "DREAM_02_GIANT_BOX",
-    title: "끝없는 택배 상자 미로",
+    title: "끝없는 골판지 상자 미로",
     minWeek: 1,
     season: "any",
     body: "아지트보다 훨씬 거대한 골판지 상자들이 끝없이 이어진 미로가 펼쳐졌다. 모퉁이를 돌 때마다 바스락거리는 종이 뭉치와 낯선 발자국 소리가 호기심을 자극한다. 상자 천장 너머로는 익숙한 골목 바람이 솔솔 불어온다.",
@@ -38,7 +38,7 @@ export const DREAM_EVENTS = [
       },
       {
         label: "상자 틈새마다 숨겨진 쪽지를 읽어본다",
-        resultText: "동네의 비밀 지도를 본 것만 같아 아침부터 창밖 골목이 유난히 궁금해졌다.",
+        resultText: "동네의 비밀 지도를 본 것만 같아 아침부터 골목 구석구석이 유난히 궁금해졌다.",
         effects: { curiosity: 4, stamina: 2 }
       }
     ]
@@ -57,8 +57,8 @@ export const DREAM_EVENTS = [
         addFlags: ["dream_moon_whisper"]
       },
       {
-        label: "아지트에 기다리는 집사 쪽을 바라보며 고개를 끄덕인다",
-        resultText: "잠에서 깨어나자마자 집사의 손등에 머리를 부비며 조용히 골골송을 불렀다.",
+        label: "아지트 처마 밑에서 기다리는 단골 쪽을 바라보며 고개를 끄덕인다",
+        resultText: "잠에서 깨어나자마자 아지트 문가에 머리를 부비며 조용히 골골송을 불렀다.",
         effects: { bond: 4, obedience: 2 },
         addFlags: ["dream_moon_whisper"]
       }
@@ -66,19 +66,19 @@ export const DREAM_EVENTS = [
   },
   {
     id: "DREAM_04_WARM_KNEES",
-    title: "세상에서 가장 따뜻한 무릎",
+    title: "세상에서 가장 따뜻한 담요 자리",
     minWeek: 2,
     season: "any",
-    body: "비 오는 날의 젖은 털도, 차가운 골목 바닥도 없는 포근한 무릎 위에서 끝없이 잠들어 있다. 누군가 귓등을 천천히 쓰다듬을 때마다 온몸의 긴장이 솜사탕처럼 녹아내린다. 눈을 떠도 그 온기가 사라지지 않았으면 좋겠다고 생각한다.",
+    body: "비 오는 날의 젖은 털도, 차가운 골목 바닥도 없는 포근한 담요 자리 위에서 끝없이 잠들어 있다. 누군가 귓등을 천천히 쓰다듬을 때마다 온몸의 긴장이 솜사탕처럼 녹아내린다. 눈을 떠도 그 온기가 사라지지 않았으면 좋겠다고 생각한다.",
     choices: [
       {
-        label: "무릎 위에서 앞발로 꾹꾹이를 이어간다",
-        resultText: "아침까지 방석을 꾹꾹 누르던 습관이 남아 집사의 웃음을 자아냈다.",
+        label: "담요 자리 위에서 앞발로 꾹꾹이를 이어간다",
+        resultText: "아침까지 방석을 꾹꾹 누르던 습관이 남아 곁을 지나던 이의 웃음을 자아냈다.",
         effects: { bond: 5, stamina: 4 }
       },
       {
         label: "고개를 들어 쓰다듬어 주는 얼굴을 가만히 바라본다",
-        resultText: "깨어난 뒤에도 집사의 눈을 똑바로 마주 보며 한결 차분하게 앉아 있었다.",
+        resultText: "깨어난 뒤에도 곁에 다가온 이의 눈을 똑바로 마주 보며 한결 차분하게 앉아 있었다.",
         effects: { obedience: 4, bond: 3 }
       }
     ]
@@ -111,7 +111,7 @@ export const DREAM_EVENTS = [
     choices: [
       {
         label: "웅덩이 속 그림자를 향해 앞발을 톡톡 튀겨본다",
-        resultText: "물결처럼 일렁이던 감각이 남아 호기심 어린 눈빛으로 방 안을 두리번거렸다.",
+        resultText: "물결처럼 일렁이던 감각이 남아 호기심 어린 눈빛으로 아지트 안을 두리번거렸다.",
         effects: { curiosity: 4, wild: 2 }
       },
       {
@@ -157,7 +157,7 @@ export const DREAM_EVENTS = [
       },
       {
         label: "털실을 앞발로 감아 아지트 쪽으로 조심히 당겨본다",
-        resultText: "잠에서 깬 뒤 집사 곁에 딱 붙어 떨어지지 않으려 했다.",
+        resultText: "잠에서 깬 뒤 아지트 문가에 딱 붙어 떨어지지 않으려 했다.",
         effects: { bond: 5, obedience: 2 },
         addFlags: ["dream_yarn_trail"]
       }
@@ -215,8 +215,8 @@ export const DREAM_EVENTS = [
         addFlags: ["dream_first_snow_map"]
       },
       {
-        label: "집사도 따라올 수 있게 보폭을 맞춰 나란히 걷는다",
-        resultText: "눈을 뜨자마자 집사의 발끝에 부드럽게 몸을 기대며 아침을 맞았다.",
+        label: "단골 할머니도 따라올 수 있게 보폭을 맞춰 나란히 걷는다",
+        resultText: "눈을 뜨자마자 아지트 문가에 나선 발소리에 맞춰 앞발을 내밀며 아침을 맞았다.",
         effects: { bond: 4, obedience: 3 },
         addFlags: ["dream_first_snow_map"]
       }
@@ -224,10 +224,10 @@ export const DREAM_EVENTS = [
   },
   {
     id: "DREAM_12_TWO_SUNS",
-    title: "창가로 들어온 두 개의 햇살",
+    title: "처마 끝으로 들어온 두 개의 햇살",
     minWeek: 16,
     season: "any",
-    body: "아지트 창문 너머로 평소보다 훨씬 크고 따뜻한 두 개의 햇살이 나란히 방석 위로 내려앉는다. 하나는 자유로운 바깥바람의 빛이고, 다른 하나는 집사의 목소리가 담긴 다정한 빛이다. 두 빛이 겹쳐지는 자리에서 고양이는 처음으로 앞날이 두렵지 않다고 느낀다.",
+    body: "아지트 처마 끝 너머로 평소보다 훨씬 크고 따뜻한 두 개의 햇살이 나란히 방석 위로 내려앉는다. 하나는 자유로운 바깥바람의 빛이고, 다른 하나는 아지트 단골들의 목소리가 담긴 다정한 빛이다. 두 빛이 겹쳐지는 자리에서 고양이는 처음으로 앞날이 두렵지 않다고 느낀다.",
     choices: [
       {
         label: "바깥바람의 빛 쪽으로 앞발을 내밀어 본다",

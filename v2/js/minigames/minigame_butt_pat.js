@@ -552,7 +552,7 @@ export function mount(container, ctx = {}) {
   }
 
   function render() {
-    // 9차 — 수채화 한지 따뜻한 방바닥 배경
+    // 9차 — 수채화 한지 따뜻한 아지트 처마 그늘 배경
     drawHanjiBackdrop(c, W, H, "warm");
 
     // 원형 러그

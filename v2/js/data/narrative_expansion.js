@@ -128,7 +128,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         requiredFlag: "SHELTER_WEATHERPROOFED",
         title: "첫 한파를 버텨낸 따뜻한 기적",
         description:
-          "46주차 영하의 한파. 보강해 둔 겨울집 안에 누군가 핫팩과 새 담요를 넣어 주었고, 어린 길냥이 두 마리가 그 안에서 무사히 밤을 보내고 있다.",
+          "46주차 영하의 한파. 보강해 둔 겨울 상자 안에 누군가 핫팩과 새 담요를 넣어 주었고, 어린 길냥이 두 마리가 그 안에서 무사히 밤을 보내고 있다.",
         choices: [
           {
             label: "입구 앞에서 보초를 서며 작은 녀석들과 함께 추위를 이겨낸다",
@@ -268,7 +268,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
         step: 1,
         triggerWeekRange: [3, 7],
         requiredFlag: null,
-        title: "창턱 옆 새싹 화분과의 첫 대면",
+        title: "툇마루 옆 새싹 화분과의 첫 대면",
         description:
           "옆집 할아버지가 햇볕 잘 드는 담장 턱에 초록빛 새싹이 돋은 화분을 내놓으셨다. 잎 끝을 건드리면 기분이 좋아지는 풀이다.",
         choices: [
@@ -276,7 +276,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
             label: "화분을 쓰러뜨리지 않고 앞발로 살짝 냄새만 맡는다",
             setFlag: "GARDEN_GENTLE_VISITOR",
             reply:
-              "할아버지가 창문 너머로 보시더니 '허허, 얌전한 녀석일세. 그거 고양이 풀이야'라며 흐뭇하게 웃으셨다.",
+              "할아버지가 대문 너머로 보시더니 '허허, 얌전한 녀석일세. 그거 고양이 풀이야'라며 흐뭇하게 웃으셨다.",
             emotion: "gentle",
             statDelta: { obedience: 6, curiosity: 4, bond: 4 }
           },
@@ -322,7 +322,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
             label: "대문 앞까지 찾아가 할아버지 바짓단에 꼬리를 감으며 인사한다",
             setFlag: "GARDEN_SPECIAL_BOND",
             reply:
-              "동네의 가장 든든한 어른 한 분이 내 편이 되어 주셨다. 아지트 창턱에도 초록빛 봄이 계속 피어난다.",
+              "동네의 가장 든든한 어른 한 분이 내 편이 되어 주셨다. 아지트 처마 끝에도 초록빛 봄이 계속 피어난다.",
             emotion: "grateful",
             statDelta: { bond: 12, obedience: 6, stamina: 10 }
           }

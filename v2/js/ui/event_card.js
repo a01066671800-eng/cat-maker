@@ -1,6 +1,6 @@
 // 동네 탐험 이벤트 · 연속 서사 시트
 import { el } from './dom.js';
-import { sceneBg, bgUrl, eventSpecialArt, townBgUrl, rareArt, bgHasCat } from '../data/art_map.js';
+import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, rareArt, rareArtOwnBreed, bgHasCat } from '../data/art_map.js';
 import { catSpriteEl, catCutForResult, catCutForEvent } from './cat_sprite.js';
 import { STAT_LABEL } from '../core/store.js';
 import { NODE_META, TOWN_NODES } from '../data/town_map.js';
@@ -8,13 +8,27 @@ import { assetUrl } from './dom.js';
 
 const TYPE_LABEL = { encounter: '돌발 인연', hidden_item: '숨은 보물', npc_quest: '단골 의뢰', breed: '품종 에피소드' };
 
-/** 9차 — 희귀 순간 해금 카드: 전용 폴라로이드 그림(assets/art/rare/) 1:1 표시 */
-function rareArtCard(m) {
-  const art = rareArt(m.id);
+/** 9차 — 희귀 순간 해금 카드: 전용 폴라로이드 그림(assets/art/rare/) 1:1 표시
+ *  v2.2 — 내 품종으로 그려진 판이 없으면(다른 품종 고양이가 그려진 그림) '내 고양이' 스프라이트 배지를 함께 단다. */
+function rareArtCard(m, engine = null) {
+  const suffix = engine?.breed?.artSuffix || null;
+  const art = rareArt(m.id, suffix);
   if (!art) return null;
-  return el('div', { class: 'ev-rare-art', 'data-art': art }, [
+  const own = engine ? rareArtOwnBreed(m.id, suffix) : false;
+  const node = el('div', { class: 'ev-rare-art', 'data-art': art, 'data-own-breed': own ? '1' : '0' }, [
     el('img', { src: assetUrl(art), alt: m.title, loading: 'lazy' }),
     el('div', { class: 'ev-rare-cap', text: `📸 ${m.title}` }),
+  ]);
+  if (engine && !own) node.appendChild(ownBreedBadge(engine));
+  return node;
+}
+
+/** '내 고양이' 배지 — 단일 그림(다른 품종이 그려진 삽화)에 내 품종 스프라이트를 작게 얹어 내 품종과 잇는다 */
+function ownBreedBadge(engine) {
+  const sprite = `assets/sprites/${engine.breed.sprite}_happy.webp`;
+  return el('span', { class: 'own-breed-badge', 'data-own-badge': '1' }, [
+    el('img', { src: assetUrl(sprite), alt: '', 'aria-hidden': 'true' }),
+    el('span', { text: `내 고양이 ${engine.state.catName || ''}`.trim() }),
   ]);
 }
 
@@ -55,14 +69,26 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
   const { gift = null, rareMoments = [], ingredient = null, friend = null, condition = null, weatherCoins = 0 } = extras || {};
   const node = TOWN_NODES.find((n) => n.id === event.nodeId);
   const meta = NODE_META[event.nodeId] || {};
-  // 계절 특별 장면(벚꽃길·장마·첫눈·할머니 재회)이 이 품종 그림으로 있으면 사건 그림으로 쓴다
-  const special = eventSpecialArt(event.id, shell.engine.breed.artSuffix);
+  // 계절 특별 장면(벚꽃길·장마·첫눈·할머니 재회)이 이 품종 그림으로 있고 지금 계절에 맞을 때만 사건 그림으로 쓴다
+  const season = shell.engine.seasonId;
+  const special = eventSpecialArt(event.id, shell.engine.breed.artSuffix, season);
   // 8차 — 탐험 지역 배경 20종(5지역 × 아침/낮/밤/비)을 지금 시간대·날씨에 맞춰 자동 적용
+  // v2.2 — 찻집·바닷가처럼 고양이가 그려진 지역 배경은 내 품종 변형 → 블러 수채화(소프트) 판 → 원본 순으로 고른다
   const eState = shell.engine.state;
-  const nodeBg = event.nodeId ? townBgUrl(event.nodeId, { phase: shell.engine.phase, weather: eState.weather }) : null;
-  const bg = special || nodeBg || sceneBg(event.bg || '', shell.engine.seasonId);
-  // 배경 이미지 자체에 고양이가 이미 그려져 있으면(전용 사건 일러스트·찻집/바닷가 전용 배경 등) 스프라이트를 겹치지 않는다
-  const showCat = !special && !bgHasCat(bg);
+  let bg;
+  let showCat;
+  if (special) {
+    bg = special;
+    showCat = false;
+  } else if (event.nodeId) {
+    const fit = townBgFit(event.nodeId, { phase: shell.engine.phase, weather: eState.weather }, shell.engine.breed.artSuffix);
+    bg = fit.url;
+    showCat = fit.cat === 'none' || fit.cat === 'soft';
+  } else {
+    const fit = sceneBgFit(event.bg || '', season);
+    bg = fit.url;
+    showCat = fit.cat === 'none' || fit.cat === 'soft';
+  }
 
   const body = el('div', { class: 'sheet-body' });
   const foot = el('div', { class: 'sheet-foot' });
@@ -127,7 +153,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     }
     for (const m of rareMoments || []) {
       body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
-      const artCard = rareArtCard(m);
+      const artCard = rareArtCard(m, shell.engine);
       if (artCard) body.appendChild(artCard);
     }
     if (event.choices && event.choices.length) {
@@ -160,7 +186,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     }
     for (const m of rareMoments || []) {
       body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
-      const artCard = rareArtCard(m);
+      const artCard = rareArtCard(m, shell.engine);
       if (artCard) body.appendChild(artCard);
     }
     const chips = statChips(res.applied && res.applied.length ? Object.assign({}, ...res.applied) : {}, 0);
@@ -196,17 +222,21 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
 }
 
 /** 연속 서사 단계 시트 */
+/**
+ * v2.2 — 연속 서사 배경은 '고양이가 그려진 전용 일러스트(ev_*)' 대신 고양이 없는 동네 배경 + 내 품종 스프라이트로 보여 준다.
+ *  · 계절을 타는 사슬은 지금 계절의 골목 배경(bg_alley_{season})을 쓴다 → 어느 장에서도 계절이 어긋나지 않는다.
+ *  · 편의점 밤·기와지붕 밤처럼 장소가 분명한 장은 그 장소 배경으로.
+ */
+const SEASON_ALLEY_BG = { spring: 'bg_alley_spring', summer: 'bg_alley_summer', autumn: 'bg_alley_autumn', winter: 'bg_alley_winter' };
 const CHAIN_ART = {
-  CHAIN_RAIN_SPARROW: 'ev_rain_umbrella',
-  CHAIN_RIVAL_EOLRUK: 'bg_alley_spring',
-  CHAIN_MINJI_CONVENIENCE: 'ev_night_food',
-  CHAIN_GRANDMA_SCARF: 'ev_grandma_snack',
+  CHAIN_RAIN_SPARROW: 'bg_alley_rainy',
+  CHAIN_MINJI_CONVENIENCE: 'bg_conv_night',
   CHAIN_FATHER_TRACES: 'bg_rooftop_night',
-  // 확장 3세트
-  CHAIN_WINTER_SHELTER: 'bg_alley_winter',
-  CHAIN_STREET_MUSICIAN: 'bg_alley_autumn',
-  CHAIN_NEIGHBOR_GARDEN: 'bg_alley_spring',
 };
+function chainBgKey(chainId, season = 'spring') {
+  if (CHAIN_ART[chainId]) return CHAIN_ART[chainId];
+  return SEASON_ALLEY_BG[season] || 'bg_alley_morning';
+}
 
 export function openChainSheet(shell, chain, step) {
   const body = el('div', { class: 'sheet-body' });
@@ -220,8 +250,8 @@ export function openChainSheet(shell, chain, step) {
     foot,
   ]);
 
-  const chainBg = bgUrl(CHAIN_ART[chain.chainId] || 'bg_alley_spring');
-  // 연속 서사 그림 중 이미 고양이가 그려진 삽화(우산·야식·할머니 간식)에는 스프라이트를 겹치지 않는다
+  const chainBg = bgUrl(chainBgKey(chain.chainId, shell.engine.seasonId));
+  // 고양이 없는 동네 배경 위에 내 품종 스프라이트를 얹는다 (고양이가 그려진 배경이면 겹치지 않게 안전장치)
   const chainShowCat = !bgHasCat(chainBg);
   function chainArt(cut) {
     const art = el('div', {

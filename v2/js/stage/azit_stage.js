@@ -7,7 +7,7 @@
 //    좌우 반전 · 걷기 바운스 · 숨쉬기 스케일 · 그림자 · 상태별 표정 자동 전환 · 먼지 톡톡
 //  · 쓰다듬기 시 하트/별/골골송 음표 파티클, 손맛 진동(haptics) 피드백
 // 5차 업그레이드 (2026-12-18)
-//  · 무대 배경을 집 안 거실 → 〈길냥이 메이커〉 야외 골목길 비밀 아지트(쉼터)로 전면 개편
+//  · 무대 배경을 〈길냥이 메이커〉 야외 골목길 비밀 아지트(쉼터)로 전면 개편
 //    수채화 골목 일러스트(assets/art/bg/bg_alley_*.webp) 위에 한지 톤·계절·시간대·비 연출과
 //    처마·매다는 한지 등불·담쟁이·돌바닥 디테일을 얹는다 (정적 배경은 오프스크린 캐시).
 //  · 소품 5종(계단형 궤짝 쉼터·상자 담요 방석·통나무 스크래처·길냥이 급식소·강아지풀 낚싯대)도 골목 감성으로.
@@ -136,12 +136,17 @@ const SEASON_SCENE = {
   winter: { hillFar: '#e7eef4', hillNear: '#cfdbe4', ground: '#eaf1f6', trunk: '#8b7666', canopy: '#dfe8ef', canopy2: '#f4f8fb', accent: '#ffffff' },
 };
 
+/**
+ * v2.2 — 소품을 모두 바닥(골목 길바닥, y 392~436)에 딱 붙는 자리로 내렸다.
+ *  · 예전엔 전망대·방석·스크래처가 y 314~316(먼 끝)에 커다랗게 그려져 벽 앞에 떠 보였다.
+ *  · prop.y < anchorY 로 두어 고양이가 그 소품 앞(아래)에 섰을 때 스프라이트가 위에 그려지게 한다.
+ */
 const DEFAULT_PROPS = [
-  { id: 'cattower', label: '캣타워', actionType: 'climb', x: 74, y: 298, anchorX: 98, anchorY: 325, radius: 42 },
-  { id: 'cushion', label: '방석', actionType: 'sleep', x: 195, y: 316, anchorX: 195, anchorY: 322, radius: 34 },
-  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 314, y: 314, anchorX: 292, anchorY: 324, radius: 32 },
-  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 84, y: 404, anchorX: 112, anchorY: 406, radius: 28 },
-  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 312, y: 398, anchorX: 282, anchorY: 402, radius: 32 },
+  { id: 'cattower', label: '나무 전망대', actionType: 'climb', x: 66, y: 392, anchorX: 104, anchorY: 398, radius: 42 },
+  { id: 'cushion', label: '방석', actionType: 'sleep', x: 196, y: 366, anchorX: 196, anchorY: 370, radius: 34 },
+  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 318, y: 404, anchorX: 302, anchorY: 410, radius: 32 },
+  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 120, y: 430, anchorX: 132, anchorY: 434, radius: 28 },
+  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 262, y: 436, anchorX: 250, anchorY: 440, radius: 30 },
 ];
 
 /* ---------------------------------------------------------------- 작은 도우미 */
@@ -385,7 +390,7 @@ export class AzitStage {
 
   /**
    * 야외 골목 아지트라 계절 파티클(꽃잎·낙엽·눈·반딧불)이 무대 전체에 내린다.
-   * (예전 실내 배경 때 창문 사각형으로 잘라 두던 클리핑을 없앤다)
+   * (예전 배경 때 잘라 두던 클리핑을 없앤다)
    */
   _applyWeatherClip() {
     const cv = this.weatherFX && this.weatherFX.canvas;
@@ -1713,49 +1718,42 @@ export class AzitStage {
       ctx.arc(-32, -28, 1.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (prop.id === 'cushion') {
-      // 골판지 상자 위 포근한 담요 방석
+      // 펼친 골판지 깔개 위 평평한 담요 방석 (v2.2 — 고양이 뒤로 날개처럼 보이지 않게 납작한 타원으로)
+      // 골판지 깔개
       ctx.fillStyle = '#c9a271';
-      roundRect(ctx, -34, -2, 68, 16, 3);
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 36, 9, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#d9b586';
-      roundRect(ctx, -34, -2, 68, 5, 3);
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 34, 7.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(126, 94, 58, 0.45)';
+      ctx.strokeStyle = 'rgba(126, 94, 58, 0.4)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(-34, 3);
-      ctx.lineTo(34, 3);
-      ctx.moveTo(0, -2);
-      ctx.lineTo(0, 14);
+      ctx.ellipse(0, 6, 34, 7.5, 0, 0, Math.PI * 2);
       ctx.stroke();
-      // 접힌 담요
+      // 접힌 담요 — 바닥에 납작하게 누운 타원
       ctx.fillStyle = '#d08a76';
       ctx.beginPath();
-      ctx.ellipse(0, -5, 28, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 1, 29, 7.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ecc4b2';
       ctx.beginPath();
-      ctx.ellipse(0, -7, 19, 7.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -0.5, 22, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = 'rgba(176, 100, 82, 0.42)';
       ctx.lineWidth = 1.2;
-      for (let gx = -12; gx <= 12; gx += 8) {
-        ctx.beginPath();
-        ctx.moveTo(gx, -13);
-        ctx.lineTo(gx, -1);
-        ctx.stroke();
-      }
       ctx.beginPath();
-      ctx.moveTo(-17, -7);
-      ctx.lineTo(17, -7);
+      ctx.ellipse(0, -0.5, 22, 5, 0, Math.PI * 1.1, Math.PI * 1.9);
       ctx.stroke();
-      // 담요 술
+      // 담요 술 (양옆 끝)
       ctx.strokeStyle = '#d08a76';
       ctx.lineWidth = 1.6;
       for (const sx of [-28, -24, 24, 28]) {
         ctx.beginPath();
         ctx.moveTo(sx, 2);
-        ctx.lineTo(sx + (sx < 0 ? -2 : 2), 8);
+        ctx.lineTo(sx + (sx < 0 ? -2 : 2), 7);
         ctx.stroke();
       }
     } else if (prop.id === 'scratcher') {

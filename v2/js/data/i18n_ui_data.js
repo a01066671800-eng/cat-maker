@@ -70,7 +70,7 @@ export const I18N_DICT = {
       close: "닫기"
     },
     endings: {
-      end_01_warm_home: "우리 집의 따뜻한 햇살",
+      end_01_warm_home: "골목의 따뜻한 햇살",
       end_02_alley_king: "골목길의 위대한 대장",
       end_03_teahouse_muse: "한옥 찻집의 마스코트",
       end_04_seaside_traveler: "바닷바람을 닮은 방랑가",

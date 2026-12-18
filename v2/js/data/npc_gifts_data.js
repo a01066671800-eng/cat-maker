@@ -70,7 +70,7 @@ export const NPC_REPLY_LETTERS = [
     flag: 'npc_gift_grandma_done',
     letterTitle: '마루에 둔 솔방울 향기',
     letterBody:
-      '꼬마야, 네가 물어다 준 솔방울을 툇마루 화분 옆에 두었더니 방 안까지 숲 내음이 가득하구나. 추운 날엔 언제든 마루 밑 따뜻한 방석으로 들어오렴.',
+      '꼬마야, 네가 물어다 준 솔방울을 툇마루 화분 옆에 두었더니 마루 끝까지 숲 내음이 가득하구나. 추운 날엔 언제든 마루 밑 따뜻한 방석으로 들어오렴.',
     rewards: {
       bond: 30,
       coins: 40,
@@ -119,9 +119,9 @@ export const NPC_REPLY_LETTERS = [
     npcName: '동물병원 선생님',
     giftId: 'gift_wildflower',
     flag: 'npc_gift_vet_done',
-    letterTitle: '진료실 창가의 노란 꽃',
+    letterTitle: '진료실 선반 위의 노란 꽃',
     letterBody:
-      '씩씩한 친구야, 네가 가져다준 들꽃을 작은 유리병에 꽂아 진료실 창가에 두었단다. 아픈 동물 친구들도 꽃을 보며 조금씩 기운을 내는 것 같아. 항상 건강하길!',
+      '씩씩한 친구야, 네가 가져다준 들꽃을 작은 유리병에 꽂아 진료실 선반에 두었단다. 아픈 동물 친구들도 꽃을 보며 조금씩 기운을 내는 것 같아. 항상 건강하길!',
     rewards: {
       bond: 30,
       coins: 45,
@@ -172,7 +172,7 @@ export const NPC_REPLY_LETTERS = [
     flag: 'npc_gift_lighthouse_done',
     letterTitle: '등대 불빛을 닮은 조각',
     letterBody:
-      '바다 친구야, 햇빛에 비춰 보니 꼭 에메랄드빛 파도 같구나. 등대 전망대 창틀에 올려두었으니, 밤바다가 어두워도 길을 잃지 말고 언제든 놀러 오렴.',
+      '바다 친구야, 햇빛에 비춰 보니 꼭 에메랄드빛 파도 같구나. 등대 전망대 난간에 올려두었으니, 밤바다가 어두워도 길을 잃지 말고 언제든 놀러 오렴.',
     rewards: {
       bond: 35,
       coins: 65,

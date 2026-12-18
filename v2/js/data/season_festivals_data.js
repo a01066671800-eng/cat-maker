@@ -65,11 +65,11 @@ export const SEASON_FESTIVALS = [
       },
       {
         stage: 3,
-        prompt: '야시장이 파할 무렵, 집사와 나란히 벚꽃길을 걸어 돌아갑니다.',
+        prompt: '야시장이 파할 무렵, 골목 이웃과 나란히 벚꽃길을 걸어 돌아갑니다.',
         choices: [
           {
             id: 'a',
-            label: '집사 발걸음에 맞춰 보폭을 나란히 걷는다',
+            label: '골목 이웃의 발걸음에 맞춰 보폭을 나란히 걷는다',
             nextStage: null,
             resultText: '꽃잎이 내려앉은 밤길을 함께 걸으며 봄밤의 따뜻한 추억을 남겼습니다.',
             effects: { obedience: 3, wild: 0, curiosity: 0, bond: 6, stamina: 4, coins: 0 },
@@ -79,7 +79,7 @@ export const SEASON_FESTIVALS = [
             id: 'b',
             label: '마지막까지 남아 떨어진 벚꽃 잎 하나를 물어다 준다',
             nextStage: null,
-            resultText: '입에 물고 온 작은 꽃잎 선물에 집사의 마음이 포근해졌습니다.',
+            resultText: '입에 물고 온 작은 꽃잎 선물에 받은 이의 마음이 포근해졌습니다.',
             effects: { obedience: 1, wild: 2, curiosity: 2, bond: 7, stamina: 2, coins: 20 },
             addFlags: ['fest_spring_cleared', 'album_fest_spring_cherry', 'title_cherry_gourmet'],
           },
@@ -132,7 +132,7 @@ export const SEASON_FESTIVALS = [
         choices: [
           {
             id: 'a',
-            label: '놀란 마음을 가라앉히고 집사 품으로 파고든다',
+            label: '놀란 마음을 가라앉히고 곁에 있던 이의 품으로 파고든다',
             nextStage: 3,
             resultText: '따뜻한 손길로 귀를 감싸주자, 이내 안심하고 함께 하늘을 올려다보았습니다.',
             effects: { obedience: 4, wild: 0, curiosity: 1, bond: 6, stamina: 2, coins: 0 },
@@ -209,7 +209,7 @@ export const SEASON_FESTIVALS = [
         choices: [
           {
             id: 'a',
-            label: '집사의 무릎에 앞발을 올리고 달을 함께 바라본다',
+            label: '곁에 앉은 이의 다리에 앞발을 올리고 달을 함께 바라본다',
             nextStage: null,
             resultText: '"앞으로도 건강하게 오래 함께하게 해주세요." 조용한 기도 위로 달빛이 내려앉았습니다.',
             effects: { obedience: 3, wild: 0, curiosity: 2, bond: 7, stamina: 4, coins: 10 },
@@ -241,7 +241,7 @@ export const SEASON_FESTIVALS = [
     },
     titleReward: {
       id: 'title_winter_snow_keeper',
-      name: '첫눈 속 따뜻한 난로',
+      name: '첫눈 속 따뜻한 화로',
     },
     stages: [
       {
@@ -258,7 +258,7 @@ export const SEASON_FESTIVALS = [
           },
           {
             id: 'b',
-            label: '집사의 목도리 안쪽으로 쏙 들어가 체온을 나눈다',
+            label: '골목 이웃의 목도리 안쪽으로 쏙 들어가 체온을 나눈다',
             nextStage: 2,
             resultText: '따뜻한 목도리 속에서 골골송을 부르며 겨울 바람을 거뜬히 피했습니다.',
             effects: { obedience: 3, wild: 0, curiosity: 1, bond: 5, stamina: 6, coins: 0 },
@@ -272,7 +272,7 @@ export const SEASON_FESTIVALS = [
         choices: [
           {
             id: 'a',
-            label: '뜨끈한 난로 옆에서 얌전히 기다리며 고양이용 미니 어묵 간식을 얻어먹는다',
+            label: '뜨끈한 화로 옆에서 얌전히 기다리며 고양이용 미니 어묵 간식을 얻어먹는다',
             nextStage: 3,
             resultText: '포장마차 주인이 특별히 준비한 무염 미니 어묵에 몸이 사르르 녹았습니다.',
             effects: { obedience: 3, wild: 0, curiosity: 1, bond: 4, stamina: 8, coins: 20 },

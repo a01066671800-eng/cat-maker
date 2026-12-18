@@ -25,6 +25,7 @@ export async function runPending(shell) {
         openKneadingModal({
           container: document.body,
           event: kev,
+          artSuffix: e.breed.artSuffix,
           onChoose: (choice, idx) => {
             const before = { ...e.state.stats };
             const res = e.resolveKneading(idx);
@@ -53,6 +54,7 @@ export async function runPending(shell) {
         openDreamModal({
           container: document.body,
           dreamEvent: dream,
+          artSuffix: e.breed.artSuffix,
           getEffects: (choice) => scaleDreamEffects((choice && choice.effects) || {}),
           onChoose: (choice) => {
             e.resolveDream(dream.choices.indexOf(choice));

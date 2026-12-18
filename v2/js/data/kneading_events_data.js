@@ -13,13 +13,13 @@ export const EVENT_FIRST_KNEADING = {
     requiredNotFlags: ['first_kneading_seen'],
   },
   description:
-    '포근한 무릎 담요 위에 웅크리고 있던 고양이가 갑자기 눈을 지그시 감더니, 양쪽 앞발을 번갈아 오므렸다 펴며 꾹꾹 누르기 시작합니다. 작은 발바닥 젤리가 닿을 때마다 미세한 골골송이 울려 퍼집니다.',
+    '포근한 담요 방석 위에 웅크리고 있던 고양이가 갑자기 눈을 지그시 감더니, 양쪽 앞발을 번갈아 오므렸다 펴며 꾹꾹 누르기 시작합니다. 작은 발바닥 젤리가 닿을 때마다 미세한 골골송이 울려 퍼집니다.',
   choices: [
     {
       id: 'stay_still_and_pet',
       label: '움직이지 않고 조용히 등을 쓸어준다',
       resultText:
-        '집사의 손길에 안심했는지 꾹꾹이 속도가 한결 편안해졌습니다. 한참을 담요 위에서 맴돌다 그대로 무릎 위에서 새근새근 잠들었습니다.',
+        '머리를 쓰다듬는 손길에 안심했는지 꾹꾹이 속도가 한결 편안해졌습니다. 한참을 담요 위에서 맴돌다 그대로 방석 위에서 새근새근 잠들었습니다.',
       effects: {
         bond: 10,
         obedience: 6,
@@ -31,7 +31,7 @@ export const EVENT_FIRST_KNEADING = {
       id: 'praise_and_treat',
       label: '기특하다며 작게 칭찬하고 간식을 건넨다',
       resultText:
-        '칭찬 소리에 귀를 쫑긋 세우더니 앞발을 한 번 더 힘차게 꾹 누르고는 간식을 맛있게 받아먹었습니다. 무릎 위가 세상에서 제일 안전한 곳임을 배운 듯합니다.',
+        '칭찬 소리에 귀를 쫑긋 세우더니 앞발을 한 번 더 힘차게 꾹 누르고는 간식을 맛있게 받아먹었습니다. 이 방석이 세상에서 제일 안전한 곳임을 배운 듯합니다.',
       effects: {
         bond: 8,
         obedience: 4,
@@ -53,20 +53,20 @@ export const EVENT_HEALING_KNEADING = {
     requiredNotFlags: ['healing_kneading_seen'],
   },
   description:
-    '창밖에 빗소리가 톡톡 떨어지는 피곤한 밤, 소파에 기대어 있던 집사의 무릎과 배 위로 고양이가 조심스레 올라옵니다. 걱정스러운 듯 얼굴을 한 번 핥아주더니, 묵직하고 리드미컬한 앞발로 천천히 꾹꾹이 마사지를 시작합니다.',
+    '처마 끝에 빗소리가 톡톡 떨어지는 피곤한 밤, 찻집 툇마루에 기대어 있던 주인의 옆자리로 고양이가 조심스레 올라옵니다. 걱정스러운 듯 얼굴을 한 번 핥아주더니, 묵직하고 리드미컬한 앞발로 천천히 꾹꾹이 마사지를 시작합니다.',
   choices: [
     {
       id: 'lean_back_and_rest',
       label: '고양이에게 몸을 맡기고 눈을 감는다',
       resultText:
-        '일정한 박자의 꾹꾹이와 따스한 체온 덕분에 하루의 피로가 눈 녹듯 사라집니다. 고양이는 집사가 잠들 때까지 배 위에서 묵묵히 자리를 지켜주었습니다.',
+        '일정한 박자의 꾹꾹이와 따스한 체온 덕분에 하루의 피로가 눈 녹듯 사라집니다. 고양이는 주인이 잠들 때까지 배 위에서 묵묵히 자리를 지켜주었습니다.',
       effects: {
         bond: 14,
         obedience: 6,
         stamina: 12,
       },
       addFlags: ['healing_kneading_seen', 'kneading_master_cat'],
-      grantTitle: '꾹꾹이 단골 집사',
+      grantTitle: '꾹꾹이 단골 손님',
       diaryEntry: {
         id: 'diary_healing_kneading_rest',
         title: '빗소리보다 다정한 밤의 꾹꾹이',
@@ -77,18 +77,18 @@ export const EVENT_HEALING_KNEADING = {
       id: 'whisper_thanks_and_hold',
       label: '고맙다고 속삭이며 두 손으로 감싸 안아준다',
       resultText:
-        '집사의 목소리를 알아들은 듯 꾹꾹이를 멈추고 가슴에 턱을 괴며 더 큰 골골송을 들려줍니다. 말없이도 서로의 마음을 확인한 특별한 밤이 되었습니다.',
+        '주인의 목소리를 알아들은 듯 꾹꾹이를 멈추고 가슴에 턱을 괴며 더 큰 골골송을 들려줍니다. 말없이도 서로의 마음을 확인한 특별한 밤이 되었습니다.',
       effects: {
         bond: 16,
         obedience: 8,
         stamina: 6,
       },
       addFlags: ['healing_kneading_seen', 'kneading_heart_sync'],
-      grantTitle: '꾹꾹이 단골 집사',
+      grantTitle: '꾹꾹이 단골 손님',
       diaryEntry: {
         id: 'diary_healing_kneading_hold',
         title: '말없이 전해진 꾹꾹이의 위로',
-        text: '고맙다는 한마디에 녀석이 내 품으로 파고들며 골골송을 불렀다. 오늘 밤만큼은 내가 아니라 녀석이 나의 집사 같았다.',
+        text: '고맙다는 한마디에 녀석이 내 품으로 파고들며 골골송을 불렀다. 오늘 밤만큼은 내가 아니라 녀석이 나를 돌보는 보호자 같았다.',
       },
     },
   ],
@@ -113,20 +113,20 @@ export const EVENT_SLOW_BLINK_KISS = {
     requiredNotFlags: ['slow_blink_kiss_seen'],
   },
   description:
-    '노을빛이 잦아든 조용한 저녁 아지트, 창가에 앉아 있던 고양이가 집사와 눈이 마주치자 고개를 살짝 기울입니다. 그리고는 세상에서 가장 평온한 표정으로 두 눈을 지그시 감았다가 아주 천천히 다시 뜨며 고양이만의 사랑 인사, 눈키스를 건넵니다.',
+    '노을빛이 잦아든 조용한 저녁 아지트, 처마 끝에 앉아 있던 고양이가 곁에 선 주인과 눈이 마주치자 고개를 살짝 기울입니다. 그리고는 세상에서 가장 평온한 표정으로 두 눈을 지그시 감았다가 아주 천천히 다시 뜨며 고양이만의 사랑 인사, 눈키스를 건넵니다.',
   choices: [
     {
       id: 'reply_with_slow_blink',
       label: '나도 천천히 눈키스로 화답하기',
       resultText:
-        '집사 역시 천천히 눈을 감았다 뜨자, 고양이가 기쁜 듯 꼬리를 둥글게 말고 작게 "냐앙" 대답합니다. 방 안 가득 말보다 깊은 신뢰가 조용히 내려앉습니다.',
+        '곁에 있던 이 역시 천천히 눈을 감았다 뜨자, 고양이가 기쁜 듯 꼬리를 둥글게 말고 작게 "냐앙" 대답합니다. 아지트 가득 말보다 깊은 신뢰가 조용히 내려앉습니다.',
       effects: {
         bond: 15,
         obedience: 8,
         curiosity: 3,
       },
       addFlags: ['slow_blink_kiss_seen', 'slow_blink_mutual_love'],
-      grantTitle: '마음이 통하는 집사',
+      grantTitle: '마음이 통하는 단골',
       diaryEntry: {
         id: 'diary_slow_blink_reply',
         title: '눈빛으로 주고받은 사랑해',
@@ -144,7 +144,7 @@ export const EVENT_SLOW_BLINK_KISS = {
         stamina: 5,
       },
       addFlags: ['slow_blink_kiss_seen', 'slow_blink_gentle_touch'],
-      grantTitle: '마음이 통하는 집사',
+      grantTitle: '마음이 통하는 단골',
       diaryEntry: {
         id: 'diary_slow_blink_hand',
         title: '손끝에 닿은 조용한 신뢰',

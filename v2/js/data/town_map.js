@@ -3,7 +3,7 @@
 // 품종별 고유 성격 이벤트 14종(7품종×2)은 해당 품종으로 탐험할 때 가끔 열린다.
 import { TOWN_NODES as BASE_NODES, TOWN_EVENTS as BASE_EVENTS } from './town_map_data.js';
 import { TOWN_NODES_EXTRA, TOWN_EVENTS_EXTRA } from './town_extra_data.js';
-import { pickRandomEvent, pickExtraRandomEvent } from './random_events.js';
+import { pickRandomEvent, pickExtraRandomEvent, EVENT_COOLDOWN_WEEKS } from './random_events.js';
 import { NPC_LINES } from './npc_lines.js';
 import { NPC_DIALOGUES_EXTRA } from './shop_npc_extra_data.js';
 import { BREED_EVENTS } from './breed_events_data.js';
@@ -77,11 +77,21 @@ export function eventsForNode(nodeId) {
   return TOWN_EVENTS.filter((e) => e.nodeId === nodeId);
 }
 
-/** 이번 방문에 열리는 이벤트 후보 (조건 충족 + 아직 안 본 것 우선) */
+/**
+ * 이번 방문에 열리는 이벤트 후보 (조건 충족 + 아직 안 본 것 우선 + 중복 쿨다운).
+ *  · 한 번도 안 본 사건이 있으면 그것들만 후보.
+ *  · 전부 봤다면 최근 EVENT_COOLDOWN_WEEKS 주 안에 본 사건은 제외한다(한바퀴 돌고 나면 다시).
+ *  · 후보가 비면 rollNodeEvent 가 돌발 사건 60종 풀로 넘어간다.
+ */
 export function candidatesForNode(nodeId, ctx) {
   const all = eventsForNode(nodeId).filter((e) => conditionsMet(e, ctx));
-  const fresh = all.filter((e) => !(ctx.seen || []).includes(e.id));
-  return fresh.length ? fresh : all;
+  const seen = ctx.seen || [];
+  const recent = ctx.recent || {};
+  const week = ctx.week || 1;
+  const cooldown = ctx.cooldownWeeks ?? EVENT_COOLDOWN_WEEKS;
+  const fresh = all.filter((e) => !seen.includes(e.id));
+  if (fresh.length) return fresh;
+  return all.filter((e) => week - (typeof recent[e.id] === 'number' ? recent[e.id] : -999) >= cooldown);
 }
 
 /** 지도 뱃지: '!' NPC 의뢰 · '?' 돌발 인카운터 · '✨' 숨은 아이템 · '' 없음 */
@@ -123,7 +133,7 @@ function convertBreedEvent(ev, nodeId) {
       }
       return {
         label: c.label,
-        reply: null,
+        reply: c.result || c.reply || null,
         statDelta,
         effects,
         coins: 0,
@@ -171,10 +181,13 @@ function convertRandomEvent(ev, nodeId) {
  */
 export function rollNodeEvent(nodeId, ctx = {}) {
   const seen = ctx.seen || [];
+  const recent = ctx.recent || {};
+  const week = ctx.week || 1;
+  const inCooldown = (id) => week - (typeof recent[id] === 'number' ? recent[id] : -999) < EVENT_COOLDOWN_WEEKS;
 
-  // 1) 품종 고유 성격 이벤트
+  // 1) 품종 고유 성격 이벤트 (아직 안 본 것 중, 최근 본 것은 건너뜀)
   if (ctx.breed) {
-    const bCands = unseenBreedEvents(ctx.breed, seen);
+    const bCands = unseenBreedEvents(ctx.breed, seen).filter((e) => !inCooldown(e.id));
     if (bCands.length && Math.random() < 0.3) {
       return convertBreedEvent(bCands[Math.floor(Math.random() * bCands.length)], nodeId);
     }
@@ -184,7 +197,8 @@ export function rollNodeEvent(nodeId, ctx = {}) {
   if (cands.length) {
     // 추가 돌발 사건 20종도 후보가 여럿일 때 가끔(12%) 끼어든다 (후보가 하나뿐이면 그 지역 이벤트를 확실히 보여 준다)
     if (cands.length > 1 && Math.random() < 0.12) {
-      return convertRandomEvent(pickExtraRandomEvent(seen), nodeId);
+      const extra = pickExtraRandomEvent(seen, recent, week);
+      if (extra && !inCooldown(extra.id)) return convertRandomEvent(extra, nodeId);
     }
     // NPC 의뢰·숨은 아이템이 있으면 조금 더 자주 열리게
     const weighted = [];
@@ -195,7 +209,8 @@ export function rollNodeEvent(nodeId, ctx = {}) {
     }
     return weighted[Math.floor(Math.random() * weighted.length)];
   }
-  return convertRandomEvent(pickRandomEvent(ctx.week || 1, seen), nodeId);
+  // 이 지역 이벤트를 전부 봤고 쿨다운 중이면, 돌발 사건 60종 풀에서 (같은 쿨다운·계절 조건으로) 고른다
+  return convertRandomEvent(pickRandomEvent(week, seen, recent), nodeId);
 }
 
 /** NPC 인연 대사 (장소별) — 기존 5곳 + 찻집 주인·등대지기 */

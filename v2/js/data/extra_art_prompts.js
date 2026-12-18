@@ -34,7 +34,7 @@ export const EXTRA_ART_PROMPTS = [
     id: "ART_EX_04_TEAHOUSE_SNOW",
     category: "teahouse",
     aspectRatio: "1:1",
-    title: "눈 내리는 날 찻집 창가",
+    title: "눈 내리는 날 찻집 처마",
     prompt: `A {breed} cat gazing out through traditional hanji lattice sliding doors at softly falling winter snow in a quiet courtyard, warm glowing brazier reflection on fur, ${HANJI_STYLE_BASE}, aspect ratio 1:1`
   },
 
@@ -131,7 +131,7 @@ export const EXTRA_ART_PROMPTS = [
     id: "ART_EX_17_PROP_WOOD_CATTOWER",
     category: "hideout_props",
     aspectRatio: "4:3",
-    title: "원목 2단 캣타워 전망대",
+    title: "원목 2단 나무 전망대",
     prompt: `A {breed} cat sitting proudly on the top platform of a warm two-tier natural oak wood cat tower wrapped with sisal rope, looking down with bright curious eyes in a cozy sunlit room, ${HANJI_STYLE_BASE}, aspect ratio 4:3`
   },
   {
@@ -180,7 +180,7 @@ export const EXTRA_ART_PROMPTS = [
     id: "ART_EX_24_PROP_WINDOW_HAMMOCK",
     category: "hideout_props",
     aspectRatio: "4:3",
-    title: "창가 해먹의 노을 감상",
+    title: "처마 해먹의 노을 감상",
     prompt: `A {breed} cat lounging stretched out in a soft canvas window hammock overlooking warm pastel sunset clouds and distant neighborhood rooftops, serene evening atmosphere, ${HANJI_STYLE_BASE}, aspect ratio 4:3`
   },
 
@@ -225,7 +225,7 @@ export const EXTRA_ART_PROMPTS = [
     id: "ART_EX_30_SLOW_BLINK_KISS_HANJI",
     category: "kneading",
     aspectRatio: "1:1",
-    title: "저녁 창가의 눈키스(Slow Blink)",
+    title: "저녁 처마 끝의 눈키스(Slow Blink)",
     prompt: `Close-up of a serene {breed} cat sitting in a quiet evening hideout near a window at dusk, giving a gentle affectionate slow blink with eyes softly half-closed, warm amber sunset and soft lantern glow on its fur, calm poetic atmosphere, ${HANJI_STYLE_BASE}, aspect ratio 1:1`
   }
 ];

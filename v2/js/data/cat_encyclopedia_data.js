@@ -8,7 +8,7 @@ export const CAT_ENCYCLOPEDIA = [
     id: 'enc_01',
     category: 'behavior',
     title: '눈 키스(Slow Blink)',
-    body: '고양이가 눈을 마주친 채 천천히 감았다 뜨는 행동은 경계를 풀고 애정을 표현하는 고양이식 미소입니다. 집사도 똑같이 천천히 눈을 감아주면 유대감이 깊어집니다.',
+    body: '고양이가 눈을 마주친 채 천천히 감았다 뜨는 행동은 경계를 풀고 애정을 표현하는 고양이식 미소입니다. 곁에 있는 사람도 똑같이 천천히 눈을 감아주면 유대감이 깊어집니다.',
     unlockCondition: 'always',
   },
   {
@@ -50,7 +50,7 @@ export const CAT_ENCYCLOPEDIA = [
     id: 'enc_07',
     category: 'behavior',
     title: '채터링(Chattering)',
-    body: '창밖의 새나 벌레를 보며 "까까까" 하고 이빨을 부딪히는 소리는 사냥감에 대한 강한 흥분과 아쉬움이 섞인 본능적 반응입니다.',
+    body: '지붕 위의 새나 벌레를 보며 "까까까" 하고 이빨을 부딪히는 소리는 사냥감에 대한 강한 흥분과 아쉬움이 섞인 본능적 반응입니다.',
     unlockCondition: 'stats.curiosity >= 150',
   },
   {
@@ -64,7 +64,7 @@ export const CAT_ENCYCLOPEDIA = [
     id: 'enc_09',
     category: 'behavior',
     title: '뺨 부비기(Bunting)',
-    body: '가구 모서리나 집사의 다리에 뺨과 턱을 비비는 행동은 페로몬을 묻혀 "이 사람은 내 안전 구역"이라고 표시하는 애정 표현입니다.',
+    body: '담벼락 모서리나 곁에 선 사람의 다리에 뺨과 턱을 비비는 행동은 페로몬을 묻혀 "이 사람은 내 안전 구역"이라고 표시하는 애정 표현입니다.',
     unlockCondition: 'stats.bond >= 250',
   },
   {
@@ -152,7 +152,7 @@ export const CAT_ENCYCLOPEDIA = [
     id: 'enc_21',
     category: 'lore',
     title: '작은 골목 아지트의 시작',
-    body: '주인공이 처음 고양이를 데려온 아지트는 원래 오래된 창고 구석이었지만, 낡은 방석 하나와 따뜻한 밥그릇이 놓이면서 둘만의 성소가 되었습니다.',
+    body: '고양이가 처음 자리를 잡은 아지트는 원래 오래된 창고 구석이었지만, 낡은 방석 하나와 따뜻한 밥그릇이 놓이면서 둘만의 성소가 되었습니다.',
     unlockCondition: 'always',
   },
   {
@@ -180,7 +180,7 @@ export const CAT_ENCYCLOPEDIA = [
     id: 'enc_25',
     category: 'lore',
     title: '동물병원 원장님의 기록장',
-    body: '동네 동물병원 원장님 책상 서랍에는 지금까지 치료해 준 길고양이들의 이름과 특징을 적어둔 낡은 수첩이 한 권 보관되어 있습니다.',
+    body: '동네 동물병원 원장님 진료대 한쪽에는 지금까지 치료해 준 길고양이들의 이름과 특징을 적어둔 낡은 수첩이 한 권 보관되어 있습니다.',
     unlockCondition: 'visited:hospital',
   },
   {
@@ -193,15 +193,15 @@ export const CAT_ENCYCLOPEDIA = [
   {
     id: 'enc_27',
     category: 'lore',
-    title: '아빠의 비밀 서랍',
-    body: '무뚝뚝하던 아빠가 몰래 사 모아둔 고급 츄르와 장난감들은 사실 거실 서랍 깊숙한 곳에 숨겨져 있었습니다. 들키면 민망해하십니다.',
+    title: '아빠의 비밀 창고',
+    body: '무뚝뚝하던 아빠가 몰래 사 모아둔 고급 츄르와 장난감들은 사실 아지트 뒤 낡은 상자 깊숙한 곳에 숨겨져 있었습니다. 들키면 민망해하십니다.',
     unlockCondition: 'ending:hidden_dad',
   },
   {
     id: 'enc_28',
     category: 'lore',
     title: '52주의 계절 시계',
-    body: '아지트 창밖으로 스쳐 가는 벚꽃과 빗줄기, 단풍, 첫눈은 1년이라는 시간 동안 고양이와 집사가 함께 자라는 속도를 조용히 기록합니다.',
+    body: '아지트 처마 끝으로 스쳐 가는 벚꽃과 빗줄기, 단풍, 첫눈은 1년이라는 시간 동안 고양이와 골목이 함께 자라는 속도를 조용히 기록합니다.',
     unlockCondition: 'week >= 26',
   },
   {

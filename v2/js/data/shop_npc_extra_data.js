@@ -16,11 +16,11 @@ export const SHOP_ITEMS_EXTRA = [
   {
     id: "decor_cat_tower_mini",
     category: "decor",
-    name: "원목 2단 캣타워",
+    name: "원목 2단 나무 전망대",
     price: 320,
     statDelta: { wild: 5, stamina: 5 },
     moodDelta: 12,
-    description: "창밖을 내다보기 좋은 높이의 튼튼한 편백나무 쉼터."
+    description: "처마보다 한 뼘 높이에서 골목을 내려다보기 좋은 튼튼한 편백나무 쉼터."
   },
   {
     id: "decor_knitted_rug",
@@ -47,7 +47,7 @@ export const SHOP_ITEMS_EXTRA = [
     price: 120,
     statDelta: { curiosity: 5, bond: 3 },
     moodDelta: 7,
-    description: "창턱에 두면 기분 전환과 소화 모두에 좋은 초록빛 새싹 화분."
+    description: "처마 아래 양지에 두면 기분 전환과 소화 모두에 좋은 초록빛 새싹 화분."
   },
   {
     id: "decor_wind_chime",
@@ -56,7 +56,7 @@ export const SHOP_ITEMS_EXTRA = [
     price: 210,
     statDelta: { curiosity: 6, bond: 4 },
     moodDelta: 9,
-    description: "창문이 열릴 때마다 맑게 울려 아지트에 여름바람을 불러온다."
+    description: "처마 끝에 매달면 바람이 불 때마다 맑게 울려 아지트에 여름바람을 불러온다."
   },
 
   // --- 특별 간식 / 장난감 6종 (category: "consumable" | "toy") ---

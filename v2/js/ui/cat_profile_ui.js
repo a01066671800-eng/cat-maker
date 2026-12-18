@@ -209,7 +209,7 @@ export function openCatProfileSheet(root, stats = {}) {
         </div>
         <div class="cpn-prog-row">
           <div class="cpn-prog-top">
-            <span>🏅 집사 업적 (${achieveProg.unlocked}/${achieveProg.total})</span>
+            <span>🏅 길냥이 업적 (${achieveProg.unlocked}/${achieveProg.total})</span>
             <span class="cpn-prog-pct">${achieveProg.pct}%</span>
           </div>
           <div class="cpn-bar-track"><div class="cpn-bar-fill" style="width:${achieveProg.pct}%"></div></div>

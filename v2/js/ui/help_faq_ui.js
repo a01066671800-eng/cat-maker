@@ -1,7 +1,7 @@
-// help_faq_ui.js — 집사 가이드 & 육성 FAQ 시트 (대선(@daeseon9)님 비서 모듈 원문)
+// help_faq_ui.js — 길냥이 육성 가이드 & FAQ 시트 (대선(@daeseon9)님 비서 모듈 원문)
 import { decorateSheet } from './sheet_kit.js';
 // help_faq_ui.js
-// 초보 집사를 위한 게임 가이드 & 육성 팁 8종 아코디언 FAQ 모달 시트
+// 초보 길냥이 보호자를 위한 게임 가이드 & 육성 팁 8종 아코디언 FAQ 모달 시트
 
 export const HELP_FAQ_ITEMS = [
   {
@@ -92,7 +92,7 @@ export function openHelpFaqSheet(root = document.body, options = {}) {
     'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#f5ebd9;border-bottom:1px solid #dfd0b8;';
 
   const titleEl = document.createElement('div');
-  titleEl.textContent = '📖 집사 가이드 & 육성 FAQ';
+  titleEl.textContent = '📖 길냥이 가이드 & 육성 FAQ';
   titleEl.style.cssText = 'font-size:15px;font-weight:800;';
 
   const closeBtn = document.createElement('button');

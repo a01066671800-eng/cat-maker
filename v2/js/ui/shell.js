@@ -217,6 +217,19 @@ export class Shell {
     this.hudEl.appendChild(
       el('div', { class: 'hud-coins', title: NEED_LABEL.coins }, [el('span', { class: 'coin', text: '🪙' }), `${s.coins}`])
     );
+    // v2.2 — 보상형 광고로 엽전 +25 (주 3회). 이번 주 한도가 남아 있으면 HUD 에 버튼을 띄운다
+    const adInfo = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { left: 0, used: 0, limit: 3, reward: 25 };
+    if (adInfo.left > 0) {
+      this.hudEl.appendChild(
+        el('button', {
+          class: 'hud-icon-btn hud-ad-coin-btn',
+          'data-ad-coin-left': String(adInfo.left),
+          title: `광고 보고 엽전 +${adInfo.reward} 받기 (이번 주 ${adInfo.used}/${adInfo.limit}회)`,
+          text: `📺+${adInfo.reward}`,
+          onclick: () => this.openCoinAd(),
+        })
+      );
+    }
     // 7차 — 환경 앰비언트 사운드 토글 버튼 (비·파도·밤벌레)
     const ambMode = ambientSFX.getCurrentMode();
     const ambOn = s.ambientOn !== false && ambientAudioAllowed();
@@ -266,6 +279,44 @@ export class Shell {
   }
 
   /** 새 앨범으로 앨범 탭을 열면서 방금 해금된 컷으로 자동 포커스 */
+  /** v2.2 — 보상형 광고(모의) 보고 엽전 +25 받기 · 주 3회 한도 */
+  openCoinAd() {
+    const e = this.engine;
+    const info = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { left: 0, used: 0, limit: 3, reward: 25 };
+    if (info.left <= 0) {
+      this.toast('이번 주 광고 보상은 모두 받았어요 🐾');
+      return;
+    }
+    const sheet = el('div', { class: 'sheet ad-coin-sheet' }, [
+      el('div', { class: 'sheet-head' }, [
+        el('h3', { text: '📺 보상형 광고' }),
+        el('span', { class: 'badge-type', text: `이번 주 ${info.used}/${info.limit}회` }),
+      ]),
+      el('div', { class: 'sheet-body' }, [
+        el('div', { class: 'ad-coin-slot', 'data-ad-slot': 'mock', text: '광고가 재생되는 자리입니다 (모의 광고)' }),
+        el('p', { class: 'ev-desc', text: `짧은 광고를 끝까지 보면 엽전 +${info.reward}을 받아요. 이번 주에 ${info.left}번 더 받을 수 있어요.` }),
+      ]),
+      el('div', { class: 'sheet-foot' }, [
+        el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => this.close() }),
+        el('button', {
+          class: 'btn primary grow ad-coin-claim',
+          text: `보상 받기 +${info.reward}`,
+          onclick: () => {
+            const res = e.grantAd('coin');
+            this.close();
+            if (res.ok) {
+              this.toast(`📺 광고 보상! 엽전 +${res.granted} (현재 ${res.coins})`, 2200);
+              this.refresh();
+            } else {
+              this.toast('이번 주 광고 보상은 모두 받았어요 🐾');
+            }
+          },
+        }),
+      ]),
+    ]);
+    this.open(sheet);
+  }
+
   openNewAlbum(focusIds = null) {
     const s = this.engine && this.engine.state;
     const ids = focusIds || (s && Array.isArray(s.recentAlbumIds) ? s.recentAlbumIds.slice() : []);

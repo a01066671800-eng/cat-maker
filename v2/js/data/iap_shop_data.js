@@ -71,7 +71,7 @@ export const IAP_PRODUCTS = [
   {
     id: "iap_royal_bundle",
     sku: "catmaker_royal_bundle_7900",
-    title: "집사 풀 케어 번들",
+    title: "응원 풀 케어 번들",
     priceKrw: 7900,
     priceLabel: "₩7,900",
     badge: "최고 혜택",
