@@ -1,21 +1,25 @@
-// azit_stage.js — 다마고치형 실시간 아지트 무대 엔진 (대선(@daeseon9)님 비서 모듈 원문 기반 · 4차 업그레이드 복원본)
+// azit_stage.js — 다마고치형 실시간 아지트 무대 엔진 (대선(@daeseon9)님 비서 모듈 원문 기반 · 5차 야외 아지트 개편)
 // azit_stage.js
 // 〈길냥이 메이커〉 다마고치형 실시간 아지트 스테이지 엔진 (ES Module)
 //
 // 4차 업그레이드 (2026-12-18)
 //  · 도형 고양이 → 수채화 품종 스프라이트(assets/sprites/{품종}_{컷}.webp) 렌더링
 //    좌우 반전 · 걷기 바운스 · 숨쉬기 스케일 · 그림자 · 상태별 표정 자동 전환 · 먼지 톡톡
-//  · 소품 5종·실내 배경을 한지 수채화 톤으로 다시 그림 (정적 배경은 오프스크린 캐시)
 //  · 쓰다듬기 시 하트/별/골골송 음표 파티클, 손맛 진동(haptics) 피드백
-// 외부 API(onAction·onTapCat·setMood·setStage·attachWeatherFX·triggerPropAction)는 그대로입니다.
+// 5차 업그레이드 (2026-12-18)
+//  · 무대 배경을 집 안 거실 → 〈길냥이 메이커〉 야외 골목길 비밀 아지트(쉼터)로 전면 개편
+//    수채화 골목 일러스트(assets/art/bg/bg_alley_*.webp) 위에 한지 톤·계절·시간대·비 연출과
+//    처마·매다는 한지 등불·담쟁이·돌바닥 디테일을 얹는다 (정적 배경은 오프스크린 캐시).
+//  · 소품 5종(계단형 궤짝 쉼터·상자 담요 방석·통나무 스크래처·길냥이 급식소·강아지풀 낚싯대)도 골목 감성으로.
+// 외부 API(onAction·onTapCat·setMood·setStage·attachWeatherFX·triggerPropAction)와
+// 소품 id·actionType·좌표, TIME_THEMES(morning/sunset/night/rainy) 전환은 그대로입니다.
 
 const LOGICAL_W = 390;
 const LOGICAL_H = 480;
 const FLOOR_TOP_Y = 290;
 const FLOOR_BOTTOM_Y = 445;
 const SPRITE_DIR = 'assets/sprites/';
-/** 창문 사각형(논리 좌표) — 창밖 풍경·날씨 마스크가 같이 쓴다 */
-const WINDOW = { x: 130, y: 46, w: 130, h: 122 };
+const ALLEY_BG_DIR = 'assets/art/bg/';
 
 /** 도형 폴백용 팔레트 (스프라이트 로드 전·실패 시에만 사용) */
 const BREED_PALETTES = {
@@ -75,56 +79,56 @@ const SPRITE_TINT = {
 
 const TIME_THEMES = {
   morning: {
-    skyTop: '#9fd0ee',
-    skyBottom: '#dff0fa',
-    wallTop: '#faf6ee',
-    wallBottom: '#f1e3cb',
-    floorTop: '#e3c69c',
-    floorBottom: '#cba87a',
-    ambientOverlay: 'rgba(255, 245, 220, 0.05)',
+    skyTop: '#b7dcf2',
+    skyBottom: '#f6efdc',
+    wallTop: '#f5ead6',
+    wallBottom: '#e3cba8',
+    floorTop: '#dcc4a0',
+    floorBottom: '#b99d7c',
+    ambientOverlay: 'rgba(255, 246, 222, 0.05)',
     sunbeam: 'rgba(255, 248, 210, 0.26)',
     lamp: 0,
     stars: 0,
   },
   sunset: {
-    skyTop: '#7a6394',
+    skyTop: '#7d6a9e',
     skyBottom: '#f7b27d',
-    wallTop: '#f2d9c4',
-    wallBottom: '#ddb79c',
-    floorTop: '#d0a07c',
-    floorBottom: '#b17f5c',
-    ambientOverlay: 'rgba(235, 118, 70, 0.13)',
+    wallTop: '#f2d4b8',
+    wallBottom: '#d9a57e',
+    floorTop: '#c99a72',
+    floorBottom: '#a87c5c',
+    ambientOverlay: 'rgba(236, 126, 76, 0.09)',
     sunbeam: 'rgba(255, 176, 112, 0.28)',
-    lamp: 0.35,
+    lamp: 0.7,
     stars: 0.12,
   },
   night: {
-    skyTop: '#181f3c',
-    skyBottom: '#31406d',
-    wallTop: '#5b6079',
-    wallBottom: '#474b60',
-    floorTop: '#665a51',
-    floorBottom: '#4c433c',
-    ambientOverlay: 'rgba(22, 30, 60, 0.32)',
-    sunbeam: 'rgba(176, 202, 255, 0.10)',
+    skyTop: '#141a36',
+    skyBottom: '#2d3b66',
+    wallTop: '#4d526b',
+    wallBottom: '#3d4159',
+    floorTop: '#4a4640',
+    floorBottom: '#36332f',
+    ambientOverlay: 'rgba(20, 28, 58, 0.22)',
+    sunbeam: 'rgba(176, 202, 255, 0.08)',
     lamp: 1,
     stars: 1,
   },
   rainy: {
-    skyTop: '#66798c',
-    skyBottom: '#a0b1c0',
-    wallTop: '#d6dade',
-    wallBottom: '#bec6cd',
-    floorTop: '#ada49a',
-    floorBottom: '#91887d',
-    ambientOverlay: 'rgba(72, 92, 115, 0.17)',
-    sunbeam: 'rgba(210, 225, 238, 0.10)',
-    lamp: 0.2,
+    skyTop: '#62758a',
+    skyBottom: '#9dafbf',
+    wallTop: '#ccd2d8',
+    wallBottom: '#b3bcc5',
+    floorTop: '#9c9890',
+    floorBottom: '#807d77',
+    ambientOverlay: 'rgba(78, 98, 120, 0.14)',
+    sunbeam: 'rgba(214, 228, 240, 0.08)',
+    lamp: 0.32,
     stars: 0,
   },
 };
 
-/** 계절별 창밖 풍경 팔레트 */
+/** 계절 팔레트 — 골목 풍경·가지·잎·눈·바닥 흩뿌림 색 */
 const SEASON_SCENE = {
   spring: { hillFar: '#cfe0c6', hillNear: '#a9c79f', ground: '#b9d0ab', trunk: '#96775c', canopy: '#f7c3d2', canopy2: '#ffdbe4', accent: '#ffe6ee' },
   summer: { hillFar: '#a7c6a4', hillNear: '#6fa373', ground: '#7fae78', trunk: '#8a6a4e', canopy: '#5f9a63', canopy2: '#84b878', accent: '#d7ef9a' },
@@ -191,6 +195,33 @@ function starPath(ctx, x, y, s, points = 5) {
   ctx.closePath();
 }
 
+/** 이차 베지어 위의 점 (가지·잎 배치용) */
+function quadPoint(x0, y0, cx, cy, x1, y1, t) {
+  const u = 1 - t;
+  return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1];
+}
+
+/** 수채화 잎 한 장 */
+function leafShape(g, x, y, len, wid, rot, color) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(-len / 2, 0);
+  g.quadraticCurveTo(0, -wid, len / 2, 0);
+  g.quadraticCurveTo(0, wid, -len / 2, 0);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(255, 248, 232, 0.35)';
+  g.lineWidth = 0.7;
+  g.beginPath();
+  g.moveTo(-len / 2 + 1, 0);
+  g.lineTo(len / 2 - 1, 0);
+  g.stroke();
+  g.restore();
+}
+
 export class AzitStage {
   constructor(options = {}) {
     this.canvas = null;
@@ -241,23 +272,23 @@ export class AzitStage {
 
     // 무대 내 소형 이펙트 (하트, Zzz, 음표, 먼지, 터치 링)
     this._fx = [];
-    this._rainLines = Array.from({ length: 18 }, (_, i) => ({
-      x: (i * 19) % 130,
-      y: (i * 23) % 120,
-      speed: 170 + (i % 4) * 30,
+    this._rainLines = Array.from({ length: 24 }, (_, i) => ({
+      x: ((i * 53) % 430) - 16,
+      y: (i * 41) % LOGICAL_H,
+      speed: 190 + (i % 4) * 34,
     }));
-    this._snowFlakes = Array.from({ length: 16 }, (_, i) => ({
-      x: (i * 31) % 130,
-      y: (i * 27) % 122,
+    this._snowFlakes = Array.from({ length: 24 }, (_, i) => ({
+      x: (i * 47) % LOGICAL_W,
+      y: (i * 59) % LOGICAL_H,
       r: 1 + (i % 3) * 0.6,
-      speed: 10 + (i % 5) * 6,
+      speed: 12 + (i % 5) * 7,
       sway: (i % 7) * 0.9,
     }));
 
-    // 공기 중 먼지(빛줄기 속 부유물) — 배경을 살아 있게
-    this._motes = Array.from({ length: 16 }, (_, i) => ({
-      x: 70 + ((i * 37) % 250),
-      y: 150 + ((i * 53) % 260),
+    // 공기 중 꽃가루·먼지(빛줄기 속 부유물) — 골목 공기를 살아 있게
+    this._motes = Array.from({ length: 18 }, (_, i) => ({
+      x: 16 + ((i * 53) % (LOGICAL_W - 32)),
+      y: 80 + ((i * 71) % 330),
       r: 0.7 + (i % 3) * 0.45,
       a: 0.05 + (i % 4) * 0.03,
       vx: 2 + (i % 5),
@@ -268,6 +299,7 @@ export class AzitStage {
     // 스프라이트 · 배경 캐시
     this._sprites = new Map(); // `${prefix}|${cut}` → { img, state, natural }
     this._tints = new Map(); // `${prefix}|${cut}|${timeOfDay}` → canvas
+    this._bgImages = new Map(); // 'bg_alley_*' → { img, state }
     this._backdrop = null;
     this._backdropKey = '';
 
@@ -352,19 +384,14 @@ export class AzitStage {
   }
 
   /**
-   * 계절 파티클(꽃잎·낙엽·눈·반딧불)은 '창밖'에만 보이게 창문 사각형으로 잘라 준다.
-   * 실내까지 눈이 내리면 방 안이 야외처럼 보이기 때문.
+   * 야외 골목 아지트라 계절 파티클(꽃잎·낙엽·눈·반딧불)이 무대 전체에 내린다.
+   * (예전 실내 배경 때 창문 사각형으로 잘라 두던 클리핑을 없앤다)
    */
   _applyWeatherClip() {
     const cv = this.weatherFX && this.weatherFX.canvas;
     if (!cv || !cv.style) return;
-    const top = (WINDOW.y / LOGICAL_H) * 100;
-    const left = (WINDOW.x / LOGICAL_W) * 100;
-    const right = ((LOGICAL_W - (WINDOW.x + WINDOW.w)) / LOGICAL_W) * 100;
-    const bottom = ((LOGICAL_H - (WINDOW.y + WINDOW.h)) / LOGICAL_H) * 100;
-    const clip = `inset(${top.toFixed(2)}% ${right.toFixed(2)}% ${bottom.toFixed(2)}% ${left.toFixed(2)}%)`;
-    cv.style.clipPath = clip;
-    cv.style.webkitClipPath = clip;
+    cv.style.clipPath = 'none';
+    cv.style.webkitClipPath = 'none';
   }
 
   setStage({ season, timeOfDay, breed, props } = {}) {
@@ -804,35 +831,35 @@ export class AzitStage {
       }
     }
 
-    // 창밖 빗줄기 (rainy 시간대)
+    // 골목 빗줄기 (rainy 시간대 — 무대 전체)
     if (this.stage.timeOfDay === 'rainy') {
       for (const r of this._rainLines) {
         r.y += r.speed * dt;
-        r.x -= r.speed * 0.2 * dt;
-        if (r.y > 125) {
-          r.y = -10;
-          r.x = Math.random() * 140;
+        r.x -= r.speed * 0.22 * dt;
+        if (r.y > LOGICAL_H) {
+          r.y = -12;
+          r.x = Math.random() * (LOGICAL_W + 40);
         }
       }
     }
-    // 창밖 눈송이 (winter · weatherFX 없을 때의 폴백)
+    // 눈송이 (winter · weatherFX 없을 때의 폴백)
     if (this.stage.season === 'winter') {
       for (const f of this._snowFlakes) {
         f.y += f.speed * dt;
         f.x += Math.sin(this._elapsed * 0.8 + f.sway) * dt * 6;
-        if (f.y > 126) {
+        if (f.y > LOGICAL_H) {
           f.y = -4;
-          f.x = Math.random() * 130;
+          f.x = Math.random() * LOGICAL_W;
         }
       }
     }
 
-    // 먼지 부유
+    // 꽃가루·먼지 부유
     for (const m of this._motes) {
       m.x += m.vx * dt;
       m.y += m.vy * dt;
-      if (m.x > LOGICAL_W - 60) m.x = 60;
-      if (m.y < 140) m.y = 420;
+      if (m.x > LOGICAL_W - 16) m.x = 16;
+      if (m.y < 70) m.y = LOGICAL_H - 40;
     }
   }
 
@@ -923,10 +950,37 @@ export class AzitStage {
     this._fx.push({ kind: 'ring', x, y, r: 6, life: 0, maxLife: 0.45, delay: 0, scale: 1 });
   }
 
-  /* ---------------------------------------------------------------- 배경 (한지 수채화 톤 · 오프스크린 캐시) */
+  /* ---------------------------------------------------------------- 배경 (야외 골목 비밀 아지트 · 수채화 한지 톤 · 오프스크린 캐시) */
+
+  /** 시간대·계절에 맞는 수채화 골목 배경 키 (assets/art/bg/*.webp) */
+  _bgKeyFor() {
+    const { season, timeOfDay } = this.stage;
+    if (timeOfDay === 'rainy') return 'bg_alley_rainy';
+    if (timeOfDay === 'night') return 'bg_alley_night';
+    if (timeOfDay === 'sunset') return season === 'winter' ? 'bg_alley_winter' : 'bg_alley_afternoon';
+    const bySeason = { spring: 'bg_alley_spring', summer: 'bg_alley_summer', autumn: 'bg_alley_autumn', winter: 'bg_alley_winter' };
+    return bySeason[season] || 'bg_alley_spring';
+  }
+
+  _bgEntry(key) {
+    let e = this._bgImages.get(key);
+    if (e) return e;
+    const img = new Image();
+    e = { img, state: 'loading' };
+    img.onload = () => {
+      e.state = 'loaded';
+      if (this._bgKeyFor() === key) this._backdropKey = '';
+    };
+    img.onerror = () => {
+      e.state = 'error';
+    };
+    img.src = `${ALLEY_BG_DIR}${key}.webp`;
+    this._bgImages.set(key, e);
+    return e;
+  }
 
   _ensureBackdrop(theme) {
-    const key = `${this.stage.season}|${this.stage.timeOfDay}`;
+    const key = `${this.stage.season}|${this.stage.timeOfDay}|${this._bgKeyFor()}`;
     if (this._backdrop && this._backdropKey === key) return this._backdrop;
     const c = document.createElement('canvas');
     const s = 2;
@@ -934,28 +988,40 @@ export class AzitStage {
     c.height = LOGICAL_H * s;
     const g = c.getContext('2d');
     g.scale(s, s);
-    this._paintRoom(g, theme);
+    this._paintAlley(g, theme);
     this._backdrop = c;
     this._backdropKey = key;
     return c;
   }
 
-  _paintRoom(g, theme) {
+  /** 야외 골목 비밀 아지트 배경 한 장을 그린다 (정적 → 캐시) */
+  _paintAlley(g, theme) {
     const season = this.stage.season;
+    const tod = this.stage.timeOfDay;
+    const scene = SEASON_SCENE[season] || SEASON_SCENE.spring;
     const rnd = mulberry32(20261218);
 
-    // 1) 벽 — 한지 크림 톤 + 섬유 결
-    const wallGrad = g.createLinearGradient(0, 0, 0, FLOOR_TOP_Y);
-    wallGrad.addColorStop(0, theme.wallTop);
-    wallGrad.addColorStop(1, theme.wallBottom);
-    g.fillStyle = wallGrad;
-    g.fillRect(0, 0, LOGICAL_W, FLOOR_TOP_Y);
+    // 1) 수채화 골목 일러스트 — cover 로 390×480을 꽉 채운다
+    const entry = this._bgEntry(this._bgKeyFor());
+    if (entry.state === 'loaded' && entry.img.naturalWidth > 0) {
+      const img = entry.img;
+      const sc = Math.max(LOGICAL_W / img.naturalWidth, LOGICAL_H / img.naturalHeight);
+      const dw = img.naturalWidth * sc;
+      const dh = img.naturalHeight * sc;
+      g.drawImage(img, (LOGICAL_W - dw) / 2, (LOGICAL_H - dh) / 2, dw, dh);
+    } else {
+      this._paintAlleyFallback(g, theme, scene);
+    }
+
+    // 2) 한지 워시 — 일러스트를 눅이고 한지 수채화 톤으로 통일 (섬유 결)
+    g.fillStyle = 'rgba(251, 245, 232, 0.10)';
+    g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     g.lineWidth = 1;
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 110; i++) {
       const x = rnd() * LOGICAL_W;
-      const y = rnd() * FLOOR_TOP_Y;
-      const len = 6 + rnd() * 14;
-      const a = rnd() * 0.09 + 0.02;
+      const y = rnd() * LOGICAL_H;
+      const len = 5 + rnd() * 13;
+      const a = rnd() * 0.06 + 0.015;
       g.strokeStyle = `rgba(150, 118, 80, ${a.toFixed(3)})`;
       g.beginPath();
       g.moveTo(x, y);
@@ -963,356 +1029,549 @@ export class AzitStage {
       g.stroke();
     }
 
-    // 2) 걸레받이
-    g.fillStyle = 'rgba(120, 92, 65, 0.24)';
-    g.fillRect(0, FLOOR_TOP_Y - 12, LOGICAL_W, 12);
-    g.fillStyle = 'rgba(255, 250, 240, 0.25)';
-    g.fillRect(0, FLOOR_TOP_Y - 14, LOGICAL_W, 2);
+    // 3) 시간대 분위기 (아침 햇살 · 노을 · 밤 별·달·가로등 · 비 젖은 바닥)
+    this._paintTimeMood(g, theme, tod);
 
-    // 3) 마루 바닥
-    const floorGrad = g.createLinearGradient(0, FLOOR_TOP_Y, 0, LOGICAL_H);
-    floorGrad.addColorStop(0, theme.floorTop);
-    floorGrad.addColorStop(1, theme.floorBottom);
-    g.fillStyle = floorGrad;
-    g.fillRect(0, FLOOR_TOP_Y, LOGICAL_W, LOGICAL_H - FLOOR_TOP_Y);
-    // 마루 판자 결
-    for (let i = 0; i < 9; i++) {
-      const y = FLOOR_TOP_Y + 10 + i * 22;
-      g.strokeStyle = 'rgba(95, 70, 48, 0.13)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(LOGICAL_W, y);
-      g.stroke();
-      g.strokeStyle = 'rgba(255, 246, 228, 0.10)';
-      g.beginPath();
-      g.moveTo(0, y + 1.5);
-      g.lineTo(LOGICAL_W, y + 1.5);
-      g.stroke();
-    }
-    for (let i = 0; i < 26; i++) {
-      const x = rnd() * LOGICAL_W;
-      const y = FLOOR_TOP_Y + 12 + rnd() * (LOGICAL_H - FLOOR_TOP_Y - 20);
-      g.strokeStyle = 'rgba(110, 78, 50, 0.10)';
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + 18 + rnd() * 26, y + (rnd() - 0.5) * 2);
-      g.stroke();
-    }
+    // 4) 계절 손길 (봄 벚꽃 가지 · 여름 초록 잎 · 가을 단풍 가지 · 겨울 눈 + 바닥 흩뿌림)
+    this._paintSeasonTouch(g, theme, season, tod, scene, rnd);
 
-    // 깔개(러그)
-    g.fillStyle = 'rgba(214, 170, 138, 0.42)';
-    g.beginPath();
-    g.ellipse(196, 372, 128, 42, 0, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = 'rgba(255, 248, 236, 0.65)';
-    g.lineWidth = 3;
-    g.setLineDash([7, 6]);
-    g.beginPath();
-    g.ellipse(196, 372, 112, 34, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.setLineDash([]);
+    // 5) 처마 프레임 (나무 서까래·기와 끝·담쟁이·매다는 한지 등불)
+    this._paintShelterEave(g, theme, season);
 
-    // 4) 창문 & 창밖 풍경
-    this._paintWindow(g, theme, season);
-    // 햇살 빛줄기
-    g.fillStyle = theme.sunbeam;
-    g.beginPath();
-    g.moveTo(WINDOW.x, WINDOW.y + WINDOW.h);
-    g.lineTo(WINDOW.x + WINDOW.w, WINDOW.y + WINDOW.h);
-    g.lineTo(WINDOW.x + WINDOW.w + 54, FLOOR_TOP_Y + 104);
-    g.lineTo(WINDOW.x - 54, FLOOR_TOP_Y + 104);
-    g.closePath();
-    g.fill();
-
-    // 5) 벽면 장식 — 액자 · 족자 · 선반
-    this._paintWallDecor(g, theme, season);
-
-    // 6) 램프(노을·밤) 은은한 온기
-    if (theme.lamp > 0) {
-      const lampGrad = g.createRadialGradient(300, 150, 4, 300, 150, 120);
-      lampGrad.addColorStop(0, `rgba(255, 214, 140, ${(0.5 * theme.lamp).toFixed(2)})`);
-      lampGrad.addColorStop(1, 'rgba(255, 214, 140, 0)');
-      g.fillStyle = lampGrad;
-      g.fillRect(150, 20, 240, 280);
-    }
+    // 6) 골목 땅바닥 디테일 (풀숲·자갈·물웅덩이)
+    this._paintAlleyGround(g, theme, season, tod, rnd);
 
     // 7) 비네트
-    const vig = g.createRadialGradient(LOGICAL_W / 2, LOGICAL_H * 0.42, 140, LOGICAL_W / 2, LOGICAL_H * 0.5, 360);
+    const vig = g.createRadialGradient(LOGICAL_W / 2, LOGICAL_H * 0.44, 150, LOGICAL_W / 2, LOGICAL_H * 0.5, 360);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(60, 40, 22, 0.22)');
+    vig.addColorStop(1, tod === 'night' ? 'rgba(8, 10, 26, 0.42)' : 'rgba(60, 40, 22, 0.22)');
     g.fillStyle = vig;
     g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
   }
 
-  _paintWindow(g, theme, season) {
-    const wx = WINDOW.x;
-    const wy = WINDOW.y;
-    const ww = WINDOW.w;
-    const wh = WINDOW.h;
-    const scene = SEASON_SCENE[season] || SEASON_SCENE.spring;
+  /** 배경 이미지가 로드되기 전 한 프레임용 간단 폴백 (하늘·지붕선·담벽·돌바닥) */
+  _paintAlleyFallback(g, theme, scene) {
+    const sky = g.createLinearGradient(0, 0, 0, FLOOR_TOP_Y);
+    sky.addColorStop(0, theme.skyTop);
+    sky.addColorStop(1, theme.skyBottom);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, LOGICAL_W, FLOOR_TOP_Y);
 
-    // 창밖 하늘
-    const skyGrad = g.createLinearGradient(0, wy, 0, wy + wh);
-    skyGrad.addColorStop(0, theme.skyTop);
-    skyGrad.addColorStop(1, theme.skyBottom);
-    g.fillStyle = skyGrad;
-    g.fillRect(wx, wy, ww, wh);
-
-    // 별 / 해 / 달
-    if (theme.stars > 0) {
-      g.fillStyle = `rgba(255, 252, 220, ${(theme.stars * 0.85).toFixed(2)})`;
-      const stars = [[152, 66], [178, 84], [218, 62], [242, 92], [198, 108], [164, 104]];
-      for (const [sx, sy] of stars) {
-        g.beginPath();
-        g.arc(wx + (sx - 130), wy + (sy - 46), 1.3, 0, Math.PI * 2);
-        g.fill();
-      }
-      if (this.stage.timeOfDay === 'night') {
-        g.fillStyle = '#fff3b8';
-        g.beginPath();
-        g.arc(wx + 98, wy + 30, 11, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = 'rgba(255, 243, 184, 0.25)';
-        g.beginPath();
-        g.arc(wx + 98, wy + 30, 20, 0, Math.PI * 2);
-        g.fill();
-      }
-    } else if (this.stage.timeOfDay !== 'rainy') {
-      g.fillStyle = this.stage.timeOfDay === 'sunset' ? '#ffd080' : '#fff6c2';
-      g.beginPath();
-      g.arc(wx + 95, this.stage.timeOfDay === 'sunset' ? wy + wh - 40 : wy + 32, 13, 0, Math.PI * 2);
-      g.fill();
-    }
-
-    // 언덕
-    g.fillStyle = scene.hillFar;
+    // 먼 지붕선
+    g.fillStyle = 'rgba(86, 78, 84, 0.55)';
     g.beginPath();
-    g.moveTo(wx, wy + wh);
-    g.quadraticCurveTo(wx + 42, wy + wh - 34, wx + 86, wy + wh - 16);
-    g.quadraticCurveTo(wx + 112, wy + wh - 28, wx + ww, wy + wh - 12);
-    g.lineTo(wx + ww, wy + wh);
+    g.moveTo(0, 168);
+    g.lineTo(70, 128);
+    g.lineTo(128, 152);
+    g.lineTo(196, 112);
+    g.lineTo(268, 146);
+    g.lineTo(322, 120);
+    g.lineTo(390, 150);
+    g.lineTo(390, 200);
+    g.lineTo(0, 200);
     g.closePath();
     g.fill();
 
-    g.fillStyle = scene.hillNear;
-    g.beginPath();
-    g.moveTo(wx, wy + wh);
-    g.quadraticCurveTo(wx + 30, wy + wh - 16, wx + 70, wy + wh - 6);
-    g.quadraticCurveTo(wx + 100, wy + wh - 18, wx + ww, wy + wh - 4);
-    g.lineTo(wx + ww, wy + wh);
-    g.closePath();
-    g.fill();
-
-    // 창밖 나무 (계절 색)
-    this._paintTree(g, wx + 26, wy + wh - 12, 46, season);
-
-    // 기와 처마 실루엣
-    this._paintRoof(g, wx + 78, wy + wh - 44, 70, 16);
-
-    // 창틀
-    g.strokeStyle = '#8b684b';
-    g.lineWidth = 6;
-    g.strokeRect(wx, wy, ww, wh);
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(wx + ww / 2, wy);
-    g.lineTo(wx + ww / 2, wy + wh);
-    g.moveTo(wx, wy + wh / 2);
-    g.lineTo(wx + ww, wy + wh / 2);
-    g.stroke();
-    // 창턱
-    g.fillStyle = '#a67f5c';
-    g.fillRect(wx - 8, wy + wh + 2, ww + 16, 7);
-    g.fillStyle = 'rgba(255, 248, 236, 0.35)';
-    g.fillRect(wx - 8, wy + wh + 2, ww + 16, 2);
-    // 커튼(양쪽)
-    g.fillStyle = 'rgba(255, 250, 240, 0.55)';
-    g.beginPath();
-    g.moveTo(wx - 4, wy - 6);
-    g.lineTo(wx + 20, wy - 6);
-    g.quadraticCurveTo(wx + 10, wy + wh * 0.55, wx + 2, wy + wh + 4);
-    g.lineTo(wx - 4, wy + wh + 4);
-    g.closePath();
-    g.fill();
-    g.beginPath();
-    g.moveTo(wx + ww + 4, wy - 6);
-    g.lineTo(wx + ww - 20, wy - 6);
-    g.quadraticCurveTo(wx + ww - 10, wy + wh * 0.55, wx + ww - 2, wy + wh + 4);
-    g.lineTo(wx + ww + 4, wy + wh + 4);
-    g.closePath();
-    g.fill();
-    // 창밖 눈(겨울 배경)
-    if (season === 'winter') {
-      g.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      for (const f of this._snowFlakes) {
-        g.beginPath();
-        g.arc(wx + f.x, wy + f.y, f.r, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  }
-
-  _paintRoof(g, x, y, w, h) {
-    g.fillStyle = 'rgba(96, 78, 66, 0.72)';
-    g.beginPath();
-    g.moveTo(x - 4, y + h);
-    g.quadraticCurveTo(x + w * 0.5, y - 8, x + w + 4, y + h);
-    g.lineTo(x + w - 6, y + h + 5);
-    g.lineTo(x + 6, y + h + 5);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = 'rgba(255, 240, 220, 0.25)';
+    // 담벼락
+    const wall = g.createLinearGradient(0, 150, 0, FLOOR_TOP_Y);
+    wall.addColorStop(0, theme.wallTop);
+    wall.addColorStop(1, theme.wallBottom);
+    g.fillStyle = wall;
+    g.fillRect(0, 164, LOGICAL_W, FLOOR_TOP_Y - 164);
+    g.strokeStyle = 'rgba(120, 92, 68, 0.22)';
     g.lineWidth = 1;
+    for (let y = 178; y < FLOOR_TOP_Y; y += 14) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(LOGICAL_W, y);
+      g.stroke();
+    }
+
+    // 돌바닥
+    const floor = g.createLinearGradient(0, FLOOR_TOP_Y, 0, LOGICAL_H);
+    floor.addColorStop(0, theme.floorTop);
+    floor.addColorStop(1, theme.floorBottom);
+    g.fillStyle = floor;
+    g.fillRect(0, FLOOR_TOP_Y, LOGICAL_W, LOGICAL_H - FLOOR_TOP_Y);
+    g.strokeStyle = 'rgba(80, 66, 54, 0.16)';
     for (let i = 0; i < 6; i++) {
-      const px = x + 8 + (w - 16) * (i / 5);
+      const y = FLOOR_TOP_Y + 14 + i * 30;
       g.beginPath();
-      g.moveTo(px, y + h - 6);
-      g.lineTo(px, y + h + 4);
+      g.moveTo(0, y);
+      g.bezierCurveTo(120, y + 6, 260, y - 6, LOGICAL_W, y + 3);
       g.stroke();
+    }
+    // 지붕선·담벽에 계절 색 살짝
+    if (scene && scene.canopy) {
+      g.fillStyle = rgba(scene.canopy, 0.25);
+      g.fillRect(0, 164, LOGICAL_W, 12);
     }
   }
 
-  _paintTree(g, x, groundY, h, season) {
-    const scene = SEASON_SCENE[season] || SEASON_SCENE.spring;
-    g.strokeStyle = scene.trunk;
-    g.lineWidth = 4;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(x, groundY);
-    g.quadraticCurveTo(x - 2, groundY - h * 0.5, x + 1, groundY - h * 0.78);
-    g.stroke();
-    // 가지
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(x, groundY - h * 0.5);
-    g.lineTo(x - 12, groundY - h * 0.68);
-    g.moveTo(x + 1, groundY - h * 0.62);
-    g.lineTo(x + 13, groundY - h * 0.78);
-    g.stroke();
-    // 수관(계절 수채)
-    const blobs = [
-      [0, -h * 0.86, h * 0.3, scene.canopy],
-      [-12, -h * 0.72, h * 0.22, scene.canopy2],
-      [12, -h * 0.72, h * 0.22, scene.canopy],
-      [0, -h * 0.6, h * 0.24, scene.canopy2],
-    ];
-    for (const [dx, dy, r, color] of blobs) {
-      g.fillStyle = rgba(color, 0.9);
+  /** 시간대 분위기 — 아침 햇살 / 노을 / 밤하늘·별·달·가로등 / 비 젖은 골목 */
+  _paintTimeMood(g, theme, tod) {
+    if (tod === 'morning') {
+      const beam = g.createLinearGradient(0, 0, 300, 360);
+      beam.addColorStop(0, 'rgba(255, 246, 206, 0.34)');
+      beam.addColorStop(0.45, 'rgba(255, 244, 210, 0.10)');
+      beam.addColorStop(1, 'rgba(255, 244, 210, 0)');
+      g.fillStyle = beam;
+      g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 아침 햇살이 떨어지는 돌바닥 얼룩
+      g.fillStyle = 'rgba(255, 240, 190, 0.12)';
+      for (const [x, y, rx, ry] of [[120, 345, 66, 18], [272, 392, 54, 14], [206, 436, 70, 15]]) {
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, -0.12, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (tod === 'sunset') {
+      const glow = g.createLinearGradient(0, 0, 0, 250);
+      glow.addColorStop(0, 'rgba(255, 146, 84, 0.34)');
+      glow.addColorStop(0.45, 'rgba(214, 116, 106, 0.16)');
+      glow.addColorStop(1, 'rgba(120, 76, 110, 0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, LOGICAL_W, 260);
+      const sun = g.createRadialGradient(304, 66, 3, 304, 66, 130);
+      sun.addColorStop(0, 'rgba(255, 226, 160, 0.85)');
+      sun.addColorStop(0.35, 'rgba(255, 178, 104, 0.42)');
+      sun.addColorStop(1, 'rgba(255, 178, 104, 0)');
+      g.fillStyle = sun;
+      g.fillRect(160, 0, 230, 220);
+      // 노을이 번지는 땅바닥
+      const land = g.createLinearGradient(0, FLOOR_TOP_Y - 20, 0, LOGICAL_H);
+      land.addColorStop(0, 'rgba(255, 168, 98, 0.24)');
+      land.addColorStop(0.5, 'rgba(240, 140, 92, 0.09)');
+      land.addColorStop(1, 'rgba(120, 70, 80, 0.10)');
+      g.fillStyle = land;
+      g.fillRect(0, FLOOR_TOP_Y - 20, LOGICAL_W, LOGICAL_H - FLOOR_TOP_Y + 20);
+    } else if (tod === 'night') {
+      // 밤 청람색 워시
+      const dark = g.createLinearGradient(0, 0, 0, LOGICAL_H);
+      dark.addColorStop(0, 'rgba(14, 20, 48, 0.36)');
+      dark.addColorStop(0.55, 'rgba(20, 26, 58, 0.22)');
+      dark.addColorStop(1, 'rgba(13, 15, 32, 0.34)');
+      g.fillStyle = dark;
+      g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 별빛
+      const rnd = mulberry32(777);
+      for (let i = 0; i < 30; i++) {
+        const sx = 12 + rnd() * (LOGICAL_W - 24);
+        const sy = 40 + rnd() * 84;
+        const sr = 0.6 + rnd() * 0.9;
+        g.fillStyle = `rgba(255, 250, 216, ${(0.42 + rnd() * 0.45).toFixed(2)})`;
+        g.beginPath();
+        g.arc(sx, sy, sr, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (const [sx, sy, ss] of [[96, 58, 3.4], [262, 52, 3.0], [348, 78, 2.6]]) {
+        g.fillStyle = 'rgba(255, 250, 220, 0.82)';
+        starPath(g, sx, sy, ss, 4);
+        g.fill();
+      }
+      // 달빛
+      const moonGlow = g.createRadialGradient(322, 44, 2, 322, 44, 52);
+      moonGlow.addColorStop(0, 'rgba(255, 247, 206, 0.55)');
+      moonGlow.addColorStop(0.45, 'rgba(255, 244, 200, 0.18)');
+      moonGlow.addColorStop(1, 'rgba(255, 244, 200, 0)');
+      g.fillStyle = moonGlow;
+      g.fillRect(260, 0, 130, 110);
+      g.fillStyle = 'rgba(255, 246, 205, 0.95)';
       g.beginPath();
-      g.ellipse(x + dx, groundY + dy, r, r * 0.86, 0, 0, Math.PI * 2);
+      g.arc(322, 44, 11, 0, Math.PI * 2);
       g.fill();
+      g.fillStyle = 'rgba(240, 226, 180, 0.5)';
+      g.beginPath();
+      g.arc(318, 41, 2.4, 0, Math.PI * 2);
+      g.arc(326, 48, 1.8, 0, Math.PI * 2);
+      g.fill();
+      // 골목 가로등 불빛 (bg_alley_night 의 등불 위치)
+      this._warmGlow(g, 150, 144, 96, 0.8);
+      g.fillStyle = 'rgba(255, 214, 140, 0.20)';
+      g.beginPath();
+      g.ellipse(150, 308, 64, 18, 0, 0, Math.PI * 2);
+      g.fill();
+    } else if (tod === 'rainy') {
+      const cool = g.createLinearGradient(0, 0, 0, LOGICAL_H);
+      cool.addColorStop(0, 'rgba(92, 114, 140, 0.26)');
+      cool.addColorStop(0.5, 'rgba(80, 98, 122, 0.14)');
+      cool.addColorStop(1, 'rgba(60, 76, 96, 0.24)');
+      g.fillStyle = cool;
+      g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 젖은 바닥 반짝임
+      const wet = g.createLinearGradient(0, FLOOR_TOP_Y - 10, 0, LOGICAL_H);
+      wet.addColorStop(0, 'rgba(214, 230, 244, 0.16)');
+      wet.addColorStop(0.4, 'rgba(196, 216, 236, 0.06)');
+      wet.addColorStop(1, 'rgba(150, 170, 190, 0.12)');
+      g.fillStyle = wet;
+      g.fillRect(0, FLOOR_TOP_Y - 10, LOGICAL_W, LOGICAL_H - FLOOR_TOP_Y + 10);
+      // 물웅덩이 + 잔물결
+      for (const [px, py, rx, ry] of [[128, 356, 54, 12], [268, 408, 46, 10], [72, 438, 44, 9], [332, 350, 30, 7]]) {
+        g.fillStyle = 'rgba(198, 220, 240, 0.22)';
+        g.beginPath();
+        g.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.ellipse(px, py, rx * 0.62, ry * 0.62, 0, 0, Math.PI * 2);
+        g.stroke();
+        g.beginPath();
+        g.ellipse(px + 4, py, rx * 0.24, ry * 0.34, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
     }
-    g.fillStyle = rgba(scene.accent, 0.8);
-    g.beginPath();
-    g.arc(x + 9, groundY - h * 0.84, h * 0.09, 0, Math.PI * 2);
-    g.fill();
   }
 
-  _paintWallDecor(g, theme, season) {
-    // 왼쪽 액자 (고양이 그림)
-    const fx = 22;
-    const fy = 72;
-    g.fillStyle = 'rgba(90, 66, 44, 0.18)';
-    roundRect(g, fx + 2, fy + 3, 76, 62, 5);
-    g.fill();
-    g.fillStyle = '#fdf6e8';
-    roundRect(g, fx, fy, 76, 62, 5);
-    g.fill();
-    g.strokeStyle = '#9c7752';
-    g.lineWidth = 3;
-    g.stroke();
-    g.fillStyle = rgba(SEASON_SCENE[season]?.hillNear || '#a9c79f', 0.55);
-    g.fillRect(fx + 6, fy + 34, 64, 22);
-    // 액자 속 고양이 실루엣
-    g.fillStyle = 'rgba(104, 74, 50, 0.62)';
-    g.beginPath();
-    g.ellipse(fx + 38, fy + 34, 13, 9, 0, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.arc(fx + 38, fy + 22, 8, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.moveTo(fx + 31, fy + 18);
-    g.lineTo(fx + 33, fy + 9);
-    g.lineTo(fx + 37, fy + 15);
-    g.moveTo(fx + 45, fy + 18);
-    g.lineTo(fx + 43, fy + 9);
-    g.lineTo(fx + 39, fy + 15);
-    g.fill();
+  _warmGlow(g, x, y, r, strength) {
+    const lg = g.createRadialGradient(x, y, 2, x, y, r);
+    lg.addColorStop(0, `rgba(255, 218, 138, ${(0.85 * strength).toFixed(2)})`);
+    lg.addColorStop(0.4, `rgba(255, 186, 96, ${(0.34 * strength).toFixed(2)})`);
+    lg.addColorStop(1, 'rgba(255, 186, 96, 0)');
+    g.fillStyle = lg;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
 
-    // 오른쪽 족자(한지 두루마리)
-    const sx = 292;
-    const sy = 58;
-    g.fillStyle = 'rgba(90, 66, 44, 0.16)';
-    roundRect(g, sx + 2, sy + 3, 34, 112, 3);
-    g.fill();
-    g.fillStyle = '#fbf2df';
-    roundRect(g, sx, sy, 34, 112, 3);
-    g.fill();
-    g.strokeStyle = '#b08f66';
-    g.lineWidth = 2;
-    g.stroke();
-    g.fillStyle = '#7a5a3c';
-    g.fillRect(sx - 4, sy - 4, 42, 5);
-    g.fillRect(sx - 4, sy + 111, 42, 5);
-    // 먹 글씨 느낌 붓터치
-    g.strokeStyle = 'rgba(80, 62, 46, 0.7)';
-    g.lineWidth = 2.4;
-    g.lineCap = 'round';
-    const strokes = [
-      [10, 16, 22, 16],
-      [17, 12, 17, 40],
-      [8, 30, 26, 28],
-      [10, 46, 24, 44],
-      [18, 48, 14, 66],
-      [9, 72, 25, 70],
-      [10, 84, 24, 82],
-      [14, 88, 12, 98],
-    ];
-    for (const [x1, y1, x2, y2] of strokes) {
+  /** 계절 손길 — 가지/잎(봄·여름·가을) + 겨울 눈 + 바닥 흩뿌림 */
+  _paintSeasonTouch(g, theme, season, tod, scene, rnd) {
+    const seasonArt = tod === 'morning';
+
+    // 1) 시간대 일러스트(노을·밤·비) 위에는 계절 가지를 얹어 계절감을 살린다
+    if (!seasonArt && season !== 'winter') {
+      const [x0, y0, cx, cy, x1, y1] = [396, 2, 318, 16, 250, 62];
+      g.strokeStyle = 'rgba(96, 68, 52, 0.78)';
+      g.lineWidth = 5;
+      g.lineCap = 'round';
       g.beginPath();
-      g.moveTo(sx + x1, sy + y1);
-      g.lineTo(sx + x2, sy + y2);
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(cx, cy, x1, y1);
       g.stroke();
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(326, 22);
+      g.quadraticCurveTo(296, 40, 270, 30);
+      g.stroke();
+
+      if (season === 'spring') {
+        const cols = ['#f6bccb', '#ffd7e2', '#f4a7bd', '#ffe7ee'];
+        for (let i = 0; i < 26; i++) {
+          const t = 0.06 + rnd() * 0.94;
+          const [bx, by] = quadPoint(x0, y0, cx, cy, x1, y1, t);
+          const px = bx + (rnd() - 0.5) * 34;
+          const py = by + (rnd() - 0.5) * 26 + (t > 0.6 ? -4 : 2);
+          const r = 4 + rnd() * 4.4;
+          g.fillStyle = cols[(rnd() * cols.length) | 0];
+          for (let p = 0; p < 5; p++) {
+            const a = (Math.PI * 2 * p) / 5 + rnd();
+            g.beginPath();
+            g.ellipse(px + Math.cos(a) * r * 0.62, py + Math.sin(a) * r * 0.62, r * 0.62, r * 0.5, a, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.fillStyle = 'rgba(255, 240, 178, 0.9)';
+          g.beginPath();
+          g.arc(px, py, r * 0.24, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (season === 'summer') {
+        const cols = ['#5f9a63', '#79ae6b', '#4f8a58', '#93c07c'];
+        for (let i = 0; i < 24; i++) {
+          const t = 0.08 + rnd() * 0.92;
+          const [bx, by] = quadPoint(x0, y0, cx, cy, x1, y1, t);
+          const px = bx + (rnd() - 0.5) * 30;
+          const py = by + (rnd() - 0.5) * 24;
+          leafShape(g, px, py, 14 + rnd() * 10, 5 + rnd() * 3, rnd() * Math.PI, cols[(rnd() * cols.length) | 0]);
+        }
+      } else if (season === 'autumn') {
+        const cols = ['#d98243', '#eab15c', '#c9682f', '#f0c06a'];
+        for (let i = 0; i < 22; i++) {
+          const t = 0.08 + rnd() * 0.92;
+          const [bx, by] = quadPoint(x0, y0, cx, cy, x1, y1, t);
+          const px = bx + (rnd() - 0.5) * 30;
+          const py = by + (rnd() - 0.5) * 24;
+          leafShape(g, px, py, 12 + rnd() * 8, 5 + rnd() * 3, rnd() * Math.PI, cols[(rnd() * cols.length) | 0]);
+        }
+        // 감 몇 알
+        for (const [px, py] of [[286, 40], [310, 34], [268, 52]]) {
+          g.fillStyle = '#e8863a';
+          g.beginPath();
+          g.arc(px, py, 5.5, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = 'rgba(255, 226, 170, 0.6)';
+          g.beginPath();
+          g.arc(px - 1.6, py - 1.8, 1.8, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
     }
 
-    // 작은 선반 + 화분
-    const shx = 224;
-    const shy = 196;
-    g.fillStyle = '#b08a62';
-    g.fillRect(shx, shy, 56, 5);
-    g.fillStyle = 'rgba(80, 56, 36, 0.18)';
-    g.fillRect(shx + 8, shy + 5, 4, 12);
-    g.fillRect(shx + 44, shy + 5, 4, 12);
-    // 화분
-    const potX = shx + 12;
-    g.fillStyle = '#c97b54';
+    // 2) 겨울 — 서늘한 눈 워시 + 눈더미 + 흩날리는 눈결
+    if (season === 'winter') {
+      const frost = g.createLinearGradient(0, 0, 0, LOGICAL_H);
+      frost.addColorStop(0, 'rgba(226, 240, 250, 0.20)');
+      frost.addColorStop(0.45, 'rgba(226, 240, 250, 0.05)');
+      frost.addColorStop(1, 'rgba(238, 246, 252, 0.18)');
+      g.fillStyle = frost;
+      g.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 양쪽 모서리 눈더미 (겹겹이 쌓인 수채화 눈 봉우리)
+      const drifts = [
+        [-6, 478, 58, 22], [26, 474, 30, 16], [58, 482, 30, 11],
+        [396, 476, 56, 23], [362, 472, 30, 17], [332, 484, 28, 10],
+      ];
+      for (const [cx, cy, rx, ry] of drifts) {
+        g.fillStyle = 'rgba(240, 247, 253, 0.62)';
+        g.beginPath();
+        g.ellipse(cx, cy + 2, rx * 1.06, ry * 1.06, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(248, 252, 255, 0.88)';
+        g.beginPath();
+        g.ellipse(cx - rx * 0.08, cy, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = 'rgba(190, 214, 236, 0.30)';
+      g.beginPath();
+      g.ellipse(28, 476, 34, 6, 0, 0, Math.PI * 2);
+      g.ellipse(360, 474, 32, 6, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      for (let i = 0; i < 26; i++) {
+        g.beginPath();
+        g.arc(rnd() * LOGICAL_W, 60 + rnd() * 380, 0.8 + rnd() * 1.4, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // 3) 바닥 흩뿌림 — 봄 꽃잎 / 여름 풀숲 / 가을 낙엽
+    if (season === 'spring') {
+      const cols = ['#f7c3d2', '#ffdbe4', '#f2a8bc', '#ffeaf0'];
+      for (let i = 0; i < 22; i++) {
+        const px = rnd() * LOGICAL_W;
+        const py = FLOOR_TOP_Y + 6 + rnd() * (LOGICAL_H - FLOOR_TOP_Y - 12);
+        g.save();
+        g.translate(px, py);
+        g.rotate(rnd() * Math.PI);
+        g.fillStyle = cols[(rnd() * cols.length) | 0];
+        g.globalAlpha = 0.78;
+        g.beginPath();
+        g.ellipse(0, 0, 4.2, 2.1, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    } else if (season === 'autumn') {
+      const cols = ['#d98243', '#eab15c', '#c9682f', '#b85c34'];
+      for (let i = 0; i < 22; i++) {
+        const px = rnd() * LOGICAL_W;
+        const py = FLOOR_TOP_Y + 8 + rnd() * (LOGICAL_H - FLOOR_TOP_Y - 16);
+        leafShape(g, px, py, 7 + rnd() * 5, 2.6 + rnd() * 1.6, rnd() * Math.PI, cols[(rnd() * cols.length) | 0]);
+      }
+    } else if (season === 'summer') {
+      for (let i = 0; i < 16; i++) {
+        const edge = i % 2 === 0;
+        const px = edge ? 6 + rnd() * 46 : LOGICAL_W - 6 - rnd() * 46;
+        const py = FLOOR_TOP_Y + 40 + rnd() * (LOGICAL_H - FLOOR_TOP_Y - 44);
+        g.strokeStyle = rgba(scene.canopy, 0.85);
+        g.lineWidth = 1.6;
+        g.lineCap = 'round';
+        for (let b = 0; b < 3; b++) {
+          g.beginPath();
+          g.moveTo(px, py);
+          g.quadraticCurveTo(px + (rnd() - 0.5) * 8, py - 5, px + (rnd() - 0.5) * 12, py - 9 - rnd() * 5);
+          g.stroke();
+        }
+      }
+    }
+  }
+
+  /** 처마 프레임 — 위쪽에 나무 서까래·기와 끝·담쟁이·매다는 한지 등불 */
+  _paintShelterEave(g, theme, season) {
+    // 처마 아래 그늘
+    const shade = g.createLinearGradient(0, 30, 0, 86);
+    shade.addColorStop(0, 'rgba(44, 30, 20, 0.34)');
+    shade.addColorStop(1, 'rgba(44, 30, 20, 0)');
+    g.fillStyle = shade;
+    g.fillRect(0, 30, LOGICAL_W, 58);
+
+    // 기와 끝 줄 (은은한 물결)
+    g.fillStyle = '#4b3a30';
     g.beginPath();
-    g.moveTo(potX, shy - 14);
-    g.lineTo(potX + 18, shy - 14);
-    g.lineTo(potX + 14, shy);
-    g.lineTo(potX + 4, shy);
+    g.moveTo(0, 0);
+    g.lineTo(LOGICAL_W, 0);
+    g.lineTo(LOGICAL_W, 22);
+    for (let x = LOGICAL_W; x > 0; x -= 22) {
+      g.quadraticCurveTo(x - 11, 34, x - 22, 22);
+    }
     g.closePath();
     g.fill();
-    g.fillStyle = rgba(SEASON_SCENE[season]?.canopy || '#f7c3d2', 0.95);
+    for (let x = 11; x < LOGICAL_W; x += 22) {
+      g.fillStyle = '#5f4a3b';
+      g.beginPath();
+      g.ellipse(x, 25, 10, 7.4, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(222, 196, 158, 0.34)';
+      g.lineWidth = 1.1;
+      g.beginPath();
+      g.ellipse(x, 25, 6, 4.2, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = 'rgba(30, 22, 16, 0.45)';
+      g.beginPath();
+      g.arc(x, 25, 2, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // 나무 서까래 빔
+    g.fillStyle = '#8a6544';
+    g.fillRect(0, 33, LOGICAL_W, 9);
+    g.fillStyle = 'rgba(255, 226, 182, 0.30)';
+    g.fillRect(0, 33, LOGICAL_W, 2);
+    g.strokeStyle = 'rgba(70, 48, 32, 0.30)';
+    g.lineWidth = 1;
+    for (let x = 22; x < LOGICAL_W; x += 58) {
+      g.beginPath();
+      g.moveTo(x, 35);
+      g.lineTo(x + 16, 35);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(40, 28, 20, 0.35)';
+    g.fillRect(0, 42, LOGICAL_W, 2);
+
+    // 겨울엔 처마 위에 눈
+    if (season === 'winter') {
+      g.fillStyle = 'rgba(246, 251, 255, 0.95)';
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, 10);
+      for (let x = 0; x < LOGICAL_W; x += 26) {
+        g.quadraticCurveTo(x + 13, 18 + ((x * 7) % 5), x + 26, 9 + ((x * 3) % 4));
+      }
+      g.lineTo(LOGICAL_W, 0);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(198, 220, 240, 0.35)';
+      g.beginPath();
+      g.moveTo(0, 9);
+      for (let x = 0; x < LOGICAL_W; x += 26) {
+        g.quadraticCurveTo(x + 13, 18 + ((x * 7) % 5), x + 26, 9 + ((x * 3) % 4));
+      }
+      g.lineTo(LOGICAL_W, 13);
+      g.lineTo(0, 13);
+      g.closePath();
+      g.fill();
+    }
+
+    // 담쟁이 덩굴 (처마 끝에서 늘어짐)
+    const vineCols =
+      season === 'autumn'
+        ? ['#c9803f', '#d9954c', '#b96a34']
+        : season === 'winter'
+          ? ['#8b7666', '#a18b76']
+          : season === 'spring'
+            ? ['#86b06e', '#a2c783', '#79a565']
+            : ['#5f9a63', '#7fb171', '#4f8a58'];
+    const strands = [[34, 96, 0.0], [52, 74, 0.6], [16, 62, 1.1]];
+    for (const [vx, vlen, ph] of strands) {
+      g.strokeStyle = season === 'winter' ? 'rgba(120, 100, 84, 0.8)' : 'rgba(96, 112, 70, 0.8)';
+      g.lineWidth = 2;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(vx, 42);
+      g.quadraticCurveTo(vx + 6, 42 + vlen * 0.5, vx - 4, 42 + vlen);
+      g.stroke();
+      const n = season === 'winter' ? 3 : 6;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 1) / (n + 1);
+        const lx = vx + Math.sin(t * 2.6 + ph) * 5 + (i % 2 === 0 ? -8 : 8);
+        const ly = 42 + vlen * t;
+        leafShape(g, lx, ly, 9 + (i % 2) * 3, 3.4 + (i % 3) * 0.8, (i % 2 === 0 ? -0.7 : 0.7) + i * 0.2, vineCols[i % vineCols.length]);
+      }
+    }
+
+    // 매다는 한지 등불 (골목 아지트의 작은 등불)
+    const lx = 330;
+    const ly = 70;
+    g.strokeStyle = 'rgba(70, 50, 34, 0.85)';
+    g.lineWidth = 1.6;
     g.beginPath();
-    g.ellipse(potX + 9, shy - 22, 9, 8, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = rgba(SEASON_SCENE[season]?.accent || '#ffe6ee', 0.9);
+    g.moveTo(lx, 42);
+    g.lineTo(lx, 54);
+    g.stroke();
+    if (theme.lamp > 0.05) {
+      this._warmGlow(g, lx, ly, 86, theme.lamp);
+      g.fillStyle = `rgba(255, 206, 130, ${(0.22 * theme.lamp).toFixed(2)})`;
+      g.beginPath();
+      g.ellipse(lx - 26, 360, 78, 20, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#6b4a34';
+    g.fillRect(lx - 8, 53, 16, 4);
+    g.fillStyle = theme.lamp > 0.5 ? '#ffe3a6' : theme.lamp > 0.1 ? '#f3d596' : '#e9d9b8';
     g.beginPath();
-    g.arc(potX + 5, shy - 25, 3, 0, Math.PI * 2);
-    g.arc(potX + 14, shy - 22, 2.6, 0, Math.PI * 2);
+    g.ellipse(lx, ly, 12, 15, 0, 0, Math.PI * 2);
     g.fill();
-    // 책 두 권
-    g.fillStyle = '#7d95a8';
-    g.fillRect(shx + 36, shy - 9, 16, 9);
-    g.fillStyle = '#c99a6a';
-    g.fillRect(shx + 38, shy - 15, 14, 6);
+    g.strokeStyle = 'rgba(150, 104, 60, 0.45)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.ellipse(lx, ly, 7.5, 14, 0, 0, Math.PI * 2);
+    g.moveTo(lx, ly - 14.5);
+    g.lineTo(lx, ly + 14.5);
+    g.stroke();
+    g.fillStyle = '#6b4a34';
+    g.fillRect(lx - 7, 83, 14, 4);
+    g.strokeStyle = '#c95a4a';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(lx, 87);
+    g.lineTo(lx - 1, 97);
+    g.moveTo(lx - 4, 88);
+    g.lineTo(lx - 5, 96);
+    g.moveTo(lx + 4, 88);
+    g.lineTo(lx + 5, 96);
+    g.stroke();
+  }
+
+  /** 골목 땅바닥 디테일 — 이끼·풀숲·자갈·물기 */
+  _paintAlleyGround(g, theme, season, tod, rnd) {
+    // 돌바닥 경계에 살짝 깔리는 흙빛
+    const edge = g.createLinearGradient(0, FLOOR_TOP_Y - 14, 0, FLOOR_TOP_Y + 26);
+    edge.addColorStop(0, 'rgba(120, 96, 70, 0.20)');
+    edge.addColorStop(1, 'rgba(120, 96, 70, 0)');
+    g.fillStyle = edge;
+    g.fillRect(0, FLOOR_TOP_Y - 14, LOGICAL_W, 40);
+
+    if (season !== 'winter') {
+      const grassCol =
+        season === 'autumn' ? 'rgba(150, 128, 70, 0.85)' : season === 'spring' ? 'rgba(120, 150, 90, 0.85)' : 'rgba(88, 132, 78, 0.85)';
+      for (const cx of [10, LOGICAL_W - 12]) {
+        for (let i = 0; i < 5; i++) {
+          const gx = cx + (rnd() - 0.5) * 22;
+          const gy = LOGICAL_H - 8 - rnd() * 8;
+          g.strokeStyle = grassCol;
+          g.lineWidth = 1.5;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(gx, gy);
+          g.quadraticCurveTo(gx + (rnd() - 0.5) * 6, gy - 7, gx + (rnd() - 0.5) * 10, gy - 13 - rnd() * 5);
+          g.stroke();
+        }
+      }
+    }
+    // 작은 자갈 몇 개
+    for (let i = 0; i < 7; i++) {
+      const px = 20 + rnd() * (LOGICAL_W - 40);
+      const py = FLOOR_TOP_Y + 30 + rnd() * (LOGICAL_H - FLOOR_TOP_Y - 40);
+      g.fillStyle = 'rgba(110, 96, 82, 0.30)';
+      g.beginPath();
+      g.ellipse(px, py, 2.2 + rnd() * 1.8, 1.3 + rnd() * 1.0, rnd(), 0, Math.PI * 2);
+      g.fill();
+    }
+    // 비 오는 날 물기 어린 반사광
+    if (tod === 'rainy') {
+      g.fillStyle = 'rgba(230, 242, 252, 0.10)';
+      g.beginPath();
+      g.ellipse(196, 430, 150, 26, 0, 0, Math.PI * 2);
+      g.fill();
+    }
   }
 
   _paintFloor(g, theme) {
-    // (하위 호환용 빈 훅 — 배경은 _paintRoom 에서 한 번에 그린다)
+    // (하위 호환용 빈 훅 — 배경은 _paintAlley 에서 한 번에 그린다)
   }
 
   // --- 렌더링 ---
@@ -1322,8 +1581,8 @@ export class AzitStage {
     const bg = this._ensureBackdrop(theme);
     ctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
 
-    // 창문 날씨 오버레이(비·눈)
-    this._drawWindowWeather(ctx, theme);
+    // 야외 날씨 오버레이 (빗줄기·처마 물방울·눈 폴백)
+    this._drawAlleyWeather(ctx, theme);
 
     // 소품 · 고양이 (y 좌표순 깊이 정렬)
     const drawables = [];
@@ -1344,34 +1603,49 @@ export class AzitStage {
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
   }
 
-  _drawWindowWeather(ctx, theme) {
-    const wx = WINDOW.x;
-    const wy = WINDOW.y;
-    const ww = WINDOW.w;
-    const wh = WINDOW.h;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(wx, wy, ww, wh);
-    ctx.clip();
+  _drawAlleyWeather(ctx, theme) {
     if (this.stage.timeOfDay === 'rainy') {
-      ctx.strokeStyle = 'rgba(220, 235, 248, 0.55)';
-      ctx.lineWidth = 1.2;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(216, 234, 248, 0.42)';
+      ctx.lineWidth = 1.1;
       for (const r of this._rainLines) {
         ctx.beginPath();
-        ctx.moveTo(wx + r.x, wy + r.y);
-        ctx.lineTo(wx + r.x - 4, wy + r.y + 12);
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 3.4, r.y + 13);
         ctx.stroke();
+      }
+      ctx.restore();
+      // 처마 끝에서 떨어지는 물방울
+      const xs = [30, 84, 140, 198, 252, 304, 360];
+      for (let i = 0; i < xs.length; i++) {
+        const p = (this._elapsed * 0.8 + i * 0.17) % 1;
+        const x = xs[i];
+        const y = 44 + p * (FLOOR_TOP_Y - 40);
+        const a = 0.62 * (1 - p * 0.45);
+        ctx.strokeStyle = `rgba(226, 240, 252, ${a.toFixed(3)})`;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 1, y + 9);
+        ctx.stroke();
+        if (p > 0.93) {
+          const t = (p - 0.93) / 0.07;
+          ctx.strokeStyle = `rgba(232, 244, 252, ${(0.55 * (1 - t)).toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(x, FLOOR_TOP_Y + (i % 3) * 16 + 8, 4 + t * 9, 1.6 + t * 3, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
     }
     if (this.stage.season === 'winter' && !this.weatherFX) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
       for (const f of this._snowFlakes) {
         ctx.beginPath();
-        ctx.arc(wx + f.x, wy + f.y, f.r, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    ctx.restore();
   }
 
   _drawMotes(ctx, theme) {
@@ -1393,115 +1667,258 @@ export class AzitStage {
     ctx.translate(prop.x, prop.y);
 
     // 그림자
-    ctx.fillStyle = 'rgba(50, 38, 28, 0.16)';
+    ctx.fillStyle = 'rgba(44, 32, 24, 0.20)';
     ctx.beginPath();
-    ctx.ellipse(0, 10, 26, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 11, prop.id === 'cattower' ? 38 : 28, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (prop.id === 'bowl') {
-      // 도자기 밥그릇
-      ctx.fillStyle = '#e07a5f';
+      // 길냥이 급식소 — 물그릇 + 사료그릇
+      ctx.fillStyle = '#7fa7b9';
+      roundRect(ctx, -30, -4, 26, 15, 6);
+      ctx.fill();
+      ctx.fillStyle = '#d9ecf5';
       ctx.beginPath();
-      ctx.ellipse(0, 2, 22, 10, 0, 0, Math.PI);
-      ctx.lineTo(-18, -5);
-      ctx.lineTo(18, -5);
-      ctx.closePath();
+      ctx.ellipse(-17, -3, 11, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(-17, -3, 6.5, 2, 0, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+      // 사료그릇
+      ctx.fillStyle = '#c97b54';
+      roundRect(ctx, 2, -1, 28, 14, 6);
       ctx.fill();
       ctx.fillStyle = '#f4e3c6';
       ctx.beginPath();
-      ctx.ellipse(0, -5, 17, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(16, -1, 12, 4.4, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#c9955e';
-      for (const [dx, dy] of [[-7, -5], [0, -7], [7, -4], [-3, -3], [4, -3]]) {
+      ctx.fillStyle = '#a9713c';
+      for (const [dx, dy] of [[11, -2], [16, -3], [21, -1], [14, 0], [19, 1]]) {
         ctx.beginPath();
-        ctx.arc(dx, dy, 1.8, 0, Math.PI * 2);
+        ctx.arc(dx, dy, 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
+      // 작은 급식소 표찰 (나뭇조각 + 발자국)
+      ctx.fillStyle = '#a9815a';
+      ctx.fillRect(-28, -20, 2, 16);
+      ctx.fillStyle = '#e6cfa8';
+      roundRect(ctx, -36, -32, 18, 13, 2.5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(120, 86, 56, 0.75)';
+      ctx.beginPath();
+      ctx.arc(-29, -26, 2, 0, Math.PI * 2);
+      ctx.arc(-25, -28, 1.6, 0, Math.PI * 2);
+      ctx.arc(-32, -28, 1.4, 0, Math.PI * 2);
+      ctx.fill();
     } else if (prop.id === 'cushion') {
-      // 손뜨개 방석
-      ctx.fillStyle = '#d9a08b';
-      ctx.beginPath();
-      ctx.ellipse(0, 2, 32, 15, 0, 0, Math.PI * 2);
+      // 골판지 상자 위 포근한 담요 방석
+      ctx.fillStyle = '#c9a271';
+      roundRect(ctx, -34, -2, 68, 16, 3);
       ctx.fill();
-      ctx.fillStyle = '#edd0c4';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#d9b586';
+      roundRect(ctx, -34, -2, 68, 5, 3);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(160, 110, 90, 0.45)';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = 'rgba(126, 94, 58, 0.45)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.ellipse(0, 1, 15, 5.5, 0, 0, Math.PI * 2);
+      ctx.moveTo(-34, 3);
+      ctx.lineTo(34, 3);
+      ctx.moveTo(0, -2);
+      ctx.lineTo(0, 14);
       ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#b97f6a';
+      // 접힌 담요
+      ctx.fillStyle = '#d08a76';
       ctx.beginPath();
-      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.ellipse(0, -5, 28, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else if (prop.id === 'scratcher') {
-      ctx.translate(wobble * 0.4, 0);
-      // 골판지 스크래처
-      ctx.fillStyle = '#c89b6e';
-      roundRect(ctx, -24, -12, 48, 22, 4);
+      ctx.fillStyle = '#ecc4b2';
+      ctx.beginPath();
+      ctx.ellipse(0, -7, 19, 7.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#dbb88f';
-      roundRect(ctx, -24, -14, 48, 7, 3);
-      ctx.fill();
-      ctx.strokeStyle = '#9c7149';
+      ctx.strokeStyle = 'rgba(176, 100, 82, 0.42)';
       ctx.lineWidth = 1.2;
-      for (let sx = -18; sx <= 18; sx += 6) {
+      for (let gx = -12; gx <= 12; gx += 8) {
         ctx.beginPath();
-        ctx.moveTo(sx, -7);
-        ctx.lineTo(sx, 9);
+        ctx.moveTo(gx, -13);
+        ctx.lineTo(gx, -1);
         ctx.stroke();
       }
-    } else if (prop.id === 'cattower') {
-      // 원목 2단 캣타워
-      ctx.fillStyle = '#a88462';
-      roundRect(ctx, -27, 2, 54, 12, 4);
+      ctx.beginPath();
+      ctx.moveTo(-17, -7);
+      ctx.lineTo(17, -7);
+      ctx.stroke();
+      // 담요 술
+      ctx.strokeStyle = '#d08a76';
+      ctx.lineWidth = 1.6;
+      for (const sx of [-28, -24, 24, 28]) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 2);
+        ctx.lineTo(sx + (sx < 0 ? -2 : 2), 8);
+        ctx.stroke();
+      }
+    } else if (prop.id === 'scratcher') {
+      ctx.translate(wobble * 0.4, 0);
+      // 골목 나무판자·통나무 스크래처
+      ctx.fillStyle = '#9b744e';
+      roundRect(ctx, -22, 4, 44, 9, 3);
       ctx.fill();
-      ctx.fillStyle = '#d4b898';
-      ctx.fillRect(-7, -50, 14, 54);
-      ctx.fillStyle = '#b9936c';
-      roundRect(ctx, -26, -58, 52, 12, 4);
+      ctx.save();
+      ctx.translate(-2, 6);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = '#b98f63';
+      roundRect(ctx, -9, -50, 18, 52, 7);
       ctx.fill();
-      ctx.fillStyle = '#e7d3b7';
-      roundRect(ctx, -20, -59, 40, 5, 2.5);
+      ctx.fillStyle = 'rgba(255, 236, 204, 0.28)';
+      roundRect(ctx, -6, -47, 4.5, 45, 2);
       ctx.fill();
-      // 매다는 방울
+      ctx.strokeStyle = 'rgba(232, 208, 166, 0.85)';
+      ctx.lineWidth = 2.2;
+      for (let ry = -38; ry < -4; ry += 7) {
+        ctx.beginPath();
+        ctx.moveTo(-9, ry);
+        ctx.lineTo(9, ry + 2);
+        ctx.stroke();
+      }
+      // 나무 결
+      ctx.strokeStyle = 'rgba(120, 86, 54, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(2, -42);
+      ctx.quadraticCurveTo(5, -25, 1, -8);
+      ctx.stroke();
+      ctx.restore();
+      // 매달린 밧줄 공
       ctx.strokeStyle = '#8c6a4a';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(18, -46);
-      ctx.lineTo(18, -32);
+      ctx.moveTo(16, -34);
+      ctx.lineTo(18, -20);
+      ctx.stroke();
+      ctx.fillStyle = '#e0b06a';
+      ctx.beginPath();
+      ctx.arc(18 + Math.sin(this._elapsed * 2.4) * 2, -16, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (prop.id === 'cattower') {
+      // 계단형 나무 궤짝 쉼터 (작은 지붕 + 출입구)
+      ctx.fillStyle = '#c49a66';
+      roundRect(ctx, -36, -6, 72, 24, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 86, 52, 0.5)';
+      ctx.lineWidth = 1;
+      for (const ly of [1, 8]) {
+        ctx.beginPath();
+        ctx.moveTo(-36, ly);
+        ctx.lineTo(36, ly);
+        ctx.stroke();
+      }
+      for (const vx of [-18, 0, 18]) {
+        ctx.beginPath();
+        ctx.moveTo(vx, -6);
+        ctx.lineTo(vx, 18);
+        ctx.stroke();
+      }
+      // 위 작은 궤짝
+      ctx.fillStyle = '#b78c5c';
+      roundRect(ctx, -32, -30, 44, 24, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 86, 52, 0.45)';
+      for (const ly of [-22, -14]) {
+        ctx.beginPath();
+        ctx.moveTo(-32, ly);
+        ctx.lineTo(12, ly);
+        ctx.stroke();
+      }
+      // 작은 지붕 (기와 느낌 나무판)
+      ctx.fillStyle = '#7f6047';
+      ctx.beginPath();
+      ctx.moveTo(-42, -30);
+      ctx.lineTo(-11, -50);
+      ctx.lineTo(20, -30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(236, 210, 170, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-36, -33);
+      ctx.lineTo(-10, -47);
+      ctx.stroke();
+      // 출입구 (둥근 구멍 + 지푸라기)
+      ctx.fillStyle = '#4b3524';
+      ctx.beginPath();
+      ctx.ellipse(8, 6, 12, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e2c48a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(2, 12);
+      ctx.lineTo(6, 8);
+      ctx.moveTo(7, 13);
+      ctx.lineTo(10, 8);
+      ctx.moveTo(12, 12);
+      ctx.lineTo(13, 8);
+      ctx.stroke();
+      // 작은 방울
+      ctx.strokeStyle = '#8c6a4a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-30, -30);
+      ctx.lineTo(-30, -20);
       ctx.stroke();
       ctx.fillStyle = '#e4b55e';
       ctx.beginPath();
-      ctx.arc(18 + Math.sin(this._elapsed * 2.4) * 2, -28, 4, 0, Math.PI * 2);
+      ctx.arc(-30 + Math.sin(this._elapsed * 2.4) * 2, -16, 4, 0, Math.PI * 2);
       ctx.fill();
     } else if (prop.id === 'fishing_rod') {
-      // 깃털 낚싯대
-      ctx.strokeStyle = '#7b5e43';
-      ctx.lineWidth = 3.2;
+      // 강아지풀·끈 달린 낚싯대 장난감
+      ctx.strokeStyle = '#9a7b4f';
+      ctx.lineWidth = 3.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-14, 10);
-      ctx.quadraticCurveTo(0, -26, 16 + wobble, -40);
+      ctx.moveTo(-16, 10);
+      ctx.quadraticCurveTo(-2, -26, 16 + wobble, -42);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 250, 240, 0.75)';
+      // 대나무 마디
+      ctx.strokeStyle = 'rgba(80, 56, 34, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-10, -6);
+      ctx.lineTo(-5, -8);
+      ctx.moveTo(-2, -20);
+      ctx.lineTo(3, -22);
+      ctx.stroke();
+      // 끈
+      const lx = 18 + wobble * 1.8 + Math.sin(this._elapsed * 5) * 3;
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.8)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(16 + wobble, -40);
-      ctx.lineTo(18 + wobble * 1.8 + Math.sin(this._elapsed * 5) * 3, -16);
+      ctx.moveTo(16 + wobble, -42);
+      ctx.quadraticCurveTo(12 + wobble, -26, lx, -14);
       ctx.stroke();
-      const lx = 18 + wobble * 1.8 + Math.sin(this._elapsed * 5) * 3;
-      ctx.fillStyle = '#f28482';
+      // 강아지풀 이삭
+      ctx.save();
+      ctx.translate(lx, -12);
+      ctx.rotate(0.5 + Math.sin(this._elapsed * 5) * 0.14);
+      ctx.fillStyle = '#8db567';
       ctx.beginPath();
-      ctx.ellipse(lx, -11, 5, 7, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(0, 7, 4, 10, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f6c26b';
+      ctx.strokeStyle = 'rgba(214, 236, 168, 0.9)';
+      ctx.lineWidth = 1;
+      for (let i = -6; i <= 8; i += 3) {
+        ctx.beginPath();
+        ctx.moveTo(-2.6, i);
+        ctx.lineTo(-7, i + 2);
+        ctx.moveTo(2.6, i);
+        ctx.lineTo(7, i + 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // 빨간 리본 매듭
+      ctx.fillStyle = '#e0776a';
       ctx.beginPath();
-      ctx.ellipse(lx + 3, -12, 2.4, 3.4, 0.4, 0, Math.PI * 2);
+      ctx.arc(lx, -15, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
