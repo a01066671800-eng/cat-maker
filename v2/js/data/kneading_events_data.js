@@ -9,7 +9,7 @@ export const EVENT_FIRST_KNEADING = {
   minWeek: 4,
   maxWeek: 24,
   triggerCondition: {
-    minBond: 25,
+    minBond: 125,
     requiredNotFlags: ['first_kneading_seen'],
   },
   description:
@@ -48,7 +48,7 @@ export const EVENT_HEALING_KNEADING = {
   stageRange: ['adult', 'master'],
   minWeek: 27,
   triggerCondition: {
-    minBond: 70,
+    minBond: 350,
     weatherOrMood: ['rain', 'tired_night'],
     requiredNotFlags: ['healing_kneading_seen'],
   },
@@ -108,7 +108,7 @@ export const EVENT_SLOW_BLINK_KISS = {
   stageRange: ['juvenile', 'adult', 'master'],
   minWeek: 16,
   triggerCondition: {
-    minBond: 65,
+    minBond: 325,
     timeOfDay: 'evening',
     requiredNotFlags: ['slow_blink_kiss_seen'],
   },

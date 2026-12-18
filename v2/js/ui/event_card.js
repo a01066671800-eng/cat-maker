@@ -1,6 +1,7 @@
 // 동네 탐험 이벤트 · 연속 서사 시트
 import { el } from './dom.js';
-import { sceneBg, bgUrl, eventSpecialArt, townBgUrl, rareArt } from '../data/art_map.js';
+import { sceneBg, bgUrl, eventSpecialArt, townBgUrl, rareArt, bgHasCat } from '../data/art_map.js';
+import { catSpriteEl, catCutForResult, catCutForEvent } from './cat_sprite.js';
 import { STAT_LABEL } from '../core/store.js';
 import { NODE_META, TOWN_NODES } from '../data/town_map.js';
 import { assetUrl } from './dom.js';
@@ -60,9 +61,26 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
   const eState = shell.engine.state;
   const nodeBg = event.nodeId ? townBgUrl(event.nodeId, { phase: shell.engine.phase, weather: eState.weather }) : null;
   const bg = special || nodeBg || sceneBg(event.bg || '', shell.engine.seasonId);
+  // 배경 이미지 자체에 고양이가 이미 그려져 있으면(전용 사건 일러스트·찻집/바닷가 전용 배경 등) 스프라이트를 겹치지 않는다
+  const showCat = !special && !bgHasCat(bg);
 
   const body = el('div', { class: 'sheet-body' });
   const foot = el('div', { class: 'sheet-foot' });
+
+  /** 카드 이미지 영역 — 배경 + (고양이 없는 배경이면) 내 고양이 스프라이트를 그림자와 함께 바닥 중앙에 */
+  function artBlock(cut) {
+    const art = el('div', {
+      class: `ev-art${showCat ? ' has-cat' : ''}`,
+      'data-bg': bg,
+      'data-cat-sprite': showCat ? 'shown' : 'hidden',
+      style: { backgroundImage: `url("${assetUrl(bg)}")` },
+    });
+    if (showCat) {
+      art.appendChild(el('span', { class: 'ev-cat-shadow', 'aria-hidden': 'true' }));
+      art.appendChild(catSpriteEl(shell.engine, { cut, className: 'ev-cat-sprite', role: 'event-cat' }));
+    }
+    return art;
+  }
 
   const sheet = el('div', { class: 'sheet' }, [
     el('div', { class: 'sheet-head' }, [
@@ -75,13 +93,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
 
   function drawIntro() {
     body.innerHTML = '';
-    body.appendChild(
-      el('div', {
-        class: 'ev-art',
-        'data-bg': bg,
-        style: { backgroundImage: `url("${assetUrl(bg)}")` },
-      })
-    );
+    body.appendChild(artBlock(catCutForEvent(event)));
     body.appendChild(el('div', { class: 'ev-desc', text: event.description || event.text || '' }));
     if (npc) {
       body.appendChild(
@@ -137,7 +149,8 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     const res = shell.engine.resolveEvent(i);
     if (!res.ok) return;
     body.innerHTML = '';
-    body.appendChild(el('div', { class: 'ev-art', 'data-bg': bg, style: { backgroundImage: `url("${assetUrl(bg)}")` } }));
+    const appliedAll = res.applied && res.applied.length ? Object.assign({}, ...res.applied) : {};
+    body.appendChild(artBlock(showCat ? catCutForResult(appliedAll) : 'happy'));
     const replyText = res.choice
       ? flavorFor(res.choice, event)
       : res.reply || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.');
@@ -207,14 +220,26 @@ export function openChainSheet(shell, chain, step) {
     foot,
   ]);
 
+  const chainBg = bgUrl(CHAIN_ART[chain.chainId] || 'bg_alley_spring');
+  // 연속 서사 그림 중 이미 고양이가 그려진 삽화(우산·야식·할머니 간식)에는 스프라이트를 겹치지 않는다
+  const chainShowCat = !bgHasCat(chainBg);
+  function chainArt(cut) {
+    const art = el('div', {
+      class: `ev-art${chainShowCat ? ' has-cat' : ''}`,
+      'data-bg': chainBg,
+      'data-cat-sprite': chainShowCat ? 'shown' : 'hidden',
+      style: { backgroundImage: `url("${assetUrl(chainBg)}")` },
+    });
+    if (chainShowCat) {
+      art.appendChild(el('span', { class: 'ev-cat-shadow', 'aria-hidden': 'true' }));
+      art.appendChild(catSpriteEl(shell.engine, { cut, className: 'ev-cat-sprite', role: 'chain-cat' }));
+    }
+    return art;
+  }
+
   function drawIntro() {
     body.innerHTML = '';
-    body.appendChild(
-      el('div', {
-        class: 'ev-art',
-        style: { backgroundImage: `url("${assetUrl(bgUrl(CHAIN_ART[chain.chainId] || 'bg_alley_spring'))}")` },
-      })
-    );
+    body.appendChild(chainArt('happy'));
     body.appendChild(el('h3', { text: step.title, style: { margin: '0 0 6px', fontSize: '15px' } }));
     body.appendChild(el('div', { class: 'ev-desc', text: step.description }));
     const list = el('div', { class: 'choice-list' });
@@ -234,9 +259,10 @@ export function openChainSheet(shell, chain, step) {
     const res = shell.engine.resolveChain(i);
     const choice = step.choices[i];
     body.innerHTML = '';
+    body.appendChild(chainArt(chainShowCat ? catCutForResult((res && res.applied) || {}) : 'happy'));
     body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: (res.choice && res.choice.reply) || '' })]));
 
-    const chips = statChips(choice.statDelta || {});
+    const chips = statChips((res && res.applied) || choice.statDelta || {});
     if (chips.length) body.appendChild(el('div', { class: 'reward-chips' }, chips));
     if (choice.setFlag) {
       body.appendChild(el('div', { class: 'town-tip', text: '이 선택은 몇 주 뒤에 다시 돌아옵니다.' }));

@@ -34,7 +34,7 @@ export function matchKneadingEvent(state, ctx = {}) {
   // 모듈의 evening(저녁 노을)은 v2 afternoon(낮·노을) 과 night 둘 다로 본다. 단, '저녁' 느낌은 afternoon 우선
   const isEvening = phase === 'afternoon' || phase === 'night';
 
-  // 1) 첫 꾹꾹이 — 4~24주, 새끼/청소년기, 유대 25+
+  // 1) 첫 꾹꾹이 — 4~24주, 새끼/청소년기, 유대 125+
   if (
     week >= (EVENT_FIRST_KNEADING.minWeek || 4) &&
     week <= (EVENT_FIRST_KNEADING.maxWeek || 24) &&
@@ -45,7 +45,7 @@ export function matchKneadingEvent(state, ctx = {}) {
     return EVENT_FIRST_KNEADING;
   }
 
-  // 2) 눈키스 — 16주+, 유대 65+, 저녁(노을/밤) 아지트
+  // 2) 눈키스 — 16주+, 유대 325+, 저녁(노을/밤) 아지트
   if (
     week >= (EVENT_SLOW_BLINK_KISS.minWeek || 16) &&
     aliases.some((a) => EVENT_SLOW_BLINK_KISS.stageRange.includes(a)) &&
@@ -56,7 +56,7 @@ export function matchKneadingEvent(state, ctx = {}) {
     return EVENT_SLOW_BLINK_KISS;
   }
 
-  // 3) 힐링 꾹꾹이 — 27주+, 유대 70+, 비 오는 날 또는 지친 밤(체력 55 이하)
+  // 3) 힐링 꾹꾹이 — 27주+, 유대 350+, 비 오는 날 또는 지친 밤(체력 55 이하)
   const weatherOrMood = weather === 'rainy' || (phase === 'night' && (state.stats?.stamina || 0) <= 55);
   if (
     week >= (EVENT_HEALING_KNEADING.minWeek || 27) &&

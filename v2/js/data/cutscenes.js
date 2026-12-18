@@ -1,5 +1,6 @@
 // 컷신 10종 — cutscene_data.js(기존 6종) + cutscene_data_extra.js(6차 배치 4종)의 프레임을 게임 상태에 맞춰 꺼내는 층.
 import { CUTSCENE_DATA } from './cutscene_data.js';
+import { bgHasCat } from './art_map.js';
 import { CUTSCENE_DATA_EXTRA } from './cutscene_data_extra.js';
 
 /** 추가 컷신 4종(CS_07~CS_10)의 컷별 배경 키 — art_map.js CUTSCENE_BG 에 의미 키로 매핑해 둔다 */
@@ -18,9 +19,12 @@ export function normalizeExtraCutscene(cs) {
   const bgs = EXTRA_BG[cs.id] || [];
   const frames = (cs.lines || []).map((line, i) => {
     const fx = line.fx || {};
+    const bgKey = bgs[i] || bgs[bgs.length - 1] || 'bg_room_warm';
     return {
       cut: i + 1,
-      bg: bgs[i] || bgs[bgs.length - 1] || 'bg_room_warm',
+      bg: bgKey,
+      // CS_07~CS_10 전용 삽화(bg_cs07_towel ~ bg_cs10_locket)는 그림 안에 고양이가 이미 그려져 있다 → 스프라이트 겹침 금지
+      hideCatSprite: bgHasCat(bgKey),
       speaker: line.speaker,
       text: line.text,
       expression: line.expr || 'calm',
@@ -58,21 +62,21 @@ export function extraCutsceneReady(id, state = {}, meta = {}) {
       return visited.includes('teahouse') && state.weather === 'rainy' && (state.npcBond?.tea_master || 0) >= 2;
     }
     case 'CS_08_SEASIDE_SUNSET': {
-      // 원문: visitedNodes.includes('seaside') && timeOfDay === 'sunset' && stats.curiosity >= 40
+      // 원문: visitedNodes.includes('seaside') && timeOfDay === 'sunset' && stats.curiosity >= 40 (500 스케일 200)
       // v2 낮(afternoon = phaseIndex 1)이 무대의 '노을(sunset)' 시간대다
-      return visited.includes('seaside') && (state.phaseIndex ?? 0) === 1 && (s.curiosity || 0) >= 40;
+      return visited.includes('seaside') && (state.phaseIndex ?? 0) === 1 && (s.curiosity || 0) >= 200;
     }
     case 'CS_09_SPRING_NIGHT': {
-      // 원문: season === 'spring' && stats.bond >= 60 && stats.wild >= 35
+      // 원문: season === 'spring' && stats.bond >= 60 && stats.wild >= 35 (500 스케일 300·175)
       const spring = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(state.week || 1);
-      return spring && (s.bond || 0) >= 60 && (s.wild || 0) >= 35;
+      return spring && (s.bond || 0) >= 300 && (s.wild || 0) >= 175;
     }
     case 'CS_10_HIDDEN_LETTER': {
-      // 원문: playthroughCount >= 2 && storyFlags.daddyCatSecretFound === true && stats.bond >= 75
+      // 원문: playthroughCount >= 2 && storyFlags.daddyCatSecretFound === true && stats.bond >= 75 (500 스케일 375)
       // daddyCatSecretFound → 아빠냥이 서사 완주 플래그 FATHER_LEGACY_INHERITED, 2회차 이상 → 누적 클리어 1+ 또는 시작 2회+
       const playthroughs = Math.max(meta.totalClears || 0, meta.runsStarted || 0, state.playthroughCount || 0);
       const secret = flags.daddyCatSecretFound === true || flags.FATHER_LEGACY_INHERITED === true;
-      return playthroughs >= 2 && secret && (s.bond || 0) >= 75;
+      return playthroughs >= 2 && secret && (s.bond || 0) >= 375;
     }
     default:
       return false;
@@ -87,7 +91,7 @@ export function cutsceneFor(state, meta = {}) {
   const bond = state.stats?.bond || 0;
 
   if (week === 1 && !seen.includes('CUTSCENE_01_FIRST_MEETING')) return 'CUTSCENE_01_FIRST_MEETING';
-  if (bond >= 35 && !seen.includes('CUTSCENE_02_FIRST_PURR')) return 'CUTSCENE_02_FIRST_PURR';
+  if (bond >= 175 && !seen.includes('CUTSCENE_02_FIRST_PURR')) return 'CUTSCENE_02_FIRST_PURR';
   if (week >= 20 && week <= 24 && !seen.includes('CUTSCENE_03_MONSOON_CRISIS')) return 'CUTSCENE_03_MONSOON_CRISIS';
   if (flag.FATHER_LEGACY_INHERITED && !seen.includes('CUTSCENE_05_FATHER_SECRET')) return 'CUTSCENE_05_FATHER_SECRET';
   if (week === 38 && !seen.includes('CUTSCENE_04_BEFORE_TRIAL')) return 'CUTSCENE_04_BEFORE_TRIAL';

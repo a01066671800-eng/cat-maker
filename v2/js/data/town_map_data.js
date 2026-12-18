@@ -21,7 +21,7 @@ export const TOWN_EVENTS = [
     nodeId: "alley",
     type: "npc_quest",
     title: "생선가게 사장님의 잔멸치 심부름",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 10 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 50 },
     description: "생선가게 사장님이 '이 녀석, 오늘 장사 잘되게 쥐 한 마리만 쫓아주면 멸치 한 바가지 줄게!'라며 웃으신다.",
     choices: [
       { label: "창고 구석을 매섭게 순찰해 쥐를 쫓아낸다", statDelta: { wild: 5, bond: 4, stamina: -5 }, giveItem: "dried_anchovy", setFlag: "FISH_SHOP_HELPER" },
@@ -57,7 +57,7 @@ export const TOWN_EVENTS = [
     nodeId: "alley",
     type: "hidden_item",
     title: "담벼락 틈새의 영롱한 유리구슬",
-    conditions: { timeOfDay: ["all"], seasons: ["all"], weathers: ["all"], minBond: 15 },
+    conditions: { timeOfDay: ["all"], seasons: ["all"], weathers: ["all"], minBond: 75 },
     description: "오래된 벽돌 틈에서 햇빛을 받아 반짝이는 파란 유리구슬을 발견했다!",
     reward: { statDelta: { curiosity: 5, bond: 2 }, giveItem: "blue_marble", unlockAlbum: "ALBUM_TREASURE_MARBLE" }
   },
@@ -66,7 +66,7 @@ export const TOWN_EVENTS = [
     nodeId: "alley",
     type: "npc_quest",
     title: "골목 할머니의 장바구니 수호",
-    conditions: { timeOfDay: ["afternoon"], seasons: ["winter", "autumn"], weathers: ["all"], minBond: 25 },
+    conditions: { timeOfDay: ["afternoon"], seasons: ["winter", "autumn"], weathers: ["all"], minBond: 125 },
     description: "할머니가 대문 앞에서 열쇠를 찾으시는 사이, 동네 참새들이 장바구니를 노리고 있다.",
     choices: [
       { label: "장바구니 옆에 늠름히 앉아 끝까지 지킨다", statDelta: { obedience: 7, bond: 8 }, giveItem: "warm_milk" },
@@ -82,7 +82,7 @@ export const TOWN_EVENTS = [
     nodeId: "convenience",
     type: "npc_quest",
     title: "새벽 알바 민지의 깜짝 츄르",
-    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["all"], minBond: 15 },
+    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["all"], minBond: 75 },
     description: "민지가 '오늘 마감 진짜 힘들었다… 너 보니까 힘나네!'라며 주머니에서 츄르를 꺼낸다.",
     choices: [
       { label: "민지 손에 얼굴을 비비며 맛있게 받아먹는다", statDelta: { bond: 8, obedience: 4, stamina: 10 }, giveItem: "churu" },
@@ -118,7 +118,7 @@ export const TOWN_EVENTS = [
     nodeId: "convenience",
     type: "hidden_item",
     title: "자판기 밑 반짝이는 500원 동전",
-    conditions: { timeOfDay: ["night", "afternoon"], seasons: ["all"], weathers: ["all"], minBond: 10 },
+    conditions: { timeOfDay: ["night", "afternoon"], seasons: ["all"], weathers: ["all"], minBond: 50 },
     description: "음료 자판기 밑을 긁적거리다 묵직하고 반짝이는 500원 동전과 방울 끈을 꺼냈다!",
     reward: { statDelta: { curiosity: 6 }, giveItem: "shiny_coin" }
   },
@@ -127,7 +127,7 @@ export const TOWN_EVENTS = [
     nodeId: "convenience",
     type: "npc_quest",
     title: "비 오는 날 파라솔 밑 손님맞이",
-    conditions: { timeOfDay: ["afternoon", "night"], seasons: ["summer", "spring"], weathers: ["rainy"], minBond: 20 },
+    conditions: { timeOfDay: ["afternoon", "night"], seasons: ["summer", "spring"], weathers: ["rainy"], minBond: 100 },
     description: "비를 피해 파라솔 아래 서 있는 우울해 보이는 손님. 민지가 '우리 마스코트 좀 봐요!'라고 소개한다.",
     choices: [
       { label: "손님 발치에 동그랗게 앉아 위로의 골골송을 부른다", statDelta: { bond: 8, obedience: 6 }, unlockAlbum: "ALBUM_CONV_MASCOT" },
@@ -167,7 +167,7 @@ export const TOWN_EVENTS = [
     nodeId: "vacant_lot",
     type: "hidden_item",
     title: "담장 구석 자생 개박하(캣닢) 군락",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["spring", "summer", "autumn"], weathers: ["sunny"], minBond: 20 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["spring", "summer", "autumn"], weathers: ["sunny"], minBond: 100 },
     description: "공터 구석에서 정신이 아찔해질 만큼 황홀한 향기가 나는 풀을 발견했다!",
     reward: { statDelta: { wild: 4, curiosity: 6, stamina: 10 }, giveItem: "wild_catnip", unlockAlbum: "ALBUM_CATNIP_HEAVEN" }
   },
@@ -176,7 +176,7 @@ export const TOWN_EVENTS = [
     nodeId: "vacant_lot",
     type: "npc_quest",
     title: "수의사 선생님의 다친 아기고양이 찾기",
-    conditions: { timeOfDay: ["afternoon"], seasons: ["all"], weathers: ["cloudy", "rainy"], minBond: 30 },
+    conditions: { timeOfDay: ["afternoon"], seasons: ["all"], weathers: ["cloudy", "rainy"], minBond: 150 },
     description: "동네 수의사 선생님이 폐타이어 더미 사이에서 다친 새끼 고양이를 찾고 계신다. 내 코가 도움이 될 것 같다.",
     choices: [
       { label: "예민한 후각으로 폐타이어 안쪽의 새끼를 찾아 안내한다", statDelta: { bond: 10, curiosity: 6, obedience: 5 }, giveItem: "churu", setFlag: "VET_PARTNER" },
@@ -204,7 +204,7 @@ export const TOWN_EVENTS = [
     nodeId: "tiled_roof",
     type: "encounter",
     title: "지붕 위 노을과 비둘기 떼의 경주",
-    conditions: { timeOfDay: ["afternoon"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 15 },
+    conditions: { timeOfDay: ["afternoon"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 75 },
     description: "붉은 노을이 깔린 기와지붕. 비둘기 몇 마리가 지붕 끝에서 꾸룩거리며 앉아 있다.",
     choices: [
       { label: "기와를 타고 질주해 비둘기 떼를 하늘로 날려 보낸다", statDelta: { wild: 7, stamina: -5 }, unlockAlbum: "ALBUM_ROOF_RUNNER" },
@@ -216,7 +216,7 @@ export const TOWN_EVENTS = [
     nodeId: "tiled_roof",
     type: "encounter",
     title: "겨울밤 굴뚝 옆의 별빛",
-    conditions: { timeOfDay: ["night"], seasons: ["winter", "autumn"], weathers: ["sunny", "cloudy"], minBond: 20 },
+    conditions: { timeOfDay: ["night"], seasons: ["winter", "autumn"], weathers: ["sunny", "cloudy"], minBond: 100 },
     description: "차가운 밤공기 속에서도 구옥 굴뚝 옆은 묘하게 따뜻하다. 고개를 들면 쏟아질 듯한 별빛이 보인다.",
     choices: [
       { label: "별빛 아래서 조용히 그루밍을 하며 내일을 다짐한다", statDelta: { stamina: 10, bond: 6 }, unlockAlbum: "ALBUM_STARRY_ROOF" },
@@ -228,7 +228,7 @@ export const TOWN_EVENTS = [
     nodeId: "tiled_roof",
     type: "hidden_item",
     title: "까치가 물어다 놓은 반짝이 브로치",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["all"], weathers: ["sunny"], minBond: 25 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["all"], weathers: ["sunny"], minBond: 125 },
     description: "처마 홈통 구석, 까치가 숨겨 둔 듯한 작은 은색 고양이 브로치가 햇빛에 빛나고 있다!",
     reward: { statDelta: { curiosity: 8, bond: 4 }, giveItem: "silver_brooch", unlockAlbum: "ALBUM_MAGPIE_TREASURE" }
   },
@@ -237,7 +237,7 @@ export const TOWN_EVENTS = [
     nodeId: "tiled_roof",
     type: "npc_quest",
     title: "골목 대장 얼룩이의 지붕 순찰 동행",
-    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 30 },
+    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 150 },
     description: "얼룩이가 지붕 위에서 턱짓으로 부른다. '오늘 밤 동네 경계 순찰, 너도 같이 돌겠냐?'",
     choices: [
       { label: "얼룩이와 나란히 지붕을 넘으며 동네 질서를 지킨다", statDelta: { wild: 8, bond: 8, stamina: -6 }, setFlag: "ROOF_PATROL_ALLY" },
@@ -249,7 +249,7 @@ export const TOWN_EVENTS = [
     nodeId: "tiled_roof",
     type: "encounter",
     title: "처마 밑에 매달린 달콤한 곶감",
-    conditions: { timeOfDay: ["morning"], seasons: ["autumn"], weathers: ["sunny"], minBond: 10 },
+    conditions: { timeOfDay: ["morning"], seasons: ["autumn"], weathers: ["sunny"], minBond: 50 },
     description: "주황빛 곶감들이 바람에 살랑인다. 달콤한 냄새가 코끝을 간질인다.",
     choices: [
       { label: "건드리지 않고 주황빛 풍경 속에서 낮잠만 잔다", statDelta: { obedience: 6, stamina: 8 } },
@@ -265,7 +265,7 @@ export const TOWN_EVENTS = [
     nodeId: "mountain_pavilion",
     type: "encounter",
     title: "도토리를 굴리는 산다람쥐와의 대치",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["autumn", "spring"], weathers: ["sunny"], minBond: 20 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["autumn", "spring"], weathers: ["sunny"], minBond: 100 },
     description: "정자 기둥을 타고 오르내리는 작은 다람쥐가 도토리를 품에 안고 째려본다.",
     choices: [
       { label: "야생 본능을 깨워 나무 위까지 추격전을 벌인다", statDelta: { wild: 9, stamina: -7 } },
@@ -277,7 +277,7 @@ export const TOWN_EVENTS = [
     nodeId: "mountain_pavilion",
     type: "encounter",
     title: "여름밤 정자를 감싸는 반딧불이",
-    conditions: { timeOfDay: ["night"], seasons: ["summer"], weathers: ["sunny", "cloudy"], minBond: 35 },
+    conditions: { timeOfDay: ["night"], seasons: ["summer"], weathers: ["sunny", "cloudy"], minBond: 175 },
     description: "도심 불빛이 닿지 않는 뒷산 정자. 초록빛 반딧불이들이 별처럼 둥실 떠올랐다.",
     choices: [
       { label: "반딧불이 불빛 사이로 조용히 걸으며 신비로운 밤을 즐긴다", statDelta: { bond: 10, curiosity: 8 }, unlockAlbum: "ALBUM_FIREFLY_MAGIC" },
@@ -289,7 +289,7 @@ export const TOWN_EVENTS = [
     nodeId: "mountain_pavilion",
     type: "hidden_item",
     title: "정자 주춧돌 아래 묻힌 오래된 행운 부적",
-    conditions: { timeOfDay: ["all"], seasons: ["all"], weathers: ["all"], minBond: 40 },
+    conditions: { timeOfDay: ["all"], seasons: ["all"], weathers: ["all"], minBond: 200 },
     description: "정자 계단 틈새에서 붉은 매듭이 달린 작은 고양이 목각 부적을 발견했다!",
     reward: { statDelta: { bond: 8, curiosity: 8 }, giveItem: "lucky_charm", unlockAlbum: "ALBUM_MOUNTAIN_CHARM" }
   },
@@ -298,7 +298,7 @@ export const TOWN_EVENTS = [
     nodeId: "mountain_pavilion",
     type: "npc_quest",
     title: "아침 등산객 할아버지의 길 안내",
-    conditions: { timeOfDay: ["morning"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 25 },
+    conditions: { timeOfDay: ["morning"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 125 },
     description: "안개가 살짝 낀 아침, 갈림길에서 잠시 멈춘 등산객이 '어이구, 산고양이님! 정자 가는 길이 이쪽 맞나?' 하고 묻는다.",
     choices: [
       { label: "앞장서서 또박또박 정자 계단까지 안내해 드린다", statDelta: { obedience: 8, bond: 7 }, giveItem: "churu" },
@@ -310,7 +310,7 @@ export const TOWN_EVENTS = [
     nodeId: "mountain_pavilion",
     type: "encounter",
     title: "겨울 안개 너머, 도시를 비추는 아침 해",
-    conditions: { timeOfDay: ["morning"], seasons: ["winter"], weathers: ["sunny"], minBond: 45 },
+    conditions: { timeOfDay: ["morning"], seasons: ["winter"], weathers: ["sunny"], minBond: 225 },
     description: "정자 난간에 올라서니 발아래로 우리가 살아가는 동네가 한눈에 보인다. 차가운 공기 너머로 붉은 해가 떠오른다.",
     choices: [
       { label: "가슴을 쫙 펴고 새로운 계절을 향해 길게 기지개를 켠다", statDelta: { wild: 8, bond: 10, stamina: 10 }, unlockAlbum: "ALBUM_MOUNTAIN_SUNRISE" }

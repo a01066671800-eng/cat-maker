@@ -43,6 +43,7 @@ import { SNACK_RECIPES, SNACK_INGREDIENTS } from '../data/snack_recipes_data.js'
 import { MINIGAME_UNLOCK_SCHEDULE } from '../data/difficulty_scaling.js';
 import { STRAY_FRIENDS } from '../data/stray_friends_data.js';
 import { clearState } from '../core/store.js';
+import { STAT_GAIN_SCALE } from '../core/engine.js';
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -647,7 +648,7 @@ function openSnackCraft(shell) {
     desc: r.description,
     effectText: Object.entries(r.bonuses || {})
       .filter(([, v]) => v > 0)
-      .map(([k, v]) => `${({ obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대', stamina: '체력' })[k] || k} +${Math.max(1, Math.round(v * 0.15))}`)
+      .map(([k, v]) => `${({ obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대', stamina: '체력' })[k] || k} +${Math.max(1, Math.round(v * STAT_GAIN_SCALE))}`)
       .join(' · '),
     ingredients: r.ingredients.map((id) => ({ id, name: ingName[id] || id, count: 1 })),
   }));
@@ -699,7 +700,9 @@ function openDaily(shell) {
 
 function openProfile(shell) {
   const e = shell.engine;
-  return openCatProfileSheet(document.body, e.profileStats());
+  const ps = e.profileStats();
+  ps.avatarImg = ps.avatarImg ? assetUrl(ps.avatarImg) : null;
+  return openCatProfileSheet(document.body, ps);
 }
 
 function openFriends(shell) {

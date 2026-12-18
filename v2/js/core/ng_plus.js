@@ -23,9 +23,9 @@ function applyToV2State(perkId, state) {
     }
     case 'ngp_bond_boost': {
       state.stats = state.stats || {};
-      state.stats.bond = Math.min(100, (state.stats.bond || 0) + 10);
-      state.stats.obedience = Math.min(100, (state.stats.obedience || 0) + 5);
-      return '유대감 +10 · 순응 +5';
+      state.stats.bond = Math.min(500, (state.stats.bond || 0) + 50);
+      state.stats.obedience = Math.min(500, (state.stats.obedience || 0) + 25);
+      return '유대감 +50 · 순응 +25';
     }
     case 'ngp_hidden_hints': {
       state.storyFlags = state.storyFlags || {};

@@ -52,7 +52,7 @@ export const CUTSCENE_DATA = {
   CUTSCENE_02_FIRST_PURR: {
     id: "CUTSCENE_02_FIRST_PURR",
     title: "처음 들려준 작은 엔진 소리",
-    triggerCondition: "stats.bond >= 35",
+    triggerCondition: "stats.bond >= 175",
     frames: [
       {
         cut: 1,

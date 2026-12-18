@@ -13,6 +13,24 @@ export const STAT_LABEL = {
   stamina: '체력',
 };
 
+/** 성장 능력치 4종(순응·야생·호기심·유대감) 상한 500 — 컨디션(mood/full/clean/health)과 체력(stamina)은 0~100 그대로 */
+export const STAT_MAX = { obedience: 500, wild: 500, curiosity: 500, bond: 500, stamina: 100 };
+/** 저장 데이터 능력치 스케일 표식 — 옛 100 스케일 세이브를 500 으로 올릴 때 쓴다 */
+export const STAT_SCALE = 500;
+
+export function statCap(key) {
+  return STAT_MAX[key] ?? 100;
+}
+
+/** 100 스케일 세이브의 성장 능력치 4종을 500 스케일로 올린다 */
+export function migrateStatScale(stats = {}) {
+  const out = { ...stats };
+  for (const k of ['obedience', 'wild', 'curiosity', 'bond']) {
+    if (typeof out[k] === 'number') out[k] = Math.min(STAT_MAX[k], Math.round(out[k] * 5));
+  }
+  return out;
+}
+
 export const NEED_LABEL = {
   mood: '기분',
   full: '배부름',
@@ -48,16 +66,13 @@ export function seasonName(week) {
 
 /** v12 앨범 조건의 수치 스케일을 v2 0~100 스탯에 맞춘다. */
 export function scaledStat(state, key) {
+  // 성장 능력치 4종은 v2 상태 자체가 500 상한이라 배율 없이 그대로 돌려준다(v12 앨범 조건과 같은 스케일).
   const s = state.stats || {};
   if (key === 'mood') return state.mood || 0;
   if (key === 'clean') return state.needs?.clean || 0;
   if (key === 'health') return state.needs?.health || 0;
   if (key === 'full') return state.needs?.full || 0;
   if (key === 'fatigue') return 100 - (s.stamina || 0);
-  if (key === 'wild') return (s.wild || 0) * 5; // v12 상한 500
-  if (key === 'bond') return (s.bond || 0) * 2.5; // v12 상한 250
-  if (key === 'obedience') return (s.obedience || 0) * 5;
-  if (key === 'curiosity') return (s.curiosity || 0) * 5;
   if (typeof s[key] === 'number') return s[key];
   return state[key] || 0;
 }
@@ -78,6 +93,7 @@ export function legacyView(state) {
 export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}) {
   return {
     version: 2,
+    statScale: STAT_SCALE,
     createdAt: Date.now(),
     catName,
     breed,
@@ -87,7 +103,8 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     weather: 'sunny',
     ap: 3,
     maxAp: 3,
-    stats: { obedience: 14, wild: 14, curiosity: 16, bond: 12, stamina: 82 },
+    // 성장 능력치 4종은 500 상한(시작값도 500 스케일), 체력은 0~100
+    stats: { obedience: 70, wild: 70, curiosity: 80, bond: 60, stamina: 82 },
     mood: 72,
     needs: { full: 78, clean: 74, health: 84 },
     coins: 12,
@@ -220,6 +237,9 @@ export function loadState() {
     merged.placeVisits = { ...fresh.placeVisits, ...(parsed.placeVisits || {}) };
     merged.needs = { ...fresh.needs, ...(parsed.needs || {}) };
     merged.stats = { ...fresh.stats, ...(parsed.stats || {}) };
+    // 옛 100 스케일 세이브 → 500 스케일로 이전(진행 비율 유지)
+    if (parsed.statScale !== STAT_SCALE) merged.stats = migrateStatScale({ ...parsed.stats, stamina: merged.stats.stamina });
+    merged.statScale = STAT_SCALE;
     merged.inventory = { ...fresh.inventory, ...(parsed.inventory || {}) };
     merged.decor = Array.isArray(parsed.decor) ? parsed.decor : fresh.decor;
     if (!Array.isArray(merged.visitedLocations)) merged.visitedLocations = [];

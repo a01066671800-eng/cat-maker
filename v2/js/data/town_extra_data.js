@@ -30,7 +30,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "teahouse",
     type: "npc_quest",
     title: "찻집 주인의 따뜻한 대추차 향기",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["autumn", "winter"], weathers: ["sunny", "cloudy"], minBond: 15 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["autumn", "winter"], weathers: ["sunny", "cloudy"], minBond: 75 },
     description: "찻집 주인이 댓돌에 앉아 고운 찻잔을 데우며 '오늘 바람이 차네, 잠깐 마루 밑에서 몸 좀 녹일래?' 하고 부른다.",
     choices: [
       { label: "댓돌 위 양지바른 곳에 둥글게 말고 앉아 인사를 건넨다", statDelta: { obedience: 6, bond: 7, stamina: 10 }, giveItem: "warm_milk", setFlag: "TEAHOUSE_REGULAR" },
@@ -54,7 +54,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "teahouse",
     type: "encounter",
     title: "비 오는 날 툇마루 아래 낙수 구경",
-    conditions: { timeOfDay: ["morning", "night"], seasons: ["all"], weathers: ["rainy"], minBond: 10 },
+    conditions: { timeOfDay: ["morning", "night"], seasons: ["all"], weathers: ["rainy"], minBond: 50 },
     description: "기와 끝에서 떨어지는 빗방울이 돌확 속 수면에 동그란 파문을 만든다. 툇마루 아래는 빗방울 하나 들이치지 않는다.",
     choices: [
       { label: "돌확 가장자리에 앉아 물결이 퍼지는 걸 한참 들여다본다", statDelta: { curiosity: 6, bond: 4 } },
@@ -66,7 +66,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "teahouse",
     type: "hidden_item",
     title: "장독대 옆 마른 쑥 향주머니",
-    conditions: { timeOfDay: ["all"], seasons: ["all"], weathers: ["all"], minBond: 20 },
+    conditions: { timeOfDay: ["all"], seasons: ["all"], weathers: ["all"], minBond: 100 },
     description: "찻집 뒤편 장독대 틈새에서 은은한 마른 쑥과 박하 향이 배어 나온 작은 비단 주머니를 발견했다!",
     reward: { statDelta: { curiosity: 5, bond: 4, stamina: 5 }, giveItem: "herbal_sachet", unlockAlbum: "ALBUM_HERB_POUCH" }
   },
@@ -75,7 +75,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "teahouse",
     type: "npc_quest",
     title: "늦은 밤 한옥 문 앞의 길 잃은 손님",
-    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 30 },
+    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 150 },
     description: "골목 어귀에서 찻집을 못 찾고 두리번거리는 손님이 보인다. 찻집 주인이 아직 등불을 켜 두고 기다리는 중이다.",
     choices: [
       { label: "작은 야옹 소리로 시선을 끈 뒤 한옥 대문 앞까지 앞장선다", statDelta: { obedience: 8, bond: 8 }, giveItem: "churu", setFlag: "TEAHOUSE_GUIDE" },
@@ -91,7 +91,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "seaside",
     type: "npc_quest",
     title: "등대지기의 방금 낚은 전갱이 한 마리",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 20 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 100 },
     description: "빨간 등대 아래에서 낚싯대를 걷던 등대지기가 '어이, 꼬마 친구! 오늘 물때가 좋아서 녀석들이 실하구나'라며 작은 생선을 내민다.",
     choices: [
       { label: "바닥에 내려준 생선을 감사히 받아 야무지게 챙긴다", statDelta: { bond: 8, stamina: 12 }, giveItem: "fresh_mackerel", setFlag: "LIGHTHOUSE_FRIEND" },
@@ -115,7 +115,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "seaside",
     type: "encounter",
     title: "붉게 물든 수평선과 등대 불빛",
-    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 25 },
+    conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 125 },
     description: "어둠이 내린 방파제 끝에서 등대가 빙글빙글 따뜻한 빛을 비춘다. 검은 바다 위로 은빛 물결이 반짝인다.",
     choices: [
       { label: "등대 불빛이 닿는 난간에 올라 먼 바다를 바라본다", statDelta: { curiosity: 7, bond: 6 }, unlockAlbum: "ALBUM_LIGHTHOUSE_NIGHT" },
@@ -127,7 +127,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "seaside",
     type: "hidden_item",
     title: "파도에 밀려온 무지개빛 자개 조개껍데기",
-    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["summer", "autumn"], weathers: ["all"], minBond: 15 },
+    conditions: { timeOfDay: ["morning", "afternoon"], seasons: ["summer", "autumn"], weathers: ["all"], minBond: 75 },
     description: "방파제 계단 아래 얕은 모래 틈에서 햇빛마다 색이 달라지는 영롱한 소라·조개껍데기를 주웠다!",
     reward: { statDelta: { curiosity: 7, bond: 3 }, giveItem: "pearl_shell", unlockAlbum: "ALBUM_PEARL_SHELL" }
   },
@@ -136,7 +136,7 @@ export const TOWN_EVENTS_EXTRA = [
     nodeId: "seaside",
     type: "npc_quest",
     title: "비바람 몰아치는 방파제 순찰 동행",
-    conditions: { timeOfDay: ["morning", "night"], seasons: ["summer", "winter"], weathers: ["rainy", "snowy"], minBond: 35 },
+    conditions: { timeOfDay: ["morning", "night"], seasons: ["summer", "winter"], weathers: ["rainy", "snowy"], minBond: 175 },
     description: "파도가 높게 치는 궂은 날, 등대지기가 우비를 여미고 방파제 끝 차단줄을 점검하러 나선다.",
     choices: [
       { label: "처마 밑에서 기다리지 않고 등대 초소 앞까지 따라가 곁을 지킨다", statDelta: { bond: 10, wild: 6, stamina: -6 }, setFlag: "SEASIDE_GUARDIAN" },

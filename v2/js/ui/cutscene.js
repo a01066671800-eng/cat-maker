@@ -1,7 +1,7 @@
 // 비주얼 노벨풍 컷신 재생기 — 컷신 10종(기존 6 + 추가 4)을 타이핑 대사·표정·흔들림·BGM 전환과 함께 재생한다.
 import { el } from './dom.js';
 import { CUTSCENES, expressionSprite, resolveSpeaker } from '../data/cutscenes.js';
-import { sceneBg } from '../data/art_map.js';
+import { sceneBg, bgHasCat } from '../data/art_map.js';
 import { assetUrl } from './dom.js';
 
 const BGM_SCENE = [
@@ -126,14 +126,18 @@ export function playCutscene(shell, cutsceneId) {
       bgEl.dataset.key = src;
       bgEl.style.backgroundImage = `url("${assetUrl(src)}")`;
     }
-    // 표정 스프라이트
+    // 표정 스프라이트 — 배경 삽화 자체에 고양이가 이미 그려진 컷(CS_07~10 등 · hideCatSprite)이면 덮지 않는다
+    const bgHasDrawnCat = frame.hideCatSprite === true || bgHasCat(src) || bgHasCat(frame.bg);
     const spriteSrc = expressionSprite(frame.expression, spritePrefix);
-    if (spriteSrc && frame.expression !== 'hidden') {
+    spriteEl.dataset.catSprite = bgHasDrawnCat ? 'hidden' : 'shown';
+    if (spriteSrc && frame.expression !== 'hidden' && !bgHasDrawnCat) {
       spriteEl.src = assetUrl(spriteSrc);
+      spriteEl.dataset.cut = frame.expression || 'calm';
       spriteEl.style.opacity = '0.96';
       spriteEl.style.transform = frame.expression === 'fierce' ? 'translateX(-50%) scale(1.06)' : 'translateX(-50%) scale(1)';
     } else {
       spriteEl.style.opacity = '0';
+      spriteEl.removeAttribute('src');
     }
     // 화면 흔들림
     root.classList.remove('shake-light', 'shake-heavy');

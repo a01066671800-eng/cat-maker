@@ -1,7 +1,8 @@
 // 4계절 특별 축제 시트 — SEASON_FESTIVALS 4종(11·23·35·47주)을 2~3단계 선택지로 진행한다.
 import { el } from './dom.js';
 import { statChips } from './event_card.js';
-import { sceneBg, festivalArt } from '../data/art_map.js';
+import { sceneBg, festivalArt, bgHasCat } from '../data/art_map.js';
+import { catSpriteEl } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { playFestivalFirework, playBrassWindchime } from '../minigames/sfx_extra.js';
 
@@ -41,6 +42,22 @@ export function openFestivalSheet(shell) {
     foot,
   ]);
 
+  /** 축제 그림 영역 — 전용 축제 일러스트(고양이 포함)가 있으면 그것을, 없으면 계절 배경 + 내 고양이 스프라이트 */
+  function festivalArtBlock(stage) {
+    const art = festivalArt(festival.id, stage);
+    if (art) {
+      return el('div', { class: 'ev-art festival-art', 'data-art': art, 'data-cat-sprite': 'hidden', style: { backgroundImage: `url("${assetUrl(art)}")` } });
+    }
+    const bgSrc = sceneBg(FESTIVAL_BG[festival.season] || 'bg_cherry_night', festival.season);
+    const showCat = !bgHasCat(bgSrc);
+    const box = el('div', { class: `ev-art festival-art${showCat ? ' has-cat' : ''}`, 'data-bg': bgSrc, 'data-cat-sprite': showCat ? 'shown' : 'hidden', style: { backgroundImage: `url("${assetUrl(bgSrc)}")` } });
+    if (showCat) {
+      box.appendChild(el('span', { class: 'ev-cat-shadow', 'aria-hidden': 'true' }));
+      box.appendChild(catSpriteEl(e, { cut: 'happy', className: 'ev-cat-sprite', role: 'festival-cat' }));
+    }
+    return box;
+  }
+
   function render() {
     info = e.festivalInfo();
     if (!info) {
@@ -52,14 +69,8 @@ export function openFestivalSheet(shell) {
     body.innerHTML = '';
     // 9차 — 4계절 축제 일러스트 6장(festival/fest_*)을 단계별로 1:1 연결. 없으면 기존 계절 배경으로 폴백
     const festArt = festivalArt(festival.id, stage);
-    if (festArt) {
-      body.appendChild(
-        el('div', { class: 'ev-art festival-art', 'data-art': festArt, style: { backgroundImage: `url("${assetUrl(festArt)}")` } })
-      );
-    } else if (stage === 1) {
-      body.appendChild(
-        el('div', { class: 'ev-art festival-art', style: { backgroundImage: `url("${assetUrl(sceneBg(FESTIVAL_BG[festival.season] || 'bg_cherry_night', festival.season))}")` } })
-      );
+    if (festArt || stage === 1) {
+      body.appendChild(festivalArtBlock(stage));
     }
     if (stage === 1) {
       body.appendChild(el('div', { class: 'ev-desc festival-intro', text: festival.intro }));
@@ -82,7 +93,10 @@ export function openFestivalSheet(shell) {
   function choose(choiceId) {
     const res = e.resolveFestival(choiceId);
     if (!res || !res.ok) return;
+    const chosenStage = res.stage || 1;
     body.innerHTML = '';
+    // 결과 화면에도 그 장면의 축제 그림(고양이 포함)을 그대로 보여 준다
+    body.appendChild(festivalArtBlock(chosenStage));
     body.appendChild(el('div', { class: 'result-box festival-result' }, [el('p', { class: 'reply festival-reply', text: res.reply })]));
     const chips = statChips(Object.assign({}, ...(res.applied || [])));
     if (chips.length) body.appendChild(el('div', { class: 'reward-chips' }, chips));

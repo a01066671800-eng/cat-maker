@@ -160,7 +160,7 @@ export function openCatProfileSheet(root, stats = {}) {
   body.className = "cpn-body";
   body.innerHTML = `
     <div class="cpn-id-card">
-      <div class="cpn-avatar">${escapeHtml(stats.avatarEmoji || "🐱")}</div>
+      <div class="cpn-avatar">${stats.avatarImg ? `<img src="${escapeHtml(stats.avatarImg)}" alt="${escapeHtml(catName)}" style="width:100%;height:100%;object-fit:contain;">` : escapeHtml(stats.avatarEmoji || "🐱")}</div>
       <div class="cpn-id-info">
         <div class="cpn-cat-name">
           <span>${escapeHtml(catName)}</span>

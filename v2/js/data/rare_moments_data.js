@@ -15,7 +15,7 @@ export const RARE_MOMENTS = [
       accessory: 'flower_necklace',
     },
     caption: '흩날리는 벚꽃 잎이 작은 등을 포근히 덮어 준 봄날의 한 장면.',
-    bonusBond: 5,
+    bonusBond: 25,
   },
   {
     id: 'rare_spring_rain_teahouse',
@@ -29,7 +29,7 @@ export const RARE_MOMENTS = [
       accessory: 'red_scarf',
     },
     caption: '빗소리 사이로 찻집의 따뜻한 불빛과 붉은 목도리가 선명하게 빛났다.',
-    bonusBond: 6,
+    bonusBond: 30,
   },
   {
     id: 'rare_spring_morning_milk',
@@ -43,7 +43,7 @@ export const RARE_MOMENTS = [
       accessory: 'yellow_bell',
     },
     caption: '딸랑이는 방울 소리에 아이들이 반갑게 인사를 건넨 아침.',
-    bonusBond: 5,
+    bonusBond: 25,
   },
   {
     id: 'rare_summer_pier_sunset',
@@ -57,7 +57,7 @@ export const RARE_MOMENTS = [
       accessory: 'straw_hat',
     },
     caption: '주황빛 바다를 바라보는 작은 밀짚모자 뒤로 긴 그림자가 졌다.',
-    bonusBond: 6,
+    bonusBond: 30,
   },
   {
     id: 'rare_summer_night_convenience',
@@ -71,7 +71,7 @@ export const RARE_MOMENTS = [
       accessory: 'blue_bandana',
     },
     caption: '유리창에 빗방울이 맺힌 밤, 따뜻한 온장고 앞의 조용한 휴식.',
-    bonusBond: 5,
+    bonusBond: 25,
   },
   {
     id: 'rare_summer_market_ribbon',
@@ -85,7 +85,7 @@ export const RARE_MOMENTS = [
       accessory: 'striped_ribbon',
     },
     caption: '얼음 상자 옆에서 시원한 바람을 쐬며 가게를 지키는 당당한 모습.',
-    bonusBond: 5,
+    bonusBond: 25,
   },
   {
     id: 'rare_autumn_maple_alley',
@@ -99,7 +99,7 @@ export const RARE_MOMENTS = [
       accessory: 'check_beret',
     },
     caption: '담장 너머로 떨어진 단풍과 베레모가 그림엽서처럼 어우러졌다.',
-    bonusBond: 6,
+    bonusBond: 30,
   },
   {
     id: 'rare_autumn_teahouse_moon',
@@ -113,7 +113,7 @@ export const RARE_MOMENTS = [
       accessory: 'gold_bell',
     },
     caption: '둥근 달빛이 한지 창호지에 스며든 밤, 찻상 곁을 지키는 고요한 눈빛.',
-    bonusBond: 7,
+    bonusBond: 35,
   },
   {
     id: 'rare_autumn_rain_clinic',
@@ -127,7 +127,7 @@ export const RARE_MOMENTS = [
       accessory: 'yellow_raincoat',
     },
     caption: '촉촉한 아스팔트 위로 떨어진 빗물과 앙증맞은 노란 망토 한 벌.',
-    bonusBond: 6,
+    bonusBond: 30,
   },
   {
     id: 'rare_winter_snow_lighthouse',
@@ -141,7 +141,7 @@ export const RARE_MOMENTS = [
       accessory: 'red_scarf',
     },
     caption: '하얀 눈송이 사이로 회전하는 등대 불빛을 올려다보는 경이로운 순간.',
-    bonusBond: 8,
+    bonusBond: 40,
   },
   {
     id: 'rare_winter_snow_grandma',
@@ -155,7 +155,7 @@ export const RARE_MOMENTS = [
       accessory: 'knit_beanie',
     },
     caption: '머리 위에 소복이 쌓인 눈을 털어 주시던 손길이 유난히 따뜻했다.',
-    bonusBond: 7,
+    bonusBond: 35,
   },
   {
     id: 'rare_winter_clear_dawn',
@@ -169,7 +169,7 @@ export const RARE_MOMENTS = [
       accessory: 'starlight_cape',
     },
     caption: '차가운 겨울 아침 햇살 속에서 반짝이는 수염과 작은 발자국.',
-    bonusBond: 7,
+    bonusBond: 35,
   },
 ];
 

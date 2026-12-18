@@ -52,7 +52,7 @@ export const CUTSCENE_DATA_EXTRA = {
   CS_08_SEASIDE_SUNSET: {
     id: "CS_08_SEASIDE_SUNSET",
     title: "붉게 물든 방파제, 바다를 본 날",
-    triggerCondition: "visitedNodes.includes('seaside') && timeOfDay === 'sunset' && stats.curiosity >= 40",
+    triggerCondition: "visitedNodes.includes('seaside') && timeOfDay === 'sunset' && stats.curiosity >= 200",
     bgm: "bgm_seaside_horizon",
     lines: [
       {
@@ -94,7 +94,7 @@ export const CUTSCENE_DATA_EXTRA = {
   CS_09_SPRING_NIGHT: {
     id: "CS_09_SPRING_NIGHT",
     title: "별빛과 벚꽃 잎이 흩날리던 밤",
-    triggerCondition: "season === 'spring' && stats.bond >= 60 && stats.wild >= 35",
+    triggerCondition: "season === 'spring' && stats.bond >= 300 && stats.wild >= 175",
     bgm: "bgm_spring_night_waltz",
     lines: [
       {
@@ -136,7 +136,7 @@ export const CUTSCENE_DATA_EXTRA = {
   CS_10_HIDDEN_LETTER: {
     id: "CS_10_HIDDEN_LETTER",
     title: "낡은 방울 목걸이와 오래된 편지",
-    triggerCondition: "playthroughCount >= 2 && storyFlags.daddyCatSecretFound === true && stats.bond >= 75",
+    triggerCondition: "playthroughCount >= 2 && storyFlags.daddyCatSecretFound === true && stats.bond >= 375",
     bgm: "bgm_nostalgic_musicbox",
     lines: [
       {

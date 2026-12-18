@@ -23,7 +23,7 @@ export const CAT_ENCYCLOPEDIA = [
     category: 'behavior',
     title: '꾹꾹이의 유래',
     body: '아기 고양이 시절 어미의 젖을 먹기 위해 앞발로 배를 누르던 습관이 성묘가 되어서도 남아, 편안함과 깊은 신뢰를 느낄 때 나타납니다.',
-    unlockCondition: 'stats.bond >= 25',
+    unlockCondition: 'stats.bond >= 125',
   },
   {
     id: 'enc_04',
@@ -37,7 +37,7 @@ export const CAT_ENCYCLOPEDIA = [
     category: 'behavior',
     title: '골골송(Purring)의 효능',
     body: '고양이는 기분이 좋을 때뿐 아니라 스스로를 진정시키거나 통증을 달랠 때도 25~150Hz의 저주파 진동음을 냅니다.',
-    unlockCondition: 'stats.bond >= 40',
+    unlockCondition: 'stats.bond >= 200',
   },
   {
     id: 'enc_06',
@@ -51,7 +51,7 @@ export const CAT_ENCYCLOPEDIA = [
     category: 'behavior',
     title: '채터링(Chattering)',
     body: '창밖의 새나 벌레를 보며 "까까까" 하고 이빨을 부딪히는 소리는 사냥감에 대한 강한 흥분과 아쉬움이 섞인 본능적 반응입니다.',
-    unlockCondition: 'stats.curiosity >= 30',
+    unlockCondition: 'stats.curiosity >= 150',
   },
   {
     id: 'enc_08',
@@ -65,7 +65,7 @@ export const CAT_ENCYCLOPEDIA = [
     category: 'behavior',
     title: '뺨 부비기(Bunting)',
     body: '가구 모서리나 집사의 다리에 뺨과 턱을 비비는 행동은 페로몬을 묻혀 "이 사람은 내 안전 구역"이라고 표시하는 애정 표현입니다.',
-    unlockCondition: 'stats.bond >= 50',
+    unlockCondition: 'stats.bond >= 250',
   },
   {
     id: 'enc_10',
@@ -130,7 +130,7 @@ export const CAT_ENCYCLOPEDIA = [
     category: 'care',
     title: '사냥 놀이 후 보상',
     body: '낚싯대 놀이로 사냥 본능을 충족시켜 준 뒤에는 작은 간식이나 식사를 주어야 "사냥 성공"의 성취감을 느끼고 밤에 차분히 잠듭니다.',
-    unlockCondition: 'stats.wild >= 30',
+    unlockCondition: 'stats.wild >= 150',
   },
   {
     id: 'enc_19',
@@ -188,7 +188,7 @@ export const CAT_ENCYCLOPEDIA = [
     category: 'lore',
     title: '담벼락 위 지름길 지도',
     body: '사람들은 모르는 골목 지붕과 담벼락을 잇는 고양이 전용 고속도로가 마을 전체에 거미줄처럼 뻗어 있습니다. 고등어 반장이 이 길의 관리자입니다.',
-    unlockCondition: 'stats.wild >= 50',
+    unlockCondition: 'stats.wild >= 250',
   },
   {
     id: 'enc_27',

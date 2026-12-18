@@ -122,17 +122,17 @@ export class GameLoopStateMachine {
     let delta = { bond: 1 };
     if (actionType === "pet") {
       this.state.mood = Math.min(100, this.state.mood + 8);
-      delta = { bond: 2, obedience: 1 };
+      delta = { bond: 4, obedience: 2 };
     } else if (actionType === "play_toy") {
       this.state.mood = Math.min(100, this.state.mood + 10);
       this.state.stats.stamina = Math.max(0, this.state.stats.stamina - 4);
-      delta = { curiosity: 2, wild: 1 };
+      delta = { curiosity: 4, wild: 2 };
     } else if (actionType === "feed" && itemKey && this.state.inventory[itemKey] > 0) {
       this.state.inventory[itemKey] -= 1;
       const heal = itemKey === "churu" ? 25 : 12;
       this.state.stats.stamina = Math.min(100, this.state.stats.stamina + heal);
       this.state.mood = Math.min(100, this.state.mood + 12);
-      delta = { bond: itemKey === "churu" ? 4 : 2 };
+      delta = { bond: itemKey === "churu" ? 8 : 4 };
     } else if (actionType === "nap") {
       // 아지트 휴식은 AP 1 소모하여 체력 대폭 회복
       if (this.state.ap <= 0) return { ok: false, reason: "NO_AP" };
@@ -251,7 +251,9 @@ export class GameLoopStateMachine {
   _applyStatDelta(delta) {
     for (const [k, v] of Object.entries(delta)) {
       if (typeof this.state.stats[k] === "number") {
-        this.state.stats[k] = Math.max(0, Math.min(100, this.state.stats[k] + v));
+        // 성장 능력치 4종은 500 상한, 체력은 100 상한
+        const cap = k === "stamina" ? 100 : 500;
+        this.state.stats[k] = Math.max(0, Math.min(cap, this.state.stats[k] + v));
       }
     }
   }

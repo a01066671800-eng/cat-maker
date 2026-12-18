@@ -3,6 +3,7 @@
 import { el, assetUrl } from './dom.js';
 import { STAT_LABEL } from '../core/store.js';
 import { playCountdown } from '../minigames/minigame_fx_kit.js';
+import { catSpriteEl } from './cat_sprite.js';
 
 export const MINIGAMES = [
   { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트' },
@@ -240,9 +241,16 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra) {
     .filter(([, v]) => v)
     .map(([k, v]) => el('span', { class: `chip${v < 0 ? ' bad' : ''}`, text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}` }));
   if (out.coinsGained) chips.push(el('span', { class: 'chip coin', text: `엽전 +${out.coinsGained}` }));
-  const panel = el('div', { class: 'sheet', style: { margin: 'auto 10px', borderRadius: '18px' } }, [
+  // 결과 카드에도 내 고양이(품종·성장단계) 스프라이트 — 잘했으면 happy·야생 컷, 아쉬우면 sleepy/angry
+  const resultCut = grade.startsWith('실패') ? 'angry' : grade.startsWith('대성공') ? (game.cut || 'happy') : (game.cut === 'hunt' || game.cut === 'jump' ? game.cut : 'happy');
+  const catArt = el('div', { class: 'mg-result-cat', 'data-cat-sprite': 'shown' }, [
+    el('span', { class: 'mg-result-cat-shadow', 'aria-hidden': 'true' }),
+    catSpriteEl(shell.engine, { cut: resultCut, className: 'mg-result-cat-sprite', role: 'minigame-result-cat' }),
+  ]);
+  const panel = el('div', { class: 'sheet mg-result-sheet', style: { margin: 'auto 10px', borderRadius: '18px' } }, [
     el('div', { class: 'sheet-head' }, [el('h3', { text: `${game.label} 결과` }), el('span', { class: 'badge-type', text: grade })]),
     el('div', { class: 'sheet-body' }, [
+      catArt,
       el('p', { class: 'ev-desc', text: grade.startsWith('대성공') ? '완벽한 손맛! 고양이가 만족스러워합니다.' : grade.startsWith('실패') ? '조금 아쉬웠지만 다음에 더 잘할 수 있어요.' : '좋은 교감이었어요.' }),
       extra ? el('div', { class: 'result-box', text: extra }) : null,
       el('div', { class: 'reward-chips' }, chips),

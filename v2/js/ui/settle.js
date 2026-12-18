@@ -1,6 +1,7 @@
 // 주간 정산 시트 — 생활 게이지 변화·의뢰 보상·4주 주기 전면 광고 자리
 import { el } from './dom.js';
 import { NEED_LABEL } from '../core/store.js';
+import { catSpriteEl } from './cat_sprite.js';
 
 export function openSettle(shell) {
   const engine = shell.engine;
@@ -43,8 +44,17 @@ export function openSettle(shell) {
     ])
   );
 
+  // 주간 결산 — 내 고양이 스프라이트를 함께 보여 준다(늦은 밤 마감이면 졸린 표정)
+  const settleCut = engine.phase === 'night' ? 'sleepy' : 'happy';
+  const catArt = el('div', { class: 'settle-cat', 'data-cat-sprite': 'shown' }, [
+    el('span', { class: 'settle-cat-shadow', 'aria-hidden': 'true' }),
+    catSpriteEl(engine, { cut: settleCut, className: 'settle-cat-sprite', role: 'settle-cat' }),
+    el('span', { class: 'settle-cat-name', text: s.catName || '내 고양이' }),
+  ]);
+
   const body = el('div', { class: 'sheet-body' }, [
     el('div', { class: 'settle' }, [
+      catArt,
       el('div', { class: 'wk', text: `${res.finishedWeek}주차 마감 · 다음은 ${res.nextWeek}주차` }),
       el('h2', { text: `${res.finishedWeek}주를 함께 보냈어요` }),
       el('div', { class: 'settle-rows' }, [...rows, ...rewardList]),

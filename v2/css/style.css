@@ -1146,3 +1146,27 @@ body { display: flex; justify-content: center; }
   border-radius: 14px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
 }
+
+/* ------------------------------------------------------------------ v2.1: 화면 속 내 고양이 스프라이트 (이벤트 카드 · 연속 서사 · 주간 결산 · 미니게임 결과) */
+.ev-art { position: relative; overflow: hidden; }
+.ev-art.has-cat { background-position: center 42%; }
+.ev-cat-shadow {
+  position: absolute; left: 50%; bottom: 5px; width: 44%; height: 13px;
+  transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(46, 30, 16, 0.55) 0%, rgba(46, 30, 16, 0.24) 48%, rgba(46, 30, 16, 0) 72%);
+  pointer-events: none;
+}
+.ev-cat-sprite {
+  position: absolute; left: 50%; bottom: -6px; height: 90%; max-width: 60%;
+  transform: translateX(-50%) scale(var(--cat-scale, 1)); transform-origin: bottom center;
+  filter: drop-shadow(0 6px 8px rgba(50, 32, 16, 0.38));
+  pointer-events: none; user-select: none;
+}
+.ev-art[data-cat-sprite="hidden"] .ev-cat-sprite { display: none; }
+.settle-cat { position: relative; display: flex; flex-direction: column; align-items: center; margin: -2px 0 2px; }
+.settle-cat-sprite { height: 96px; width: auto; transform: scale(var(--cat-scale, 1)); transform-origin: bottom center; filter: drop-shadow(0 6px 10px rgba(70, 46, 22, 0.28)); }
+.settle-cat-shadow { position: absolute; top: 86px; width: 108px; height: 14px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(74, 50, 26, 0.28) 0%, rgba(74, 50, 26, 0.1) 50%, rgba(74, 50, 26, 0) 74%); }
+.settle-cat-name { position: relative; font-size: 11px; font-weight: 800; color: #7a5a36; letter-spacing: .2px; }
+.mg-result-cat { position: relative; display: flex; justify-content: center; margin: 0 0 4px; }
+.mg-result-cat-sprite { height: 92px; width: auto; transform: scale(var(--cat-scale, 1)); transform-origin: bottom center; filter: drop-shadow(0 6px 10px rgba(70, 46, 22, 0.28)); }
+.mg-result-cat-shadow { position: absolute; top: 82px; width: 102px; height: 13px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(74, 50, 26, 0.28) 0%, rgba(74, 50, 26, 0.1) 50%, rgba(74, 50, 26, 0) 74%); }

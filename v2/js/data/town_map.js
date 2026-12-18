@@ -150,7 +150,7 @@ function convertRandomEvent(ev, nodeId) {
         if (STAT5.has(k)) statDelta[k] = v;
         else effects[k] = v;
       }
-      if (typeof c.wild === 'number' && c.wild) statDelta.wild = (statDelta.wild || 0) + Math.round(c.wild / 4);
+      if (typeof c.wild === 'number' && c.wild) statDelta.wild = (statDelta.wild || 0) + Math.round(c.wild);
       return {
         label: c.label,
         reply: c.result || null,

@@ -13,7 +13,7 @@ export const POST_ENDING_CONFIG = {
     keepOwnedAccessories: true,
     keepDreamFlags: false,
     startingBonusCoins: 200,
-    startingStatBonus: { bond: 5, stamina: 10 }
+    startingStatBonus: { bond: 25, stamina: 10 }
   }
 };
 
@@ -162,10 +162,10 @@ export function buildNewGamePlusState(prevState = {}) {
     cycleCount: (prevState.cycleCount || 1) + 1,
     coins: (prevState.coins || 0) + carry.startingBonusCoins,
     stats: {
-      obedience: 10,
-      wild: 10,
-      curiosity: 10,
-      bond: 10 + (carry.startingStatBonus.bond || 0),
+      obedience: 50,
+      wild: 50,
+      curiosity: 50,
+      bond: 50 + (carry.startingStatBonus.bond || 0),
       stamina: 80 + (carry.startingStatBonus.stamina || 0)
     },
     albumUnlocked: carry.keepAlbums ? [...(prevState.albumUnlocked || [])] : [],

@@ -49,13 +49,13 @@ function placeFocus(state, key) {
 const HINT_OVERRIDE = {
   happy: '건강·기분·유대를 잘 돌보고, 동네보다 아지트에서 지내는 시간이 많은 해',
   normal: '무사히 52주를 보냈다 — 어떤 인연·성향도 유난히 두드러지지 않은 해',
-  wild: '야생 성향이 66 이상이면',
+  wild: '야생 성향이 330 이상이면',
   hidden: '추억 앨범(엔딩 컷 제외)을 76% 이상 모으면',
   npc_fish: '생선가게 할머니와 인연 17 이상, 다른 인연보다 확실히 가까우면',
   npc_conv: '편의점 민지와 인연 17 이상, 다른 인연보다 확실히 가까우면',
   npc_vet: '동물병원 수의사와 인연 17 이상, 다른 인연보다 확실히 가까우면',
-  hidden_dad: '아빠냥이의 흔적을 끝까지 따라가고(공터 인연 중심) 야성 55·호기심 55 이상이면',
-  boss_street: '지붕 노장과 골목 대장의 인정을 받고(지붕 인연 16 이상) 야생 20 이상이면',
+  hidden_dad: '아빠냥이의 흔적을 끝까지 따라가고(공터 인연 중심) 야성 275·호기심 275 이상이면',
+  boss_street: '지붕 노장과 골목 대장의 인정을 받고(지붕 인연 16 이상) 야생 100 이상이면',
 };
 
 /**
@@ -89,12 +89,12 @@ export function judgeEnding(state) {
   }
 
   /* 2) 히든 — 아빠냥이의 비밀 (공터에서 흔적을 좇은 해) */
-  if (flags.FATHER_LEGACY_INHERITED && s.wild >= 55 && s.curiosity >= 55 && placeFocus(state, 'lot').focused) {
+  if (flags.FATHER_LEGACY_INHERITED && s.wild >= 275 && s.curiosity >= 275 && placeFocus(state, 'lot').focused) {
     return pick('hidden_dad', '아빠냥이의 흔적을 끝까지 따라가 전설의 혈통을 이었다');
   }
 
   /* 3) 최강 길대장 (지붕을 주 무대로 삼은 해) */
-  if (flags.ROOF_PATROL_ALLY && flags.ALLEY_SUCCESSOR_BOND && (npc.roof || 0) >= 16 && (s.wild >= 20 || (npc.roof || 0) >= 18) && placeFocus(state, 'roof').focused) {
+  if (flags.ROOF_PATROL_ALLY && flags.ALLEY_SUCCESSOR_BOND && (npc.roof || 0) >= 16 && (s.wild >= 100 || (npc.roof || 0) >= 18) && placeFocus(state, 'roof').focused) {
     return pick('boss_street', '골목 대장과 지붕 노장의 인정을 모두 받았다');
   }
 
@@ -111,10 +111,10 @@ export function judgeEnding(state) {
   if (memoryRate(state) >= 0.76) return pick('hidden', '추억 앨범을 76% 이상 모으고 사계절을 함께 보냈다');
 
   /* 6) 골목의 왕 */
-  if (s.wild >= 66) return pick('wild', '야생 성향이 66을 넘었다');
+  if (s.wild >= 330) return pick('wild', '야생 성향이 330을 넘었다');
 
   /* 7) 따뜻한 이불 — 아지트에서 잘 돌본 해 */
-  if (n.health >= 55 && state.mood >= 55 && s.bond >= 60 && (state.outingCount || 0) <= 70) {
+  if (n.health >= 55 && state.mood >= 55 && s.bond >= 300 && (state.outingCount || 0) <= 70) {
     return pick('happy', '건강과 기분을 잘 돌보고 유대감이 깊었다');
   }
 

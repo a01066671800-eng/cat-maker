@@ -35,44 +35,44 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_bond_master',
     title: '영혼의 단짝',
-    description: '유대감(bond) 스탯을 100 이상 달성했습니다.',
+    description: '유대감(bond) 스탯을 500 이상 달성했습니다.',
     rewardTitle: '고양이가 선택한 집사',
-    rewardHint: '다음 회차 시작 시 초기 유대감 +5 보너스 힌트',
-    condition: (s) => (s.stats?.bond ?? 0) >= 100,
+    rewardHint: '다음 회차 시작 시 초기 유대감 +50 보너스 힌트',
+    condition: (s) => (s.stats?.bond ?? 0) >= 500,
   },
   {
     id: 'ach_obedience_master',
     title: '매너의 정석',
-    description: '순종도(obedience) 스탯을 90 이상 달성했습니다.',
+    description: '순종도(obedience) 스탯을 450 이상 달성했습니다.',
     rewardTitle: '품격 있는 동거인',
     rewardHint: '실내 돌발 사고 발생 시 긍정 선택지 효율 상승',
-    condition: (s) => (s.stats?.obedience ?? 0) >= 90,
+    condition: (s) => (s.stats?.obedience ?? 0) >= 450,
   },
   {
     id: 'ach_wild_master',
     title: '길 위의 전설',
-    description: '야생성(wild) 스탯을 90 이상 달성했습니다.',
+    description: '야생성(wild) 스탯을 450 이상 달성했습니다.',
     rewardTitle: '자유로운 야생의 벗',
     rewardHint: '야외 탐색 시 체력 소모 감소 힌트',
-    condition: (s) => (s.stats?.wild ?? 0) >= 90,
+    condition: (s) => (s.stats?.wild ?? 0) >= 450,
   },
   {
     id: 'ach_curiosity_master',
     title: '호기심 대마왕',
-    description: '호기심(curiosity) 스탯을 90 이상 달성했습니다.',
+    description: '호기심(curiosity) 스탯을 450 이상 달성했습니다.',
     rewardTitle: '천재 냥이 조련사',
     rewardHint: '특별/숨겨진 이벤트 발견 확률 증가',
-    condition: (s) => (s.stats?.curiosity ?? 0) >= 90,
+    condition: (s) => (s.stats?.curiosity ?? 0) >= 450,
   },
   {
     id: 'ach_balanced_cat',
     title: '완벽한 균형',
-    description: '순종도·야생성·호기심·유대감이 모두 65 이상입니다.',
+    description: '순종도·야생성·호기심·유대감이 모두 325 이상입니다.',
     rewardTitle: '올라운더 집사',
     rewardHint: '육각형 고양이 엔딩 루트 해금 힌트',
     condition: (s) => {
       const st = s.stats || {};
-      return (st.obedience ?? 0) >= 65 && (st.wild ?? 0) >= 65 && (st.curiosity ?? 0) >= 65 && (st.bond ?? 0) >= 65;
+      return (st.obedience ?? 0) >= 325 && (st.wild ?? 0) >= 325 && (st.curiosity ?? 0) >= 325 && (st.bond ?? 0) >= 325;
     },
   },
   {

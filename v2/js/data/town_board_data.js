@@ -14,7 +14,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_02_CONVENIENCE_MASCOT",
-    triggerCondition: { visitedNodes: ["convenience"], minStats: { bond: 15 }, label: "편의점 앞 방문 + 유대감 15 이상" },
+    triggerCondition: { visitedNodes: ["convenience"], minStats: { bond: 75 }, label: "편의점 앞 방문 + 유대감 75 이상" },
     author: "편의점 알바생 민지",
     title: "야간 근무의 작은 힐링 요정 🐱",
     body: "새벽 두 시쯤 파라솔 밑에 조용히 앉아 있다가 눈이 마주치면 꼬리를 살랑 흔들어 주는 아기 고양이가 있어요. 손님들도 다들 귀엽다고 한 번씩 쳐다보고 갑니다.",
@@ -22,7 +22,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_03_BOND_KNEE_NAP",
-    triggerCondition: { minStats: { bond: 35 }, label: "유대감 35 이상" },
+    triggerCondition: { minStats: { bond: 175 }, label: "유대감 175 이상" },
     author: "201호 새댁",
     title: "집사님 껌딱지 고양이 너무 부러워요",
     body: "방금 아지트 앞을 지나가는데 집사님 발치에 딱 붙어서 올려다보는 눈빛이 어찌나 다정하던지요. 고양이도 진짜 자기 편을 알아보는구나 싶어서 한참 미소 지었습니다.",
@@ -30,7 +30,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_04_BOND_TOWN_SWEETHEART",
-    triggerCondition: { minStats: { bond: 70 }, label: "유대감 70 이상" },
+    triggerCondition: { minStats: { bond: 350 }, label: "유대감 350 이상" },
     author: "동네 문방구 할아버지",
     title: "이 동네 최고의 명물, 사랑받는 고양이",
     body: "사람을 저렇게 깊이 믿고 따르는 고양이는 오랜만에 봅니다. 꼬마 애들이 다가가도 먼저 코를 쓱 내밀어 주니 이제 우리 동네 마스코트나 다름없지요.",
@@ -38,7 +38,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_05_WILD_PARKOUR",
-    triggerCondition: { minStats: { wild: 35 }, label: "야생성 35 이상" },
+    triggerCondition: { minStats: { wild: 175 }, label: "야생성 175 이상" },
     author: "배달 기사 김씨",
     title: "방금 담벼락 2단 점프 보신 분?!",
     body: "신호 대기 중에 봤는데 담벼락에서 전봇대 옆 지붕까지 한 번에 날아오르듯 뛰어올랐습니다. 몸놀림이 완전히 동네 액션 스타 수준이에요. 다치지 않게 조심만 했으면 좋겠네요!",
@@ -46,7 +46,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_06_WILD_ROOF_KING",
-    triggerCondition: { visitedNodes: ["tiled_roof"], minStats: { wild: 65 }, label: "기와지붕 방문 + 야생성 65 이상" },
+    triggerCondition: { visitedNodes: ["tiled_roof"], minStats: { wild: 325 }, label: "기와지붕 방문 + 야생성 325 이상" },
     author: "사진 찍는 대학생",
     title: "노을 지는 기와지붕 위의 작은 호랑이",
     body: "해 질 녘 기와지붕 마루 끝에 우뚝 서서 동네를 내려다보는 실루엣을 찍었습니다. 눈빛이 얼마나 당당하고 멋지던지 한 폭의 수채화 같았어요.",
@@ -54,7 +54,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_07_CURIOSITY_DETECTIVE",
-    triggerCondition: { minStats: { curiosity: 40 }, label: "호기심 40 이상" },
+    triggerCondition: { minStats: { curiosity: 200 }, label: "호기심 200 이상" },
     author: "생선가게 아주머니",
     title: "호기심 대장 고양이 목격담",
     body: "상자 하나만 내려놔도 어디서 나타났는지 코를 들이밀고 킁킁거리며 점검을 하네요. 눈이 반짝반짝 빛나는 게 꼭 동네 탐정님 같습니다.",
@@ -62,7 +62,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_08_OBEDIENCE_GREETING",
-    triggerCondition: { minStats: { obedience: 40 }, label: "순종도 40 이상" },
+    triggerCondition: { minStats: { obedience: 200 }, label: "순종도 200 이상" },
     author: "어린이집 선생님",
     title: "아이들 앞에서도 얌전한 예의 바른 고양이",
     body: "하원 시간에 마주쳤는데 시끄러운 소리에도 놀라지 않고 얌전히 앉아서 인사하듯 눈을 깜빡여 줬어요. 어쩜 저렇게 차분하고 똑똑하게 컸을까요.",
@@ -110,7 +110,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_14_EVALUATION_GREAT_JOB",
-    triggerCondition: { minWeek: 26, minStats: { bond: 45 }, label: "26주차 이상 + 유대감 45 이상" },
+    triggerCondition: { minWeek: 26, minStats: { bond: 225 }, label: "26주차 이상 + 유대감 225 이상" },
     author: "동물병원 수의사",
     title: "평가전 현장에서 본 가장 건강한 유대감",
     body: "동네 고양이 모임에서 유독 털 상태도 좋고 표정이 편안한 고양이가 있어 눈여겨봤습니다. 보호자분과 눈빛을 맞추는 모습에서 그동안의 정성이 다 보이더군요.",

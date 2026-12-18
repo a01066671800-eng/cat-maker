@@ -12,7 +12,7 @@ export const CHALLENGE_MODES = [
     unlockRequirement: { minClearCount: 1 },
     startModifiers: {
       coins: 0,
-      statsDelta: { curiosity: 5 },
+      statsDelta: { curiosity: 25 },
       note: '초기 소지금 0냥으로 시작하며 상점 유료 구매가 잠깁니다.',
     },
     rules: {
@@ -45,27 +45,27 @@ export const CHALLENGE_MODES = [
     unlockRequirement: { minClearCount: 1 },
     startModifiers: {
       coins: 100,
-      statsDelta: { wild: 15, obedience: -10, stamina: 10 },
-      note: '야생성 +15, 온순함 -10 보정 상태로 시작합니다.',
+      statsDelta: { wild: 75, obedience: -50, stamina: 10 },
+      note: '야생성 +75, 온순함 -50 보정 상태로 시작합니다.',
     },
     rules: {
       forbidActions: ['indoor_discipline', 'polite_grooming'],
-      maxObedienceCap: 35,
+      maxObedienceCap: 175,
       wildGainMultiplier: 1.35,
-      description: '온순함 상한 35 제한 및 실내 예절 훈련 금지, 야생성 획득량 1.35배',
+      description: '온순함 상한 175 제한 및 실내 예절 훈련 금지, 야생성 획득량 1.35배',
     },
     clearCondition: {
       minWeek: 52,
-      minStats: { wild: 85 },
-      maxStats: { obedience: 35 },
-      description: '온순함 35 이하 유지 + 야생성 85 이상으로 52주 엔딩 도달',
+      minStats: { wild: 425 },
+      maxStats: { obedience: 175 },
+      description: '온순함 175 이하 유지 + 야생성 425 이상으로 52주 엔딩 도달',
     },
     reward: {
       goldTitleId: 'gold_alley_king',
       goldTitleName: '황금 골목대장',
       badgeEmoji: '👑',
-      bonusStat: { wild: 10 },
-      desc: '특별 황금 칭호 [황금 골목대장] + 다회차 초기 야생성 +10 보너스',
+      bonusStat: { wild: 50 },
+      desc: '특별 황금 칭호 [황금 골목대장] + 다회차 초기 야생성 +50 보너스',
     },
   },
   {
@@ -77,7 +77,7 @@ export const CHALLENGE_MODES = [
     unlockRequirement: { minClearCount: 1 },
     startModifiers: {
       coins: 150,
-      statsDelta: { stamina: -10, bond: 5 },
+      statsDelta: { stamina: -10, bond: 25 },
       forcedWeatherId: 'winter_heavy_snow',
       note: '초기 체력 -10, 1년 내내 겨울 날씨 및 매주 한파 경보 적용',
     },
@@ -111,7 +111,7 @@ export const CHALLENGE_MODES = [
     unlockRequirement: { minClearCount: 1 },
     startModifiers: {
       coins: 120,
-      statsDelta: { bond: 5, stamina: 5 },
+      statsDelta: { bond: 25, stamina: 5 },
       maxWeekOverride: 26,
       note: '총 육성 기간이 52주에서 26주(반년)로 단축됩니다.',
     },
@@ -123,15 +123,15 @@ export const CHALLENGE_MODES = [
     },
     clearCondition: {
       maxWeek: 26,
-      minStats: { bond: 80 },
-      description: '26주 종료 시점까지 유대감 80 이상 달성',
+      minStats: { bond: 400 },
+      description: '26주 종료 시점까지 유대감 400 이상 달성',
     },
     reward: {
       goldTitleId: 'gold_soulmate_bond',
       goldTitleName: '황금 영혼의 단짝',
       badgeEmoji: '💖',
-      bonusStat: { bond: 8 },
-      desc: '특별 황금 칭호 [황금 영혼의 단짝] + 다회차 초기 유대감 +8 보너스',
+      bonusStat: { bond: 40 },
+      desc: '특별 황금 칭호 [황금 영혼의 단짝] + 다회차 초기 유대감 +40 보너스',
     },
   },
   {
@@ -143,7 +143,7 @@ export const CHALLENGE_MODES = [
     unlockRequirement: { minClearCount: 1 },
     startModifiers: {
       coins: 80,
-      statsDelta: { curiosity: 8, bond: 5 },
+      statsDelta: { curiosity: 40, bond: 25 },
       clearPlacedProps: true,
       note: '배치된 아지트 소품을 모두 회수한 빈 방 상태로 시작합니다.',
     },
@@ -176,8 +176,8 @@ export const CHALLENGE_MODES = [
     unlockRequirement: { minClearCount: 2 },
     startModifiers: {
       coins: 200,
-      statsDelta: { obedience: 5, wild: 5, curiosity: 5, bond: 5, stamina: 10 },
-      note: '모든 기본 스탯 +5, 체력 +10으로 시작하지만 요구 기준이 높습니다.',
+      statsDelta: { obedience: 25, wild: 25, curiosity: 25, bond: 25, stamina: 10 },
+      note: '모든 기본 스탯 +25, 체력 +10으로 시작하지만 요구 기준이 높습니다.',
     },
     rules: {
       staminaCostDelta: 2,
@@ -187,16 +187,16 @@ export const CHALLENGE_MODES = [
     },
     clearCondition: {
       minWeek: 52,
-      minStats: { obedience: 70, wild: 70, curiosity: 70, bond: 70 },
-      description: '52주 종료 시 4대 스탯(온순함·야생성·호기심·유대감) 모두 70 이상 달성',
+      minStats: { obedience: 350, wild: 350, curiosity: 350, bond: 350 },
+      description: '52주 종료 시 4대 스탯(온순함·야생성·호기심·유대감) 모두 350 이상 달성',
     },
     reward: {
       goldTitleId: 'gold_grand_champion',
       goldTitleName: '황금 그랜드 마스터',
       badgeEmoji: '🏆',
       bonusCoins: 1000,
-      bonusStat: { obedience: 5, wild: 5, curiosity: 5, bond: 5 },
-      desc: '특별 황금 칭호 [황금 그랜드 마스터] + 전 스탯 +5 및 시작 엽전 +1,000냥',
+      bonusStat: { obedience: 25, wild: 25, curiosity: 25, bond: 25 },
+      desc: '특별 황금 칭호 [황금 그랜드 마스터] + 전 스탯 +25 및 시작 엽전 +1,000냥',
     },
   },
 ];

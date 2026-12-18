@@ -26,14 +26,14 @@ export const LEGENDARY_ENCOUNTERS = {
         badge: '성향 대폭 변동',
         highRisk: true,
         riskText: '야생 본능이 크게 깨어나 순응도가 내려갑니다.',
-        effectSummary: '야생 +45, 순응 -15',
+        effectSummary: '야생 +225, 순응 -75',
         desc: '은빛 갈기에게 사냥감의 맛을 대접하고, 거친 골목에서 살아남는 야생의 비기를 전수받습니다.',
         reply:
           '크르릉… 제법이군. 발톱을 세우는 법과 바람을 읽는 법을 잊지 마라. 이제 누구도 널 얕보지 못할 거다.',
         apply(state) {
-          state.stats.wild = clampStat((state.stats.wild ?? 0) + 45);
-          state.stats.obedience = clampStat((state.stats.obedience ?? 0) - 15);
-          return '은빛 갈기의 야성 비기를 전수받았다! (야생 +45, 순응 -15)';
+          state.stats.wild = clampStat((state.stats.wild ?? 0) + 225);
+          state.stats.obedience = clampStat((state.stats.obedience ?? 0) - 75);
+          return '은빛 갈기의 야성 비기를 전수받았다! (야생 +225, 순응 -75)';
         },
       },
       {
@@ -105,14 +105,14 @@ export const LEGENDARY_ENCOUNTERS = {
         badge: '성향 대폭 변동',
         highRisk: true,
         riskText: '집냥이 예법이 몸에 배어 야생성이 크게 줄어듭니다.',
-        effectSummary: '순응 +45, 야생 -15',
+        effectSummary: '순응 +225, 야생 -75',
         desc: '꼬리를 가지런히 말고 앞발을 모으는 귀족 집냥이만의 사랑받는 비법을 전수받습니다.',
         reply:
           '호호, 참 총명하구나! 그 미소와 인사법이면 어느 집사라도 마음을 열 수밖에 없을 거야.',
         apply(state) {
-          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 45);
-          state.stats.wild = clampStat((state.stats.wild ?? 0) - 15);
-          return '벨라에게 귀족 집냥이 예법을 배웠다! (순응 +45, 야생 -15)';
+          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 225);
+          state.stats.wild = clampStat((state.stats.wild ?? 0) - 75);
+          return '벨라에게 귀족 집냥이 예법을 배웠다! (순응 +225, 야생 -75)';
         },
       },
       {
@@ -124,14 +124,14 @@ export const LEGENDARY_ENCOUNTERS = {
         badge: '유대 대폭 상승',
         highRisk: false,
         riskText: '따뜻한 교감으로 유대감과 기분이 크게 오릅니다.',
-        effectSummary: '유대 +40, 기분 +30',
+        effectSummary: '유대 +200, 기분 +30',
         desc: '소박한 정성을 건네자 벨라가 실크 스카프에 배어 있던 은은한 향기와 온기를 나누어 줍니다.',
         reply:
           '마음이 참 따뜻한 아이네. 이 포근한 기운이 네 곁의 집사에게도 고스란히 전해질 거야.',
         apply(state) {
-          state.stats.bond = clampStat((state.stats.bond ?? 0) + 40);
-          state.mood = clampStat((state.mood ?? 50) + 30);
-          return '벨라와 다정한 시간을 보냈다! (유대 +40, 기분 +30)';
+          state.stats.bond = clampStat((state.stats.bond ?? 0) + 200);
+          state.mood = clampStat((state.mood ?? 50) + 30, 100);
+          return '벨라와 다정한 시간을 보냈다! (유대 +200, 기분 +30)';
         },
       },
       {
@@ -159,8 +159,8 @@ export const LEGENDARY_ENCOUNTERS = {
   },
 };
 
-function clampStat(v) {
-  return Math.max(0, Math.min(100, Math.round(v)));
+function clampStat(v, cap = 500) {
+  return Math.max(0, Math.min(cap, Math.round(v)));
 }
 
 function pickWeightedEncounter() {

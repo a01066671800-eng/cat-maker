@@ -1,6 +1,6 @@
 // 앱 껍데기 — HUD · 탭 · 화면 라우터 · 오버레이 · 토스트
 import { el, clear } from './dom.js';
-import { STAT_LABEL, NEED_LABEL, seasonName } from '../core/store.js';
+import { STAT_LABEL, NEED_LABEL, seasonName, statCap } from '../core/store.js';
 import { playAchievementChime, playPolaroidShutter } from '../minigames/sfx_extra.js';
 import { ambientSFX } from '../audio/ambient_sfx.js';
 import { decorateSheet } from './sheet_kit.js';
@@ -317,10 +317,12 @@ export class Shell {
       { class: 'stat-grid' },
       Object.entries(STAT_LABEL).map(([key, label]) => {
         const v = Math.round(s.stats[key] || 0);
-        return el('div', { class: 'stat-cell' }, [
+        const cap = statCap(key); // 성장 능력치 4종은 500, 체력은 100
+        const pct = Math.max(0, Math.min(100, (v / cap) * 100));
+        return el('div', { class: 'stat-cell', 'data-stat': key, 'data-cap': String(cap) }, [
           el('div', { class: 'lb', text: label }),
-          el('div', { class: 'bar' }, [el('i', { style: { width: `${v}%` } })]),
-          el('div', { class: 'v', text: String(v) }),
+          el('div', { class: 'bar' }, [el('i', { style: { width: `${pct}%` } })]),
+          el('div', { class: 'v', text: cap === 100 ? String(v) : `${v}/${cap}` }),
         ]);
       })
     );

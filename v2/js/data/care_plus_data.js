@@ -87,7 +87,7 @@ export const CAT_CONDITIONS = [
     emoji: '🩹',
     severity: 'normal',
     triggerHint: '거친 방파제·뒷골목에서 격렬한 활동이나 모험을 반복할 때 발생',
-    triggerCondition: { locationIn: ['breakwater', 'back_alley'], minWild: 35 },
+    triggerCondition: { locationIn: ['breakwater', 'back_alley'], minWild: 175 },
     symptomDesc: '분홍 젤리 한쪽이 살짝 쓸려 걸을 때마다 앞발을 톡톡 든다.',
     actionPenalty: { staminaCostExtra: 6, exploreBlocked: false },
     treatments: [

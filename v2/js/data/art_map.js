@@ -327,6 +327,57 @@ const SEASON_BG = {
 
 const bgSet = new Set(BG_FILES);
 
+/* ------------------------------------------------ 고양이가 그림 안에 이미 그려진 배경 목록 */
+/**
+ * 이 배경 이미지 자체에 고양이가 그려져 있는지 — true 면 그 위에 내 고양이 스프라이트를 덮지 않는다(이중 겹침 방지).
+ *  · 추가 컷신 CS_07~10 전용 삽화 4장 (처마 밑 수건의 턱시도 · 해변의 고등어 · 봄밤의 까망 · 낡은 상자의 하양)
+ *  · 한옥 찻집·바닷가 방파제 전용 동네 배경 8장 (지역 삽화에 고양이가 함께 그려져 있다)
+ *  · 돌발 사건 전용 그림 ev_* 중 고양이가 등장하는 장면
+ * 나머지 배경(골목·편의점·공터·기와지붕·뒷산·컷신 CS_01~06·아지트 등)은 배경만 있어 내 고양이 스프라이트를 함께 보여 준다.
+ */
+export const BG_WITH_CAT = new Set([
+  'bg_cs07_towel',
+  'bg_cs08_wind',
+  'bg_cs09_petal',
+  'bg_cs10_locket',
+  'bg_teahouse_morning',
+  'bg_teahouse_afternoon',
+  'bg_teahouse_night',
+  'bg_teahouse_rainy',
+  'bg_seaside_morning',
+  'bg_seaside_afternoon',
+  'bg_seaside_night',
+  'bg_seaside_rainy',
+  'ev_ending_family',
+  'ev_ending_runaway',
+  'ev_ending_wild',
+  'ev_first_snow',
+  'ev_friend_meet',
+  'ev_grandma_snack',
+  'ev_night_food',
+  'ev_rain_umbrella',
+  'ev_typhoon',
+  'ev_vet_carrier',
+]);
+
+/** `assets/art/bg/bg_alley_rainy.webp` · `bg_alley_rainy` · `cs07_towel` 같은 키를 파일 키로 정규화 */
+export function bgKeyOf(pathOrKey = '') {
+  let k = String(pathOrKey || '');
+  const cut = k.lastIndexOf('/');
+  if (cut >= 0) k = k.slice(cut + 1);
+  k = k.replace(/\.(webp|png|jpg|jpeg)$/i, '');
+  if (CUTSCENE_BG[k]) {
+    // 컷신 의미 키(예: teahouse_rain_eaves) → 실제 bg 파일 키
+    k = CUTSCENE_BG[k];
+  }
+  return k;
+}
+
+/** 배경 파일 키·경로가 '고양이 이미 그려진 그림'인지 */
+export function bgHasCat(pathOrKey) {
+  return BG_WITH_CAT.has(bgKeyOf(pathOrKey));
+}
+
 /* ------------------------------------------------ 동네 배경 28종 (7지역 × 아침/낮/밤/비) */
 
 /** 동네 지역 7곳 → 배경 28종의 7개 지역 키 (9차 배치에서 찻집·바닷가도 전용 배경을 받았다) */

@@ -4,6 +4,7 @@ import { GameLoopStateMachine, LOOP_STATES } from './game_loop_fsm.js';
 import {
   newState,
   clamp,
+  statCap,
   seasonOf,
   seasonName,
   traitOf,
@@ -70,6 +71,11 @@ import { LEGENDARY_ENCOUNTERS, rollLegendaryEncounter, resolveLegendaryChoice } 
 
 const CARE_AP = { nap: 1 };
 const STAT_KEYS = ['obedience', 'wild', 'curiosity', 'bond', 'stamina'];
+/**
+ * 성장 능력치 4종(상한 500) 획득 배율 — 0.15배 과도한 축소를 걷어내고 500 스케일로 정상화.
+ * 52주 완주 시 주력 스탯이 250~450대에 닿도록 원본 보상값의 절반을 적용한다.
+ */
+export const STAT_GAIN_SCALE = 0.5;
 /** 7차 확률 — 꿈(방석 휴식·주간 정산) · 탐험 선물 줍기 */
 const DREAM_NAP_CHANCE = 0.22;
 const DREAM_SETTLE_CHANCE = 0.25;
@@ -133,7 +139,7 @@ export function shopItemById(itemId) {
 }
 
 /**
- * 꿈 이벤트의 '아침 보너스(effects)' 를 다른 이벤트와 같은 배율(_applyStatDelta 0.15×, 최소 +1)로 눅인다.
+ * 꿈 이벤트의 '아침 보너스(effects)' 를 다른 이벤트와 같은 규칙(_applyStatDelta, 500 스케일 그대로 · 최소 ±1)로 다듬는다.
  * 모달의 보너스 알약(dream_ui)도 이 값을 그대로 보여 줘 표시와 실제 적용이 일치한다.
  */
 export function scaleDreamEffects(effects = {}) {
@@ -141,7 +147,7 @@ export function scaleDreamEffects(effects = {}) {
   for (const [k, v] of Object.entries(effects)) {
     const n = Number(v) || 0;
     if (!n) continue;
-    out[k] = n > 0 ? Math.max(1, Math.round(n * 0.15)) : n;
+    out[k] = n > 0 ? Math.max(1, Math.round(n * STAT_GAIN_SCALE)) : Math.min(-1, Math.round(n * STAT_GAIN_SCALE));
   }
   return out;
 }
@@ -255,12 +261,13 @@ export class Engine extends GameLoopStateMachine {
     return 'night';
   }
 
-  /** 스탯 상승폭을 0.6배로 눅인다 — 52주 동안 100 상한에 일찍 닿지 않게 */
+  /** 스탯 변화 적용 — 성장 능력치 4종은 500 상한 스케일(STAT_GAIN_SCALE), 체력은 100 상한. 실제 반영한 변화량을 돌려준다. */
   _applyStatDelta(delta = {}) {
     const scaled = {};
     for (const [k, v] of Object.entries(delta)) {
       const n = Number(v) || 0;
-      scaled[k] = n > 0 ? Math.max(1, Math.round(n * 0.15)) : n;
+      if (!n) continue;
+      scaled[k] = n > 0 ? Math.max(1, Math.round(n * STAT_GAIN_SCALE)) : Math.min(-1, Math.round(n * STAT_GAIN_SCALE));
     }
     super._applyStatDelta(scaled);
     // 확장 주간 의뢰: 스탯 상승량 누적 트랙(gain.<stat>)
@@ -269,6 +276,7 @@ export class Engine extends GameLoopStateMachine {
         if (STAT_KEYS.includes(k) && v > 0) bumpQuestsAmount(this.state.quests, `gain.${k}`, v);
       }
     }
+    return scaled;
   }
 
   /** 상점 아이템 효과처럼 눅이지 않고 바로 더하는 상승폭 */
@@ -276,7 +284,7 @@ export class Engine extends GameLoopStateMachine {
     const s = this.state;
     for (const [k, v] of Object.entries(delta)) {
       const n = Number(v) || 0;
-      if (typeof s.stats[k] === 'number') s.stats[k] = clamp(s.stats[k] + n, 0, 100);
+      if (typeof s.stats[k] === 'number') s.stats[k] = clamp(Math.round(s.stats[k] + n), 0, statCap(k));
     }
   }
 
@@ -521,7 +529,7 @@ export class Engine extends GameLoopStateMachine {
       s.weekGroomed = true;
       s.daysWithoutGroom = 0;
       if (s.homeCareBonusLeft > 0) {
-        this._applyStatDelta({ obedience: 1, bond: 1 });
+        this._applyStatDelta({ obedience: 2, bond: 2 });
         s.homeCareBonusLeft -= 1;
       }
     } else if (action === 'pet') {
@@ -683,8 +691,7 @@ export class Engine extends GameLoopStateMachine {
 
     if (choice) {
       if (choice.statDelta) {
-        this._applyStatDelta(choice.statDelta);
-        applied.push(choice.statDelta);
+        applied.push(this._applyStatDelta(choice.statDelta));
       }
       if (choice.effects) {
         // 확장 이벤트는 effects 안에 5스탯 키(obedience 등)가 섞여 올 수 있다 → 나눠서 적용
@@ -695,13 +702,12 @@ export class Engine extends GameLoopStateMachine {
           else needEffects[k] = v;
         }
         if (Object.keys(statDelta).length) {
-          this._applyStatDelta(statDelta);
-          applied.push(statDelta);
+          applied.push(this._applyStatDelta(statDelta));
         }
         if (Object.keys(needEffects).length) applied.push(this.applyEffects(needEffects));
       }
       if (typeof choice.wild === 'number' && choice.wild) {
-        this._applyStatDelta({ wild: Math.round(choice.wild / 4) });
+        applied.push(this._applyStatDelta({ wild: choice.wild }));
       }
       if (choice.coins) s.coins += choice.coins;
       if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
@@ -710,8 +716,7 @@ export class Engine extends GameLoopStateMachine {
       if (choice.unlockAlbum && !s.albumUnlocked.includes(choice.unlockAlbum)) s.albumUnlocked.push(choice.unlockAlbum);
     } else if (event.reward) {
       if (event.reward.statDelta) {
-        this._applyStatDelta(event.reward.statDelta);
-        applied.push(event.reward.statDelta);
+        applied.push(this._applyStatDelta(event.reward.statDelta));
       }
       if (event.reward.giveItem) s.inventory[event.reward.giveItem] = (s.inventory[event.reward.giveItem] || 0) + 1;
       if (event.reward.unlockAlbum && !s.albumUnlocked.includes(event.reward.unlockAlbum)) {
@@ -792,8 +797,9 @@ export class Engine extends GameLoopStateMachine {
     const step = chain && chain.steps.find((x) => x.id === pending.stepId);
     if (!step) return { ok: false, reason: 'NO_STEP' };
     const choice = step.choices ? step.choices[choiceIndex] : null;
+    let applied = {};
     if (choice) {
-      if (choice.statDelta) this._applyStatDelta(choice.statDelta);
+      if (choice.statDelta) applied = this._applyStatDelta(choice.statDelta);
       if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
       if (choice.giveItem) s.inventory[choice.giveItem] = (s.inventory[choice.giveItem] || 0) + 1;
     }
@@ -803,7 +809,7 @@ export class Engine extends GameLoopStateMachine {
     s.pendingChain = s.chainQueue.length ? s.chainQueue[0] : null;
     const fresh = evaluateAlbum(s);
     this.save();
-    return { ok: true, choice, reply: choice ? choice.reply : '', newAlbum: fresh };
+    return { ok: true, choice, applied, reply: choice ? choice.reply : '', newAlbum: fresh };
   }
 
   /** 선택지 중 야생 수치가 가장 큰 것을 고른다(시뮬레이션 전략용) */
@@ -839,7 +845,8 @@ export class Engine extends GameLoopStateMachine {
     for (const [k, v] of Object.entries(table[kind] || { bond: 2 })) {
       delta[k] = Math.round(v * gradeBonus * mult);
     }
-    this._applyStatDelta(delta);
+    // 실제 반영된 변화량(500 스케일 보정 후)을 결과 칩에 보여 준다
+    const appliedDelta = this._applyStatDelta(delta);
     s.needs.clean = clamp(s.needs.clean - 3);
     s.needs.full = clamp(s.needs.full - 2);
     s.grades[kind] = grade;
@@ -917,7 +924,8 @@ export class Engine extends GameLoopStateMachine {
     const fresh = evaluateAlbum(s);
     this.save();
     return {
-      delta,
+      delta: appliedDelta,
+      rawDelta: delta,
       questsDone: quests,
       newAlbum: fresh,
       coinsGained: coinBonus,
@@ -1067,8 +1075,7 @@ export class Engine extends GameLoopStateMachine {
       if (typeof fx[k] === 'number' && fx[k]) statDelta[k] = fx[k];
     }
     if (Object.keys(statDelta).length) {
-      this._applyStatDelta(statDelta);
-      applied.push({ ...statDelta });
+      applied.push({ ...this._applyStatDelta(statDelta) });
     }
     if (typeof fx.stamina === 'number' && fx.stamina) {
       s.stats.stamina = clamp(s.stats.stamina + fx.stamina, 0, s.maxStamina || 100);
@@ -1296,13 +1303,13 @@ export class Engine extends GameLoopStateMachine {
     const choice = (dream.choices || [])[choiceIndex] || (dream.choices || [])[0];
     if (!choice) return { ok: false, reason: 'NO_CHOICE' };
     const applied = {};
-    // 다른 이벤트(_applyStatDelta)와 같은 배율로 눅여 적용한다 — 52주 엔딩 밸런스(야생 66 등)를 해치지 않게
+    // 다른 이벤트(_applyStatDelta)와 같은 500 스케일 값 그대로 적용한다
     for (const [k, n] of Object.entries(scaleDreamEffects(choice.effects || {}))) {
       if (k === 'stamina') {
         s.stats.stamina = clamp((s.stats.stamina || 0) + n, 0, s.maxStamina || 100);
         applied.stamina = n;
       } else if (STAT_KEYS.includes(k)) {
-        s.stats[k] = clamp((s.stats[k] || 0) + n, 0, 100);
+        s.stats[k] = clamp((s.stats[k] || 0) + n, 0, statCap(k));
         applied[k] = n;
       }
     }
@@ -1384,7 +1391,7 @@ export class Engine extends GameLoopStateMachine {
     const r = reply.rewards || {};
     const applied = {};
     if (r.bond) {
-      s.stats.bond = clamp((s.stats.bond || 0) + r.bond, 0, 100);
+      s.stats.bond = clamp((s.stats.bond || 0) + r.bond, 0, statCap('bond'));
       applied.bond = r.bond;
     }
     if (r.coins) {
@@ -1427,7 +1434,7 @@ export class Engine extends GameLoopStateMachine {
     for (const m of ready) {
       s.rareMomentsUnlocked.push(m.id);
       s.rareMomentsLog.push({ id: m.id, week: s.week, season: this.seasonId, nodeId });
-      if (m.bonusBond) s.stats.bond = clamp((s.stats.bond || 0) + m.bonusBond, 0, 100);
+      if (m.bonusBond) s.stats.bond = clamp((s.stats.bond || 0) + m.bonusBond, 0, statCap('bond'));
     }
     return ready;
   }
@@ -1469,7 +1476,7 @@ export class Engine extends GameLoopStateMachine {
     return mode;
   }
 
-  /** 이번 주 특수 기상의 돌봄 보정(유대·호기심·온순·야생 보너스) — 주 1회만 0.15x 스케일로 적용 */
+  /** 이번 주 특수 기상의 돌봄 보정(유대·호기심·온순·야생 보너스) — 주 1회만 */
   _applySpecialWeatherCareBonus() {
     const s = this.state;
     const w = this.specialWeatherDef;
@@ -1522,7 +1529,7 @@ export class Engine extends GameLoopStateMachine {
     };
     if ((weather === 'rainy' || weather === 'snowy') && s.stats.stamina <= 45) add('cond_mild_cold', 0.3);
     if (nodeId === 'alley' || nodeId === 'tiled_roof') add('cond_stomachache', 0.1);
-    if ((nodeId === 'seaside' || nodeId === 'tiled_roof') && (s.stats.wild || 0) >= 35) add('cond_scratched_paw', 0.1);
+    if ((nodeId === 'seaside' || nodeId === 'tiled_roof') && (s.stats.wild || 0) >= 175) add('cond_scratched_paw', 0.1);
     if (season === 'spring' && phase === 'afternoon') add('cond_spring_drowsiness', 0.08);
     if ((season === 'spring' || season === 'autumn') && (s.daysWithoutGroom || 0) >= 3) add('cond_matted_fur', 0.35);
     if (season === 'summer' && weather === 'sunny' && phase === 'afternoon') add('cond_heatstroke', 0.1);
@@ -1553,7 +1560,7 @@ export class Engine extends GameLoopStateMachine {
     return { ...res, activeCondition: s.activeCondition, coins: s.coins };
   }
 
-  /** 상태이상 처치 — 모듈의 applyConditionTreatment 로 확률·비용 판정, 0.15x 스케일로 효과 반영 */
+  /** 상태이상 처치 — 모듈의 applyConditionTreatment 로 확률·비용 판정, 스탯 효과 반영 */
   treatCondition(conditionId, treatmentId) {
     const s = this.state;
     const res = applyConditionTreatment(conditionId, treatmentId, s.coins);
@@ -1592,7 +1599,7 @@ export class Engine extends GameLoopStateMachine {
     return ing;
   }
 
-  /** 레시피 제조 — 재료 2종을 1개씩 소모하고 보너스를 0.15x 스케일로 적용 */
+  /** 레시피 제조 — 재료 2종을 1개씩 소모하고 보너스를 반영 */
   applyCraftedSnack(recipe) {
     if (!recipe) return { ok: false, reason: 'NO_RECIPE' };
     const s = this.state;
@@ -1746,7 +1753,7 @@ export class Engine extends GameLoopStateMachine {
     return KNEADING_EVENTS.find((e) => e.id === p.id) || null;
   }
 
-  /** 꾹꾹이/눈키스 선택지 확정 — 효과는 0.15x 스케일, 칭호·일기장·플래그 반영 */
+  /** 꾹꾹이/눈키스 선택지 확정 — 효과·칭호·일기장·플래그 반영 */
   resolveKneading(choiceIndex = 0) {
     const s = this.state;
     const pending = s.pendingKneading;
@@ -1815,6 +1822,7 @@ export class Engine extends GameLoopStateMachine {
       catName: s.catName,
       breed: s.breed,
       breedLabel: this.breed.label,
+      avatarImg: `assets/sprites/${this.breed.sprite}_happy.webp`,
       week: s.week,
       growthStage: this.stage.label,
       petCount: s.tapCount || 0,
