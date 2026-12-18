@@ -1,0 +1,229 @@
+// 비주얼 노벨풍 컷신 재생기 — 컷신 10종(기존 6 + 추가 4)을 타이핑 대사·표정·흔들림·BGM 전환과 함께 재생한다.
+import { el } from './dom.js';
+import { CUTSCENES, expressionSprite, resolveSpeaker } from '../data/cutscenes.js';
+import { sceneBg } from '../data/art_map.js';
+import { assetUrl } from './dom.js';
+
+const BGM_SCENE = [
+  [/storm|climax/i, 'playful'],
+  [/seaside|horizon/i, 'summer'],
+  [/spring|night_waltz/i, 'spring'],
+  [/hanok|rain/i, 'home'],
+  [/hope/i, 'spring'],
+  [/finale|winter/i, 'winter'],
+  [/autumn|nostalgic/i, 'autumn'],
+  [/summer/i, 'summer'],
+];
+const SFX_MAP = [
+  [/thunder|hit|heartbeat/i, 'thud'],
+  [/rain/i, 'pour'],
+  [/purr/i, 'purrPulse'],
+  [/mew|meow/i, 'purrPulse'],
+  [/chime|sparkle|bell|ending/i, 'sparkle'],
+  [/wind|snow|ocean|breeze/i, 'whoosh'],
+  [/page|brush|paper|creak/i, 'brush'],
+  [/bird/i, 'chime'],
+];
+/** 추가 컷신 4종이 쓰는 효과음 키 → CM.audio 합성음 (없으면 위 정규식) */
+const EXTRA_SFX = {
+  sfx_rain_on_roof: 'pour',
+  sfx_water_drop: 'splash',
+  sfx_teacup_clink: 'chime',
+  sfx_cat_purr_soft: 'purrPulse',
+  sfx_wind_chime: 'chime',
+  sfx_ocean_waves: 'whoosh',
+  sfx_seagull_cry: 'meow',
+  sfx_lighthouse_bell: 'chime',
+  sfx_breeze_whoosh: 'whoosh',
+  sfx_night_breeze: 'whoosh',
+  sfx_soft_paw_jump: 'pop',
+  sfx_sparkle_chime: 'sparkle',
+  sfx_kitten_happy_chirp: 'meow',
+  sfx_box_creak: 'brush',
+  sfx_tiny_bell_ring: 'chime',
+  sfx_paper_rustle: 'brush',
+  sfx_warm_chime: 'sparkle',
+};
+
+function bgmFor(key) {
+  if (!key) return null;
+  for (const [re, scene] of BGM_SCENE) if (re.test(key)) return scene;
+  return 'home';
+}
+function sfxName(key) {
+  if (!key) return null;
+  if (EXTRA_SFX[key]) return EXTRA_SFX[key];
+  for (const [re, name] of SFX_MAP) if (re.test(key)) return name;
+  return 'chime';
+}
+
+export function playCutscene(shell, cutsceneId) {
+  const data = CUTSCENES[cutsceneId];
+  if (!data) return Promise.resolve();
+  const e = shell.engine;
+  const spritePrefix = e.breed.sprite;
+
+  const bgEl = el('div', { class: 'cs-bg' });
+  const veil = el('div', { class: 'cs-veil' });
+  const spriteEl = el('img', { class: 'cs-sprite', alt: '', style: { opacity: '0' } });
+  const flash = el('div', { class: 'flash-white' });
+  const titleEl = el('div', { class: 'cs-title', text: data.title });
+  const progress = el('div', { class: 'cs-progress' });
+  const speakerEl = el('div', { class: 'cs-speaker' });
+  const textEl = el('div', { class: 'cs-text' });
+  const nextHint = el('div', { class: 'cs-next' }, [el('span', { text: '탭해서 계속' }), el('span', { class: 'arrow', text: '▾' })]);
+
+  const root = el('div', { class: 'cutscene' }, [
+    bgEl,
+    veil,
+    spriteEl,
+    flash,
+    el('div', { class: 'cs-top' }, [
+      titleEl,
+      el('button', {
+        class: 'cs-skip',
+        text: '건너뛰기',
+        onclick: () => finish(),
+      }),
+    ]),
+    el('div', { class: 'cs-dialogue' }, [
+      progress,
+      speakerEl,
+      textEl,
+      nextHint,
+    ]),
+  ]);
+
+  document.body.appendChild(root);
+  if (window.CM && window.CM.audio) window.CM.audio.unlock();
+
+  let index = -1;
+  let typing = null;
+  let typedFull = '';
+  let done = false;
+
+  function frames() {
+    return data.frames || [];
+  }
+
+  function renderProgress() {
+    progress.innerHTML = '';
+    frames().forEach((f, i) => {
+      progress.appendChild(el('i', { class: i <= index ? 'on' : '' }));
+    });
+  }
+
+  function applyEffects(frame) {
+    const fx = frame.effects || {};
+    if (fx.fade !== 'none') {
+      bgEl.style.opacity = '0';
+      setTimeout(() => {
+        bgEl.style.opacity = '1';
+      }, 30);
+    }
+    const src = sceneBg(frame.bg, e.seasonId);
+    if (bgEl.dataset.key !== src) {
+      bgEl.dataset.key = src;
+      bgEl.style.backgroundImage = `url("${assetUrl(src)}")`;
+    }
+    // 표정 스프라이트
+    const spriteSrc = expressionSprite(frame.expression, spritePrefix);
+    if (spriteSrc && frame.expression !== 'hidden') {
+      spriteEl.src = assetUrl(spriteSrc);
+      spriteEl.style.opacity = '0.96';
+      spriteEl.style.transform = frame.expression === 'fierce' ? 'translateX(-50%) scale(1.06)' : 'translateX(-50%) scale(1)';
+    } else {
+      spriteEl.style.opacity = '0';
+    }
+    // 화면 흔들림
+    root.classList.remove('shake-light', 'shake-heavy');
+    if (fx.shake === 'light' || fx.shake === 'heavy') {
+      void root.offsetWidth;
+      root.classList.add(`shake-${fx.shake}`);
+    }
+    // 페이드/플래시
+    if (fx.fade === 'white_flash') {
+      flash.classList.remove('go');
+      void flash.offsetWidth;
+      flash.classList.add('go');
+    }
+    if (fx.fade === 'black_in') {
+      root.style.background = '#0b0908';
+      setTimeout(() => {
+        root.style.background = '#171310';
+      }, 900);
+    }
+    // BGM 전환
+    if (fx.bgm) {
+      const scene = bgmFor(fx.bgm);
+      if (scene) shell.setScene(scene);
+    }
+    if (fx.sfx && window.CM && window.CM.audio) {
+      const name = sfxName(fx.sfx);
+      if (name) window.CM.audio.play(name);
+    }
+  }
+
+  function typeText(text) {
+    typedFull = text;
+    textEl.textContent = '';
+    let i = 0;
+    clearInterval(typing);
+    typing = setInterval(() => {
+      i += 1;
+      textEl.textContent = text.slice(0, i);
+      if (i >= text.length) {
+        clearInterval(typing);
+        typing = null;
+      }
+    }, 22);
+  }
+
+  function showFrame(i) {
+    const list = frames();
+    if (i >= list.length) {
+      finish();
+      return;
+    }
+    index = i;
+    const f = list[i];
+    renderProgress();
+    speakerEl.textContent = resolveSpeaker(f.speaker, e.state.catName);
+    applyEffects(f);
+    typeText(f.text.replace('{CAT_NAME}', e.state.catName));
+  }
+
+  function advance() {
+    if (done) return;
+    if (typing) {
+      clearInterval(typing);
+      typing = null;
+      textEl.textContent = typedFull;
+      return;
+    }
+    showFrame(index + 1);
+  }
+
+  function finish() {
+    if (done) return;
+    done = true;
+    clearInterval(typing);
+    root.remove();
+    document.removeEventListener('keydown', onKey);
+    shell.setScene(shell.audioSceneFor(shell.screen));
+    resolve();
+  }
+
+  let resolve;
+  const promise = new Promise((r) => (resolve = r));
+  const onKey = (ev) => {
+    if (ev.key === ' ' || ev.key === 'Enter') advance();
+  };
+  root.addEventListener('click', advance);
+  document.addEventListener('keydown', onKey);
+
+  showFrame(0);
+  return promise;
+}
+
+export default playCutscene;

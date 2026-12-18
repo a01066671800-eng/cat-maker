@@ -1,0 +1,278 @@
+// 미니게임 10종을 v2 상태에 연결하는 다리 —
+// 기존 6종은 v12 손맛 엔진(CM.games)을 그대로 쓰고, 확장 4종은 ES 모듈(minigames/*.js)을 바로 마운트한다.
+import { el, assetUrl } from './dom.js';
+import { STAT_LABEL } from '../core/store.js';
+import { playCountdown } from '../minigames/minigame_fx_kit.js';
+
+export const MINIGAMES = [
+  { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트' },
+  { kind: 'hunt', icon: '🐾', label: '사냥 연습', hint: '타이밍', cut: 'hunt', bg: 'bg_lot_hunt', scene: '공터' },
+  { kind: 'feed', icon: '🍚', label: '밥 먹이기', hint: '받아먹기', cut: 'hungry', bg: 'bg_room_warm', scene: '아지트' },
+  { kind: 'groom', icon: '🪮', label: '빗질 손질', hint: '쓸어내리기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트' },
+  { kind: 'wall', icon: '🧱', label: '담벼락 오르기', hint: '점프', cut: 'jump', bg: 'bg_wall_climb', scene: '골목' },
+  { kind: 'rest', icon: '😴', label: '낮잠 재우기', hint: '호흡', cut: 'sleepy', bg: 'bg_room_warm', scene: '아지트' },
+  // 확장 미니게임 2종 (ES 모듈)
+  { kind: 'star_walk', icon: '🌙', label: '밤 산책 별 모으기', hint: '좌우 받기', cut: 'happy', bg: 'bg_rooftop_night', scene: '밤 골목', v2: true },
+  { kind: 'mouse_combo', icon: '🐭', label: '쥐잡기 콤보', hint: '연속 터치', cut: 'hunt', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  // 6차 배치 확장 미니게임 2종 (ES 모듈) → 총 10종
+  { kind: 'fishing', icon: '🎣', label: '방파제 낚시', hint: '입질 타이밍', cut: 'hunt', bg: 'bg_alley_summer', scene: '바닷가 방파제', v2: true },
+  { kind: 'memory_snack', icon: '🍡', label: '간식 순서 기억', hint: '순서 기억', cut: 'hungry', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  // 8차 최종 통합 — 신규 6종 (총 16종): 실전 야생 사냥 · 털실 러너 · 햇살 명당 · 반딧불이 · 기와지붕 균형 · 궁디팡팡
+  { kind: 'real_hunt', icon: '🌿', label: '실전 야생 사냥', hint: '타이밍 사냥 · 먹이/재료', cut: 'hunt', bg: 'bg_lot_hunt', scene: '공터 풀숲', v2: true },
+  { kind: 'yarn_roll', icon: '🧶', label: '털실 점프 러너', hint: '점프 · 2단 점프', cut: 'jump', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  { kind: 'sunbeam_spot', icon: '☀️', label: '햇살 명당 차지하기', hint: '햇살 원 안에 머물기', cut: 'happy', bg: 'bg_room_warm', scene: '아지트 창가', v2: true },
+  { kind: 'firefly_catch', icon: '✨', label: '반딧불이 리듬 터치', hint: '리듬 터치', cut: 'happy', bg: 'bg_rooftop_night', scene: '밤 하늘', v2: true },
+  { kind: 'roof_balance', icon: '🏮', label: '기와지붕 바람 균형', hint: '좌우 균형 잡기', cut: 'jump', bg: 'bg_rooftop_night', scene: '기와지붕', v2: true },
+  { kind: 'butt_pat', icon: '🍑', label: '궁디팡팡', hint: '꼬리 리듬 톡톡', cut: 'happy', bg: 'bg_room_warm', scene: '아지트', v2: true },
+  // 9차 최종 완성 — 17번째 미니게임: 야생 루트 영역 다툼 & 사료 자리 차지하기 (9주차 해금)
+  { kind: 'territory_fight', icon: '⚔️', label: '영역 다툼 · 사료 자리', hint: '가드 · 연타', cut: 'angry', bg: 'bg_lot_hunt', scene: '뒷골목', v2: true },
+];
+
+/** 확장 미니게임 kind → ES 모듈 경로 */
+const V2_MINIGAME_MODULES = {
+  star_walk: '../minigames/star_walk.js',
+  mouse_combo: '../minigames/mouse_combo.js',
+  fishing: '../minigames/fishing.js',
+  memory_snack: '../minigames/memory_snack.js',
+  real_hunt: '../minigames/real_hunt.js',
+  yarn_roll: '../minigames/minigame_yarn_roll.js',
+  sunbeam_spot: '../minigames/minigame_sunbeam_spot.js',
+  firefly_catch: '../minigames/minigame_firefly_catch.js',
+  roof_balance: '../minigames/minigame_roof_balance.js',
+  butt_pat: '../minigames/minigame_butt_pat.js',
+  territory_fight: '../minigames/territory_fight.js',
+};
+const V2_MINIGAME_TIPS = {
+  star_walk: '좌우로 움직여 별·간식은 받고 솔방울은 피하세요! (15초)',
+  mouse_combo: '튀어나오는 장난감 쥐를 빠르게 연속 터치! 선인장은 피하세요! (15초)',
+  fishing: '찌가 흔들리는 입질 순간에 맞춰 터치! 연속 성공 보너스! (15초)',
+  memory_snack: '고양이가 원하는 간식 순서를 기억해 순서대로 눌러 주세요! (15초)',
+  real_hunt: '풀숲이 바스락거리면 그 자리를 타이밍 맞춰 덮치세요! 독두꺼비·가시벌레는 피하세요! (18초)',
+  yarn_roll: '탭·Space 로 점프! 상자는 피하고 털실·간식을 모으세요! (18초)',
+  sunbeam_spot: '드래그로 고양이를 움직여 햇살 원 안에 머물며 온기를 채우세요! (15초)',
+  firefly_catch: '반딧불이가 빛나는 리듬에 맞춰 터치하세요! (18초)',
+  roof_balance: '좌우 버튼으로 기와지붕 위 중심을 잡으세요! (15초)',
+  butt_pat: '리듬 원이 맞춰질 때 꼬리 밑동을 톡톡! 기분 75%면 꼬리 물음표(?) 발동! (15초)',
+  territory_fight: '라이벌의 ! 예고에 [가드/회피] → 빈틈에 [냥냥펀치] 연타! 게이지 100%면 [할퀴기 필살]! 승리하면 2~3주 사료 자리를 차지합니다! (18초)',
+};
+
+const CUT_OF = { pet: 'happy', hunt: 'hunt', feed: 'hungry', groom: 'happy', wall: 'jump', rest: 'sleepy' };
+
+/** 확장 미니게임의 S/A/B/C 등급을 v2 등급 이름으로 */
+const V2_GRADE = { S: '대성공', A: '성공', B: '아쉬움', C: '아쉬움' };
+
+export function openMinigame(shell, game) {
+  if (game.v2) {
+    openV2Minigame(shell, game);
+    return;
+  }
+  const e = shell.engine;
+  const CM = window.CM;
+  if (!CM || !CM.games || !CM.games[game.kind]) {
+    shell.toast('미니게임을 불러오지 못했어요.');
+    return;
+  }
+
+  const canvas = el('canvas', { id: 'gameCanvas' });
+  const tip = el('div', { class: 'game-tip', text: '화면을 문지르거나 탭해서 놀이를 시작하세요.' });
+  const layer = el('div', { class: 'game-layer' }, [
+    el('div', { class: 'game-top' }, [
+      el('span', { class: 'g-name', text: game.label }),
+      el('span', { class: 'g-step', text: `${e.state.week}주 · ${game.scene}` }),
+      el('button', {
+        class: 'g-quit',
+        text: '그만두기',
+        onclick: () => {
+          cancelled = true;
+          if (host) host.destroy();
+          layer.remove();
+          shell.toast('놀이를 그만두었어요.');
+        },
+      }),
+    ]),
+    el('div', { class: 'game-frame' }, [canvas]),
+    tip,
+  ]);
+  document.body.appendChild(layer);
+  if (CM.audio) CM.audio.setScene('playful');
+  let cancelled = false;
+
+  const spriteUrl = assetUrl(`assets/sprites/${e.breed.sprite}_${CUT_OF[game.kind] || 'happy'}.webp`);
+  const bgUrl = assetUrl(`assets/art/bg/${game.bg}.webp`);
+  let host = null;
+
+  Promise.all([loadImage(spriteUrl), loadImage(bgUrl), playCountdown(layer, { stepMs: 450, goMs: 300 })]).then(([sprite, bg]) => {
+    if (cancelled || !layer.isConnected) return;
+    host = CM.host.createHost({
+      canvas,
+      tipEl: tip,
+      onFinish: (res) => {
+        const grade = res.grade || '아쉬움';
+        const out = e.finishMinigame(game.kind, grade);
+        host.destroy();
+        host = null;
+        showResult(shell, layer, game, grade, out);
+      },
+    });
+    CM.games[game.kind](host, {
+      image: sprite,
+      bg,
+      sprites: {},
+      config: { name: game.label, kind: game.kind, scene: game.scene },
+      coatId: e.breed.sprite,
+      cut: CUT_OF[game.kind] || 'happy',
+      stage: e.state.week,
+    });
+    host.start();
+  });
+
+  function cleanup() {
+    if (host) host.destroy();
+    layer.remove();
+    shell.setScene(shell.audioSceneFor(shell.screen));
+  }
+
+  function showResult(shell, layer, game, grade, out, extra) {
+    renderResult(shell, layer, game, grade, out, cleanup, extra);
+  }
+}
+
+/** 확장 미니게임 2종 — ES 모듈의 mount(container, ctx) 규격으로 직접 실행 */
+function openV2Minigame(shell, game) {
+  const e = shell.engine;
+  const hostEl = el('div', { class: 'v2-game-host' });
+  const tip = el('div', { class: 'game-tip', text: V2_MINIGAME_TIPS[game.kind] || '미니게임을 즐겨 보세요! (15초)' });
+  let unmount = null;
+  let finished = false;
+
+  const layer = el('div', { class: 'game-layer' }, [
+    el('div', { class: 'game-top' }, [
+      el('span', { class: 'g-name', text: game.label }),
+      el('span', { class: 'g-step', text: `${e.state.week}주 · ${game.scene}` }),
+      el('button', {
+        class: 'g-quit',
+        text: '그만두기',
+        onclick: () => quit(),
+      }),
+    ]),
+    el('div', { class: 'game-frame v2-frame' }, [hostEl]),
+    tip,
+  ]);
+  document.body.appendChild(layer);
+  if (window.CM && window.CM.audio) window.CM.audio.setScene('playful');
+
+  function cleanup() {
+    try {
+      if (typeof unmount === 'function') unmount();
+      else if (unmount && typeof unmount.unmount === 'function') unmount.unmount();
+    } catch (err) {
+      /* 정리 실패 무시 */
+    }
+    unmount = null;
+    layer.remove();
+    shell.setScene(shell.audioSceneFor(shell.screen));
+  }
+
+  function quit() {
+    if (!finished) shell.toast('놀이를 그만두었어요.');
+    finished = true;
+    cleanup();
+  }
+
+  const modulePath = V2_MINIGAME_MODULES[game.kind] || '../minigames/star_walk.js';
+  const difficulty = e.difficulty;
+  const profile = e.difficultyProfile;
+  const sfxVol = (e.state.settings && e.state.settings.sfxVolume) || 80;
+  // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
+  Promise.all([
+    import(modulePath),
+    playCountdown(layer, { stepMs: 450, goMs: 300 }),
+  ])
+    .then(([mod]) => {
+      if (finished || !layer.isConnected) return;
+      unmount = mod.mount(hostEl, {
+        // 8차 — 16종 전부에 난이도(1~4)·보상 배수·품종 색을 자동 전달 (피드백 2)
+        difficulty,
+        difficultyLabel: profile && profile.label,
+        breed: e.state.breed,
+        sprite: e.breed.sprite,
+        catColor: e.breed.tone,
+        muted: Boolean(window.CM && window.CM.audio && window.CM.audio.muted),
+        sfxVolume: sfxVol,
+        alreadyCountedDown: true,
+        done: (res) => {
+          if (finished) return;
+          finished = true;
+          const raw = res.grade || 'C';
+          const grade = V2_GRADE[raw] || '아쉬움';
+          const out = e.finishMinigame(game.kind, grade, { score: res.score, bonus: res.bonus, rawGrade: raw, difficulty });
+          try {
+            if (typeof unmount === 'function') unmount();
+            else if (unmount && typeof unmount.unmount === 'function') unmount.unmount();
+          } catch (err) {
+            /* 무시 */
+          }
+          unmount = null;
+          const parts = [`점수 ${res.score}`, `등급 ${raw}`, `난이도 ${out.difficulty} (보상 ${out.rewardMultiplier}x)`];
+          if (out.coinsGained) parts.push(`엽전 +${out.coinsGained}`);
+          if (out.foodGained) parts.push(`배부름 +${out.foodGained}`);
+          if (out.territory) {
+            const disc = Math.round((out.territory.weeklyEffect?.foodCostDiscount || 0) * 100);
+            parts.push(`🍽️ ${out.territory.name} 점유 ${out.territory.weeksLeft}주 (매주 배부름 +${out.territory.weeklyEffect?.fullness ?? 15} · 사료비 ${disc}% 할인)`);
+          }
+          const ing = Object.entries(out.ingredientsGained || {});
+          if (ing.length) {
+            const names = { ing_anchovy: '멸치', ing_salmon: '연어', ing_chicken: '닭가슴살', ing_catnip: '캣닢', ing_sweet_potato: '고구마', ing_pumpkin: '단호박', ing_goat_milk: '산양유', ing_egg_yolk: '노른자' };
+            parts.push(`재료 ${ing.map(([k, n]) => `${names[k] || k} ${n}`).join(' · ')}`);
+          }
+          renderResult(shell, layer, game, `${grade} (${raw})`, out, cleanup, parts.join(' · '));
+        },
+      });
+    })
+    .catch(() => {
+      if (!finished) shell.toast('미니게임을 불러오지 못했어요.');
+      cleanup();
+    });
+}
+
+function renderResult(shell, layer, game, grade, out, cleanup, extra) {
+  const chips = Object.entries(out.delta || {})
+    .filter(([, v]) => v)
+    .map(([k, v]) => el('span', { class: `chip${v < 0 ? ' bad' : ''}`, text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}` }));
+  if (out.coinsGained) chips.push(el('span', { class: 'chip coin', text: `엽전 +${out.coinsGained}` }));
+  const panel = el('div', { class: 'sheet', style: { margin: 'auto 10px', borderRadius: '18px' } }, [
+    el('div', { class: 'sheet-head' }, [el('h3', { text: `${game.label} 결과` }), el('span', { class: 'badge-type', text: grade })]),
+    el('div', { class: 'sheet-body' }, [
+      el('p', { class: 'ev-desc', text: grade.startsWith('대성공') ? '완벽한 손맛! 고양이가 만족스러워합니다.' : grade.startsWith('실패') ? '조금 아쉬웠지만 다음에 더 잘할 수 있어요.' : '좋은 교감이었어요.' }),
+      extra ? el('div', { class: 'result-box', text: extra }) : null,
+      el('div', { class: 'reward-chips' }, chips),
+      (out.newAlbum || []).length ? el('div', { class: 'town-tip', text: `📷 새 앨범: ${out.newAlbum.map((c) => c.title).join(', ')}` }) : null,
+    ]),
+    el('div', { class: 'sheet-foot' }, [
+      el('button', {
+        class: 'btn primary grow',
+        text: '아지트로',
+        onclick: () => {
+          cleanup();
+          shell.announceAlbum(out.newAlbum || []);
+          shell.refresh();
+        },
+      }),
+    ]),
+  ]);
+  layer.innerHTML = '';
+  layer.style.background = 'rgba(24, 18, 12, 0.82)';
+  layer.style.alignItems = 'center';
+  layer.appendChild(panel);
+}
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+export default openMinigame;

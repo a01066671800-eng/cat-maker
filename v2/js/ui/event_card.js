@@ -1,0 +1,263 @@
+// 동네 탐험 이벤트 · 연속 서사 시트
+import { el } from './dom.js';
+import { sceneBg, bgUrl, eventSpecialArt, townBgUrl, rareArt } from '../data/art_map.js';
+import { STAT_LABEL } from '../core/store.js';
+import { NODE_META, TOWN_NODES } from '../data/town_map.js';
+import { assetUrl } from './dom.js';
+
+const TYPE_LABEL = { encounter: '돌발 인연', hidden_item: '숨은 보물', npc_quest: '단골 의뢰', breed: '품종 에피소드' };
+
+/** 9차 — 희귀 순간 해금 카드: 전용 폴라로이드 그림(assets/art/rare/) 1:1 표시 */
+function rareArtCard(m) {
+  const art = rareArt(m.id);
+  if (!art) return null;
+  return el('div', { class: 'ev-rare-art', 'data-art': art }, [
+    el('img', { src: assetUrl(art), alt: m.title, loading: 'lazy' }),
+    el('div', { class: 'ev-rare-cap', text: `📸 ${m.title}` }),
+  ]);
+}
+
+function statChips(applied = {}, coins = 0) {
+  const chips = [];
+  const push = (label, value, cls = '') => {
+    if (!value) return;
+    chips.push(el('span', { class: `chip ${cls}`.trim(), text: `${label} ${value > 0 ? '+' : ''}${value}` }));
+  };
+  for (const [k, v] of Object.entries(applied)) {
+    if (!v) continue;
+    const label = k === 'mood' ? '기분' : STAT_LABEL[k] || { full: '배부름', clean: '청결', health: '건강', coins: '엽전' }[k] || k;
+    push(label, Math.round(v), v < 0 ? 'bad' : '');
+  }
+  if (coins) push('엽전', coins, 'coin');
+  return chips;
+}
+
+/** 선택지에 대사가 없을 때(25종 탐험 데이터) 결과 문장을 만들어 준다. */
+export function flavorFor(choice, event) {
+  if (!choice) return '조용히 골목을 한 바퀴 돌았다.';
+  if (choice.reply) return choice.reply;
+  const d = choice.statDelta || {};
+  const best = Object.entries(d).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0] || [];
+  const key = best[0];
+  const plus = (best[1] || 0) > 0;
+  const byStat = {
+    wild: plus ? '등 털이 바짝 서고 발끝에 힘이 들어간다. 골목의 냄새가 한층 선명해졌다.' : '몸을 낮추고 조용히 물러섰다. 오늘은 굳이 나설 때가 아니었다.',
+    bond: plus ? '가슴 한쪽이 포근해진다. 이 동네에 나를 아는 누군가가 있다는 것만으로 충분했다.' : '조금 서운한 마음이 남았지만, 골목은 언제나 다시 이어진다.',
+    curiosity: plus ? '궁금증이 하나 풀렸다. 다음엔 저 너머에 뭐가 있는지도 보러 가야겠다.' : '고개를 갸웃했지만 더는 캐묻지 않았다.',
+    obedience: plus ? '한결 편안한 표정이 된다. 오늘은 사람도, 골목도 무섭지 않았다.' : '잠시 고집을 부렸지만 곧 마음을 풀었다.',
+    stamina: plus ? '따뜻한 기운이 몸에 퍼진다. 다시 걸을 힘이 생겼다.' : '숨이 조금 가빠졌지만 뿌듯한 표정이다.',
+  };
+  return byStat[key] || '작은 일이었지만 오늘의 기억 한 칸이 채워졌다.';
+}
+
+export function openEventSheet(shell, event, npc = null, extras = {}) {
+  const { gift = null, rareMoments = [], ingredient = null, friend = null, condition = null, weatherCoins = 0 } = extras || {};
+  const node = TOWN_NODES.find((n) => n.id === event.nodeId);
+  const meta = NODE_META[event.nodeId] || {};
+  // 계절 특별 장면(벚꽃길·장마·첫눈·할머니 재회)이 이 품종 그림으로 있으면 사건 그림으로 쓴다
+  const special = eventSpecialArt(event.id, shell.engine.breed.artSuffix);
+  // 8차 — 탐험 지역 배경 20종(5지역 × 아침/낮/밤/비)을 지금 시간대·날씨에 맞춰 자동 적용
+  const eState = shell.engine.state;
+  const nodeBg = event.nodeId ? townBgUrl(event.nodeId, { phase: shell.engine.phase, weather: eState.weather }) : null;
+  const bg = special || nodeBg || sceneBg(event.bg || '', shell.engine.seasonId);
+
+  const body = el('div', { class: 'sheet-body' });
+  const foot = el('div', { class: 'sheet-foot' });
+
+  const sheet = el('div', { class: 'sheet' }, [
+    el('div', { class: 'sheet-head' }, [
+      el('h3', { text: node ? node.name : '동네' }),
+      el('span', { class: 'badge-type', text: TYPE_LABEL[event.type] || '탐험' }),
+    ]),
+    body,
+    foot,
+  ]);
+
+  function drawIntro() {
+    body.innerHTML = '';
+    body.appendChild(
+      el('div', {
+        class: 'ev-art',
+        'data-bg': bg,
+        style: { backgroundImage: `url("${assetUrl(bg)}")` },
+      })
+    );
+    body.appendChild(el('div', { class: 'ev-desc', text: event.description || event.text || '' }));
+    if (npc) {
+      body.appendChild(
+        el('div', { class: 'ev-npc' }, [
+          el('span', { class: 'glyph', text: npc.glyph || '💬' }),
+          el('div', {}, [el('b', { text: `${npc.name}  ` }), el('span', { text: npc.text })]),
+        ])
+      );
+    }
+    if (gift) {
+      body.appendChild(el('div', { class: 'ev-gift', text: `🎁 선물을 주웠어요: ${gift.emoji} ${gift.name} — ${gift.description}` }));
+    }
+    if (ingredient) {
+      body.appendChild(el('div', { class: 'ev-gift', text: `🍳 수제 간식 재료를 주웠어요: ${ingredient.emoji} ${ingredient.name} (아지트 간식 공방에서 사용)` }));
+    }
+    if (friend) {
+      body.appendChild(
+        el('div', {
+          class: 'ev-gift ev-friend',
+          text: friend.met
+            ? `🐾 길냥이 친구 「${friend.friend.name}」 첫 만남! — ${friend.episode?.title || ''} ${friend.episode?.summary || ''}`
+            : `🐾 ${friend.friend.name}와(과) 한층 더 가까워졌어요! (친밀도 Lv.${friend.level}/3)`,
+        })
+      );
+    }
+    if (condition) {
+      body.appendChild(el('div', { class: 'ev-rare', text: `${condition.emoji} ${condition.name} 증상이 나타났어요 — ${condition.symptomDesc} (아지트 상단 배지에서 치료)` }));
+    }
+    if (weatherCoins) {
+      body.appendChild(el('div', { class: 'ev-gift', text: `🌈 특수 기상 보너스로 엽전 +${weatherCoins}을 얻었어요!` }));
+    }
+    for (const m of rareMoments || []) {
+      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
+      const artCard = rareArtCard(m);
+      if (artCard) body.appendChild(artCard);
+    }
+    if (event.choices && event.choices.length) {
+      const list = el('div', { class: 'choice-list' });
+      event.choices.forEach((c, i) => {
+        list.appendChild(
+          el('button', {
+            class: 'choice',
+            text: c.label,
+            onclick: () => choose(i),
+          })
+        );
+      });
+      body.appendChild(list);
+    }
+  }
+
+  function choose(i) {
+    const res = shell.engine.resolveEvent(i);
+    if (!res.ok) return;
+    body.innerHTML = '';
+    body.appendChild(el('div', { class: 'ev-art', 'data-bg': bg, style: { backgroundImage: `url("${assetUrl(bg)}")` } }));
+    const replyText = res.choice
+      ? flavorFor(res.choice, event)
+      : res.reply || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.');
+    body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: replyText })]));
+    if (gift) {
+      body.appendChild(el('div', { class: 'ev-gift', text: `🎁 선물을 주웠어요: ${gift.emoji} ${gift.name} — 단골 NPC에게 전하면 답례 편지를 받을 수 있어요.` }));
+    }
+    for (const m of rareMoments || []) {
+      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
+      const artCard = rareArtCard(m);
+      if (artCard) body.appendChild(artCard);
+    }
+    const chips = statChips(res.applied && res.applied.length ? Object.assign({}, ...res.applied) : {}, 0);
+    if (chips.length) body.appendChild(el('div', { class: 'reward-chips' }, chips));
+    if (res.ap !== undefined) {
+      body.appendChild(el('div', { class: 'town-tip', text: `행동력 ${res.ap} 남음 · 지금은 ${res.phase}` }));
+    }
+    foot.innerHTML = '';
+    foot.appendChild(
+      el('button', {
+        class: 'btn primary grow',
+        text: '계속',
+        onclick: () => {
+          shell.close();
+          shell.announceAlbum(res.newAlbum || []);
+          if (res.questsDone && res.questsDone.length) shell.toast(`📜 의뢰 달성: ${res.questsDone[0].text}`, 2200);
+          shell.refresh();
+          import('./story_flow.js').then((m) => m.runPending(shell));
+        },
+      })
+    );
+  }
+
+  drawIntro();
+  foot.appendChild(
+    el('button', {
+      class: 'btn ghost',
+      text: '돌아가기',
+      onclick: () => shell.close(),
+    })
+  );
+  shell.open(sheet, { dismissible: false });
+}
+
+/** 연속 서사 단계 시트 */
+const CHAIN_ART = {
+  CHAIN_RAIN_SPARROW: 'ev_rain_umbrella',
+  CHAIN_RIVAL_EOLRUK: 'bg_alley_spring',
+  CHAIN_MINJI_CONVENIENCE: 'ev_night_food',
+  CHAIN_GRANDMA_SCARF: 'ev_grandma_snack',
+  CHAIN_FATHER_TRACES: 'bg_rooftop_night',
+  // 확장 3세트
+  CHAIN_WINTER_SHELTER: 'bg_alley_winter',
+  CHAIN_STREET_MUSICIAN: 'bg_alley_autumn',
+  CHAIN_NEIGHBOR_GARDEN: 'bg_alley_spring',
+};
+
+export function openChainSheet(shell, chain, step) {
+  const body = el('div', { class: 'sheet-body' });
+  const foot = el('div', { class: 'sheet-foot' });
+  const sheet = el('div', { class: 'sheet' }, [
+    el('div', { class: 'sheet-head' }, [
+      el('h3', { text: chain.chainTitle }),
+      el('span', { class: 'badge-type', text: `${step.step}장` }),
+    ]),
+    body,
+    foot,
+  ]);
+
+  function drawIntro() {
+    body.innerHTML = '';
+    body.appendChild(
+      el('div', {
+        class: 'ev-art',
+        style: { backgroundImage: `url("${assetUrl(bgUrl(CHAIN_ART[chain.chainId] || 'bg_alley_spring'))}")` },
+      })
+    );
+    body.appendChild(el('h3', { text: step.title, style: { margin: '0 0 6px', fontSize: '15px' } }));
+    body.appendChild(el('div', { class: 'ev-desc', text: step.description }));
+    const list = el('div', { class: 'choice-list' });
+    step.choices.forEach((c, i) => {
+      list.appendChild(
+        el('button', {
+          class: 'choice',
+          html: `<span class="tag">${i + 1}</span>${c.label}`,
+          onclick: () => choose(i),
+        })
+      );
+    });
+    body.appendChild(list);
+  }
+
+  function choose(i) {
+    const res = shell.engine.resolveChain(i);
+    const choice = step.choices[i];
+    body.innerHTML = '';
+    body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: (res.choice && res.choice.reply) || '' })]));
+
+    const chips = statChips(choice.statDelta || {});
+    if (chips.length) body.appendChild(el('div', { class: 'reward-chips' }, chips));
+    if (choice.setFlag) {
+      body.appendChild(el('div', { class: 'town-tip', text: '이 선택은 몇 주 뒤에 다시 돌아옵니다.' }));
+    }
+    foot.innerHTML = '';
+    foot.appendChild(
+      el('button', {
+        class: 'btn primary grow',
+        text: '계속',
+        onclick: () => {
+          shell.close();
+          shell.announceAlbum(res.newAlbum || []);
+          shell.refresh();
+          import('./story_flow.js').then((m) => m.runPending(shell));
+        },
+      })
+    );
+  }
+
+  drawIntro();
+  shell.open(sheet, { dismissible: false });
+}
+
+export { statChips };

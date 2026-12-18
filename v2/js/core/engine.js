@@ -1,0 +1,2236 @@
+// 게임 엔진 — 알밤2호 비서의 9점대 코어 루프 상태머신(game_loop_fsm.js)을 상속해
+// v2 상태(생활 게이지·앨범·연속 서사·컷신)를 얹는다. DOM 을 모르므로 브라우저 없이도 52주 시뮬레이션이 된다.
+import { GameLoopStateMachine, LOOP_STATES } from './game_loop_fsm.js';
+import {
+  newState,
+  clamp,
+  seasonOf,
+  seasonName,
+  traitOf,
+  growthStage,
+  scaledStat,
+  saveState,
+  loadState,
+  clearState,
+} from './store.js';
+import { generateWeeklyQuests, bumpQuests, bumpQuestsAmount } from '../data/weekly_quests.js';
+import { evaluateAlbum } from './album_rules.js';
+import { judgeEnding, updateBadWeeks } from './endings_rule.js';
+import { TOWN_NODES, NODE_META, rollNodeEvent, npcLine } from '../data/town_map.js';
+import { dueChainStep, dueChainSteps } from '../data/story_chains.js';
+import { cutsceneFor } from '../data/cutscenes.js';
+import { pickAzitLine } from '../data/azit_lines.js';
+import { ALBUM_CATALOG } from '../data/album_catalog.js';
+import { breedById } from '../data/breeds.js';
+import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
+import { loadMeta, recordRunStarted, recordEndingMeta, recordEventSeen, recordTap } from './meta.js';
+import { checkAchievements, achievementStatus } from './achievements_rules.js';
+import { applyNgPlusToState } from './ng_plus.js';
+import { STORY_EVENT_CHAINS } from '../data/story_chains.js';
+// 6차 확장 배치 — 축제 4종 · 주간 일기 템플릿 30종 · 평가전 라이벌 4마리 · 액세서리 8종
+import { SEASON_FESTIVALS, getFestivalByWeek } from '../data/season_festivals_data.js';
+import { pickWeeklyCatDiary } from '../data/prop_reactions_diary_data.js';
+import { getRivalBySeason, evaluateRivalMatch } from '../data/rival_cats_data.js';
+import { getAccessoryById } from '../data/accessories_data.js';
+// 7차 확장 배치 — 꿈 12종 · 동네 소문판 20종 · NPC 선물 7+7 · 희귀 순간 12종
+import { DREAM_EVENTS, rollDreamEvent } from '../data/dream_events_data.js';
+import { TOWN_BOARD_POSTS, boardPostsWithLikes, likedBoardIds } from './town_board_rules.js';
+import {
+  EXPLORE_GIFTS,
+  NPC_REPLY_LETTERS,
+  giftForNode,
+  giftPairForNpc,
+  GIFT_PROP_TO_SHOP_ITEM,
+  GIFT_NPC_TO_V2_NPC,
+  V2_NPC_TO_GIFT_NPC,
+} from './npc_gifts_rules.js';
+import { RARE_MOMENTS, matchRareMoments } from './rare_moments_rules.js';
+// 8차 최종 통합 — 난이도·상태이상·수제간식·특수기상·출석·길냥이친구·꾹꾹이·챌린지·IAP
+import {
+  DIFFICULTY_TIERS,
+  MINIGAME_UNLOCK_SCHEDULE,
+  getDifficultyByWeek,
+  getDifficultyProfile,
+  getUnlockWeekFor,
+  isMinigameUnlocked as isMinigameUnlockedAt,
+  getUnlockedMinigames,
+} from '../data/difficulty_scaling.js';
+import { CAT_CONDITIONS, applyConditionTreatment } from '../data/care_plus_data.js';
+import { SNACK_INGREDIENTS, SNACK_RECIPES, craftSnackRecipe, getSnackIngredientsByNode } from '../data/snack_recipes_data.js';
+import { SPECIAL_WEATHERS, mapWeatherConditionId, WEATHER_INGREDIENT_MAP } from '../data/weather_events_data.js';
+import { claimDailyBonus, canClaimDailyBonus, DAILY_SNACK_TO_ITEM, DAILY_PROP_TO_ACC } from '../data/daily_bonus_data.js';
+import { STRAY_FRIENDS, getFriendBonusEffects } from '../data/stray_friends_data.js';
+import { EVENT_FIRST_KNEADING, EVENT_HEALING_KNEADING, EVENT_SLOW_BLINK_KISS } from '../data/kneading_events_data.js';
+import { CHALLENGE_MODES, getChallengeModeById, evaluateChallengeClear } from '../data/challenge_modes_data.js';
+import { IAP_PRODUCTS, getAvailableIapProducts } from '../data/iap_shop_data.js';
+import { getEpilogueDialogue, POST_ENDING_CONFIG } from '../data/post_ending_data.js';
+import { KNEADING_EVENTS, matchKneadingEvent } from './kneading_rules.js';
+// 9차 최종 완성 — 전설의 길고양이 '은빛 갈기' & 귀족 집냥이 '벨라' 돌발 조우
+import { LEGENDARY_ENCOUNTERS, rollLegendaryEncounter, resolveLegendaryChoice } from '../data/legendary_encounter_data.js';
+
+const CARE_AP = { nap: 1 };
+const STAT_KEYS = ['obedience', 'wild', 'curiosity', 'bond', 'stamina'];
+/** 7차 확률 — 꿈(방석 휴식·주간 정산) · 탐험 선물 줍기 */
+const DREAM_NAP_CHANCE = 0.22;
+const DREAM_SETTLE_CHANCE = 0.25;
+const GIFT_FIND_CHANCE = 0.4;
+/** 8차 — 4주 간격 특수 기상 발동 확률 · 탐험 재료 줍기 확률 · 길냥이 친구 조우 확률 */
+const SPECIAL_WEATHER_CHANCE = 0.4;
+const INGREDIENT_FIND_CHANCE = 0.38;
+const STRAY_MEET_CHANCE = 0.28;
+/** 9차 — 전설의 고양이 조우: 주당 11% · 최소 4주 간격 · 회차당 최대 2회 (52주 밸런스 보호) */
+const LEGENDARY_CHANCE = 0.11;
+const LEGENDARY_COOLDOWN_WEEKS = 4;
+const LEGENDARY_MAX_PER_RUN = 2;
+const LEGENDARY_MIN_WEEK = 3;
+
+/** v2 미니게임 16종의 기본 스탯 보상표(등급 배율·난이도 배율은 finishMinigame 에서 곱한다) */
+export const MINIGAME_REWARD_TABLE = {
+  pet: { bond: 6, obedience: 2 },
+  hunt: { wild: 7, curiosity: 3 },
+  feed: { obedience: 4, stamina: 2 },
+  rest: { stamina: 10 },
+  groom: { obedience: 3, curiosity: 2 },
+  wall: { wild: 6, stamina: -2 },
+  star_walk: { curiosity: 5, bond: 3, stamina: 2 },
+  mouse_combo: { wild: 5, curiosity: 3, bond: 2 },
+  fishing: { wild: 5, curiosity: 3, bond: 2 },
+  memory_snack: { obedience: 4, curiosity: 3, bond: 3 },
+  // 신규 6종 — 털실 점프 러너 · 햇살 명당 · 반딧불이 · 기와지붕 균형 · 궁디팡팡 · 실전 야생 사냥
+  yarn_roll: { wild: 5, curiosity: 4, bond: 3 },
+  sunbeam_spot: { obedience: 4, bond: 4, stamina: 3 },
+  firefly_catch: { curiosity: 6, bond: 3 },
+  roof_balance: { wild: 4, curiosity: 3, stamina: 3 },
+  butt_pat: { bond: 6, obedience: 3 },
+  real_hunt: { wild: 7, curiosity: 3, stamina: 1 },
+  // 9차 신규 — 영역 다툼 & 사료 자리 차지하기 (야생 루트)
+  territory_fight: { wild: 7, stamina: 2, curiosity: 2 },
+};
+
+/** ES 모듈 미니게임이 자체 calcBonus 안에서 이미 곱한 난이도 보상 배수 — 엔진의 1.0/1.3/1.6/2.0 배수로 정규화하기 위해 나눈다 */
+const MODULE_REWARD_MULT = {
+  yarn_roll: [1, 1.2, 1.45, 1.75],
+  sunbeam_spot: [1, 1.2, 1.45, 1.75],
+  butt_pat: [1, 1.2, 1.45, 1.75],
+  firefly_catch: [1, 1.3, 1.6, 2.0],
+  roof_balance: [1, 1.3, 1.6, 2.0],
+  real_hunt: [1, 1, 1, 1],
+  territory_fight: [1, 1, 1, 1],
+};
+
+/** 기존 v12 미니게임 등급별 기본 엽전 */
+const LEGACY_MINIGAME_COINS = { 대성공: 8, 성공: 5, 아쉬움: 2, 실패: 1 };
+
+/** 상점 소품 id → 앨범 해금 조건(decor) 키. 캣타워는 앨범 decor_tower 가 'cat_tower' 를 본다. */
+export const DECOR_KEY = {
+  decor_cat_tower_mini: 'cat_tower',
+};
+export function decorKeyOf(itemId) {
+  return DECOR_KEY[itemId] || itemId;
+}
+export function shopItemById(itemId) {
+  return SHOP_ITEMS_EXTRA.find((i) => i.id === itemId) || null;
+}
+
+/**
+ * 꿈 이벤트의 '아침 보너스(effects)' 를 다른 이벤트와 같은 배율(_applyStatDelta 0.15×, 최소 +1)로 눅인다.
+ * 모달의 보너스 알약(dream_ui)도 이 값을 그대로 보여 줘 표시와 실제 적용이 일치한다.
+ */
+export function scaleDreamEffects(effects = {}) {
+  const out = {};
+  for (const [k, v] of Object.entries(effects)) {
+    const n = Number(v) || 0;
+    if (!n) continue;
+    out[k] = n > 0 ? Math.max(1, Math.round(n * 0.15)) : n;
+  }
+  return out;
+}
+
+export class Engine extends GameLoopStateMachine {
+  constructor(state) {
+    super({
+      catBreed: state?.breed,
+      catName: state?.catName,
+      stats: state?.stats,
+      storyFlags: state?.storyFlags,
+      inventory: state?.inventory,
+      iap: state?.iap,
+    });
+    const base = this.state;
+    const s = Object.assign(newState({ catName: base.catName, breed: state?.breed }), state || {});
+    // 상태머신이 직접 쓰는 필드는 base 것을 그대로 쓴다(상속 메서드가 이 객체를 본다)
+    s.week = state?.week ?? 1;
+    s.phaseIndex = state?.phaseIndex ?? 0;
+    s.ap = state?.ap ?? 3;
+    s.weather = state?.weather ?? 'sunny';
+    s.homeCareBonusLeft = state?.homeCareBonusLeft ?? 3;
+    s.storyFlags = base.storyFlags;
+    s.inventory = base.inventory;
+    s.iap = base.iap;
+    s.stats = base.stats;
+    s.mood = clamp(state?.mood ?? 70);
+    s.rewardedAdUsedThisWeek = state?.rewardedAdUsedThisWeek || { extraAp: false, staminaRecover: false };
+    s.maxAp = state?.maxAp ?? 3;
+    s.maxWeeks = state?.maxWeeks ?? 52;
+    this.state = s;
+    this.meta = loadMeta();
+    this.state.pendingCutscene = cutsceneFor(s, this.meta);
+    this.state.pendingChain = null;
+    this._sim = false;
+    this._newAchievements = [];
+  }
+
+  /* ---------------------------------------------------------------- 기본 정보 */
+  get season() {
+    return seasonOf(this.state.week);
+  }
+  get seasonId() {
+    return this.season.id;
+  }
+  get seasonLabel() {
+    return this.season.label;
+  }
+  get phase() {
+    return ['morning', 'afternoon', 'night'][this.state.phaseIndex] || 'night';
+  }
+  get phaseName() {
+    return ['아침', '낮', '밤'][this.state.phaseIndex] || '밤';
+  }
+  get breed() {
+    return breedById(this.state.breed);
+  }
+  get stage() {
+    return growthStage(this.state.week);
+  }
+  get trait() {
+    return traitOf(this.state);
+  }
+  get finished() {
+    return !!this.state.ending || this.state.week > this.state.maxWeeks;
+  }
+
+  /** 8차 — 주차별 미니게임 난이도 1~4 (1~13주=1, 14~26=2, 27~39=3, 40~52=4) */
+  get difficulty() {
+    return getDifficultyByWeek(this.state.week);
+  }
+  get difficultyProfile() {
+    return getDifficultyProfile(this.state.week) || DIFFICULTY_TIERS[1];
+  }
+  /** 난이도 보상 배수 1.0x → 1.3x → 1.6x → 2.0x */
+  get rewardMultiplier() {
+    return (DIFFICULTY_TIERS[this.difficulty] || DIFFICULTY_TIERS[1]).rewardMultiplier;
+  }
+  /** 이번 주 특수 기상 정의(없으면 null) */
+  get specialWeatherDef() {
+    const id = this.state.specialWeather;
+    if (!id) return null;
+    return SPECIAL_WEATHERS.find((w) => w.id === id) || null;
+  }
+  /** 지금 걸린 상태이상 정의(없으면 null) */
+  get activeConditionDef() {
+    const id = this.state.activeCondition;
+    if (!id) return null;
+    return CAT_CONDITIONS.find((c) => c.id === id) || null;
+  }
+  /** 미니게임 해금 스케줄(잠긴 게임은 unlockWeek 와 unlocked=false) — 17종 */
+  minigameSchedule() {
+    const w = this.state.week || 1;
+    return MINIGAME_UNLOCK_SCHEDULE.map((item) => ({ ...item, unlocked: w >= item.unlockWeek }));
+  }
+  isMinigameUnlocked(kind) {
+    return isMinigameUnlockedAt(kind, this.state.week || 1);
+  }
+  minigameUnlockWeek(kind) {
+    return getUnlockWeekFor(kind);
+  }
+  unlockedMinigames() {
+    return getUnlockedMinigames(this.state.week || 1);
+  }
+
+  /** 화면(무대)이 쓸 시간대 키: 무대 모듈은 morning/sunset/night/rainy 를 받는다 */
+  stageTimeOfDay() {
+    if (this.state.weather === 'rainy') return 'rainy';
+    if (this.phase === 'morning') return 'morning';
+    if (this.phase === 'afternoon') return 'sunset';
+    return 'night';
+  }
+
+  /** 스탯 상승폭을 0.6배로 눅인다 — 52주 동안 100 상한에 일찍 닿지 않게 */
+  _applyStatDelta(delta = {}) {
+    const scaled = {};
+    for (const [k, v] of Object.entries(delta)) {
+      const n = Number(v) || 0;
+      scaled[k] = n > 0 ? Math.max(1, Math.round(n * 0.15)) : n;
+    }
+    super._applyStatDelta(scaled);
+    // 확장 주간 의뢰: 스탯 상승량 누적 트랙(gain.<stat>)
+    if (this.state && Array.isArray(this.state.quests)) {
+      for (const [k, v] of Object.entries(scaled)) {
+        if (STAT_KEYS.includes(k) && v > 0) bumpQuestsAmount(this.state.quests, `gain.${k}`, v);
+      }
+    }
+  }
+
+  /** 상점 아이템 효과처럼 눅이지 않고 바로 더하는 상승폭 */
+  _applyDirectStatDelta(delta = {}) {
+    const s = this.state;
+    for (const [k, v] of Object.entries(delta)) {
+      const n = Number(v) || 0;
+      if (typeof s.stats[k] === 'number') s.stats[k] = clamp(s.stats[k] + n, 0, 100);
+    }
+  }
+
+  /* ---------------------------------------------------------------- 상점 */
+  buy(item) {
+    const s = this.state;
+    const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
+    if (ch && ch.rules?.forbidShopPurchase) return { ok: false, reason: 'CHALLENGE_FORBID' };
+    const price = { dryFood: 2, churu: 4 }[item];
+    const basePrice = price;
+    if (!basePrice) return { ok: false, reason: 'NO_ITEM' };
+    // 9차 — 벨라의 '4주간 사료비 0엽전' · 영역 다툼 사료 자리 할인(30~50%)
+    const freeFood = (s.freeFoodWeeks || 0) > 0;
+    const tbDiscount = !freeFood && s.territoryBuff && s.territoryBuff.weeksLeft > 0
+      ? Math.max(0, Math.min(0.5, Number(s.territoryBuff.weeklyEffect?.foodCostDiscount) || 0))
+      : 0;
+    const payPrice = freeFood ? 0 : Math.max(0, Math.round(basePrice * (1 - tbDiscount)));
+    if (s.coins < payPrice) return { ok: false, reason: 'NO_COINS' };
+    const saved = basePrice - payPrice;
+    if (saved > 0) s.weekFoodSaved = (s.weekFoodSaved || 0) + saved;
+    s.coins -= payPrice;
+    s.totalSpent = (s.totalSpent || 0) + payPrice;
+    s.weekSpent = (s.weekSpent || 0) + payPrice;
+    s.inventory[item] = (s.inventory[item] || 0) + 1;
+    this.save();
+    return { ok: true, item, left: s.inventory[item], coins: s.coins, price: payPrice, saved, freeFood, territoryDiscount: tbDiscount };
+  }
+
+  /** 확장 상점(소품 6종 + 특별 간식·장난감 6종) 구매 */
+  buyShopItem(itemId) {
+    const s = this.state;
+    const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
+    if (ch && (ch.rules?.forbidShopPurchase || (ch.rules?.forbidPropPlacement && /^decor_/.test(itemId)))) {
+      return { ok: false, reason: 'CHALLENGE_FORBID' };
+    }
+    const item = shopItemById(itemId);
+    if (!item) return { ok: false, reason: 'NO_ITEM' };
+    const discount = s.modifiers?.shopDiscountRate || 0;
+    const price = Math.round(item.price * (1 - discount));
+    if (s.coins < price) return { ok: false, reason: 'NO_COINS', price };
+
+    if (item.category === 'decor') {
+      const key = decorKeyOf(item.id);
+      s.decor = Array.isArray(s.decor) ? s.decor : [];
+      if (s.decor.includes(key)) return { ok: false, reason: 'OWNED', price };
+      s.coins -= price;
+      s.totalSpent = (s.totalSpent || 0) + price;
+      s.weekSpent = (s.weekSpent || 0) + price;
+      s.decor.push(key);
+      if (item.statDelta) this._applyDirectStatDelta(item.statDelta);
+      if (item.moodDelta) s.mood = clamp(s.mood + item.moodDelta);
+      const fresh = evaluateAlbum(s);
+      this.save();
+      return { ok: true, item, price, decor: s.decor.slice(), coins: s.coins, newAlbum: fresh };
+    }
+
+    // 특별 간식(consumable) · 장난감(toy)
+    s.coins -= price;
+    s.totalSpent = (s.totalSpent || 0) + price;
+    s.weekSpent = (s.weekSpent || 0) + price;
+    s.inventory[item.id] = (s.inventory[item.id] || 0) + 1;
+    this.save();
+    return { ok: true, item, price, left: s.inventory[item.id], coins: s.coins };
+  }
+
+  /** 보유한 특별 간식·장난감 사용 (간식은 1개 소모, 장난감은 재사용) */
+  useItem(itemId) {
+    const s = this.state;
+    const item = shopItemById(itemId);
+    if (!item || item.category === 'decor') return { ok: false, reason: 'NOT_USABLE' };
+    const owned = s.inventory[item.id] || 0;
+    if (owned <= 0) return { ok: false, reason: 'NO_ITEM' };
+    if (item.category === 'consumable') s.inventory[item.id] = owned - 1;
+    if (item.statDelta) this._applyDirectStatDelta(item.statDelta);
+    if (typeof item.staminaHeal === 'number') {
+      s.stats.stamina = clamp(s.stats.stamina + item.staminaHeal, 0, s.maxStamina || 100);
+    }
+    if (item.moodDelta) s.mood = clamp(s.mood + item.moodDelta);
+    if (item.category === 'consumable') bumpQuests(s.quests, 'care.feed');
+    else bumpQuests(s.quests, 'care.play_toy');
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return { ok: true, item, category: item.category, left: s.inventory[item.id] || 0, newAlbum: fresh };
+  }
+
+  /** 아지트에서 고양이를 쓰다듬었을 때(홈 화면 터치) → 확장 의뢰·업적 카운트 */
+  recordCatTap() {
+    const s = this.state;
+    s.tapCount = (s.tapCount || 0) + 1;
+    bumpQuests(s.quests, 'tap.cat');
+    if (!this._sim) recordTap(this.meta, 1);
+  }
+
+  /** 아지트 소품 상호작용 → 확장 의뢰 카운트 */
+  recordPropInteract() {
+    bumpQuests(this.state.quests, 'prop.interact');
+  }
+
+  /* ---------------------------------------------------------------- 주차 시작 */
+  beginWeek() {
+    const s = this.state;
+    s.phaseIndex = 0;
+    s.ap = s.maxAp;
+    s.homeCareBonusLeft = 3;
+    s.visitedThisWeek = [];
+    s.rewardedAd = { extraAp: false, staminaRecover: false };
+    s.weekGroomed = false;
+    s.weather = this._rollSeasonWeather(this.getSeason());
+    // 8차 — 이번 주 특수 기상(6종) 추첨: 계절별로 어울리는 특보가 확률적으로 뜨고, UI 상단 배너로 보인다
+    const sw = this._rollSpecialWeather();
+    s.specialWeather = sw ? sw.id : null;
+    if (sw) {
+      s.weatherLog = Array.isArray(s.weatherLog) ? s.weatherLog : [];
+      s.weatherLog.push({ week: s.week, id: sw.id });
+      if (s.weatherLog.length > 60) s.weatherLog = s.weatherLog.slice(-60);
+    }
+    // 방문한 계절 기록 (주크박스 해금 · 액세서리 해금 조건)
+    s.visitedSeasons = Array.isArray(s.visitedSeasons) ? s.visitedSeasons : [];
+    if (!s.visitedSeasons.includes(this.seasonId)) s.visitedSeasons.push(this.seasonId);
+    s.weekMinStamina = s.stats.stamina;
+    s.weekCoinStart = s.coins;
+    s.weekSpent = 0;
+    s.weekOutingStart = s.outingCount || 0;
+    s.weekCareCount = 0;
+    s.weekMinigameCount = 0;
+    s.weekFoodSaved = 0;
+    s.quests = generateWeeklyQuests(s.week, this.seasonId, s.storyFlags, s.breed);
+    s.fsmState = LOOP_STATES.HOME_CARE;
+    s.activeEvent = null;
+
+    // 6차 배치 — 4계절 특별 축제 (11·23·35·47주) 가 이번 주에 열리면 예약
+    const festival = getFestivalByWeek(s.week);
+    s.pendingFestival = festival && !(s.festivalsDone || []).includes(festival.id) ? festival.id : null;
+    s.activeFestival = null;
+
+    const fresh = evaluateAlbum(s);
+    const cutscene = cutsceneFor(s, this.meta);
+    s.pendingCutscene = cutscene;
+    const chainList = dueChainSteps(s);
+    s.chainQueue = chainList.map((c) => ({ chainId: c.chain.chainId, stepId: c.step.id }));
+    const chain = chainList[0] || null;
+    s.pendingChain = chain ? { chainId: chain.chain.chainId, stepId: chain.step.id } : null;
+    // 9차 — 새 주를 여는 밤에 11% 확률로 전설의 고양이가 골목에 나타난다 (4주 쿨다운·최대 2회)
+    const legendary = this._rollLegendary('week');
+    return { cutscene, chain: chain ? chain.step : null, festival: s.pendingFestival, newAlbum: fresh, legendary };
+  }
+
+  /** 8차 — 이번 주 특수 기상 추첨 (챌린지 강제 기상 우선) */
+  _rollSpecialWeather() {
+    const s = this.state;
+    const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
+    const forced = ch?.startModifiers?.forcedWeatherId;
+    if (forced) return SPECIAL_WEATHERS.find((w) => w.id === forced) || null;
+    const pool = SPECIAL_WEATHERS.filter((w) => w.season === this.seasonId);
+    if (!pool.length) return null;
+    if (Math.random() > SPECIAL_WEATHER_CHANCE) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  /** 새 게임 */
+  static startNew({ catName, breed, useNgPlus = true, challengeMode = null } = {}) {
+    clearState();
+    const engine = new Engine(newState({ catName, breed }));
+    engine.meta = loadMeta();
+    let ng = { applied: [], locked: [] };
+    if (useNgPlus) ng = applyNgPlusToState(engine.state, engine.meta);
+    engine.ngPlusApplied = ng.applied;
+    if (!engine._sim) recordRunStarted(engine.meta);
+    // 회차 수 (2회차 이상 히든 컷신 CS_10_HIDDEN_LETTER 조건)
+    engine.state.playthroughCount = Math.max(engine.meta.totalClears || 0, engine.meta.runsStarted || 0);
+    if (challengeMode) engine.applyChallengeMode(challengeMode);
+    engine.beginWeek();
+    // 1주차 첫 만남 컷신은 시작 화면에서 바로 재생
+    engine.save();
+    return engine;
+  }
+
+  static resume() {
+    const saved = loadState();
+    if (!saved) return null;
+    return new Engine(saved);
+  }
+
+  save() {
+    const s = this.state;
+    // 이번 주 최저 체력 갱신 (확장 의뢰: 체력 유지)
+    s.weekMinStamina = Math.min(s.weekMinStamina ?? s.stats.stamina, s.stats.stamina);
+    this._refreshSpecialQuests();
+    this._checkAchievements();
+    saveState({
+      ...s,
+      albumUnlocked: Array.isArray(s.albumUnlocked) ? s.albumUnlocked : Array.from(s.albumUnlocked || []),
+    });
+  }
+
+  /** 조건형(특수) 확장 의뢰 진행도를 지금 상태에서 다시 계산한다 */
+  _refreshSpecialQuests() {
+    const s = this.state;
+    if (!Array.isArray(s.quests)) return;
+    for (const q of s.quests) {
+      if (!q.special) continue;
+      let val = null;
+      if (q.special === 'visit_unique_locations') val = new Set(s.visitedThisWeek || []).size;
+      else if (q.special === 'explore_count') val = (s.outingCount || 0) - (s.weekOutingStart || 0);
+      else if (q.special === 'care_count') val = s.weekCareCount || 0;
+      else if (q.special === 'minigame_count') val = s.weekMinigameCount || 0;
+      else if (q.special === 'keep_stamina') val = Math.round(s.stats.stamina);
+      else if (q.special === 'min_stamina_maintained') val = Math.round(s.weekMinStamina ?? s.stats.stamina);
+      else if (q.special === 'earn_coin') {
+        val = (s.weekSpent || 0) === 0 ? Math.max(0, s.coins - (s.weekCoinStart || 0)) : 0;
+      }
+      if (val === null) continue;
+      q.progress = Math.min(q.need, Math.max(0, val));
+      q.done = q.progress >= q.need;
+    }
+  }
+
+  /** 업적 달성 검사 — 새로 달성한 것은 _newAchievements 에 쌓아 UI 가 토스트로 알린다 */
+  _checkAchievements() {
+    if (this._sim || !this.meta) return;
+    const fresh = checkAchievements(this.state, this.meta);
+    if (fresh.length) this._newAchievements.push(...fresh);
+  }
+
+  /** 화면이 가져가는 새 업적 알림 */
+  takeNewAchievements() {
+    const out = this._newAchievements || [];
+    this._newAchievements = [];
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- 아지트 돌봄 */
+  care(action) {
+    const s = this.state;
+    s.fsmState = LOOP_STATES.HOME_CARE;
+    const before = { ...s.stats };
+    let result = { ok: true };
+
+    if (action === 'groom') {
+      s.needs.clean = clamp(s.needs.clean + 14);
+      s.mood = clamp(s.mood + 4);
+      s.weekGroomed = true;
+      s.daysWithoutGroom = 0;
+      if (s.homeCareBonusLeft > 0) {
+        this._applyStatDelta({ obedience: 1, bond: 1 });
+        s.homeCareBonusLeft -= 1;
+      }
+    } else if (action === 'pet') {
+      result = super.performHomeCare('pet');
+      s.needs.clean = clamp(s.needs.clean - 1);
+    } else if (action === 'play_toy') {
+      result = super.performHomeCare('play_toy');
+      s.needs.full = clamp(s.needs.full - 2);
+    } else if (action === 'feed') {
+      if ((s.inventory.dryFood || 0) <= 0) return { ok: false, reason: 'NO_FOOD' };
+      result = super.performHomeCare('feed', 'dryFood');
+      s.needs.full = clamp(s.needs.full + 22);
+      s.needs.health = clamp(s.needs.health + 3);
+    } else if (action === 'churu') {
+      if ((s.inventory.churu || 0) <= 0) return { ok: false, reason: 'NO_CHURU' };
+      result = super.performHomeCare('feed', 'churu');
+      s.needs.full = clamp(s.needs.full + 14);
+      s.mood = clamp(s.mood + 10);
+    } else if (action === 'nap') {
+      result = super.performHomeCare('nap');
+      s.needs.health = clamp(s.needs.health + 6);
+    } else {
+      return { ok: false, reason: 'UNKNOWN_ACTION' };
+    }
+
+    const quests = bumpQuests(s.quests, `care.${action}`);
+    s.weekCareCount = (s.weekCareCount || 0) + 1;
+    if (action === 'churu') bumpQuests(s.quests, 'care.feed');
+    if (this.phase === 'night') bumpQuests(s.quests, 'night.care');
+    // 8차 — 이번 주 특수 기상의 돌봄 보정(유대·호기심·온순·야생)
+    const weatherBonus = this._applySpecialWeatherCareBonus();
+    // 8차 — 꾹꾹이 · 눈키스(쓰다듬기 순간에 조건을 챙기면 발동)
+    const kneading = this.checkKneadingEvent(action);
+    const gained = Object.keys(s.stats).filter((k) => s.stats[k] !== before[k]);
+    // 7차 — 아지트 방석 휴식(낮잠)에서 가끔 고양이의 꿈이 열린다
+    const dream = action === 'nap' ? this.rollDream('nap', DREAM_NAP_CHANCE) : null;
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return {
+      ...result,
+      gained,
+      questsDone: quests,
+      newAlbum: fresh,
+      dream,
+      weatherBonus,
+      kneading,
+      condition: this.activeConditionDef,
+      line: pickAzitLine({
+        trait: this.trait,
+        anchor: action === 'play_toy' ? 'toy' : 'touch',
+        stage: this.stage.id === 'baby' ? 'kitten' : this.stage.id,
+      }),
+    };
+  }
+
+  /* ---------------------------------------------------------------- 동네 탐험 */
+  nodes() {
+    return TOWN_NODES.map((n) => ({ ...n, ...(NODE_META[n.id] || {}) })).filter((n) => this.state.week >= (n.unlockWeek || 1));
+  }
+
+  /** 지도에서 지역 탭 → AP 소모하고 이벤트 하나가 열린다 */
+  explore(nodeId) {
+    const s = this.state;
+    if (s.ap <= 0) return { ok: false, reason: 'NO_AP' };
+    const node = TOWN_NODES.find((n) => n.id === nodeId);
+    if (!node || s.week < (node.unlockWeek || 1)) return { ok: false, reason: 'LOCKED' };
+
+    s.ap -= 1;
+    // 8차 — 상태이상·특수 기상·동반 산책 보정을 체력 소모에 반영
+    const condDef = this.activeConditionDef;
+    const swDef = this.specialWeatherDef;
+    let cost = Math.round((node.baseStaminaCost || 8) * 0.8);
+    if (condDef?.actionPenalty?.staminaCostExtra) cost += condDef.actionPenalty.staminaCostExtra;
+    if (swDef?.careModifier?.staminaCostDelta) cost += swDef.careModifier.staminaCostDelta;
+    const compBonus = this.companionWalkBonus();
+    if (compBonus?.effects?.staminaCostMultiplier) cost = Math.round(cost * compBonus.effects.staminaCostMultiplier);
+    cost = Math.max(1, cost);
+    s.stats.stamina = clamp(s.stats.stamina - cost);
+    s.visitedThisWeek = Array.from(new Set([...(s.visitedThisWeek || []), nodeId]));
+    s.outingCount = (s.outingCount || 0) + 1;
+    // 7개 지역 방문 기록 (업적: 모든 골목의 친구 · 도감: 방문 조건)
+    s.visitedLocations = Array.isArray(s.visitedLocations) ? s.visitedLocations : [];
+    if (!s.visitedLocations.includes(nodeId)) {
+      s.visitedLocations.push(nodeId);
+      bumpQuests(s.quests, 'newplace.visit');
+    }
+    const meta = NODE_META[nodeId] || {};
+    if (meta.place) {
+      s.placeVisits[meta.place] = (s.placeVisits[meta.place] || 0) + 1;
+      s.npcBond[meta.npc] = clamp((s.npcBond[meta.npc] || 0) + 1, 0, 20);
+    }
+
+    const ctx = {
+      week: s.week,
+      season: this.seasonId,
+      timeOfDay: this.phase,
+      weather: s.weather,
+      bond: s.stats.bond,
+      seen: s.seenEvents,
+      breed: s.breed,
+    };
+    const event = rollNodeEvent(nodeId, ctx);
+    s.activeEvent = { ...event, nodeId, timeOfDay: this.phase };
+    s.fsmState = LOOP_STATES.EXPLORE_EVENT;
+    bumpQuests(s.quests, `explore.${nodeId}`);
+    bumpQuests(s.quests, 'npc.talk');
+    const npc = npcLine(nodeId, s.npcBond[meta.npc] || 0);
+    // 7차 — 탐험 중 선물 줍기(지역당 1종) → 그 지역 단골에게 전달하면 답례 편지·보상
+    const gift = this.tryFindGift(nodeId);
+    // 7차 — 계절·날씨·시간대·지역·착용 액세서리 조합이 맞으면 '희귀 순간' 히든 스냅 해금
+    const rareMoments = this._unlockRareMomentsAt(nodeId);
+    // 8차 — 특수 기상·동반 산책 보너스 엽전
+    let weatherCoins = 0;
+    const wMult = swDef?.exploreBonus?.coinMultiplier || 1;
+    if (wMult > 1) {
+      weatherCoins = Math.round((wMult - 1) * 10);
+      s.coins += weatherCoins;
+    }
+    let companionCoins = 0;
+    if (compBonus?.effects?.coinMultiplier) {
+      companionCoins = Math.round((compBonus.effects.coinMultiplier - 1) * 6);
+      s.coins += companionCoins;
+    }
+    // 8차 — 탐험 재료 줍기 (특수 기상은 희귀 아이템 확률 보정)
+    const ingredient = this.tryFindIngredient(nodeId, (swDef?.exploreBonus?.rareItemChance || 0) * 0.5);
+    // 8차 — 길냥이 친구 조우/친밀도
+    const friend = this.tryMeetStrayFriend(nodeId);
+    // 8차 — 탐험 뒤 상태이상 발병 판정
+    const condition = this.rollCondition({ trigger: 'explore', nodeId });
+    // 9차 — 탐험 중 전설의 고양이 돌발 조우 (11% · 4주 쿨다운 · 최대 2회)
+    const legendary = this._rollLegendary('explore');
+    this.save();
+    return {
+      ok: true,
+      event: s.activeEvent,
+      npc,
+      ap: s.ap,
+      gift,
+      rareMoments,
+      ingredient,
+      friend,
+      condition,
+      weatherCoins,
+      companionCoins,
+      specialWeather: s.specialWeather,
+      staminaCost: cost,
+      legendary,
+    };
+  }
+
+  /** 이벤트 선택지 확정 */
+  resolveEvent(choiceIndex) {
+    const s = this.state;
+    const event = s.activeEvent;
+    if (!event) return { ok: false, reason: 'NO_EVENT' };
+    const choice = event.choices ? event.choices[choiceIndex] : null;
+    const before = { ...s.stats };
+    const applied = [];
+
+    if (choice) {
+      if (choice.statDelta) {
+        this._applyStatDelta(choice.statDelta);
+        applied.push(choice.statDelta);
+      }
+      if (choice.effects) {
+        // 확장 이벤트는 effects 안에 5스탯 키(obedience 등)가 섞여 올 수 있다 → 나눠서 적용
+        const statDelta = {};
+        const needEffects = {};
+        for (const [k, v] of Object.entries(choice.effects)) {
+          if (STAT_KEYS.includes(k)) statDelta[k] = v;
+          else needEffects[k] = v;
+        }
+        if (Object.keys(statDelta).length) {
+          this._applyStatDelta(statDelta);
+          applied.push(statDelta);
+        }
+        if (Object.keys(needEffects).length) applied.push(this.applyEffects(needEffects));
+      }
+      if (typeof choice.wild === 'number' && choice.wild) {
+        this._applyStatDelta({ wild: Math.round(choice.wild / 4) });
+      }
+      if (choice.coins) s.coins += choice.coins;
+      if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
+      if (Array.isArray(choice.addFlags)) for (const f of choice.addFlags) s.storyFlags[f] = true;
+      if (choice.giveItem) s.inventory[choice.giveItem] = (s.inventory[choice.giveItem] || 0) + 1;
+      if (choice.unlockAlbum && !s.albumUnlocked.includes(choice.unlockAlbum)) s.albumUnlocked.push(choice.unlockAlbum);
+    } else if (event.reward) {
+      if (event.reward.statDelta) {
+        this._applyStatDelta(event.reward.statDelta);
+        applied.push(event.reward.statDelta);
+      }
+      if (event.reward.giveItem) s.inventory[event.reward.giveItem] = (s.inventory[event.reward.giveItem] || 0) + 1;
+      if (event.reward.unlockAlbum && !s.albumUnlocked.includes(event.reward.unlockAlbum)) {
+        s.albumUnlocked.push(event.reward.unlockAlbum);
+      }
+    }
+
+    if (!s.seenEvents.includes(event.id)) s.seenEvents.push(event.id);
+    if (!this._sim) recordEventSeen(this.meta, event.id);
+    s.activeEvent = null;
+    s.phaseIndex = Math.min(2, s.phaseIndex + 1);
+    s.needs.full = clamp(s.needs.full - 3);
+    s.stats.stamina = clamp(s.stats.stamina - 2);
+
+    const quests = bumpQuests(s.quests, 'explore.any');
+    if (event.fallback || event.type === 'breed') {
+      quests.push(...bumpQuests(s.quests, 'event.random'));
+    }
+    const fresh = evaluateAlbum(s);
+    if (s.ap <= 0) s.fsmState = LOOP_STATES.WEEK_SETTLE;
+    else s.fsmState = LOOP_STATES.HOME_CARE;
+    this.save();
+    return {
+      ok: true,
+      choice,
+      reply: (choice && choice.reply) || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.'),
+      applied,
+      gained: Object.keys(s.stats).filter((k) => s.stats[k] !== before[k]),
+      questsDone: quests,
+      newAlbum: fresh,
+      ap: s.ap,
+      phase: this.phaseName,
+    };
+  }
+
+  /** v12 효과 키 → v2 게이지 */
+  applyEffects(effects = {}) {
+    const s = this.state;
+    const out = {};
+    for (const [k, v] of Object.entries(effects)) {
+      const n = Number(v) || 0;
+      if (k === 'mood') {
+        s.mood = clamp(s.mood + n);
+        out.mood = n;
+      } else if (k === 'full') {
+        s.needs.full = clamp(s.needs.full + n);
+        out.full = n;
+      } else if (k === 'clean') {
+        s.needs.clean = clamp(s.needs.clean + n);
+        out.clean = n;
+      } else if (k === 'health') {
+        s.needs.health = clamp(s.needs.health + n);
+        out.health = n;
+      } else if (k === 'fatigue') {
+        s.stats.stamina = clamp(s.stats.stamina + n);
+        out.stamina = n;
+      } else if (k === 'coins') {
+        s.coins += n;
+        out.coins = n;
+      }
+    }
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- 연속 서사 */
+  dueChain() {
+    const found = dueChainStep(this.state);
+    if (!found) return null;
+    this.state.pendingChain = { chainId: found.chain.chainId, stepId: found.step.id };
+    return found;
+  }
+
+  resolveChain(choiceIndex) {
+    const s = this.state;
+    const pending = s.pendingChain;
+    if (!pending) return { ok: false, reason: 'NO_CHAIN' };
+    const chain = this.chainOf(pending.chainId);
+    const step = chain && chain.steps.find((x) => x.id === pending.stepId);
+    if (!step) return { ok: false, reason: 'NO_STEP' };
+    const choice = step.choices ? step.choices[choiceIndex] : null;
+    if (choice) {
+      if (choice.statDelta) this._applyStatDelta(choice.statDelta);
+      if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
+      if (choice.giveItem) s.inventory[choice.giveItem] = (s.inventory[choice.giveItem] || 0) + 1;
+    }
+    if (!s.doneSteps.includes(step.id)) s.doneSteps.push(step.id);
+    // 같은 주에 열린 다른 체인이 남아 있으면 이어서 연다
+    s.chainQueue = (s.chainQueue || []).filter((q) => q.stepId !== step.id && !s.doneSteps.includes(q.stepId));
+    s.pendingChain = s.chainQueue.length ? s.chainQueue[0] : null;
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return { ok: true, choice, reply: choice ? choice.reply : '', newAlbum: fresh };
+  }
+
+  /** 선택지 중 야생 수치가 가장 큰 것을 고른다(시뮬레이션 전략용) */
+  _wildestChoice(nodeWithChoices) {
+    const choices = (nodeWithChoices && nodeWithChoices.choices) || [];
+    let best = 0;
+    let bestWild = -1;
+    choices.forEach((c, i) => {
+      const w = (c.statDelta && c.statDelta.wild) || c.wild || 0;
+      if (w > bestWild) {
+        bestWild = w;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  chainOf(id) {
+    // 순환 import 를 피하려고 여기서만 지연 로딩한다
+    return (this._chains || (this._chains = requireChains())).find((c) => c.chainId === id) || null;
+  }
+
+  /* ---------------------------------------------------------------- 미니게임 */
+  finishMinigame(kind, grade, extra = {}) {
+    const s = this.state;
+    const gradeBonus = { 대성공: 1.6, 성공: 1.2, 아쉬움: 0.7, 실패: 0.3 }[grade] || 0.5;
+    const table = MINIGAME_REWARD_TABLE;
+    // 8차 — 주차별 난이도(1~4)와 보상 배수(1.0x/1.3x/1.6x/2.0x)를 16종 전부에 적용 (피드백 2)
+    const difficulty = Math.max(1, Math.min(4, Number(extra.difficulty) || this.difficulty));
+    const tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS[1];
+    const mult = tier.rewardMultiplier;
+    const delta = {};
+    for (const [k, v] of Object.entries(table[kind] || { bond: 2 })) {
+      delta[k] = Math.round(v * gradeBonus * mult);
+    }
+    this._applyStatDelta(delta);
+    s.needs.clean = clamp(s.needs.clean - 3);
+    s.needs.full = clamp(s.needs.full - 2);
+    s.grades[kind] = grade;
+    s.minigamePlays = (s.minigamePlays || 0) + 1;
+    s.weekMinigameCount = (s.weekMinigameCount || 0) + 1;
+    if (grade === '대성공') s.manualGreat = (s.manualGreat || 0) + 1;
+
+    // 확장 미니게임: 점수·보너스 엽전 반영 (모듈의 bonus.coins 를 난이도 배수로 정규화)
+    const score = Math.max(0, Math.round(extra.score || 0));
+    if (score > 0) {
+      s.miniGameHighScores = s.miniGameHighScores || {};
+      s.miniGameHighScores[kind] = Math.max(s.miniGameHighScores[kind] || 0, score);
+      bumpQuestsAmount(s.quests, 'mg.score', score);
+    }
+    const moduleCoins = Math.round(extra.bonus?.coins || 0);
+    let coinBase;
+    if (moduleCoins > 0) {
+      const mm = (MODULE_REWARD_MULT[kind] && MODULE_REWARD_MULT[kind][difficulty - 1]) || 1;
+      coinBase = moduleCoins / mm;
+    } else {
+      coinBase = LEGACY_MINIGAME_COINS[grade] || 2;
+    }
+    const coinBonus = Math.max(0, Math.round(coinBase * mult));
+    if (coinBonus > 0) s.coins += coinBonus;
+
+    // 8차 — 실전 야생 사냥: 잡은 먹이만큼 배부름 회복 + 수제 간식 재료 지급
+    let foodGained = 0;
+    let ingredientsGained = {};
+    const foodGain = Math.max(0, Math.round(Number(extra.bonus?.foodGain) || 0));
+    if (foodGain > 0) {
+      s.needs.full = clamp(s.needs.full + foodGain);
+      foodGained = foodGain;
+    }
+    const ingGain = extra.bonus?.ingredientsGain;
+    if (ingGain && typeof ingGain === 'object') {
+      for (const [id, n] of Object.entries(ingGain)) {
+        const amt = Math.max(0, Math.round(Number(n) || 0));
+        if (!amt) continue;
+        this.addIngredient(id, amt);
+        ingredientsGained[id] = (ingredientsGained[id] || 0) + amt;
+      }
+    }
+
+    // 9차 — 영역 다툼 승리 보상: bonus.stats.fullness(즉시 배부름) + 사료 자리 2~3주 점유 버프
+    const statFull = Math.max(0, Math.round(Number(extra.bonus?.stats?.fullness) || 0));
+    if (statFull > 0) {
+      s.needs.full = clamp(s.needs.full + statFull);
+      foodGained += statFull;
+    }
+    let territory = null;
+    const tw = Math.max(0, Math.round(Number(extra.bonus?.territoryWeeks) || 0));
+    if (tw > 0) {
+      const eff = extra.bonus?.weeklyEffect || {};
+      const buff = {
+        id: kind,
+        name: extra.bonus?.territoryName || '뒷골목 사료 자리',
+        weeksLeft: tw,
+        weeklyEffect: {
+          fullness: Math.max(0, Math.round(Number(eff.fullness) || 15)),
+          foodCostDiscount: Math.min(0.5, Math.max(0, Number(eff.foodCostDiscount) || 0.3)),
+        },
+        setWeek: s.week,
+      };
+      // 기존 버프보다 약하면 더 좋은 쪽을 유지한다(주 수는 긴 쪽, 할인은 큰 쪽)
+      const old = s.territoryBuff;
+      if (old && old.weeksLeft > 0) {
+        buff.weeksLeft = Math.max(buff.weeksLeft, old.weeksLeft);
+        buff.weeklyEffect.foodCostDiscount = Math.max(buff.weeklyEffect.foodCostDiscount, old.weeklyEffect?.foodCostDiscount || 0);
+      }
+      s.territoryBuff = buff;
+      territory = { ...buff, weeklyEffect: { ...buff.weeklyEffect } };
+    }
+
+    const quests = bumpQuests(s.quests, `minigame.${kind}`).concat(bumpQuests(s.quests, 'minigame.any'));
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return {
+      delta,
+      questsDone: quests,
+      newAlbum: fresh,
+      coinsGained: coinBonus,
+      score,
+      rawGrade: extra.rawGrade || null,
+      difficulty,
+      rewardMultiplier: mult,
+      foodGained,
+      ingredientsGained,
+      territory,
+    };
+  }
+
+  /* ---------------------------------------------------------------- 9차: 전설의 고양이 돌발 조우 */
+
+  /** 지금 전설의 고양이 조우를 추첨할 수 있는지 (11% 확률·4주 쿨다운·회차 2회 제한) */
+  canRollLegendary() {
+    const s = this.state;
+    if (s.ending || s.pendingLegendary) return false;
+    if ((s.week || 1) < LEGENDARY_MIN_WEEK) return false;
+    const logs = Array.isArray(s.legendaryLog) ? s.legendaryLog : [];
+    if (logs.length >= LEGENDARY_MAX_PER_RUN) return false;
+    const last = logs[logs.length - 1];
+    if (last && last.week != null && s.week - last.week < LEGENDARY_COOLDOWN_WEEKS) return false;
+    return true;
+  }
+
+  _rollLegendary(trigger = 'week', opts = {}) {
+    const s = this.state;
+    if (!opts.force && !opts.forceId && !this.canRollLegendary()) return null;
+    if (opts.force && s.pendingLegendary) return s.pendingLegendary;
+    const enc = rollLegendaryEncounter(s, { chance: LEGENDARY_CHANCE, ...opts });
+    if (!enc) return null;
+    const pending = { ...enc, trigger, week: s.week, rolledAt: Date.now() };
+    s.pendingLegendary = pending;
+    this.save();
+    return pending;
+  }
+
+  /** QA·강제 발동용 — 전설 고양이 조우를 지금 띄운다 (forceId: 'silver_mane' | 'bella') */
+  rollLegendary(opts = {}) {
+    return this._rollLegendary(opts.trigger || 'manual', { ...opts, forceId: opts.forceId, chance: opts.chance });
+  }
+
+  /** 선택지 확정 — 데이터 모듈의 보상(상태 직접 변경)을 적용하고 엔진 기록·저장까지 마무리 */
+  resolveLegendary(choiceId) {
+    const s = this.state;
+    const pending = s.pendingLegendary;
+    if (!pending) return { ok: false, reason: 'NO_ENCOUNTER' };
+    const before = { ...s.stats };
+    const coinsBefore = s.coins;
+    const maxStBefore = s.maxStamina ?? 100;
+    const res = resolveLegendaryChoice(s, pending, choiceId);
+    if (!res.ok) return res;
+    return this._finalizeLegendary(pending, res, before, coinsBefore, maxStBefore);
+  }
+
+  /** UI(legendary_encounter_ui)가 직접 resolveLegendaryChoice 를 부른 뒤 호출하는 마무리 훅 */
+  noteLegendaryResolved(res) {
+    const s = this.state;
+    const pending = s.pendingLegendary;
+    if (!pending || !pending.resolved) return null;
+    return this._finalizeLegendary(pending, res || { ok: true, choice: pending.encounter?.choices?.find((c) => c.id === pending.selectedChoiceId), reply: null, log: pending.resultLog }, null, null, null);
+  }
+
+  _finalizeLegendary(pending, res, before, coinsBefore, maxStBefore) {
+    const s = this.state;
+    const encId = pending.encounter?.id || null;
+    s.legendaryLog = Array.isArray(s.legendaryLog) ? s.legendaryLog : [];
+    s.legendaryLog.push({ id: encId, choice: pending.selectedChoiceId, week: s.week });
+    s.legendarySeen = Array.from(new Set([...(s.legendarySeen || []), encId].filter(Boolean)));
+    s.pendingLegendary = null;
+    const delta = {};
+    if (before) {
+      for (const k of Object.keys(s.stats)) {
+        const d = Math.round((s.stats[k] || 0) - (before[k] || 0));
+        if (d) delta[k] = d;
+      }
+    }
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return {
+      ok: true,
+      choice: res.choice || null,
+      reply: res.reply || null,
+      log: res.log || pending.resultLog || null,
+      delta,
+      coinsDelta: coinsBefore == null ? 0 : (s.coins || 0) - coinsBefore,
+      maxStaminaDelta: maxStBefore == null ? 0 : (s.maxStamina ?? 100) - maxStBefore,
+      newAlbum: fresh,
+      encounterId: encId,
+      choiceId: pending.selectedChoiceId,
+    };
+  }
+
+  /** 조용히 지나가기(선택 없이 닫기) — 기록만 남기고 보상은 없다 */
+  dismissLegendary() {
+    const s = this.state;
+    const pending = s.pendingLegendary;
+    if (!pending) return { ok: false, reason: 'NO_ENCOUNTER' };
+    const encId = pending.encounter?.id || null;
+    s.legendaryLog = Array.isArray(s.legendaryLog) ? s.legendaryLog : [];
+    s.legendaryLog.push({ id: encId, choice: 'leave', week: s.week });
+    s.pendingLegendary = null;
+    this.save();
+    return { ok: true, encounterId: encId, choice: 'leave' };
+  }
+
+  /* ---------------------------------------------------------------- 6차 배치: 계절 축제 · 평가전 라이벌 · 액세서리 · 주간 일기 */
+
+  /** 이번 주에 열린 축제 정보(시작 전이면 1단계를 보여 준다) */
+  festivalInfo() {
+    const s = this.state;
+    const id = s.activeFestival ? s.activeFestival.id : s.pendingFestival;
+    const festival = SEASON_FESTIVALS.find((f) => f.id === id) || null;
+    if (!festival) return null;
+    const stage = s.activeFestival ? s.activeFestival.stage : festival.stages[0].stage;
+    const stageDef = festival.stages.find((st) => st.stage === stage) || festival.stages[0];
+    return { festival, stageDef, stage: stageDef.stage, totalStages: festival.stages.length };
+  }
+
+  startFestival() {
+    const s = this.state;
+    const festival = SEASON_FESTIVALS.find((f) => f.id === s.pendingFestival) || null;
+    if (!festival) return { ok: false, reason: 'NO_FESTIVAL' };
+    s.activeFestival = { id: festival.id, stage: festival.stages[0].stage };
+    return { ok: true, festival };
+  }
+
+  /** 축제 선택지 확정 — effects(5스탯·체력·엽전) 반영, 마지막 단계면 앨범·칭호 보상 */
+  resolveFestival(choiceId) {
+    const s = this.state;
+    if (!s.activeFestival && s.pendingFestival) {
+      const started = this.startFestival();
+      if (!started.ok) return { ok: false, reason: 'NO_FESTIVAL' };
+    }
+    const info = this.festivalInfo();
+    if (!info) return { ok: false, reason: 'NO_FESTIVAL' };
+    const { festival, stageDef } = info;
+    const choice = (stageDef.choices || []).find((c) => c.id === choiceId) || (stageDef.choices || [])[0];
+    if (!choice) return { ok: false, reason: 'NO_CHOICE' };
+
+    const applied = [];
+    const fx = choice.effects || {};
+    const statDelta = {};
+    for (const k of ['obedience', 'wild', 'curiosity', 'bond']) {
+      if (typeof fx[k] === 'number' && fx[k]) statDelta[k] = fx[k];
+    }
+    if (Object.keys(statDelta).length) {
+      this._applyStatDelta(statDelta);
+      applied.push({ ...statDelta });
+    }
+    if (typeof fx.stamina === 'number' && fx.stamina) {
+      s.stats.stamina = clamp(s.stats.stamina + fx.stamina, 0, s.maxStamina || 100);
+      applied.push({ stamina: fx.stamina });
+    }
+    if (fx.coins) {
+      s.coins += fx.coins;
+      applied.push({ coins: fx.coins });
+    }
+    for (const f of choice.addFlags || []) s.storyFlags[f] = true;
+    if (!s.seenEvents.includes(`fest:${festival.id}`)) s.seenEvents.push(`fest:${festival.id}`);
+
+    let finished = false;
+    let reward = null;
+    if (!choice.nextStage) {
+      finished = true;
+      s.festivalsDone = Array.from(new Set([...(s.festivalsDone || []), festival.id]));
+      const album = festival.albumReward || null;
+      if (album) {
+        s.festivalAlbums = Array.isArray(s.festivalAlbums) ? s.festivalAlbums : [];
+        const has = s.festivalAlbums.some((a) => (typeof a === 'string' ? a : a.id) === album.id);
+        if (!has) s.festivalAlbums.push({ id: album.id, title: album.title, festivalId: festival.id });
+      }
+      const title = festival.titleReward ? this._addTitle(festival.titleReward, `축제:${festival.title}`) : null;
+      reward = { album, title };
+      s.pendingFestival = null;
+      s.activeFestival = null;
+    } else {
+      s.activeFestival = { id: festival.id, stage: choice.nextStage };
+    }
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return {
+      ok: true,
+      festival,
+      stage: stageDef.stage,
+      choice,
+      reply: choice.resultText,
+      applied,
+      finished,
+      reward,
+      nextStage: choice.nextStage || null,
+      newAlbum: fresh,
+    };
+  }
+
+  /** 축제가 남은 채 주간 정산으로 넘어가면 기본 선택지로 마무리한다 */
+  _autoFinishFestival() {
+    const s = this.state;
+    let guard = 0;
+    while ((s.pendingFestival || s.activeFestival) && guard < 12) {
+      guard += 1;
+      if (!s.activeFestival) {
+        const started = this.startFestival();
+        if (!started.ok) {
+          s.pendingFestival = null;
+          break;
+        }
+      }
+      const info = this.festivalInfo();
+      const choice = info && info.stageDef && info.stageDef.choices && info.stageDef.choices[0];
+      if (!choice) {
+        s.pendingFestival = null;
+        s.activeFestival = null;
+        break;
+      }
+      this.resolveFestival(choice.id);
+    }
+  }
+
+  /** 칭호 지급 (축제 · 평가전 보상) */
+  _addTitle(titleDef, source = '') {
+    const s = this.state;
+    if (!titleDef || !titleDef.id) return null;
+    s.titles = Array.isArray(s.titles) ? s.titles : [];
+    const existing = s.titles.find((t) => t.id === titleDef.id);
+    if (existing) return existing;
+    const t = { id: titleDef.id, name: titleDef.name, source };
+    s.titles.push(t);
+    return t;
+  }
+
+  /** 이번 계절 평가전 라이벌과 대결 — 조건을 모두 넘기면 칭호 보상 + 평가전 S등급 */
+  challengeRival(season = null) {
+    const s = this.state;
+    const rival = getRivalBySeason(season || this.seasonId);
+    if (!rival) return { ok: false, reason: 'NO_RIVAL' };
+    const res = evaluateRivalMatch(rival, s.stats);
+    s.rivalMatches = s.rivalMatches && typeof s.rivalMatches === 'object' ? s.rivalMatches : {};
+    s.rivalMatches[rival.id] = { passed: res.passed, at: s.week };
+    let newTitle = null;
+    if (res.passed) {
+      s.rivalDefeated = Array.from(new Set([...(s.rivalDefeated || []), rival.id]));
+      newTitle = this._addTitle(rival.rewardTitle, `평가전:${rival.name}`);
+      s.evalGrade = 'S';
+    }
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return {
+      ok: true,
+      rival,
+      passed: res.passed,
+      unmet: res.unmet,
+      reactionLine: res.reactionLine,
+      rewardTitle: res.passed ? rival.rewardTitle : null,
+      titleNew: newTitle,
+      newAlbum: fresh,
+    };
+  }
+
+  /** 액세서리 모듈(accessories_data/accessory_ui)에 넘기는 살아 있는 상태 뷰 */
+  accessoryStateView() {
+    const s = this.state;
+    const meta = this.meta || {};
+    const endingsCount = new Set([...(s.seenEndings || []), ...(meta.unlockedEndings || [])]).size;
+    return {
+      get coins() {
+        return s.coins;
+      },
+      set coins(v) {
+        s.coins = Math.max(0, Math.round(Number(v) || 0));
+      },
+      stats: s.stats,
+      week: s.week,
+      season: this.seasonId,
+      endingsCount,
+      visitedSeasons: s.visitedSeasons || [],
+      visitedNodes: s.visitedLocations || [],
+    };
+  }
+
+  /** 액세서리 구매 확정 (모듈이 차감한 엽전은 반영돼 있다) — 소유 기록 + 스탯 보너스 */
+  recordAccessoryBuy(acc) {
+    const s = this.state;
+    if (!acc) return null;
+    s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
+    if (s.ownedAccessories.includes(acc.id)) return null;
+    s.ownedAccessories.push(acc.id);
+    const delta = {};
+    for (const [k, v] of Object.entries(acc.statBonus || {})) {
+      if (STAT_KEYS.includes(k) && typeof v === 'number') delta[k] = v;
+    }
+    if (Object.keys(delta).length) this._applyDirectStatDelta(delta);
+    if (acc.statBonus && acc.statBonus.charm) s.mood = clamp(s.mood + acc.statBonus.charm);
+    const price = Number(acc.price) || 0;
+    if (price > 0) {
+      s.totalSpent = (s.totalSpent || 0) + price;
+      s.weekSpent = (s.weekSpent || 0) + price;
+    }
+    this.save();
+    return acc;
+  }
+
+  /** 액세서리 착용 목록 — 같은 슬롯은 하나만 유지 */
+  setEquippedAccessories(ids = []) {
+    const s = this.state;
+    const usedSlots = new Set();
+    const out = [];
+    for (const id of ids || []) {
+      const acc = getAccessoryById(id);
+      if (!acc || usedSlots.has(acc.slot)) continue;
+      usedSlots.add(acc.slot);
+      out.push(id);
+    }
+    s.equippedAccessories = out;
+    this.save();
+    return out;
+  }
+
+  /** 주간 정산 한 줄 일기 — CAT_DIARY_TEMPLATES 30종에서 이번 주 계절에 맞는 한 줄 */
+  _writeWeeklyDiary(season, week) {
+    const s = this.state;
+    s.diaryEntries = Array.isArray(s.diaryEntries) ? s.diaryEntries : [];
+    if (s.diaryEntries.some((d) => d && d.week === week && d.season === season)) return null;
+    const text = pickWeeklyCatDiary({ week, season, tagHint: season });
+    const moodMap = { spring: '🌸', summer: '🌿', autumn: '🍁', winter: '❄️' };
+    const entry = { week, season, title: `${week}주차의 한 줄 일기`, text, mood: moodMap[season] || '☀️' };
+    s.diaryEntries.push(entry);
+    if (s.diaryEntries.length > 60) s.diaryEntries = s.diaryEntries.slice(-60);
+    return entry;
+  }
+
+  /* ---------------------------------------------------------------- 7차 확장: 꿈 · 동네 소문판 · NPC 선물 · 희귀 순간 */
+
+  /**
+   * 고양이의 꿈 — 현재 주차·계절에 맞는 DREAM_EVENTS 12종 중 하나를 확률적으로 뽑아 pendingDream 에 둔다.
+   * 주 1회 제한(dreamLog 기준) · 한 번 본 꿈은 가능하면 안 겹치게 고른다.
+   */
+  rollDream(trigger = 'settle', probability = DREAM_SETTLE_CHANCE) {
+    const s = this.state;
+    if (s.ending || s.pendingDream) return null;
+    s.dreamLog = Array.isArray(s.dreamLog) ? s.dreamLog : [];
+    // 같은 주에 이미 꿈을 꿨다면 다시 띄우지 않는다 (방석 휴식 연타 방지)
+    if (s.dreamLog.some((d) => d && d.week === s.week)) return null;
+    let ev = rollDreamEvent({ week: s.week, season: this.seasonId }, probability);
+    if (!ev) return null;
+    s.seenDreams = Array.isArray(s.seenDreams) ? s.seenDreams : [];
+    if (s.seenDreams.includes(ev.id)) {
+      const pool = DREAM_EVENTS.filter(
+        (e) => (e.minWeek || 1) <= s.week && (e.season === 'any' || e.season === this.seasonId) && !s.seenDreams.includes(e.id)
+      );
+      if (pool.length) ev = pool[Math.floor(Math.random() * pool.length)];
+    }
+    s.pendingDream = { id: ev.id, trigger, week: s.week };
+    return ev;
+  }
+
+  /** 지금 대기 중인 꿈 정의(DREAM_EVENTS 항목) */
+  pendingDreamEvent() {
+    const p = this.state.pendingDream;
+    if (!p) return null;
+    return DREAM_EVENTS.find((d) => d.id === p.id) || null;
+  }
+
+  /** 꿈 선택지 확정 — 다음 날 아침 스탯 보너스(effects)와 addFlags 를 적용한다 */
+  resolveDream(choiceIndex = 0) {
+    const s = this.state;
+    const pending = s.pendingDream;
+    if (!pending) return { ok: false, reason: 'NO_DREAM' };
+    const dream = DREAM_EVENTS.find((d) => d.id === pending.id) || null;
+    if (!dream) {
+      s.pendingDream = null;
+      return { ok: false, reason: 'NO_DREAM' };
+    }
+    const choice = (dream.choices || [])[choiceIndex] || (dream.choices || [])[0];
+    if (!choice) return { ok: false, reason: 'NO_CHOICE' };
+    const applied = {};
+    // 다른 이벤트(_applyStatDelta)와 같은 배율로 눅여 적용한다 — 52주 엔딩 밸런스(야생 66 등)를 해치지 않게
+    for (const [k, n] of Object.entries(scaleDreamEffects(choice.effects || {}))) {
+      if (k === 'stamina') {
+        s.stats.stamina = clamp((s.stats.stamina || 0) + n, 0, s.maxStamina || 100);
+        applied.stamina = n;
+      } else if (STAT_KEYS.includes(k)) {
+        s.stats[k] = clamp((s.stats[k] || 0) + n, 0, 100);
+        applied[k] = n;
+      }
+    }
+    for (const f of choice.addFlags || []) s.storyFlags[f] = true;
+    s.seenDreams = Array.isArray(s.seenDreams) ? s.seenDreams : [];
+    if (!s.seenDreams.includes(dream.id)) s.seenDreams.push(dream.id);
+    s.dreamLog = Array.isArray(s.dreamLog) ? s.dreamLog : [];
+    s.dreamLog.push({ week: pending.week || s.week, id: dream.id, choice: choiceIndex });
+    if (s.dreamLog.length > 60) s.dreamLog = s.dreamLog.slice(-60);
+    s.pendingDream = null;
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return { ok: true, dream, choice, resultText: choice.resultText, applied, newAlbum: fresh };
+  }
+
+  /* ---- 동네 소문 게시판 20종 ---- */
+
+  /** 지금 상태에서 해금된 소문 글 + 좋아요 반영본 */
+  boardPosts() {
+    return boardPostsWithLikes(this.state, this.seasonId);
+  }
+
+  boardLikedIds() {
+    return likedBoardIds(this.state);
+  }
+
+  /** 소문 글 좋아요 토글 저장 */
+  setBoardLike(postId, liked) {
+    const s = this.state;
+    s.boardLikes = s.boardLikes && typeof s.boardLikes === 'object' ? s.boardLikes : {};
+    if (liked) s.boardLikes[postId] = true;
+    else delete s.boardLikes[postId];
+    this.save();
+  }
+
+  /* ---- NPC 선물 7종 & 답례 편지 7종 ---- */
+
+  /** 이 지역(노드)에서 주울 수 있는 선물 정의 */
+  giftForNode(nodeId) {
+    return giftForNode(nodeId);
+  }
+
+  /** 탐험 중 선물 줍기 — 그 지역의 선물을 아직 줍지 않았으면 확률(또는 force)로 giftsFound 에 넣는다 */
+  tryFindGift(nodeId, force = false) {
+    const s = this.state;
+    const gift = giftForNode(nodeId);
+    if (!gift) return null;
+    s.giftsFound = Array.isArray(s.giftsFound) ? s.giftsFound : [];
+    s.giftsDelivered = Array.isArray(s.giftsDelivered) ? s.giftsDelivered : [];
+    if (s.giftsFound.includes(gift.id) || s.giftsDelivered.includes(gift.id)) return null;
+    if (!force && Math.random() > GIFT_FIND_CHANCE) return null;
+    s.giftsFound.push(gift.id);
+    return gift;
+  }
+
+  /** 이 단골 NPC에게 지금 전달할 수 있는 선물(주웠고 아직 전달 전) */
+  pendingGiftForNpc(npcKey) {
+    const s = this.state;
+    const pair = giftPairForNpc(npcKey);
+    if (!pair) return null;
+    const found = (s.giftsFound || []).includes(pair.gift.id);
+    const delivered = (s.giftsDelivered || []).includes(pair.gift.id);
+    return found && !delivered ? pair.gift : null;
+  }
+
+  /** 단골 NPC에게 선물 전달 → 답례 편지(storyFlags.flag) · 유대/엽전/칭호/소품 보상 */
+  giveNpcGift(npcKey) {
+    const s = this.state;
+    const pair = giftPairForNpc(npcKey);
+    if (!pair || !pair.reply) return { ok: false, reason: 'NO_NPC' };
+    const { gift, reply, v2Npc } = pair;
+    s.giftsFound = Array.isArray(s.giftsFound) ? s.giftsFound : [];
+    s.giftsDelivered = Array.isArray(s.giftsDelivered) ? s.giftsDelivered : [];
+    if (!s.giftsFound.includes(gift.id)) return { ok: false, reason: 'NO_GIFT' };
+    if (s.giftsDelivered.includes(gift.id)) return { ok: false, reason: 'ALREADY' };
+
+    s.giftsDelivered.push(gift.id);
+    s.storyFlags[reply.flag] = true;
+    const r = reply.rewards || {};
+    const applied = {};
+    if (r.bond) {
+      s.stats.bond = clamp((s.stats.bond || 0) + r.bond, 0, 100);
+      applied.bond = r.bond;
+    }
+    if (r.coins) {
+      s.coins += r.coins;
+      applied.coins = r.coins;
+    }
+    let newTitle = null;
+    if (r.titleId) {
+      newTitle = this._addTitle({ id: r.titleId, name: r.titleName }, `선물:${reply.npcName}`);
+      if (newTitle) applied.title = newTitle.name;
+    }
+    // propId(모듈) → v2 상점 소품 id → decor 키 (이미 있으면 건너뜀)
+    let decorKey = null;
+    const shopItemId = GIFT_PROP_TO_SHOP_ITEM[r.propId];
+    if (shopItemId) {
+      decorKey = decorKeyOf(shopItemId);
+      s.decor = Array.isArray(s.decor) ? s.decor : [];
+      if (!s.decor.includes(decorKey)) {
+        s.decor.push(decorKey);
+        applied.decor = decorKey;
+        const decorDef = shopItemById(shopItemId);
+        applied.decorName = decorDef ? decorDef.name : decorKey;
+      }
+    }
+    if (v2Npc) s.npcBond[v2Npc] = clamp((s.npcBond[v2Npc] || 0) + 2, 0, 20);
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return { ok: true, gift, reply, applied, newTitle, decorKey, newAlbum: fresh };
+  }
+
+  /* ---- 희귀 순간(히든 스냅) 12종 ---- */
+
+  /** 이 지역 방문(현재 계절·날씨·시간대·착용 액세서리)에서 조건이 맞는 희귀 순간을 해금한다 */
+  _unlockRareMomentsAt(nodeId) {
+    const s = this.state;
+    const ready = matchRareMoments(s, nodeId, this.seasonId, this.phase);
+    if (!ready.length) return [];
+    s.rareMomentsUnlocked = Array.isArray(s.rareMomentsUnlocked) ? s.rareMomentsUnlocked : [];
+    s.rareMomentsLog = Array.isArray(s.rareMomentsLog) ? s.rareMomentsLog : [];
+    for (const m of ready) {
+      s.rareMomentsUnlocked.push(m.id);
+      s.rareMomentsLog.push({ id: m.id, week: s.week, season: this.seasonId, nodeId });
+      if (m.bonusBond) s.stats.bond = clamp((s.stats.bond || 0) + m.bonusBond, 0, 100);
+    }
+    return ready;
+  }
+
+  /** 꿈 선택지 시뮬레이션용 — wildest 성향은 wild 보너스가 큰 쪽 */
+  _dreamChoiceFor(style, dream) {
+    const choices = (dream && dream.choices) || [];
+    if (!choices.length) return 0;
+    if (style && style.choice === 'wildest') {
+      let best = 0;
+      let bw = -1;
+      choices.forEach((c, i) => {
+        const w = (c.effects && c.effects.wild) || 0;
+        if (w > bw) {
+          bw = w;
+          best = i;
+        }
+      });
+      return best;
+    }
+    return 0;
+  }
+
+  /* ---------------------------------------------------------------- 8차 최종 통합: 난이도·상태이상·간식·특수기상·출석·친구·꾹꾹이·IAP·챌린지 */
+
+  /** 다회차 챌린지 모드 시작 보정 적용 (1회차 클리어 후 선택) */
+  applyChallengeMode(modeId) {
+    const mode = getChallengeModeById(modeId);
+    if (!mode) return null;
+    const s = this.state;
+    s.challengeMode = mode.id;
+    const sm = mode.startModifiers || {};
+    if (typeof sm.coins === 'number') s.coins = sm.coins;
+    if (sm.statsDelta) this._applyDirectStatDelta(sm.statsDelta);
+    if (sm.maxWeekOverride) s.maxWeeks = sm.maxWeekOverride;
+    if (mode.rules?.maxWeeks) s.maxWeeks = mode.rules.maxWeeks;
+    if (sm.forcedWeatherId) s.forcedWeatherId = sm.forcedWeatherId;
+    if (sm.clearPlacedProps) s.decor = [];
+    return mode;
+  }
+
+  /** 이번 주 특수 기상의 돌봄 보정(유대·호기심·온순·야생 보너스) — 주 1회만 0.15x 스케일로 적용 */
+  _applySpecialWeatherCareBonus() {
+    const s = this.state;
+    const w = this.specialWeatherDef;
+    if (!w) return {};
+    if (s.lastWeatherBonusWeek === s.week) return {};
+    const mod = w.careModifier || {};
+    const delta = {};
+    if (mod.bondBonus) delta.bond = mod.bondBonus;
+    if (mod.curiosityBonus) delta.curiosity = mod.curiosityBonus;
+    if (mod.obedienceBonus) delta.obedience = mod.obedienceBonus;
+    if (mod.wildBonus) delta.wild = mod.wildBonus;
+    if (Object.keys(delta).length) {
+      this._applyStatDelta(delta);
+      s.lastWeatherBonusWeek = s.week;
+    }
+    return delta;
+  }
+
+  /* ---- 컨디션/상태이상 6종 (care_plus_data.js) ---- */
+
+  setCondition(conditionId) {
+    const s = this.state;
+    const def = CAT_CONDITIONS.find((c) => c.id === conditionId);
+    if (!def) return null;
+    s.activeCondition = def.id;
+    s.conditionLog = Array.isArray(s.conditionLog) ? s.conditionLog : [];
+    s.conditionLog.push({ id: def.id, week: s.week, cured: false });
+    if (s.conditionLog.length > 60) s.conditionLog = s.conditionLog.slice(-60);
+    return def;
+  }
+
+  clearCondition() {
+    this.state.activeCondition = null;
+    return true;
+  }
+
+  /** 탐험·주간 정산 뒤 상태이상 발병 판정 (이미 걸려 있으면 건너뜀) */
+  rollCondition({ trigger = 'explore', nodeId = null } = {}) {
+    const s = this.state;
+    if (s.activeCondition || s.ending) return null;
+    const season = this.seasonId;
+    const phase = this.phase;
+    const weather = s.weather;
+    const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
+    const riskMult = ch?.rules?.conditionRiskMultiplier || 1;
+    const simNerf = this._sim ? 0.5 : 1;
+    const cands = [];
+    const add = (id, chance) => {
+      if (chance > 0) cands.push({ id, chance: Math.min(0.9, chance * riskMult * simNerf) });
+    };
+    if ((weather === 'rainy' || weather === 'snowy') && s.stats.stamina <= 45) add('cond_mild_cold', 0.3);
+    if (nodeId === 'alley' || nodeId === 'tiled_roof') add('cond_stomachache', 0.1);
+    if ((nodeId === 'seaside' || nodeId === 'tiled_roof') && (s.stats.wild || 0) >= 35) add('cond_scratched_paw', 0.1);
+    if (season === 'spring' && phase === 'afternoon') add('cond_spring_drowsiness', 0.08);
+    if ((season === 'spring' || season === 'autumn') && (s.daysWithoutGroom || 0) >= 3) add('cond_matted_fur', 0.35);
+    if (season === 'summer' && weather === 'sunny' && phase === 'afternoon') add('cond_heatstroke', 0.1);
+    const sw = this.specialWeatherDef;
+    const risk = sw?.careModifier?.conditionRisk;
+    if (risk) add(mapWeatherConditionId(risk.id), risk.rate);
+    for (const c of cands) {
+      if (Math.random() < c.chance) return this.setCondition(c.id);
+    }
+    return null;
+  }
+
+  /** 모듈(openCarePlusSheet)이 이미 판정한 처치 결과를 상태에 반영 */
+  commitConditionTreatment(res) {
+    if (!res || !res.ok) return res;
+    const s = this.state;
+    s.coins = Math.max(0, s.coins - (res.spentCoins || 0));
+    s.totalSpent = (s.totalSpent || 0) + (res.spentCoins || 0);
+    s.weekSpent = (s.weekSpent || 0) + (res.spentCoins || 0);
+    if (res.statEffects && Object.keys(res.statEffects).length) this._applyStatDelta(res.statEffects);
+    s.conditionLog = Array.isArray(s.conditionLog) ? s.conditionLog : [];
+    if (res.cured && s.activeCondition === res.conditionId) {
+      s.activeCondition = null;
+      const last = s.conditionLog[s.conditionLog.length - 1];
+      if (last && last.id === res.conditionId) last.cured = true;
+    }
+    this.save();
+    return { ...res, activeCondition: s.activeCondition, coins: s.coins };
+  }
+
+  /** 상태이상 처치 — 모듈의 applyConditionTreatment 로 확률·비용 판정, 0.15x 스케일로 효과 반영 */
+  treatCondition(conditionId, treatmentId) {
+    const s = this.state;
+    const res = applyConditionTreatment(conditionId, treatmentId, s.coins);
+    if (!res.ok) return res;
+    s.coins = Math.max(0, s.coins - (res.spentCoins || 0));
+    s.totalSpent = (s.totalSpent || 0) + (res.spentCoins || 0);
+    s.weekSpent = (s.weekSpent || 0) + (res.spentCoins || 0);
+    if (res.statEffects && Object.keys(res.statEffects).length) this._applyStatDelta(res.statEffects);
+    s.conditionLog = Array.isArray(s.conditionLog) ? s.conditionLog : [];
+    if (res.cured && s.activeCondition === conditionId) {
+      s.activeCondition = null;
+      const last = s.conditionLog[s.conditionLog.length - 1];
+      if (last && last.id === conditionId) last.cured = true;
+    }
+    this.save();
+    return { ...res, activeCondition: s.activeCondition, coins: s.coins };
+  }
+
+  /* ---- 수제 간식 재료·공방 (snack_recipes_data.js) ---- */
+
+  addIngredient(id, n = 1) {
+    const s = this.state;
+    s.snackIngredients = s.snackIngredients && typeof s.snackIngredients === 'object' ? s.snackIngredients : {};
+    s.snackIngredients[id] = (s.snackIngredients[id] || 0) + n;
+    return s.snackIngredients[id];
+  }
+
+  /** 탐험 지역에서 그 지역 findSpot 재료를 확률적으로 줍는다 */
+  tryFindIngredient(nodeId, extraChance = 0) {
+    const pool = getSnackIngredientsByNode(nodeId);
+    if (!pool.length) return null;
+    const chance = Math.min(0.95, INGREDIENT_FIND_CHANCE + extraChance);
+    if (Math.random() > chance) return null;
+    const ing = pool[Math.floor(Math.random() * pool.length)];
+    this.addIngredient(ing.id, 1);
+    return ing;
+  }
+
+  /** 레시피 제조 — 재료 2종을 1개씩 소모하고 보너스를 0.15x 스케일로 적용 */
+  applyCraftedSnack(recipe) {
+    if (!recipe) return { ok: false, reason: 'NO_RECIPE' };
+    const s = this.state;
+    const bonuses = recipe.bonuses || {};
+    if (Object.keys(bonuses).length) this._applyStatDelta(bonuses);
+    s.craftedSnacks = Array.isArray(s.craftedSnacks) ? s.craftedSnacks : [];
+    s.craftedSnacks.push(recipe.id);
+    s.snacksEaten = (s.snacksEaten || 0) + 1;
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return { ok: true, recipe, newAlbum: fresh };
+  }
+
+  craftSnack(recipeId) {
+    const s = this.state;
+    const recipe = SNACK_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return { ok: false, reason: 'NO_RECIPE' };
+    s.snackIngredients = s.snackIngredients && typeof s.snackIngredients === 'object' ? s.snackIngredients : {};
+    for (const ing of recipe.ingredients) {
+      if ((s.snackIngredients[ing] || 0) < 1) return { ok: false, reason: 'NO_INGREDIENT', missing: ing };
+    }
+    for (const ing of recipe.ingredients) s.snackIngredients[ing] -= 1;
+    return this.applyCraftedSnack(recipe);
+  }
+
+  /* ---- 일일 출석 보상 (daily_bonus_data.js) ---- */
+
+  dailyBonusClaimable() {
+    return canClaimDailyBonus(this.state.dailyBonus || {});
+  }
+
+  claimDaily() {
+    const s = this.state;
+    const res = claimDailyBonus(s.dailyBonus || {}, new Date());
+    if (!res.ok) return res;
+    s.dailyBonus = res.nextState;
+    const r = res.reward || {};
+    if (r.coins) s.coins += r.coins;
+    if (r.snackId) {
+      const itemId = DAILY_SNACK_TO_ITEM[r.snackId] || 'churu';
+      s.inventory[itemId] = (s.inventory[itemId] || 0) + (r.amount || 1);
+    }
+    if (r.propId) {
+      const accId = DAILY_PROP_TO_ACC[r.propId];
+      if (accId) {
+        s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
+        if (!s.ownedAccessories.includes(accId)) s.ownedAccessories.push(accId);
+      }
+    }
+    this.save();
+    return { ...res, applied: { coins: r.coins || 0, snackId: r.snackId || null, propId: r.propId || null } };
+  }
+
+  /* ---- 인앱 상점 모의 구매 미리보기 (iap_shop_data.js) ---- */
+
+  buyIapMock(productOrId) {
+    const s = this.state;
+    const p = typeof productOrId === 'string' ? IAP_PRODUCTS.find((x) => x.id === productOrId) : productOrId;
+    if (!p) return { ok: false, reason: 'NO_PRODUCT' };
+    s.iapOwned = Array.isArray(s.iapOwned) ? s.iapOwned : [];
+    if (p.oneTimePurchase && s.iapOwned.includes(p.id)) return { ok: false, reason: 'OWNED' };
+    s.iapOwned.push(p.id);
+    s.iapPurchases = Array.isArray(s.iapPurchases) ? s.iapPurchases : [];
+    s.iapPurchases.push({ id: p.id, at: Date.now() });
+    for (const it of p.items || []) {
+      if (it.type === 'coins' || it.type === 'coins_bonus') s.coins += Number(it.amount) || 0;
+      else if (it.type === 'item') s.inventory[it.id] = (s.inventory[it.id] || 0) + (Number(it.amount) || 1);
+      else if (it.type === 'accessory') {
+        s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
+        if (!s.ownedAccessories.includes(it.id)) s.ownedAccessories.push(it.id);
+      } else if (it.type === 'perk' && it.id === 'no_ads_forever') {
+        s.iap.adFree = true;
+      } else if (it.type === 'prop') {
+        s.iapOwnedProps = Array.from(new Set([...(s.iapOwnedProps || []), it.id]));
+      } else if (it.type === 'bgm') {
+        s.unlockedBgm = Array.from(new Set([...(s.unlockedBgm || []), it.id]));
+      }
+    }
+    this.save();
+    return { ok: true, product: p, coins: s.coins, owned: [...s.iapOwned] };
+  }
+
+  iapProductsView() {
+    return getAvailableIapProducts(this.state.iapOwned || []);
+  }
+
+  /* ---- 길냥이 친구 6종 (stray_friends_data.js) ---- */
+
+  /** 탐험 중 그 지역의 길냥이 친구를 처음 만나거나 친밀도를 올린다 */
+  tryMeetStrayFriend(nodeId, force = false) {
+    const s = this.state;
+    const friend = STRAY_FRIENDS.find((f) => f.homeLocation === nodeId);
+    if (!friend) return null;
+    s.strayFriends = s.strayFriends && typeof s.strayFriends === 'object' ? s.strayFriends : {};
+    const cur = Number(s.strayFriends[friend.id] || 0);
+    if (cur === 0) {
+      if (!force && Math.random() > STRAY_MEET_CHANCE) return null;
+      s.strayFriends[friend.id] = 1;
+      s.strayMeetLog = Array.isArray(s.strayMeetLog) ? s.strayMeetLog : [];
+      s.strayMeetLog.push({ id: friend.id, week: s.week });
+      if (friend.firstMeetEpisode?.rewardStat) this._applyStatDelta(friend.firstMeetEpisode.rewardStat);
+      return { friend, met: true, level: 1, episode: friend.firstMeetEpisode };
+    }
+    if (cur < 3 && (force || Math.random() < STRAY_MEET_CHANCE)) {
+      s.strayFriends[friend.id] = cur + 1;
+      return { friend, met: false, level: cur + 1 };
+    }
+    return null;
+  }
+
+  setCompanion(friendId) {
+    const s = this.state;
+    if (!friendId) {
+      s.activeCompanion = null;
+      this.save();
+      return null;
+    }
+    const friend = STRAY_FRIENDS.find((f) => f.id === friendId);
+    if (!friend) return null;
+    const level = Number(s.strayFriends?.[friendId] || 0);
+    if (level < (friend.bonuses.walkTogether.minAffinity || 3)) return null;
+    s.activeCompanion = friendId;
+    this.save();
+    return friend;
+  }
+
+  /** 동반 산책 중인 친구의 walkTogether 효과 (없으면 null) */
+  companionWalkBonus() {
+    const s = this.state;
+    if (!s.activeCompanion) return null;
+    const friend = STRAY_FRIENDS.find((f) => f.id === s.activeCompanion);
+    if (!friend) return null;
+    const info = getFriendBonusEffects(friend.id, Number(s.strayFriends?.[friend.id] || 0));
+    return info && info.walkTogetherActive ? { friend, effects: info.walkTogetherActive.effects } : null;
+  }
+
+  /* ---- 꾹꾹이 · 눈키스 (kneading_events_data.js) ---- */
+
+  checkKneadingEvent(action) {
+    const s = this.state;
+    if (action !== 'pet' || s.ending || s.pendingKneading) return null;
+    const ev = matchKneadingEvent(s, { action, stageId: this.stage.id, phase: this.phase, weather: s.weather });
+    if (!ev) return null;
+    s.pendingKneading = { id: ev.id, week: s.week };
+    return ev;
+  }
+
+  pendingKneadingEvent() {
+    const p = this.state.pendingKneading;
+    if (!p) return null;
+    return KNEADING_EVENTS.find((e) => e.id === p.id) || null;
+  }
+
+  /** 꾹꾹이/눈키스 선택지 확정 — 효과는 0.15x 스케일, 칭호·일기장·플래그 반영 */
+  resolveKneading(choiceIndex = 0) {
+    const s = this.state;
+    const pending = s.pendingKneading;
+    if (!pending) return { ok: false, reason: 'NO_KNEADING' };
+    const ev = KNEADING_EVENTS.find((e) => e.id === pending.id) || null;
+    if (!ev) {
+      s.pendingKneading = null;
+      return { ok: false, reason: 'NO_KNEADING' };
+    }
+    const choice = (ev.choices || [])[choiceIndex] || (ev.choices || [])[0];
+    if (!choice) return { ok: false, reason: 'NO_CHOICE' };
+    const before = { ...s.stats };
+    if (choice.effects && Object.keys(choice.effects).length) this._applyStatDelta(choice.effects);
+    for (const f of choice.addFlags || []) s.storyFlags[f] = true;
+    let title = null;
+    if (choice.grantTitle) title = this._addTitle({ id: `title_${ev.id}`, name: choice.grantTitle }, `꾹꾹이:${ev.title}`);
+    if (choice.diaryEntry) {
+      s.diaryEntries = Array.isArray(s.diaryEntries) ? s.diaryEntries : [];
+      if (!s.diaryEntries.some((d) => d && d.id === choice.diaryEntry.id)) {
+        s.diaryEntries.push({
+          id: choice.diaryEntry.id,
+          week: s.week,
+          season: this.seasonId,
+          title: choice.diaryEntry.title,
+          text: choice.diaryEntry.text,
+          mood: '💛',
+          source: 'kneading',
+        });
+        if (s.diaryEntries.length > 60) s.diaryEntries = s.diaryEntries.slice(-60);
+      }
+    }
+    s.kneadingLog = Array.isArray(s.kneadingLog) ? s.kneadingLog : [];
+    s.kneadingLog.push({ id: ev.id, choice: choice.id, week: s.week });
+    s.pendingKneading = null;
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return {
+      ok: true,
+      event: ev,
+      choice,
+      reply: choice.resultText,
+      title,
+      gained: Object.keys(s.stats).filter((k) => s.stats[k] !== before[k]),
+      newAlbum: fresh,
+    };
+  }
+
+  /* ---- 엔딩 후 자유 아지트 · 프로필 · 인연 수첩 · 크레딧 ---- */
+
+  epilogueDialogue(trigger = 'pet') {
+    return getEpilogueDialogue({ stats: this.state.stats }, trigger);
+  }
+
+  profileStats() {
+    const s = this.state;
+    const hi = s.miniGameHighScores || {};
+    const best = Object.values(hi).reduce((m, v) => Math.max(m, Number(v) || 0), 0);
+    const ach = (() => {
+      try {
+        return achievementStatus(s, this.meta).filter((a) => a.done).length;
+      } catch (e) {
+        return (s.achievementsUnlocked || []).length;
+      }
+    })();
+    return {
+      catName: s.catName,
+      breed: s.breed,
+      breedLabel: this.breed.label,
+      week: s.week,
+      growthStage: this.stage.label,
+      petCount: s.tapCount || 0,
+      exploreCount: s.outingCount || 0,
+      locationVisits: s.placeVisits || {},
+      minigameBestScore: best,
+      minigamePlayCount: s.minigamePlays || 0,
+      snacksEaten: s.snacksEaten || 0,
+      albumUnlocked: (s.albumUnlocked || []).length,
+      albumTotal: ALBUM_CATALOG.length,
+      achievementsUnlocked: ach,
+      achievementsTotal: 24,
+      rareSnapsUnlocked: (s.rareMomentsUnlocked || []).length,
+      rareSnapsTotal: 12,
+    };
+  }
+
+  creditsData() {
+    const s = this.state;
+    const labels = { fish: '골목길', conv: '편의점 앞', lot: '공터', roof: '기와지붕', vet: '뒷산 정자', teahouse: '한옥 찻집 앞', seaside: '바닷가 방파제' };
+    let favKey = null;
+    let favMax = 0;
+    for (const [k, v] of Object.entries(s.placeVisits || {})) {
+      if ((v || 0) > favMax) {
+        favMax = v;
+        favKey = k;
+      }
+    }
+    const friendsMet = STRAY_FRIENDS.filter((f) => (s.strayFriends?.[f.id] || 0) > 0).map((f) => f.name);
+    return {
+      catName: s.catName,
+      breedLabel: this.breed.label,
+      week: s.week,
+      favoriteLocation: favKey ? labels[favKey] || favKey : '아직 탐험 전',
+      endingTitle: s.ending?.title || '영원한 아지트의 동반자',
+      earnedTitles: (s.titles || []).map((t) => t.name),
+      friendsMet,
+    };
+  }
+
+  /** 설정 병합 + 오디오 볼륨 반영 */
+  applySettings(settings = {}) {
+    const s = this.state;
+    s.settings = { ...(s.settings || {}), ...(settings || {}) };
+    try {
+      const audio = window.CM && window.CM.audio;
+      if (audio) {
+        if (typeof s.settings.bgmVolume === 'number') audio.bgmVolume = Math.max(0, Math.min(1, (s.settings.bgmVolume / 100) * 0.55));
+        if (typeof s.settings.sfxVolume === 'number' && audio.master && audio.ctx) {
+          audio.master.gain.value = audio.muted ? 0 : Math.max(0, Math.min(1, s.settings.sfxVolume / 100 * 0.9));
+        }
+      }
+    } catch (e) {
+      /* 오디오 미지원 무시 */
+    }
+    this.save();
+    return s.settings;
+  }
+
+  /* ---------------------------------------------------------------- 주간 정산 */
+  settleWeek() {
+    const s = this.state;
+    // 남은 축제가 있으면 기본 선택지로 마무리 (정산이 막히지 않게)
+    this._autoFinishFestival();
+    // 조건형 확장 의뢰는 주간 마감 직전의 상태로 판정한다(체력·방문·지출 등)
+    this._refreshSpecialQuests();
+    const seasonNow = this.seasonId;
+    // 생활 게이지 흐름
+    const winter = seasonNow === 'winter';
+    s.needs.full = clamp(s.needs.full - 13);
+    s.needs.clean = clamp(s.needs.clean - 8);
+    s.mood = clamp(s.mood - 6);
+    // 겨울은 해가 짧고 추워서 회복이 더디다 (한파 엔딩 조건)
+    s.stats.stamina = clamp(s.stats.stamina + (winter ? 8 : 22));
+    const careGood = s.needs.full >= 28 && s.needs.clean >= 28;
+    s.needs.health = clamp(s.needs.health + (careGood ? 4 : -8));
+    if (winter && s.needs.clean < 25) s.needs.health = clamp(s.needs.health - 2);
+    // 8차 — 빗질을 거른 주가 이어지면 털 뭉침 조건이 될 수 있다
+    s.daysWithoutGroom = s.weekGroomed ? 0 : (s.daysWithoutGroom || 0) + 1;
+    // 8차 — 챌린지 '극한 겨울 생존': 매주 추가 체력 소모
+    const chalNow = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
+    if (chalNow?.rules?.staminaDrainPerWeek) s.stats.stamina = clamp(s.stats.stamina - chalNow.rules.staminaDrainPerWeek);
+    updateBadWeeks(this.state, seasonNow);
+
+    // 9차 — 사료 자리 점유 버프: 매주 자동 배부름 +15 & 사료비 할인 실적 기록 후 주수 차감
+    let territory = null;
+    if (s.territoryBuff && s.territoryBuff.weeksLeft > 0) {
+      const tb = s.territoryBuff;
+      const eff = tb.weeklyEffect || {};
+      const addFull = Math.max(0, Math.round(Number(eff.fullness) || 0));
+      if (addFull) s.needs.full = clamp(s.needs.full + addFull);
+      territory = {
+        name: tb.name,
+        fullness: addFull,
+        foodCostDiscount: Math.max(0, Math.min(0.5, Number(eff.foodCostDiscount) || 0)),
+        saved: Math.round(s.weekFoodSaved || 0),
+      };
+      tb.weeksLeft -= 1;
+      territory.weeksLeft = tb.weeksLeft;
+      if (tb.weeksLeft <= 0) {
+        s.territoryBuff = null;
+        territory.expired = true;
+      }
+    }
+    // 9차 — 벨라의 '4주간 사료비 0엽전' 남은 주수 차감
+    let freeFoodWeekUsed = false;
+    if ((s.freeFoodWeeks || 0) > 0) {
+      s.freeFoodWeeks -= 1;
+      freeFoodWeekUsed = true;
+    }
+
+    // 주간 의뢰 보상 정산
+    const rewards = [];
+    const rewardMult = s.modifiers?.questRewardMultiplier || 1;
+    for (const q of s.quests) {
+      if (!q.done || q.claimed) continue;
+      q.claimed = true;
+      if (q.reward?.coins) s.coins += Math.round(q.reward.coins * rewardMult);
+      if (q.reward?.stat) this._applyStatDelta(q.reward.stat);
+      if (q.reward?.npc) s.npcBond[q.reward.npc] = clamp((s.npcBond[q.reward.npc] || 0) + 2, 0, 20);
+      rewards.push(q);
+    }
+
+    // 골목의 인심 — 탐험을 적게 해도 최소한의 사료값은 생긴다
+    s.coins += 3;
+
+    const fresh = evaluateAlbum(s);
+    s.history.push({
+      week: s.week,
+      season: seasonNow,
+      stats: { ...s.stats },
+      mood: s.mood,
+      needs: { ...s.needs },
+      coins: s.coins,
+    });
+    // 6차 배치 — 주간 결산 시 고양이 시점 한 줄 일기 자동 기록
+    this._writeWeeklyDiary(seasonNow, s.week);
+
+    if (s.week >= s.maxWeeks) {
+      s.ending = judgeEnding(s);
+      s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
+      s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
+      // 8차 — 다회차 챌린지 클리어 판정 (1회차 이후 선택한 모드)
+      if (s.challengeMode) {
+        const cmode = getChallengeModeById(s.challengeMode);
+        if (cmode) {
+          const cres = evaluateChallengeClear(cmode.id, {
+            week: s.week,
+            stats: s.stats,
+            coinsSpent: s.totalSpent || 0,
+            propsUsed: s.propsUsed || 0,
+            endingId: s.ending.id,
+          });
+          s.challengeResult = { modeId: cmode.id, cleared: !!cres.cleared, reason: cres.reason || null };
+          if (cres.cleared) {
+            s.challengeCleared = Array.from(new Set([...(s.challengeCleared || []), cmode.id]));
+            this._addTitle({ id: cmode.reward.goldTitleId, name: cmode.reward.goldTitleName }, `챌린지:${cmode.title}`);
+          }
+        }
+      }
+      // 누적 기록(회차 수·엔딩·품종·사건 도감) → 뉴게임+ 특전·업적의 근거
+      if (!this._sim) {
+        this.meta = recordEndingMeta(s, s.ending);
+        if (s.challengeCleared?.length) {
+          this.meta.challengeCleared = Array.from(new Set([...(this.meta.challengeCleared || []), ...s.challengeCleared]));
+          try {
+            localStorage.setItem('catmaker.v2.meta', JSON.stringify(this.meta));
+          } catch (e) {
+            /* 무시 */
+          }
+        }
+        this._checkAchievements();
+      }
+      const endingAlbum = evaluateAlbum(s);
+      this.save();
+      return { ending: s.ending, rewards, newAlbum: fresh.concat(endingAlbum), weeks: s.week, challengeResult: s.challengeResult || null, territory, freeFoodWeeks: s.freeFoodWeeks || 0 };
+    }
+
+    const finishedWeek = s.week;
+    s.week += 1;
+    const started = this.beginWeek();
+    // 7차 — 주간 정산(새 주를 시작하던 밤)에 가끔 꿈이 찾아온다 → 다음 날 아침 스탯 보너스
+    const dream = this.rollDream('settle', DREAM_SETTLE_CHANCE);
+    this.save();
+    return {
+      finishedWeek,
+      nextWeek: s.week,
+      rewards,
+      newAlbum: fresh.concat(started.newAlbum || []),
+      interstitial: !s.iap.adFree && finishedWeek % 4 === 0,
+      cutscene: started.cutscene,
+      chain: started.chain,
+      dream,
+      legendary: started.legendary || s.pendingLegendary || null,
+      territory,
+      freeFoodWeekUsed,
+      freeFoodWeeks: s.freeFoodWeeks || 0,
+    };
+  }
+
+  /* ---------------------------------------------------------------- 보상형 광고 자리 */
+  grantAd(type) {
+    const res = super.grantRewardedAd(type);
+    if (res.ok) this.save();
+    return res;
+  }
+
+  /**
+   * 52주 자동 시뮬레이션(검증·밸런스 튜닝용) — 화면 없이 엔진만 돌린다.
+   * strategy 는 사람의 플레이 스타일을 흉내 낸다. 12종 엔딩 밸런스는 이걸로 측정한다.
+   *   'balanced' 집+동네 고루 · 'home' 집돌봄만 · 'explore' 탐험 위주 · 'wild' 야생 돌파
+   *   'npc_vet' · 'npc_fish' · 'npc_conv' · 'npc_roof' · 'npc_lot' 특정 인연 집중
+   *   'neglect' 방치
+   */
+  simulate({ weeks = 52, strategy = 'balanced' } = {}) {
+    // 시뮬레이션은 누적 기록(메타)·저장소를 건드리지 않는다
+    this._sim = true;
+    const style = SIM_STYLES[strategy] || SIM_STYLES.balanced;
+    const log = [];
+    let guard = 0;
+    const rotateSeed = Math.floor(Math.random() * 5);
+    let visitIdx = 0;
+
+    while (!this.finished && guard < weeks * 12) {
+      guard += 1;
+      const s = this.state;
+      const cut = cutsceneFor(s, this.meta);
+      if (cut && !s.seenCutscenes.includes(cut)) {
+        s.seenCutscenes.push(cut);
+        log.push({ week: s.week, cutscene: cut });
+      }
+      // 8차 — 꾹꾹이/눈키스 대기 이벤트는 첫 선택지로 자동 해소
+      if (s.pendingKneading) {
+        const pk = this.pendingKneadingEvent();
+        this.resolveKneading(0);
+        log.push({ week: s.week, kneading: pk && pk.id });
+        continue;
+      }
+      // 7차 — 고양이의 꿈: 정산·휴식으로 대기 중인 꿈 선택지를 자동으로 고른다
+      if (s.pendingDream) {
+        const dream = this.pendingDreamEvent();
+        const idx = style.dreamChoice === 'last' ? Math.max(0, (dream && dream.choices ? dream.choices.length : 1) - 1) : this._dreamChoiceFor(style, dream);
+        this.resolveDream(idx);
+        log.push({ week: s.week, dream: dream && dream.id, choice: idx });
+        continue;
+      }
+      // 9차 — 전설의 고양이 조우: 밸런스 보호를 위해 스탯 축을 크게 흔들지 않는 선택(특훈/ 귀족 사료)으로 자동 해소
+      if (s.pendingLegendary) {
+        const enc = s.pendingLegendary.encounter;
+        let choiceId = null;
+        if (enc && enc.id === 'silver_mane') choiceId = 'veteran_training';
+        else if (enc && enc.id === 'bella' && (s.coins || 0) >= 50) choiceId = 'royal_feast';
+        if (choiceId) {
+          this.resolveLegendary(choiceId);
+          log.push({ week: s.week, legendary: enc.id, choice: choiceId });
+        } else {
+          this.dismissLegendary();
+          log.push({ week: s.week, legendary: enc && enc.id, choice: 'leave' });
+        }
+        continue;
+      }
+      // 6차 배치 — 4계절 축제: 열린 주에는 선택지를 하나씩 골라 단계를 진행
+      if (s.pendingFestival || s.activeFestival) {
+        if (!s.activeFestival) this.startFestival();
+        const info = this.festivalInfo();
+        if (info) {
+          const choices = info.stageDef.choices || [];
+          const choice = style.festivalChoice === 'last' ? choices[choices.length - 1] : choices[0];
+          const fres = this.resolveFestival(choice.id);
+          log.push({ week: s.week, festival: info.festival.id, stage: info.stageDef.stage, choice: choice.id });
+          if (fres && fres.finished) log.push({ week: s.week, festivalDone: info.festival.id, title: fres.reward?.title?.name || null });
+        } else {
+          s.pendingFestival = null;
+          s.activeFestival = null;
+        }
+        continue;
+      }
+      // 6차 배치 — 계절 평가전 라이벌: 스탯이 목표를 넘으면 그 주에 자동 도전
+      {
+        const rival = getRivalBySeason(this.seasonId);
+        if (rival && !(s.rivalDefeated || []).includes(rival.id)) {
+          const ev = evaluateRivalMatch(rival, s.stats);
+          if (ev.passed) {
+            const rr = this.challengeRival();
+            if (rr.ok && rr.passed) log.push({ week: s.week, rival: rival.id, title: rival.rewardTitle?.name || null });
+          }
+        }
+      }
+      if (s.pendingChain) {
+        const chain = this.chainOf(s.pendingChain.chainId);
+        const step = chain ? chain.steps.find((x) => x.id === s.pendingChain.stepId) : null;
+        const chainMode = style.chainChoice || style.choice;
+        const idx = chainMode === 'wildest' ? this._wildestChoice(step) : pickSimChoice(step, chainMode);
+        this.resolveChain(idx);
+        log.push({ week: s.week, chain: chain?.chainTitle, step: s.pendingChain?.stepId });
+        continue;
+      }
+      if (style.care !== 'none' && (s.inventory.dryFood || 0) < 2 && s.coins >= 2) this.buy('dryFood');
+
+      if (s.ap > 0) {
+        // 돌봄 — 스타일별로 챙기는 범위가 다르다
+        const care = SIM_CARE[style.care];
+        if (care) {
+          if (s.needs.full < care.feed && (s.inventory.dryFood || 0) > 0) this.care('feed');
+          if (care.groom && s.needs.clean < care.groom) this.care('groom');
+          if (care.pet && s.mood < care.pet) this.care('pet');
+          if (care.nap && s.stats.stamina < care.nap) this.care('nap');
+        }
+        // 손맛 놀이(미니게임)를 즐기는 스타일 — 앨범·평가에 반영 (주 1회)
+        if (style.minigame && (s.minigamePlays || 0) < s.week) {
+          const kinds = Object.keys(MINIGAME_REWARD_TABLE);
+          this.finishMinigame(kinds[s.week % kinds.length], '대성공');
+        }
+        // 탐험
+        const nodeId = simNodeFor(this, style, rotateSeed, visitIdx);
+        visitIdx += 1;
+        if (!nodeId || s.ap <= 0) {
+          s.ap = 0; // 이번 주 마감
+        } else {
+          const res = this.explore(nodeId);
+          if (res.ok && s.activeEvent) {
+            const ev = s.activeEvent;
+            const idx = style.choice === 'wildest' ? this._wildestChoice(ev) : pickSimChoice(ev, style.choice);
+            this.resolveEvent(idx);
+          } else {
+            s.ap = 0;
+          }
+        }
+      } else {
+        const settled = this.settleWeek();
+        log.push({ week: settled.finishedWeek || settled.weeks, ending: settled.ending?.id });
+        if (settled.ending) break;
+      }
+      // 체력이 바닥나면 낮잠
+      const napAt = SIM_CARE[style.care] ? SIM_CARE[style.care].nap : 0;
+      if (napAt && s.stats.stamina < Math.min(20, napAt) && s.ap > 0) this.care('nap');
+    }
+    return { ending: this.state.ending, log };
+  }
+}
+
+/* 순환 참조를 피하기 위한 작은 우회 (story_chains 는 기존 5세트 + 확장 3세트) */
+function requireChains() {
+  return STORY_EVENT_CHAINS;
+}
+
+/* ---------------------------------------------------------------- 시뮬레이션 스타일 */
+
+/** 사람의 플레이 스타일 → 자동 시뮬레이션 규칙 */
+export const SIM_STYLES = {
+  balanced: { care: 'full', explore: 'rotate', choice: 'safe', minigame: false },
+  home: { care: 'full', explore: 'none', choice: 'safe', minigame: false },
+  explore: { care: 'active', explore: 'rotate', choice: 'safe', minigame: true },
+  wild: { care: 'active', explore: 'vacant_lot', choice: 'wildest', minigame: false },
+  npc_fish: { care: 'full', explore: 'alley', choice: 'flag:FISH_SHOP_HELPER', minigame: false },
+  npc_conv: { care: 'full', explore: 'convenience', choice: 'flag:MINJI_COMFORTED', minigame: false },
+  npc_vet: { care: 'full', explore: ['mountain_pavilion', 'mountain_pavilion', 'vacant_lot'], choice: 'flag:VET_PARTNER', minigame: false },
+  npc_roof: { care: 'active', explore: ['tiled_roof', 'tiled_roof', 'vacant_lot'], choice: 'flag:ROOF_PATROL_ALLY', chainChoice: 'safe', minigame: false },
+  npc_lot: { care: 'active', explore: 'vacant_lot', choice: 'wildest', chainChoice: 'flag:FATHER_CLUE_FOUND', minigame: false },
+  reckless: { care: 'nonap', explore: 'rotate', choice: 'wildest', minigame: false },
+  collector: { care: 'active', explore: 'rotate', choice: 'safe', chainChoice: 'flag:FATHER_CLUE_DISMISSED', minigame: true },
+  sickly: { care: 'feed', explore: 'none', choice: 'safe', minigame: false },
+  neglect: { care: 'none', explore: 'none', choice: 'safe', minigame: false },
+};
+
+/** 스타일별 돌봄 기준선 (null = 돌봄 없음) */
+export const SIM_CARE = {
+  full: { feed: 62, groom: 55, pet: 58, nap: 28 },
+  active: { feed: 62, groom: 50, pet: 45, nap: 20 },
+  nonap: { feed: 62, groom: 50, pet: 45, nap: 0 },
+  light: { feed: 38, groom: 0, pet: 0, nap: 10 },
+  feed: { feed: 72, groom: 0, pet: 0, nap: 0 },
+  none: null,
+};
+
+/** 선택지 고르기 — 'safe'(첫 번째) · 'wildest' · 'flag:FLAG_NAME' */
+function pickSimChoice(holder, mode = 'safe') {
+  const choices = (holder && holder.choices) || [];
+  if (!choices.length) return 0;
+  if (typeof mode === 'string' && mode.startsWith('flag:')) {
+    const flag = mode.slice(5);
+    const i = choices.findIndex((c) => c && c.setFlag === flag);
+    if (i >= 0) return i;
+    // 그 플래그 선택지가 없는 이벤트는 가장 과감한 선택으로 간다
+    return pickSimChoice(holder, 'wildest');
+  }
+  if (mode === 'bond') {
+    let best = 0;
+    let bestBond = -1;
+    choices.forEach((c, i) => {
+      const b = (c && c.statDelta && c.statDelta.bond) || 0;
+      if (b > bestBond) {
+        bestBond = b;
+        best = i;
+      }
+    });
+    return best;
+  }
+  return 0;
+}
+
+/** 스타일에 맞는 다음 방문 지역 — 열리지 않은 지역이면 null(그 주는 마감) */
+function simNodeFor(engine, style, rotateSeed = 0, visitIdx = 0) {
+  const nodes = engine.nodes();
+  if (!nodes.length || style.explore === 'none') return null;
+  if (Array.isArray(style.explore)) {
+    const id = style.explore[visitIdx % style.explore.length];
+    return nodes.find((n) => n.id === id)?.id || null;
+  }
+  if (style.explore !== 'rotate') {
+    return nodes.find((n) => n.id === style.explore)?.id || null;
+  }
+  const visits = engine.state.placeVisits || {};
+  const score = (n) => (visits[n.place] || 0) * 10 + ((n.id.length + rotateSeed) % 5);
+  return [...nodes].sort((a, b) => score(a) - score(b))[0].id;
+}
+
+export { LOOP_STATES };
+export default Engine;

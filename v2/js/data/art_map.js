@@ -1,0 +1,560 @@
+// 아트 매핑 테이블 — 게임 데이터(앨범·엔딩·컷신 배경 키)를 실제 그림 파일로 잇는다.
+// raw_art_v12 3차 배치(총 70장)가 들어온 뒤 tools/convert_art.py + tools/gen_art_manifest.py 로
+// assets/art/{album,ending,special}/ 에 webp 가 만들어지고, 이 파일의 표만 보고 화면에 붙는다.
+// (게임 로직·데이터는 손대지 않는다 — 그림이 늘면 이 표와 assets/art 만 바뀐다)
+import {
+  ALBUM_ART_FILES,
+  ENDING_ART_FILES,
+  SPECIAL_ART_FILES,
+  ALBUM_U_FILES,
+  DREAM_FILES,
+  RARE_FILES,
+  LEGENDARY_FILES,
+  FESTIVAL_FILES,
+  PROP_FILES,
+  BG_FILES,
+} from './art_manifest.js';
+
+/* ---------------------------------------------------------------- 파일 찾기 */
+
+const ART_DIRS = { album: ALBUM_ART_FILES, ending: ENDING_ART_FILES, special: SPECIAL_ART_FILES };
+
+/** `{dir}:{base}` 또는 `{base}` → 해당 품종(artSuffix) 그림 경로. 없으면 null. */
+function artPath(spec, suffix, defaultDir) {
+  if (!spec) return null;
+  const cut = spec.indexOf(':');
+  const dir = cut >= 0 ? spec.slice(0, cut) : defaultDir;
+  const base = cut >= 0 ? spec.slice(cut + 1) : spec;
+  const list = (ART_DIRS[dir] || {})[base];
+  if (!list || !suffix || !list.includes(suffix)) return null;
+  return `assets/art/${dir}/${base}__${suffix}.webp`;
+}
+
+/** 그 base 그림에 실제로 있는 품종 접미사들(없으면 빈 배열) */
+export function artSuffixesOf(spec, defaultDir = 'album') {
+  if (!spec) return [];
+  const cut = spec.indexOf(':');
+  const dir = cut >= 0 ? spec.slice(0, cut) : defaultDir;
+  const base = cut >= 0 ? spec.slice(cut + 1) : spec;
+  return ((ART_DIRS[dir] || {})[base] || []).slice();
+}
+
+/* ---------------------------------------------------------------- 앨범 */
+
+/** 앨범 카드 id → 원본 그림 base (기본 album/ · 'ending:base' 처럼 폴더 지정 가능) */
+export const ALBUM_ART = {
+  // 1차 배치(손맛·마음 9종)
+  great8: 'a11_tonghaneun_son',
+  bond20: 'a12_first_golgosong',
+  great3: 'a19_sonkkeut_giujeok',
+  mood90: 'a21_golgosong',
+  bond45: 'a45_maeum_tonghan_nal',
+  calm: 'a_calm_pyeonan_jam',
+  contest: 'a_contest_pyeonggajeon',
+  punch: 'a_punch_golmok_daejang',
+  wall: 'a_wall_dambeolrak',
+  // 3차 배치 앨범 13종
+  first_meet: 'album_first_meet_box',
+  week5: 'album_week5_morning',
+  spring: 'album_spring_cherry_alley',
+  summer: 'album_summer_start',
+  autumn: 'album_autumn_leaves',
+  winter: 'album_first_snow_prints',
+  week52: 'album_week52_window',
+  fish: 'album_fish_shop',
+  conv: 'album_conv_night',
+  roof: 'album_roof_stars',
+  rain: 'album_rain_night_bus',
+  typhoon: 'album_typhoon_night',
+  lot: 'album_hill_52weeks',
+  // 엔딩컷 재사용 — 아지트 풍경(아지트의 왕) · 동네 아이들
+  decor_full: 'ending:end_king',
+  outing3: 'ending:end_npc_kids',
+};
+
+/** 앨범 카드 그림 — 품종별 그림이 있으면 그것을, 단일 고유 컷(album_u)이면 그 한 장을, 엔딩 카드는 엔딩컷을 돌려준다. 없으면 null(UI가 수채화 폴백 카드를 그린다). */
+export function albumArt(albumId, artSuffix) {
+  if (ALBUM_ART[albumId]) return artPath(ALBUM_ART[albumId], artSuffix, 'album');
+  if (ALBUM_U_SET.has(albumId)) return `assets/art/album_u/${albumId}.webp`;
+  if (ENDING_ART[albumId]) return artPath(ENDING_ART[albumId], artSuffix, 'ending');
+  return null;
+}
+
+/* ------------------------------------------------ 고유 스토리 앨범 22장 (album_u · 품종 없는 단일 컷) */
+const ALBUM_U_SET = new Set(ALBUM_U_FILES);
+
+/** 이 앨범 카드가 품종별 컷인지 단일 고유 컷인지 */
+export function albumArtKind(albumId) {
+  if (ALBUM_ART[albumId]) return 'breed';
+  if (ALBUM_U_SET.has(albumId)) return 'unique';
+  return null;
+}
+
+/* ---------------------------------------------------------------- 엔딩 */
+
+/** 판정된 엔딩 id(core/endings_rule) → 앨범 카드 id 규칙 */
+export const ENDING_ALBUM_KEY = {
+  happy: 'ending_happy',
+  normal: 'ending_normal',
+  hidden_dad: 'ending_hidden_dad',
+  wild: 'ending_wild',
+  bad_hunger: 'ending_hunger',
+  bad_sick: 'ending_sick',
+  bad_cold: 'ending_cold',
+  hidden: 'ending_hidden',
+  npc_fish: 'ending_npc_fish',
+  npc_conv: 'ending_npc_conv',
+  npc_vet: 'ending_npc_vet',
+  boss_street: 'ending_boss_street',
+};
+
+/** 엔딩 앨범 카드 id → 원본 그림 base (기본 ending/) */
+export const ENDING_ART = {
+  ending_happy: 'end_happy_blanket', // 따뜻한 이불
+  ending_normal: 'end_normal_local', // 동네 명물
+  ending_hidden_dad: 'end_dad_secret', // 아빠냥이의 비밀
+  ending_wild: 'end_legend', // 골목의 왕 ← 길 위의 전설
+  ending_hunger: 'end_depart', // 떠난 발자국 (굶주림)
+  ending_hidden: 'end_star', // 추억 수집가 ← 별빛 산책자
+  ending_npc_fish: 'end_npc_fish', // 생선가게 마스코트
+  ending_npc_conv: 'end_npc_conv', // 편의점 단골 스타
+  ending_npc_vet: 'end_npc_vet', // 수의사 곁의 조수
+  ending_boss_street: 'end_boss', // 최강 길대장 ← 골목의 대장
+  ending_sick: 'end_bad_sick', // 차가운 밤 (8차 배치에서 7품종 완성)
+  ending_cold: 'end_bad_cold', // 한파의 밤 (8차 배치에서 7품종 완성)
+};
+
+/** 엔딩 그림 — 없으면 null */
+export function endingArt(endingAlbumKey, artSuffix) {
+  return artPath(ENDING_ART[endingAlbumKey], artSuffix, 'ending');
+}
+
+/** 엔딩 id 를 바로 넘겨도 되게 하는 편의 함수 */
+export function endingArtById(endingId, artSuffix) {
+  return endingArt(ENDING_ALBUM_KEY[endingId] || '', artSuffix);
+}
+
+/** 전용 컷이 없는 엔딩 (파스텔 폴백으로 그려지는 것들) */
+export function endingsWithoutArt(artSuffix) {
+  return Object.keys(ENDING_ALBUM_KEY).filter((id) => !endingArtById(id, artSuffix));
+}
+
+/* ---------------------------------------------------------------- 특별 장면 */
+
+/**
+ * 특별/평가전 8종 — 앨범의 '특별 장면' 띠와 사건·컷신 배경에 쓴다.
+ * `when(state)` 는 해금 조건(주차·계절·인연), `event` 는 이 장면을 배경으로 쓰는 돌발 사건 id 목록.
+ */
+export const SPECIAL_ART = {
+  contest1_baby: {
+    base: 'sp_contest1_baby',
+    title: '1차 아기 평가전',
+    kind: '성장',
+    hint: '4주를 채우면',
+    when: (s) => (s.week || 1) >= 4,
+  },
+  contest2_boy: {
+    base: 'sp_contest2_boy',
+    title: '2차 소년 평가전',
+    kind: '성장',
+    hint: '16주를 채우면',
+    when: (s) => (s.week || 1) >= 16,
+  },
+  contest3_youth: {
+    base: 'sp_contest3_youth',
+    title: '3차 청년 평가전',
+    kind: '성장',
+    hint: '34주를 채우면',
+    when: (s) => (s.week || 1) >= 34,
+  },
+  contest4_final: {
+    base: 'sp_contest4_final',
+    title: '4차 최종 평가전',
+    kind: '성장',
+    hint: '52주를 채우면',
+    when: (s) => (s.week || 1) >= 52,
+  },
+  cherry_walk: {
+    base: 'sp_cherry_walk',
+    title: '벚꽃길 산책',
+    kind: '계절',
+    hint: '봄(13주)을 지나면',
+    when: (s) => (s.week || 1) >= 13,
+    event: ['r_cherry_night', 's_spring_petal', 's_spring_dandelion'],
+  },
+  rain_eaves: {
+    base: 'sp_rain_eaves',
+    title: '여름 장마, 처마 밑',
+    kind: '계절',
+    hint: '여름(26주)을 지나면',
+    when: (s) => (s.week || 1) >= 26,
+    event: ['r_umbrella', 'r2_conv_umbrella', 'r_typhoon', 's_summer_shower'],
+  },
+  first_snow: {
+    base: 'sp_first_snow',
+    title: '겨울 첫눈',
+    kind: '계절',
+    hint: '겨울(40주)이 오면',
+    when: (s) => (s.week || 1) >= 40,
+    event: ['r_snow_play', 'r2_first_snow_window', 'r_reunion', 's_winter_snowman', 's_winter_lights'],
+  },
+  grandma_reunion: {
+    base: 'sp_grandma_reunion',
+    title: '할머니와의 재회',
+    kind: '인연',
+    hint: '생선가게 할머니 인연 6 이상',
+    when: (s) => (s.npcBond?.fish || 0) >= 6,
+    event: ['r_old_lady', 'r2_grandma_soup'],
+  },
+};
+
+/** 특별 장면 그림 — 해당 품종 그림이 없으면 null */
+export function specialArt(key, artSuffix) {
+  return artPath(SPECIAL_ART[key]?.base, artSuffix, 'special');
+}
+
+/** 이 품종으로 볼 수 있는 특별 장면 목록(해금 여부 포함) */
+export function specialScenes(state, artSuffix) {
+  return Object.entries(SPECIAL_ART).map(([key, meta]) => ({
+    key,
+    title: meta.title,
+    kind: meta.kind,
+    hint: meta.hint,
+    art: specialArt(key, artSuffix),
+    unlocked: !!(meta.when && meta.when(state || {})),
+  }));
+}
+
+/** 돌발 사건 id → 특별 장면 그림 (그 품종 그림이 있을 때만). 없으면 null → 기존 배경 사용 */
+const SPECIAL_BY_EVENT = Object.entries(SPECIAL_ART).reduce((acc, [key, meta]) => {
+  for (const id of meta.event || []) acc[id] = key;
+  return acc;
+}, {});
+
+export function eventSpecialArt(eventId, artSuffix) {
+  const key = SPECIAL_BY_EVENT[eventId];
+  return key ? specialArt(key, artSuffix) : null;
+}
+
+/* ---------------------------------------------------------------- 배경·사건 */
+
+/** 컷신 bg 키 → assets/art/bg 파일 키 */
+export const CUTSCENE_BG = {
+  alley_rain_dusk: 'ev_rain_umbrella',
+  alley_box_closeup: 'onb_box_empty',
+  alley_hand_reach: 'ev_friend_meet',
+  alley_warm_sunrise: 'bg_alley_spring',
+  hideout_evening_lamp: 'bg_room_warm',
+  hideout_blanket_closeup: 'bg_room_warm',
+  stormy_alley_night: 'ev_typhoon',
+  stormy_rooftop_shelter: 'bg_rooftop_night',
+  dawn_puddle_rainbow: 'bg_rain',
+  sunset_rooftop_wide: 'bg_rooftop_night',
+  sunset_rooftop_closeup: 'bg_rooftop_night',
+  hillside_golden_hour: 'bg_alley_autumn',
+  hillside_father_silhouette: 'ev_ending_family',
+  hillside_sunset_alone: 'bg_alley_autumn',
+  winter_starry_town: 'bg_alley_winter',
+  winter_memory_montage: 'ev_first_snow',
+  winter_starry_closeup: 'bg_alley_winter',
+  // 8차 — 컷신 CS_01~CS_06 3컷씩 전용 삽화 18장 (bg_cs01_cut1 ~ bg_cs06_cut3)
+  cs01_cut1: 'bg_cs01_cut1',
+  cs01_cut2: 'bg_cs01_cut2',
+  cs01_cut3: 'bg_cs01_cut3',
+  cs02_cut1: 'bg_cs02_cut1',
+  cs02_cut2: 'bg_cs02_cut2',
+  cs02_cut3: 'bg_cs02_cut3',
+  cs03_cut1: 'bg_cs03_cut1',
+  cs03_cut2: 'bg_cs03_cut2',
+  cs03_cut3: 'bg_cs03_cut3',
+  cs04_cut1: 'bg_cs04_cut1',
+  cs04_cut2: 'bg_cs04_cut2',
+  cs04_cut3: 'bg_cs04_cut3',
+  cs05_cut1: 'bg_cs05_cut1',
+  cs05_cut2: 'bg_cs05_cut2',
+  cs05_cut3: 'bg_cs05_cut3',
+  cs06_cut1: 'bg_cs06_cut1',
+  cs06_cut2: 'bg_cs06_cut2',
+  cs06_cut3: 'bg_cs06_cut3',
+  // 6차 배치 추가 컷신 4종(CS_07~CS_10) 의미 키 — 9차 배치에서 컷신별 전용 삽화 4장을 받았다
+  teahouse_rain_eaves: 'bg_cs07_towel',
+  teahouse_maru_warm: 'bg_cs07_towel',
+  teahouse_eaves_dusk: 'bg_cs07_towel',
+  seaside_sunset_walk: 'bg_cs08_wind',
+  seaside_lighthouse: 'bg_cs08_wind',
+  seaside_sunset_wide: 'bg_cs08_wind',
+  spring_night_blossom: 'bg_cs09_petal',
+  spring_night_path: 'bg_cs09_petal',
+  hideout_old_box: 'bg_cs10_locket',
+  hideout_old_letter: 'bg_cs10_locket',
+};
+
+/** 9차 — 추가 컷신 4종(CS_07~CS_10) 전용 배경 4장 키 (bg_cs07_towel · bg_cs08_wind · bg_cs09_petal · bg_cs10_locket) */
+export const CUTSCENE_EXTRA_KEYS = ['bg_cs07_towel', 'bg_cs08_wind', 'bg_cs09_petal', 'bg_cs10_locket'];
+
+/** 컷신 CS_01~CS_06 전용 3컷 삽화 18장 키 순서 */
+export const CUTSCENE_CUT_KEYS = [
+  'cs01_cut1', 'cs01_cut2', 'cs01_cut3',
+  'cs02_cut1', 'cs02_cut2', 'cs02_cut3',
+  'cs03_cut1', 'cs03_cut2', 'cs03_cut3',
+  'cs04_cut1', 'cs04_cut2', 'cs04_cut3',
+  'cs05_cut1', 'cs05_cut2', 'cs05_cut3',
+  'cs06_cut1', 'cs06_cut2', 'cs06_cut3',
+];
+
+/** 돌발 사건 bg 키 → assets/art/bg 파일 키 (계절은 아래 SEASON_BG 로 대체) */
+const EVENT_BG = {
+  alley: 'ev_rain_umbrella',
+  street: 'bg_lot_hunt',
+  conv: 'ev_night_food',
+  lot: 'bg_lot_hunt',
+  roof: 'bg_rooftop_night',
+  vet: 'bg_vet_room',
+  room: 'bg_room_warm',
+  fish: 'ev_fish_market',
+  winter: 'bg_alley_winter',
+  spring: 'bg_alley_spring',
+  summer: 'bg_alley_summer',
+  autumn: 'bg_alley_autumn',
+};
+
+const SEASON_BG = {
+  spring: 'bg_alley_spring',
+  summer: 'bg_alley_summer',
+  autumn: 'bg_alley_autumn',
+  winter: 'bg_alley_winter',
+};
+
+const bgSet = new Set(BG_FILES);
+
+/* ------------------------------------------------ 동네 배경 28종 (7지역 × 아침/낮/밤/비) */
+
+/** 동네 지역 7곳 → 배경 28종의 7개 지역 키 (9차 배치에서 찻집·바닷가도 전용 배경을 받았다) */
+export const TOWN_BG_AREA = {
+  alley: 'alley',
+  convenience: 'conv',
+  vacant_lot: 'lot',
+  tiled_roof: 'roof',
+  mountain_pavilion: 'mtn',
+  teahouse: 'teahouse',
+  seaside: 'seaside',
+};
+
+export const TOWN_BG_AREAS = ['alley', 'conv', 'lot', 'roof', 'mtn', 'teahouse', 'seaside'];
+export const TOWN_BG_MOODS = ['morning', 'afternoon', 'night', 'rainy'];
+
+/** 지금 시간대/날씨에 맞는 분위기 키 — 비 오면 rainy, 아니면 아침/낮/밤 */
+export function townBgMood(ctx = {}) {
+  if (ctx.weather === 'rainy' || ctx.weather === 'rain') return 'rainy';
+  if (typeof ctx.phase === 'string' && TOWN_BG_MOODS.includes(ctx.phase)) return ctx.phase;
+  const byIndex = ['morning', 'afternoon', 'night'][ctx.phaseIndex ?? 0] || 'morning';
+  return byIndex;
+}
+
+/** 지역 + {phase 또는 phaseIndex, weather} → bg_* 파일 키 */
+export function townBgKey(nodeId, ctx = {}) {
+  const area = TOWN_BG_AREA[nodeId] || 'alley';
+  const key = `bg_${area}_${townBgMood(ctx)}`;
+  if (bgSet.has(key)) return key;
+  // 혹시 모를 누락 분위기는 같은 지역의 다른 분위기 → 골목길 순으로 안전하게 떨어진다
+  const same = TOWN_BG_MOODS.map((m) => `bg_${area}_${m}`).find((k) => bgSet.has(k));
+  return same || 'bg_alley_morning';
+}
+
+export function townBgUrl(nodeId, ctx = {}) {
+  return `assets/art/bg/${townBgKey(nodeId, ctx)}.webp`;
+}
+
+/** 동네 배경 28종 이름 전부 */
+export function townBgKeys() {
+  const out = [];
+  for (const a of TOWN_BG_AREAS) for (const m of TOWN_BG_MOODS) out.push(`bg_${a}_${m}`);
+  return out;
+}
+
+/* ------------------------------------------------ 꿈 일러스트 12장 (dream_01~dream_12) */
+
+/** 꿈 이벤트 id → 원본 그림 base (9차 배치에서 DREAM_11·12 추가 → 꿈 12종 100% 완성) */
+export const DREAM_ART = {
+  DREAM_01_FLOATING_ANCHOVY: 'dream_01_silver_anchovy_milkyway',
+  DREAM_02_GIANT_BOX: 'dream_02_parcel_box_maze',
+  DREAM_03_TALKING_MOON: 'dream_03_full_moon_whisper',
+  DREAM_04_WARM_KNEES: 'dream_04_warm_lap_cloud',
+  DREAM_05_PAPER_BUTTERFLY: 'dream_05_hanji_butterfly_field',
+  DREAM_06_RAIN_CONCERT: 'dream_06_raindrop_ensemble',
+  DREAM_07_LIGHTHOUSE_FISH: 'dream_07_fishing_lighthouse_beam',
+  DREAM_08_RED_YARN_MAZE: 'dream_08_red_yarn_mountain',
+  DREAM_09_SHADOW_DUEL: 'dream_09_shadow_chase',
+  DREAM_10_TEAHOUSE_STEAM: 'dream_10_teacup_steam_story',
+  DREAM_11_SNOW_PAW_STAMPS: 'dream_11_first_snow_secret_map',
+  DREAM_12_TWO_SUNS: 'dream_12_twin_window_sunbeams',
+};
+const dreamSet = new Set(DREAM_FILES);
+
+export function dreamArt(dreamId) {
+  const base = DREAM_ART[dreamId];
+  if (!base || !dreamSet.has(base)) return null;
+  return `assets/art/dream/${base}.webp`;
+}
+
+/* ------------------------------------------------ 희귀 스냅 12종 (9차 · rare_01~rare_12) */
+
+/** 희귀 스냅 id(RARE_MOMENTS) → 원본 그림 base (1:1 매칭) */
+export const RARE_ART = {
+  rare_spring_petal_nap: 'rare_02_spring_flower_nap',
+  rare_spring_rain_teahouse: 'rare_03_rainy_eave_drops',
+  rare_spring_morning_milk: 'rare_11_morning_dew_clover',
+  rare_summer_pier_sunset: 'rare_05_summer_straw_hat_shade',
+  rare_summer_night_convenience: 'rare_09_fan_breeze_ribbon',
+  rare_summer_market_ribbon: 'rare_08_paper_balloon_bounce',
+  rare_autumn_maple_alley: 'rare_01_autumn_leaf_walker',
+  rare_autumn_teahouse_moon: 'rare_07_citron_tea_mug',
+  rare_autumn_rain_clinic: 'rare_06_acorn_pillow_forest',
+  rare_winter_snow_lighthouse: 'rare_04_snowflake_nose_tip',
+  rare_winter_snow_grandma: 'rare_10_persimmon_basket_peek',
+  rare_winter_clear_dawn: 'rare_12_paper_pinwheel_hill',
+};
+const rareSet = new Set(RARE_FILES);
+
+/** 희귀 스냅 폴라로이드 그림 — 없으면 null(UI 가 기존 그라데이션 자리표시) */
+export function rareArt(momentId) {
+  const base = RARE_ART[momentId];
+  if (!base || !rareSet.has(base)) return null;
+  return `assets/art/rare/${base}.webp`;
+}
+
+/** 희귀 스냅 id → 파일 키(폴더 포함 · 감사용) */
+export function rareArtKey(momentId) {
+  const base = RARE_ART[momentId];
+  return base ? `rare/${base}` : null;
+}
+
+/* ------------------------------------------------ 전설 조우 2종 (9차 · legendary_*) */
+
+/** 전설 고양이 id → 원본 그림 base */
+export const LEGENDARY_ART = {
+  silver_mane: 'legendary_silver_mane',
+  bella: 'legendary_bella',
+};
+const legendarySet = new Set(LEGENDARY_FILES);
+
+/** 전설 고양이 조우 모달 상단 그림 — 없으면 null */
+export function legendaryArt(encounterId) {
+  const base = LEGENDARY_ART[encounterId];
+  if (!base || !legendarySet.has(base)) return null;
+  return `assets/art/legendary/${base}.webp`;
+}
+
+/* ------------------------------------------------ 4계절 축제 6종 (9차 · festival/fest_*) */
+
+/** 축제 id → 단계별(1·2·3) 축제 일러스트 base. 6장을 4계절 11단계에 나눠 1:1로 잇는다 */
+export const FESTIVAL_ART = {
+  fest_spring_cherry_market: {
+    1: 'fest_spring_cherry',
+    2: 'fest_spring_picnic',
+    3: 'fest_spring_cherry',
+  },
+  fest_summer_beach_fireworks: {
+    1: 'fest_summer_lantern',
+    2: 'fest_summer_lantern',
+    3: 'fest_summer_lantern',
+  },
+  fest_autumn_hanok_moon: {
+    1: 'fest_autumn_maple',
+    2: 'fest_autumn_harvest',
+  },
+  fest_winter_snow_bungeoppang: {
+    1: 'fest_winter_snowman',
+    2: 'fest_winter_snowman',
+    3: 'fest_winter_snowman',
+  },
+};
+const festivalSet = new Set(FESTIVAL_FILES);
+
+/** 축제 id + 단계 → 축제 일러스트 경로. 없으면 null(기존 계절 배경 유지) */
+export function festivalArt(festivalId, stage = 1) {
+  const base = FESTIVAL_ART[festivalId]?.[stage];
+  if (!base || !festivalSet.has(base)) return null;
+  return `assets/art/festival/${base}.webp`;
+}
+
+/* ------------------------------------------------ 아지트 소품 도감 10종 (9차 · props/prop_*) */
+
+/** 소품 키 → 원본 그림 base (shop·decor 반응·소품 도감이 함께 본다) */
+export const PROP_ART = {
+  mood_lamp: 'prop_hanji_moon_lamp',
+  cat_grass: 'prop_catgrass_pot',
+  cat_tower_2tier: 'prop_wood_cattower',
+  check_cushion: 'prop_knit_cushion',
+  water_fountain: 'prop_ceramic_fountain',
+  catnip_pillow: 'prop_matatabi_pillow',
+  box_house: 'prop_box_fortress',
+  name_tag: 'prop_embroidered_tag',
+  feather_wand: 'prop_bamboo_wand',
+  window_hammock: 'prop_window_hammock',
+};
+const propSet = new Set(PROP_FILES);
+
+/** 소품 키 → 일러스트 경로. 없으면 null */
+export function propArt(key) {
+  const base = PROP_ART[key];
+  if (!base || !propSet.has(base)) return null;
+  return `assets/art/props/${base}.webp`;
+}
+
+/** 소품 도감 10종 메타(제목·설명 순서) */
+export const PROP_DEX = [
+  { key: 'mood_lamp', title: '한지 달빛 무드등', desc: '은은한 노란빛이 아지트 밤을 포근하게 밝혀 주는 작은 한지 등.' },
+  { key: 'cat_grass', title: '싱싱한 캣그라스 화분', desc: '창턱의 초록 새싹을 아삭아삭, 기분 전환과 소화에 좋은 화분.' },
+  { key: 'cat_tower_2tier', title: '원목 2단 캣타워', desc: '창밖을 내다보기 좋은 높이의 튼튼한 편백나무 전망대.' },
+  { key: 'check_cushion', title: '손뜨개 체크 방석', desc: '골목 할머니 스타일의 포근한 털실 방석. 낮잠 효율이 올라간다.' },
+  { key: 'water_fountain', title: '도자기 물레 급수기', desc: '맑은 물이 졸졸 흘러 호기심과 수분 섭취를 함께 채워 주는 그릇.' },
+  { key: 'catnip_pillow', title: '마따따비 인형 베개', desc: '개박하 향이 솔솔, 두 앞발로 끌어안고 뒹굴기 좋은 어항 모양 인형.' },
+  { key: 'box_house', title: '종이박스 비밀기지', desc: '담요와 꼬마 전등을 넣어 만든 아지트 속 아지트.' },
+  { key: 'name_tag', title: '자수 이름표 목걸이', desc: '작은 놋쇠 방울과 꽃 자수가 달린 포근한 천 목걸이.' },
+  { key: 'feather_wand', title: '대나무 깃털 낚싯대', desc: '꿩 깃털이 깃털처럼 팔랑이는 대나무 장난감 낚싯대.' },
+  { key: 'window_hammock', title: '창가 해먹', desc: '노을 구름과 동네 지붕을 내려다보며 늘어지는 창가 해먹.' },
+];
+
+/* ------------------------------------------------ 꾹꾹이 · 눈키스 일러스트 2장 (album_u) */
+
+export const KNEADING_ART = {
+  event_first_kneading: 'album_kneading',
+  event_healing_kneading: 'album_kneading',
+  event_slow_blink_kiss: 'album_slow_blink',
+};
+
+export function kneadingArt(eventId) {
+  const base = KNEADING_ART[eventId];
+  if (!base || !ALBUM_U_SET.has(base)) return null;
+  return `assets/art/album_u/${base}.webp`;
+}
+
+export function artUrl(relPath) {
+  return new URL(`../../assets/art/${relPath}`, import.meta.url).href;
+}
+
+export function bgUrl(key) {
+  const file = bgSet.has(key) ? key : 'bg_room_warm';
+  return `assets/art/bg/${file}.webp`;
+}
+
+/** 컷신·사건 배경 — 어떤 키가 와도 배경 한 장은 나오게 한다. */
+export function sceneBg(key, season = 'spring') {
+  if (!key) return bgUrl(SEASON_BG[season] || 'bg_room_warm');
+  const mapped = CUTSCENE_BG[key] || EVENT_BG[key] || key;
+  if (bgSet.has(mapped)) return bgUrl(mapped);
+  return bgUrl(SEASON_BG[season] || 'bg_room_warm');
+}
+
+/** 아직 그림이 없는 앨범/엔딩 (다음 배치 대상 목록) */
+export function pendingArt(artSuffix = null) {
+  return {
+    album: Object.entries(ALBUM_ART)
+      .filter(([id]) => !artPath(ALBUM_ART[id], artSuffix || artSuffixesOf(ALBUM_ART[id])[0], 'album'))
+      .map(([id]) => id),
+    albumBreedsMissing: Object.keys(ALBUM_ART).filter((id) => artSuffixesOf(ALBUM_ART[id]).length < 7),
+    ending: Object.keys(ENDING_ALBUM_KEY).filter((id) => !endingArtById(id, artSuffix)),
+    special: Object.keys(SPECIAL_ART).filter((k) => !specialArt(k, artSuffix)),
+  };
+}

@@ -1,0 +1,134 @@
+// 화면을 가로막는 이벤트(컷신 → 연속 서사 → 계절 축제 → 주간 정산 → 첫 주 튜토리얼)를 순서대로 처리한다.
+import { playCutscene } from './cutscene.js';
+import { openChainSheet } from './event_card.js';
+import { openSettle } from './settle.js';
+import { openFestivalSheet } from './festival.js';
+import { openDreamModal } from './dream_ui.js';
+import { openKneadingModal } from './kneading_ui.js';
+import { openLegendaryEncounterSheet } from './legendary_encounter_ui.js';
+import { scaleDreamEffects } from '../core/engine.js';
+import { maybeStartTutorial } from './tutorial_launcher.js';
+import { evaluateAlbum } from '../core/album_rules.js';
+import { STORY_EVENT_CHAINS } from '../data/story_chains.js';
+import { cutsceneFor } from '../data/cutscenes.js';
+
+export async function runPending(shell) {
+  const e = shell.engine;
+  if (!e) return;
+  if (shell._pendingBusy) return;
+  shell._pendingBusy = true;
+  try {
+    // 0-1) 8차 — 꾹꾹이 · 눈키스 특별 이벤트 모달 (쓰다듬기 순간 조건을 채우면 발동)
+    if (e.state.pendingKneading && !shell.overlayOpen && !document.querySelector('.kd-backdrop')) {
+      const kev = e.pendingKneadingEvent();
+      if (kev) {
+        openKneadingModal({
+          container: document.body,
+          event: kev,
+          onChoose: (choice, idx) => {
+            const before = { ...e.state.stats };
+            const res = e.resolveKneading(idx);
+            const delta = {};
+            for (const k of Object.keys(e.state.stats)) {
+              const d = Math.round(e.state.stats[k] - (before[k] || 0));
+              if (d) delta[k] = d;
+            }
+            return { reply: res.reply, delta, title: res.title, choice: res.choice };
+          },
+          onClose: () => {
+            shell.refresh();
+            runPending(shell);
+          },
+        });
+        return;
+      }
+      e.state.pendingKneading = null;
+    }
+
+    // 0) 7차 — 고양이의 꿈 이벤트 모달 (아지트 방석 휴식 · 주간 정산에서 확률 발동)
+    //    선택하면 다음 날 아침 스탯 보너스를 적용하고, 아침을 맞이하면 이어서 다른 대기 화면을 처리한다.
+    if (e.state.pendingDream && !shell.overlayOpen && !document.querySelector('.drm-backdrop')) {
+      const dream = e.pendingDreamEvent();
+      if (dream) {
+        openDreamModal({
+          container: document.body,
+          dreamEvent: dream,
+          getEffects: (choice) => scaleDreamEffects((choice && choice.effects) || {}),
+          onChoose: (choice) => {
+            e.resolveDream(dream.choices.indexOf(choice));
+          },
+          onClose: () => {
+            shell.refresh();
+            runPending(shell);
+          },
+        });
+        return;
+      }
+      e.state.pendingDream = null;
+    }
+
+    // 0b) 9차 — 전설의 길고양이 '은빛 갈기' & 귀족 집냥이 '벨라' 돌발 조우 모달
+    if (e.state.pendingLegendary && !shell.overlayOpen && !document.querySelector('.le-overlay')) {
+      const encState = e.state.pendingLegendary;
+      openLegendaryEncounterSheet({
+        state: e.state,
+        encounterState: encState,
+        onResolve: (res) => {
+          e.noteLegendaryResolved(res);
+        },
+        onClose: (info) => {
+          // 9차 — '조용히 눈인사만 하고 지나가기'(미해결 닫기)면 pendingLegendary 를 비워야 다시 열리지 않는다
+          if (e.state.pendingLegendary && !(info && info.resolved)) e.dismissLegendary();
+          shell.refresh();
+          runPending(shell);
+        },
+      });
+      return;
+    }
+
+    // 1) 컷신 (기존 6종 + 추가 4종 = 10종)
+    const cut = cutsceneFor(e.state, e.meta);
+    if (cut && !shell.overlayOpen && !document.querySelector('.cutscene')) {
+      e.state.pendingCutscene = cut;
+      await playCutscene(shell, cut);
+      if (!e.state.seenCutscenes.includes(cut)) e.state.seenCutscenes.push(cut);
+      e.state.pendingCutscene = null;
+      const fresh = evaluateAlbum(e.state);
+      e.save();
+      shell.announceAlbum(fresh);
+      shell.refresh();
+    }
+
+    // 2) 연속 서사 단계
+    if (e.state.pendingChain && !shell.overlayOpen) {
+      const { chainId, stepId } = e.state.pendingChain;
+      const chain = STORY_EVENT_CHAINS.find((c) => c.chainId === chainId);
+      const step = chain && chain.steps.find((s) => s.id === stepId);
+      if (chain && step) {
+        openChainSheet(shell, chain, step);
+        return;
+      }
+      e.state.pendingChain = null;
+    }
+
+    // 2b) 4계절 특별 축제 (11·23·35·47주)
+    if ((e.state.pendingFestival || e.state.activeFestival) && !shell.overlayOpen) {
+      if (openFestivalSheet(shell)) return;
+    }
+
+    // 3) 주간 정산 (행동력을 다 썼거나 화면이 정산 상태일 때)
+    if (e.state.fsmState === 'WEEK_SETTLE' && !shell.overlayOpen) {
+      openSettle(shell);
+      return;
+    }
+
+    // 4) 첫 1주차 인터랙티브 튜토리얼 3단계 (모든 가로막는 화면이 끝난 뒤 한 번만)
+    if (!e.state.tutorialDone && (e.state.week || 1) === 1 && !shell.overlayOpen) {
+      maybeStartTutorial(shell);
+    }
+  } finally {
+    shell._pendingBusy = false;
+  }
+}
+
+export default runPending;

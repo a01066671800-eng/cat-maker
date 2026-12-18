@@ -1,0 +1,299 @@
+// 게임 상태의 뼈대 · 저장소 · v12 자산과의 스탯 다리.
+//   핵심 5스탯  : obedience(순응) wild(야생) curiosity(호기심) bond(유대감) stamina(체력)
+//   생활 게이지 : mood(기분) full(배부름) clean(청결) health(건강)  ← v12의 기분/배부름/청결/건강
+//   경제        : coins
+export const STAT_KEYS = ['obedience', 'wild', 'curiosity', 'bond', 'stamina'];
+export const NEED_KEYS = ['full', 'clean', 'health'];
+
+export const STAT_LABEL = {
+  obedience: '순응',
+  wild: '야생',
+  curiosity: '호기심',
+  bond: '유대감',
+  stamina: '체력',
+};
+
+export const NEED_LABEL = {
+  mood: '기분',
+  full: '배부름',
+  clean: '청결',
+  health: '건강',
+  coins: '엽전',
+};
+
+export const SEASONS = [
+  { id: 'spring', name: '봄', weeks: [1, 13], label: '봄 · 벚꽃' },
+  { id: 'summer', name: '여름', weeks: [14, 26], label: '여름 · 장마' },
+  { id: 'autumn', name: '가을', weeks: [27, 39], label: '가을 · 낙엽' },
+  { id: 'winter', name: '겨울', weeks: [40, 52], label: '겨울 · 첫눈' },
+];
+
+export const PHASES = [
+  { id: 'morning', name: '아침', icon: '🌅' },
+  { id: 'afternoon', name: '낮', icon: '☀️' },
+  { id: 'night', name: '밤', icon: '🌙' },
+];
+
+export function clamp(v, a = 0, b = 100) {
+  return Math.max(a, Math.min(b, v));
+}
+
+export function seasonOf(week) {
+  return SEASONS.find((s) => week >= s.weeks[0] && week <= s.weeks[1]) || SEASONS[0];
+}
+
+export function seasonName(week) {
+  return seasonOf(week).name;
+}
+
+/** v12 앨범 조건의 수치 스케일을 v2 0~100 스탯에 맞춘다. */
+export function scaledStat(state, key) {
+  const s = state.stats || {};
+  if (key === 'mood') return state.mood || 0;
+  if (key === 'clean') return state.needs?.clean || 0;
+  if (key === 'health') return state.needs?.health || 0;
+  if (key === 'full') return state.needs?.full || 0;
+  if (key === 'fatigue') return 100 - (s.stamina || 0);
+  if (key === 'wild') return (s.wild || 0) * 5; // v12 상한 500
+  if (key === 'bond') return (s.bond || 0) * 2.5; // v12 상한 250
+  if (key === 'obedience') return (s.obedience || 0) * 5;
+  if (key === 'curiosity') return (s.curiosity || 0) * 5;
+  if (typeof s[key] === 'number') return s[key];
+  return state[key] || 0;
+}
+
+/** v12 화면(경제/건강/청결/배부름)과 같은 이름으로 보여 주기 위한 뷰 */
+export function legacyView(state) {
+  return {
+    경제: state.coins,
+    건강: state.needs.health,
+    청결: state.needs.clean,
+    배부름: state.needs.full,
+    기분: state.mood,
+    체력: state.stats.stamina,
+  };
+}
+
+/** 새 게임 상태 */
+export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}) {
+  return {
+    version: 2,
+    createdAt: Date.now(),
+    catName,
+    breed,
+    week,
+    maxWeeks: 52,
+    phaseIndex: 0,
+    weather: 'sunny',
+    ap: 3,
+    maxAp: 3,
+    stats: { obedience: 14, wild: 14, curiosity: 16, bond: 12, stamina: 82 },
+    mood: 72,
+    needs: { full: 78, clean: 74, health: 84 },
+    coins: 12,
+    homeCareBonusLeft: 3,
+    inventory: { dryFood: 6, churu: 1 },
+    storyFlags: {},
+    doneSteps: [],
+    seenEvents: [],
+    seenCutscenes: [],
+    seenEndings: [],
+    albumUnlocked: [],
+    decor: ['box_house', 'cushion'],
+    npcBond: { fish: 0, conv: 0, lot: 0, roof: 0, vet: 0, tea_master: 0, lighthouse_keeper: 0 },
+    placeVisits: { fish: 0, conv: 0, lot: 0, roof: 0, vet: 0, teahouse: 0, seaside: 0 },
+    outingCount: 0,
+    grades: {},
+    evalGrade: null,
+    manualGreat: 0,
+    quests: [],
+    visitedThisWeek: [],
+    rewardedAd: { extraAp: false, staminaRecover: false },
+    iap: { adFree: false },
+    minigamePlays: 0,
+    /* --- 9점대 확장 배치(신규지역·상점·업적·도감·뉴게임+)용 추가 필드 --- */
+    visitedLocations: [], // 7개 지역 중 한 번이라도 가 본 노드 id
+    totalSpent: 0, // 상점 누적 지출 (업적: 무지출 52주)
+    weekSpent: 0, // 이번 주 상점 지출
+    weekCoinStart: 12, // 주 시작 시점 엽전
+    weekMinStamina: 82, // 이번 주 최저 체력
+    weekOutingStart: 0, // 주 시작 시점 탐험 횟수(주간 탐험 수 계산용)
+    weekCareCount: 0, // 이번 주 돌봄 횟수
+    weekMinigameCount: 0, // 이번 주 미니게임 횟수
+    tapCount: 0, // 이번 회차 쓰다듬기 횟수
+    miniGameHighScores: {}, // 미니게임별 최고 점수
+    achievementsUnlocked: [], // 이번 회차에 달성한 업적 id
+    appliedNgPlusPerks: [], // 이 회차 시작 시 적용된 뉴게임+ 특전 id
+    modifiers: {}, // 뉴게임+ 효과(상점 할인·의뢰 보상 배율)
+    maxStamina: 100,
+    unlockedProps: [], // 뉴게임+ 특전 소품
+    badWeeks: { hunger: 0, sick: 0, cold: 0 },
+    history: [],
+    ending: null,
+    fsmState: 'HOME_CARE',
+    pendingCutscene: null,
+    pendingChain: null,
+    activeEvent: null,
+    lastCareAt: 0,
+    notes: [],
+    /* --- 6차 확장 배치(컷신4·일기·주크박스·튜토리얼·액세서리·축제4·소품반응·미니게임2·라이벌)용 추가 필드 --- */
+    visitedSeasons: [], // 한 번이라도 들어간 계절 id (주크박스 해금·액세서리 조건)
+    diaryEntries: [], // 주간 고양이 일기 [{week, season, title, text, mood}]
+    ownedAccessories: [], // 구매한 액세서리 id
+    equippedAccessories: [], // 착용 중 액세서리 id (슬롯당 1개)
+    festivalsDone: [], // 완료한 계절 축제 id
+    festivalAlbums: [], // 축제 보상 앨범 [{id, title}]
+    pendingFestival: null, // 이번 주에 열린 축제 id
+    activeFestival: null, // 진행 중인 축제 {id, stage}
+    titles: [], // 획득 칭호 [{id, name, source}]
+    rivalDefeated: [], // 평가전에서 이긴 라이벌 id
+    rivalMatches: {}, // 라이벌별 최근 대결 결과 {rivalId: {passed, at}}
+    tutorialDone: false, // 첫 1주차 튜토리얼 완료/건너뛰기 여부
+    playthroughCount: 0, // 시작 시 누적 기록에서 채워지는 회차 수
+    /* --- 7차 확장 배치(꿈·소문판·NPC선물·희귀스냅·앰비언트·추천이름)용 추가 필드 --- */
+    pendingDream: null, // 표시 대기 중인 꿈 이벤트 { id, trigger, week }
+    seenDreams: [], // 한 번이라도 본 꿈 id
+    dreamLog: [], // [{ week, id, choice }] — 꿈 선택 기록
+    ambientOn: true, // 환경 앰비언트 사운드 토글
+    boardLikes: {}, // 좋아요를 누른 동네 소문 글 { [postId]: true }
+    giftsFound: [], // 탐험에서 주운 NPC 선물 id
+    giftsDelivered: [], // 단골 NPC에게 전달한 선물 id
+    rareMomentsUnlocked: [], // 해금한 희귀 순간(히든 스냅) id
+    rareMomentsLog: [], // [{ id, week, season, nodeId }]
+    /* --- 8차 최종 통합(미니게임16·난이도·상태이상·수제간식·IAP·특수기상·출석·챌린지·길냥이친구·꾹꾹이·음성) --- */
+    activeCondition: null, // 현재 걸린 상태이상 id (CAT_CONDITIONS 6종)
+    conditionLog: [], // [{ id, week, cured }]
+    daysWithoutGroom: 0, // 빗질을 오래 건너뛴 주 수(털 뭉침 조건)
+    weekGroomed: false, // 이번 주 빗질을 했는지
+    lastWeatherBonusWeek: 0, // 특수 기상 돌봄 보정을 마지막으로 받은 주차(주 1회 제한)
+    snackIngredients: {}, // { ing_anchovy: n, ... } 탐험·사냥으로 모은 수제 간식 재료
+    craftedSnacks: [], // 제조한 수제 간식 id 이력
+    snacksEaten: 0, // 먹은 간식 수(프로필 통계)
+    iapOwned: [], // 모의 구매한 IAP 상품 id
+    iapPurchases: [], // [{ id, at }]
+    dailyBonus: { stampedDays: 0, lastClaimDate: null, totalClaims: 0 },
+    specialWeather: null, // 이번 주 특수 기상 id (SPECIAL_WEATHERS 6종)
+    weatherLog: [], // [{ week, id }]
+    strayFriends: {}, // { friend_kongi: 1~3 } 길냥이 친구 친밀도
+    activeCompanion: null, // 함께 산책 중인 길냥이 친구 id
+    strayMeetLog: [], // [{ id, week }]
+    pendingKneading: null, // { id, week } 대기 중 꾹꾹이/눈키스 이벤트
+    kneadingLog: [], // [{ id, choice, week }]
+    challengeMode: null, // 다회차 챌린지 모드 id
+    challengeCleared: [], // 클리어한 챌린지 모드 id
+    challengeResult: null, // 이번 회차 챌린지 판정 { modeId, cleared, reason }
+    recentAlbumIds: [], // 새로 해금된 앨범 id — 앨범을 열면 자동 포커스
+    lastVoice: null, // 마지막으로 재생한 고양이 음성 키
+    /* --- 9차 최종 완성(영역 다툼 사료 자리 버프·전설 고양이 조우·fx 키트) --- */
+    territoryBuff: null, // 사료 자리 점유 버프 { name, weeksLeft, weeklyEffect:{ fullness, foodCostDiscount }, setWeek }
+    freeFoodWeeks: 0, // 전설의 벨라 '4주간 사료비 0엽전' 남은 주 수
+    pendingLegendary: null, // 표시 대기 중인 전설 고양이 조우 { encounter, resolved, selectedChoiceId, week }
+    legendaryLog: [], // [{ id, choice, week }] — 조우 선택 기록
+    legendarySeen: [], // 한 번이라도 마주친 전설 고양이 id
+    weekFoodSaved: 0, // 이번 주 사료 자리 할인·무료 사료로 아낀 엽전
+    settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
+  };
+}
+
+const KEY = 'catmaker.v2.save';
+
+export function saveState(state) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.version !== 2) return null;
+    // 새 필드가 늘어도 옛 세이브가 깨지지 않게 기본값 위에 덮는다
+    const fresh = newState({ catName: parsed.catName, breed: parsed.breed });
+    const merged = Object.assign(fresh, parsed);
+    // 중첩 객체에 새로 생긴 키(신규 NPC·지역 등) 보정
+    merged.npcBond = { ...fresh.npcBond, ...(parsed.npcBond || {}) };
+    merged.placeVisits = { ...fresh.placeVisits, ...(parsed.placeVisits || {}) };
+    merged.needs = { ...fresh.needs, ...(parsed.needs || {}) };
+    merged.stats = { ...fresh.stats, ...(parsed.stats || {}) };
+    merged.inventory = { ...fresh.inventory, ...(parsed.inventory || {}) };
+    merged.decor = Array.isArray(parsed.decor) ? parsed.decor : fresh.decor;
+    if (!Array.isArray(merged.visitedLocations)) merged.visitedLocations = [];
+    if (!Array.isArray(merged.achievementsUnlocked)) merged.achievementsUnlocked = [];
+    if (!Array.isArray(merged.appliedNgPlusPerks)) merged.appliedNgPlusPerks = [];
+    // 6차 확장 배치 필드 보정
+    for (const k of ['visitedSeasons', 'diaryEntries', 'ownedAccessories', 'equippedAccessories', 'festivalsDone', 'festivalAlbums', 'titles', 'rivalDefeated']) {
+      if (!Array.isArray(merged[k])) merged[k] = [];
+    }
+    if (!merged.rivalMatches || typeof merged.rivalMatches !== 'object') merged.rivalMatches = {};
+    if (typeof merged.tutorialDone !== 'boolean') merged.tutorialDone = false;
+    if (typeof merged.playthroughCount !== 'number') merged.playthroughCount = 0;
+    if (!merged.modifiers || typeof merged.modifiers !== 'object') merged.modifiers = {};
+    // 7차 확장 배치 필드 보정 (옛 세이브 호환)
+    for (const k of ['seenDreams', 'dreamLog', 'giftsFound', 'giftsDelivered', 'rareMomentsUnlocked', 'rareMomentsLog']) {
+      if (!Array.isArray(merged[k])) merged[k] = [];
+    }
+    if (!merged.boardLikes || typeof merged.boardLikes !== 'object') merged.boardLikes = {};
+    if (typeof merged.ambientOn !== 'boolean') merged.ambientOn = true;
+    if (!('pendingDream' in merged)) merged.pendingDream = null;
+    if (!merged.miniGameHighScores || typeof merged.miniGameHighScores !== 'object') merged.miniGameHighScores = {};
+    // 8차 최종 통합 필드 보저(옛 세이브 호환)
+    for (const k of ['conditionLog', 'craftedSnacks', 'iapOwned', 'iapPurchases', 'weatherLog', 'strayMeetLog', 'kneadingLog', 'challengeCleared', 'recentAlbumIds']) {
+      if (!Array.isArray(merged[k])) merged[k] = [];
+    }
+    if (!merged.snackIngredients || typeof merged.snackIngredients !== 'object') merged.snackIngredients = {};
+    if (!merged.dailyBonus || typeof merged.dailyBonus !== 'object') merged.dailyBonus = { stampedDays: 0, lastClaimDate: null, totalClaims: 0 };
+    if (!merged.strayFriends || typeof merged.strayFriends !== 'object') merged.strayFriends = {};
+    if (!merged.settings || typeof merged.settings !== 'object') merged.settings = { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' };
+    if (typeof merged.daysWithoutGroom !== 'number') merged.daysWithoutGroom = 0;
+    if (typeof merged.weekGroomed !== 'boolean') merged.weekGroomed = false;
+    if (typeof merged.lastWeatherBonusWeek !== 'number') merged.lastWeatherBonusWeek = 0;
+    if (typeof merged.snacksEaten !== 'number') merged.snacksEaten = 0;
+    if (!('pendingKneading' in merged)) merged.pendingKneading = null;
+    if (!('activeCondition' in merged)) merged.activeCondition = null;
+    if (!('activeCompanion' in merged)) merged.activeCompanion = null;
+    if (!('challengeMode' in merged)) merged.challengeMode = null;
+    if (!('recentAlbumIds' in merged)) merged.recentAlbumIds = [];
+    if (typeof merged.weekCoinStart !== 'number') merged.weekCoinStart = merged.coins || 0;
+    if (typeof merged.weekMinStamina !== 'number') merged.weekMinStamina = merged.stats.stamina ?? 82;
+    if (typeof merged.maxStamina !== 'number') merged.maxStamina = 100;
+    // 9차 — 사료 자리 버프·전설 조우·fx 키트 필드 보정(옛 세이브 호환)
+    if (!('territoryBuff' in merged)) merged.territoryBuff = null;
+    if (typeof merged.freeFoodWeeks !== 'number') merged.freeFoodWeeks = 0;
+    if (!('pendingLegendary' in merged)) merged.pendingLegendary = null;
+    if (!Array.isArray(merged.legendaryLog)) merged.legendaryLog = [];
+    if (!Array.isArray(merged.legendarySeen)) merged.legendarySeen = [];
+    if (typeof merged.weekFoodSaved !== 'number') merged.weekFoodSaved = 0;
+    return merged;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function clearState() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch (e) {}
+}
+
+/** 기질 — 아지트 대사(tame/wild/curious) 선택에 쓴다 */
+export function traitOf(state) {
+  const s = state.stats;
+  const tame = s.obedience;
+  const wild = s.wild;
+  const curious = s.curiosity;
+  if (curious >= tame && curious >= wild) return 'curious';
+  if (wild >= tame) return 'wild';
+  return 'tame';
+}
+
+export function growthStage(week) {
+  if (week <= 4) return { id: 'baby', label: '아기', scale: 0.72 };
+  if (week <= 16) return { id: 'kitten', label: '새끼고양이', scale: 0.84 };
+  if (week <= 34) return { id: 'juvenile', label: '어린 고양이', scale: 0.94 };
+  return { id: 'adult', label: '어른 고양이', scale: 1 };
+}
