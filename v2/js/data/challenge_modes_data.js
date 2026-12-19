@@ -183,7 +183,7 @@ export const CHALLENGE_MODES = [
       staminaCostDelta: 2,
       npcGiftCooldownWeeks: 2,
       allStatGainMultiplier: 1.1,
-      description: '모든 행동 체력 소모 +2 · NPC 선물 쿨타임 2주 · 전체 스탯 획득 1.1배',
+      description: '모든 행동 체력 소모 +2 · 동네 이웃 선물 쿨타임 2주 · 전체 스탯 획득 1.1배',
     },
     clearCondition: {
       minWeek: 52,

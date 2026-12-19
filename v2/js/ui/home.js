@@ -4,7 +4,11 @@ import { AzitStage } from '../stage/azit_stage.js';
 import { SeasonWeatherFX } from '../stage/season_weather_fx.js';
 import { pickAzitLine } from '../data/azit_lines.js';
 import { STAT_LABEL } from '../core/store.js';
-import { openMinigame, MINIGAMES } from './minigame.js';
+import { openMinigamePicker } from './minigame.js';
+import { openCareSheet } from './care_sheet_ui.js';
+import { openMenuDrawer } from './menu_drawer_ui.js';
+import { CARE_ACTIONS, getCareSheetState } from '../core/care_rules.js';
+import { getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
 import { openShop } from './shop.js';
 import { openAchievementsSheet } from './achievements.js';
 import { openEncyclopediaSheet } from './encyclopedia.js';
@@ -61,14 +65,9 @@ const PROP_ANCHOR = {
   toy: 'toy',
 };
 
-const CARE = [
-  { id: 'pet', icon: '🖐️', label: '쓰다듬기', sub: '유대·순응' },
-  { id: 'feed', icon: '🍚', label: '밥 주기', sub: '배부름', item: 'dryFood' },
-  { id: 'churu', icon: '🍥', label: '간식', sub: '기분', item: 'churu' },
-  { id: 'play_toy', icon: '🎣', label: '장난감', sub: '호기심' },
-  { id: 'groom', icon: '🪮', label: '빗질', sub: '청결' },
-  { id: 'nap', icon: '😴', label: '낮잠', sub: '체력 · AP1' },
-];
+// v2.4 P0-1 — 메인 화면에는 아래 5개 버튼만 보인다:
+//   ① 큰 버튼 「동네로 나가기 (AP 3)」 ② 「돌봄」 ③ 「추억 앨범」 ④ 「메뉴 ☰」 ⑤ 광고 버튼
+//   돌봄 6종은 돌봄 시트(care_sheet_ui), 20개 메뉴는 메뉴 드로어(menu_drawer_ui) 안에 있다.
 
 export function mountHome(shell, root) {
   const e = shell.engine;
@@ -85,12 +84,16 @@ export function mountHome(shell, root) {
     bubble,
   ]);
 
-  const careGrid = el('div', { class: 'care-grid', 'data-tutorial': 'care' });
-  const actions = el('div', { class: 'home-actions' });
+  const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
+  const albumBtn = el('button', { class: 'btn home-album-btn' });
+  const menuBtn = el('button', { class: 'btn home-menu-btn' });
+  const goBtn = el('button', { class: 'btn primary home-go-town grow', 'data-tutorial': 'explore' });
+  const menuRow = el('div', { class: 'home-main-row' }, [careBtn, albumBtn, menuBtn]);
+  const actions = el('div', { class: 'home-actions' }, [goBtn]);
+  const adRow = el('div', { class: 'home-ad-row' });
   const headEl = el('div', { class: 'cat-head' });
   const barsHost = el('div');
   const needsHost = el('div');
-  const menuRow = el('div', { class: 'home-menu-row' });
   // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지 호스트
   const postEndingHost = el('div', { class: 'post-ending-host' });
   const weatherHost = el('div', { class: 'weather-banner-host' });
@@ -103,9 +106,9 @@ export function mountHome(shell, root) {
     headEl,
     barsHost,
     needsHost,
-    menuRow,
-    careGrid,
     actions,
+    menuRow,
+    adRow,
   ]);
 
   /** 고양이 상황별 음성 재생 (7종: meow·purr·chatter·growl·grumble·kitten_mew·hiss) */
@@ -176,18 +179,19 @@ export function mountHome(shell, root) {
   stage.onTapCat(() => {
     const now = Date.now();
     if (now - lastTap > 1200) {
-      e.state.mood = Math.min(100, e.state.mood + 1);
+      // v2.4 P0-2 — 직접 쓰다듬기: 반응은 무제한, 수치 효과는 주당 처음 3회까지만 (청결 패널티 없음)
       e.recordCatTap();
+      const tapRes = e.care('pet');
       lastTap = now;
-    }
-    const stg = e.stage.id === 'baby' ? 'kitten' : e.stage.id;
-    // 8차 — 엔딩 후 자유 아지트에서는 에필로그 대사(getEpilogueDialogue)를 보여 준다
-    if (e.state.ending) {
-      const epi = e.epilogueDialogue('pet');
-      if (epi) say(epi.line, s.catName);
-    } else {
-      const line = pickAzitLine({ trait: e.trait, anchor: 'touch', stage: stg });
-      say(line.text.replace('{CAT_NAME}', s.catName), s.catName);
+      if (tapRes && tapRes.ok) {
+        if (e.state.ending) {
+          const epi = e.epilogueDialogue('pet');
+          if (epi) say(epi.line, s.catName);
+        } else if (tapRes.line) {
+          say(tapRes.line.text.replace('{CAT_NAME}', s.catName), s.catName);
+        }
+        if (tapRes.kneading) shell.refresh();
+      }
     }
     // 8차 — 상황별 고양이 음성: 기분 나쁜 상태 터치·상태이상이면 하악질(hiss), 평소엔 골골/야옹
     if (e.state.activeCondition && (e.state.mood < 40 || e.state.activeCondition === 'cond_scratched_paw')) voice('hiss');
@@ -286,88 +290,53 @@ export function mountHome(shell, root) {
     clear(needsHost);
     needsHost.appendChild(shell.needChips());
 
-    // 확장 메뉴: 업적·도감 (아지트/앨범 메뉴에서 목록·달성률 확인)
-    clear(menuRow);
-    const achDone = achievementStatus(st, e.meta).filter((a) => a.done).length;
-    const encProg = encyclopediaProgress(st, e.meta);
-    menuRow.appendChild(
-      el('button', { class: 'menu-chip', text: `🏆 업적 ${achDone}/24`, onclick: () => openAchievementsSheet(shell) })
+    // v2.4 P0-1 — 메인 화면 클릭 요소는 5개뿐: 동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 광고
+    goBtn.textContent = st.ap <= 0 ? '이번 주 마감하기' : `동네로 나가기 (AP ${st.ap})`;
+    goBtn.onclick = () => {
+      if (st.ap <= 0) {
+        st.fsmState = 'WEEK_SETTLE';
+        import('./story_flow.js').then((m) => m.runPending(shell));
+      } else {
+        shell.mount('town');
+      }
+    };
+
+    const wcState = getCareSheetState(e.state.weeklyCare || {}, st.inventory || {});
+    careBtn.innerHTML = '';
+    careBtn.append(
+      el('span', { class: 'lb', text: '🖐️ 돌봄' }),
+      el('span', { class: 'sub', text: wcState.functionalExhausted ? '이번 주 완료' : `이번 주 ${wcState.functionalRemaining}/${wcState.functionalLimit}회 남음` })
     );
-    menuRow.appendChild(
-      el('button', { class: 'menu-chip', text: `📖 도감 ${encProg.unlocked}/${encProg.total}`, onclick: () => openEncyclopediaSheet(shell) })
-    );
-    // 6차 배치 메뉴: 꾸미기 · 일기 · 주크박스 · 소품 반응 · 튜토리얼 · 칭호
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '🎀 꾸미기', onclick: () => openAccessories(shell, stageWrap) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '📓 일기', onclick: () => openDiary(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '🎵 주크박스', onclick: () => openJukebox(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '🪴 소품', onclick: () => openDecorReactionsSheet(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '❓ 튜토리얼', onclick: () => startTutorial(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: `🏅 칭호 ${(st.titles || []).length}`, onclick: () => openTitlesSheet(shell) }));
-    // 7차 배치 메뉴: 동네 소문 게시판 · 추억함(답례 편지 + 희귀 스냅)
-    const boardCount = e.boardPosts().length;
-    const lettersDone = NPC_REPLY_LETTERS.filter((l) => st.storyFlags && st.storyFlags[l.flag]).length;
-    const momentsDone = (st.rareMomentsUnlocked || []).length;
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: `📌 소문판 ${boardCount}/${TOWN_BOARD_POSTS.length}`, onclick: () => openBoard(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: `💌 추억함 ${lettersDone + momentsDone}/${NPC_REPLY_LETTERS.length + RARE_MOMENTS.length}`, onclick: () => openRareMoments(shell) }));
-    // 8차 최종 메뉴: 수첩 · 길냥이 친구 · 간식 공방 · 응원 상점 · 출석 · 인연 수첩 · 설정 · 백업 · FAQ · 크레딧
-    const friendsMet = Object.values(st.strayFriends || {}).filter((v) => v > 0).length;
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '📔 수첩', onclick: () => openProfile(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: `🐾 친구 ${friendsMet}/${STRAY_FRIENDS.length}`, onclick: () => openFriends(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '🍳 간식공방', onclick: () => openSnackCraft(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '🛍️ 집사 응원', onclick: () => openIapShop(shell) }));
+    careBtn.onclick = () => openCareSheetNow();
+
+    const newAlbums = Array.isArray(st.recentAlbumIds) ? st.recentAlbumIds.length : 0;
     const dailyReady = e.dailyBonusClaimable();
-    menuRow.appendChild(el('button', { class: `menu-chip${dailyReady ? ' daily-ready' : ''}`, text: `🎁 출석${dailyReady ? ' ●' : ''}`, onclick: () => openDaily(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '📒 인연', onclick: () => openNpcRelation(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '⚙️ 설정', onclick: () => openSettings(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '💾 백업', onclick: () => openBackup(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '❓ FAQ', onclick: () => openHelpFaq(shell) }));
-    menuRow.appendChild(el('button', { class: 'menu-chip', text: '🎬 크레딧', onclick: () => openCredits(shell) }));
+    albumBtn.innerHTML = '';
+    albumBtn.append(el('span', { class: 'lb', text: '📷 추억 앨범' }), el('span', { class: 'sub', text: `${(st.albumUnlocked || []).length}장 수집` }));
+    albumBtn.onclick = () => shell.mount('album');
 
-    careGrid.innerHTML = '';
-    for (const c of CARE) {
-      const left = c.item ? st.inventory[c.item] || 0 : null;
-      const dim = c.item ? left <= 0 : false;
-      const btn = el('button', { class: `care-btn${dim ? ' dim' : ''}` }, [
-        el('span', { class: 'ico', text: c.icon }),
-        el('span', { class: 'lb', text: c.label }),
-        el('span', { class: 'sub', text: left !== null ? `${c.item === 'dryFood' ? '남은 사료' : '남은 간식'} ${left}` : c.sub }),
-      ]);
-      btn.addEventListener('click', () => doCare(c, btn));
-      careGrid.appendChild(btn);
+    menuBtn.innerHTML = '';
+    menuBtn.append(el('span', { class: 'lb', text: '☰ 메뉴' }));
+    const hasNews = newAlbums > 0 || dailyReady;
+    if (hasNews) menuBtn.appendChild(el('span', { class: 'home-news-dot', 'data-news-dot': '1', 'aria-label': '새 소식' }));
+    menuBtn.onclick = () => openMenuDrawerNow();
+
+    // 7차 — 광고 버튼: 엽전 부족할 때만 크게(강조), 평소에는 작게
+    clear(adRow);
+    const adInfo = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { left: 0, used: 0, limit: 3, reward: 25 };
+    if (adInfo.left > 0) {
+      const low = (st.coins || 0) < 30;
+      adRow.appendChild(
+        el('button', {
+          class: `hud-ad-coin-btn home-ad-btn${low ? ' is-low' : ''}`,
+          'data-ad-coin-left': String(adInfo.left),
+          'data-ad-emphasis': low ? 'high' : 'low',
+          title: `광고 보고 엽전 +${adInfo.reward} 받기 (이번 주 ${adInfo.used}/${adInfo.limit}회)`,
+          text: low ? `📺 광고 보고 엽전 +${adInfo.reward} 받기` : `📺 +${adInfo.reward}`,
+          onclick: () => shell.openCoinAd(),
+        })
+      );
     }
-
-    actions.innerHTML = '';
-    const settleBtn =
-      st.ap <= 0
-        ? el('button', {
-            class: 'btn primary grow',
-            text: '이번 주 마감하기',
-            onclick: () => {
-              st.fsmState = 'WEEK_SETTLE';
-              import('./story_flow.js').then((m) => m.runPending(shell));
-            },
-          })
-        : el('button', {
-            class: 'btn primary grow',
-            text: `동네로 나가기 (AP ${st.ap})`,
-            onclick: () => shell.mount('town'),
-          });
-    actions.appendChild(
-      el('button', {
-        class: 'btn ghost',
-        text: '🎮 손맛 놀이',
-        onclick: () => openMinigamePicker(shell),
-      })
-    );
-    actions.appendChild(
-      el('button', {
-        class: 'btn ghost',
-        text: '🏪 상점',
-        onclick: () => openShop(shell),
-      })
-    );
-    if (settleBtn.setAttribute) settleBtn.setAttribute('data-tutorial', 'explore');
-    actions.appendChild(settleBtn);
 
     stage.setStage({
       season: e.seasonId,
@@ -380,27 +349,37 @@ export function mountHome(shell, root) {
     startFollowAccessories();
   }
 
-  function doCare(c, btn) {
-    const res = e.care(c.id);
+  /** v2.4 P0-2 — 돌봄 실행 + 돌봄 시트에 돌려줄 결과 */
+  function performCare(careId) {
+    const res = e.care(careId);
+    const wc = e.state.weeklyCare || {};
     if (!res.ok) {
+      if (res.reason === 'WEEKLY_CARE_LIMIT') {
+        return { ok: false, reason: res.reason, message: res.message || '이번 주 돌봄을 마쳤어요. 다음 주에 또 만나요', weeklyState: wc, inventory: e.state.inventory };
+      }
       if (res.reason === 'NO_FOOD') shell.toast('밥이 떨어졌어요. 동네 탐험에서 얻어 오세요.');
       else if (res.reason === 'NO_CHURU') shell.toast('간식이 없어요.');
       else if (res.reason === 'NO_AP') shell.toast('행동력이 부족해요.');
-      return;
+      const msg = res.reason === 'NO_FOOD' ? '밥이 떨어졌어요' : res.reason === 'NO_CHURU' ? '간식이 없어요' : res.reason === 'NO_AP' ? '행동력이 부족해요' : '지금은 할 수 없어요';
+      return { ok: false, reason: res.reason, message: msg, weeklyState: wc, inventory: e.state.inventory };
     }
     if (res.line) say(res.line.text, s.catName);
-    if (stage && typeof stage.playFeedback === 'function') stage.playFeedback(c.id);
+    if (stage && typeof stage.playFeedback === 'function') stage.playFeedback(careId);
     if (window.CM && window.CM.audio) {
-      const sfx = { pet: 'purrPulse', feed: 'pour', churu: 'sparkle', play_toy: 'pop', groom: 'brush', nap: 'sleep' }[c.id];
+      const sfx = { pet: 'purrPulse', feed: 'pour', churu: 'sparkle', play_toy: 'pop', groom: 'brush', nap: 'sleep' }[careId];
       if (sfx) window.CM.audio.play(sfx);
     }
     // 8차 — 상황별 고양이 음성: 발톱/빗질 거절(상태이상·기분 나쁨)은 하악질(hiss)로
-    if (c.id === 'groom' && (e.state.activeCondition === 'cond_scratched_paw' || e.state.mood < 30)) voice('hiss');
-    else if (c.id === 'pet') voice(e.state.mood >= 60 ? 'purr' : 'meow');
-    else if (c.id === 'feed' || c.id === 'churu') voice(e.stage.id === 'baby' ? 'kitten_mew' : 'purr');
-    else if (c.id === 'play_toy') voice('chatter');
-    else if (c.id === 'groom') voice('meow');
+    if (careId === 'groom' && (e.state.activeCondition === 'cond_scratched_paw' || e.state.mood < 30)) voice('hiss');
+    else if (careId === 'pet') voice(e.state.mood >= 60 ? 'purr' : 'meow');
+    else if (careId === 'feed' || careId === 'churu') voice(e.stage.id === 'baby' ? 'kitten_mew' : 'purr');
+    else if (careId === 'play_toy') voice('chatter');
+    else if (careId === 'groom') voice('meow');
     else voice('purr');
+    if (res.reactionOnly) {
+      shell.refresh();
+      return { ok: true, reactionOnly: true, message: res.message || '기분 좋게 꼬리를 흔들어요.', weeklyState: e.state.weeklyCare, inventory: e.state.inventory };
+    }
     if (res.weatherBonus && Object.keys(res.weatherBonus).length) {
       const w = e.specialWeatherDef;
       if (w) shell.toast(`${w.emoji} ${w.title} 돌봄 보정 적용!`);
@@ -414,10 +393,65 @@ export function mountHome(shell, root) {
     } else if (res.dream) {
       // 7차 — 낮잠(방석 휴식) 꿈 모달 → 닫으면 이어서 대기 화면(주간 정산 등) 처리
       import('./story_flow.js').then((m) => m.runPending(shell));
-    } else if (c.id === 'nap' && e.state.ap <= 0) {
+    } else if (careId === 'nap' && e.state.ap <= 0) {
       e.state.fsmState = 'WEEK_SETTLE';
       import('./story_flow.js').then((m) => m.runPending(shell));
     }
+    const done = 0;
+    return {
+      ok: true,
+      message: (e.state.weeklyCare?.functionalCount || 0) >= 3 ? '이번 주 돌봄을 마쳤어요. 다음 주에 또 만나요' : '돌봄 완료!',
+      weeklyState: e.state.weeklyCare,
+      inventory: e.state.inventory,
+    };
+  }
+
+  /** v2.4 P0-1 — 메인 「돌봄」 버튼 → 돌봄 6종 바텀시트 */
+  function openCareSheetNow() {
+    return openCareSheet({
+      container: document.body,
+      weeklyCareState: e.state.weeklyCare || {},
+      inventory: e.state.inventory || {},
+      onAction: (careId) => performCare(careId),
+      onClose: () => shell.refresh(),
+    });
+  }
+
+  /** v2.4 P0-1 — 메인 「메뉴 ☰」 버튼 → 20개 메뉴 4그룹 드로어 */
+  function openMenuDrawerNow() {
+    const st = e.state;
+    let highlightMenuId = null;
+    if (e.dailyBonusClaimable()) highlightMenuId = 'attendance';
+    else if (Array.isArray(st.recentAlbumIds) && st.recentAlbumIds.length) highlightMenuId = 'diary';
+    return openMenuDrawer({
+      container: document.body,
+      highlightMenuId,
+      onSelect: (id) => {
+        switch (id) {
+          case 'diary': return openDiary(shell);
+          case 'notebook': return openProfile(shell);
+          case 'rumor_board': return openBoard(shell);
+          case 'memory_box': return openRareMoments(shell);
+          case 'attendance': return openDaily(shell);
+          case 'bonds': return openNpcRelation(shell);
+          case 'codex': return openEncyclopediaSheet(shell);
+          case 'achievements': return openAchievementsSheet(shell);
+          case 'titles': return openTitlesSheet(shell);
+          case 'friends': return openFriends(shell);
+          case 'snack_craft': return openSnackCraft(shell);
+          case 'customize': return openAccessories(shell, stageWrap);
+          case 'props': return openDecorReactionsSheet(shell);
+          case 'jukebox': return openJukebox(shell);
+          case 'butler_support': return openIapShop(shell);
+          case 'settings': return openSettings(shell);
+          case 'backup': return openBackup(shell);
+          case 'tutorial': return startTutorial(shell);
+          case 'faq': return openHelpFaq(shell);
+          case 'credits': return openCredits(shell);
+          default: return null;
+        }
+      },
+    });
   }
 
   update();
@@ -472,6 +506,7 @@ function openAccessories(shell, stageWrap) {
     ownedIds: e.state.ownedAccessories || [],
     equippedIds: e.state.equippedAccessories || [],
     stageElement: stageEl,
+    getPrice: (acc) => getItemPrice(acc.id, e.state),
     onBuy: (acc) => {
       e.recordAccessoryBuy(acc);
       if (sfxAllowed() && window.CM && window.CM.audio) window.CM.audio.play('coin');
@@ -567,63 +602,7 @@ function applyPropEffect(e, actionType) {
   else if (actionType === 'climb') s.stats.stamina = Math.max(0, s.stats.stamina - 1);
 }
 
-function openMinigamePicker(shell) {
-  const e = shell.engine;
-  const schedule = e.minigameSchedule();
-  const byId = Object.fromEntries(schedule.map((x) => [x.id, x]));
-  const unlockedCount = schedule.filter((x) => x.unlocked).length;
-  const next = schedule.find((x) => !x.unlocked);
-  const diff = e.difficulty;
-  const prof = e.difficultyProfile;
-  const body = el('div', { class: 'sheet-body mg-picker-body' }, [
-    el('div', { class: 'mg-picker-head' }, [
-      el('div', { class: 'mg-diff-line', 'data-difficulty': String(diff), text: `난이도 ${diff} · ${prof.label} — 보상 ${prof.rewardMultiplier}x` }),
-      el('div', { class: 'mg-unlock-line', text: `해금 ${unlockedCount}/${schedule.length}종${next ? ` · 다음: ${next.unlockWeek}주차 「${next.title}」` : ' · 전부 해금!'}` }),
-    ]),
-    el('p', { class: 'ev-desc', text: '4주 간격으로 순차 해금되는 손맛 미니게임 17종입니다. 주차·성장 단계에 따라 난이도(1~4)와 보상(1.0x→2.0x)이 함께 올라갑니다.' }),
-    el(
-      'div',
-      { class: 'care-grid mg-grid', style: { marginTop: '12px' } },
-      MINIGAMES.map((g) => {
-        const info = byId[g.kind] || { unlockWeek: 1, unlocked: true, title: g.label, emoji: g.icon, category: '' };
-        const locked = !info.unlocked;
-        const subNode = locked
-          ? el('span', { class: 'mg-lock-badge', text: `🔒 ${info.unlockWeek}주차 해금` })
-          : el('span', { class: 'sub', text: g.hint });
-        return el(
-          'button',
-          {
-            class: `care-btn mg-card${locked ? ' locked' : ''}`,
-            'data-mg-kind': g.kind,
-            'data-unlocked': locked ? '0' : '1',
-            disabled: locked ? true : undefined,
-            onclick: () => {
-              if (locked) return;
-              shell.close();
-              openMinigame(shell, g);
-            },
-          },
-          [
-            el('span', { class: 'ico', text: g.icon }),
-            el('span', { class: 'lb', text: g.label }),
-            el('span', { class: 'sub mg-cat', text: info.category || g.hint }),
-            subNode,
-          ]
-        );
-      })
-    ),
-  ]);
-  shell.open(
-    el('div', { class: 'sheet mg-picker-sheet' }, [
-      el('div', { class: 'sheet-head' }, [
-        el('h3', { text: `손맛 놀이 ${unlockedCount}/${schedule.length}` }),
-        el('span', { class: 'badge-type', text: `난이도 ${diff} · 보상 ${prof.rewardMultiplier}x` }),
-      ]),
-      body,
-      el('div', { class: 'sheet-foot' }, [el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => shell.close() })]),
-    ])
-  );
-}
+/* v2.4 — 손맛 놀이 선택 시트(openMinigamePicker)는 minigame.js 로 옮겨 동네 화면에서 연다 */
 
 /* ---------------------------------------------------------------- 8차 최종 통합 시트 열기 */
 
@@ -679,15 +658,12 @@ function openSnackCraft(shell) {
 
 function openIapShop(shell) {
   const e = shell.engine;
+  // v2.4 P1-4 — 실연동 전 결제는 '준비 중'으로만 표시한다 (모의 구매 없음)
   return openIapShopSheet({
     container: document.body,
     ownedProductIds: e.state.iapOwned || [],
-    onMockPurchase: (product) => {
-      const out = e.buyIapMock(product);
-      if (out.ok) {
-        shell.toast(`🛍️ 모의 구매 완료: ${product.title} (결제 없음)`);
-        shell.refresh();
-      }
+    onMockPurchase: () => {
+      shell.toast('🛍️ 집사 응원은 준비 중이에요. 곧 만나요!');
     },
     onClose: () => shell.refresh(),
   });
@@ -776,14 +752,32 @@ function openSettings(shell) {
     container: document.body,
     settings: e.state.settings || {},
     storageKey: 'catmaker_v2_settings',
+    ambientOn: e.state.ambientOn !== false,
+    soundOn: !(window.CM && window.CM.audio && window.CM.audio.muted),
     onChange: (next) => {
       e.applySettings(next);
+      shell.refresh();
+    },
+    onToggleAmbient: (on) => {
+      e.state.ambientOn = !!on;
+      e.save();
+      shell.syncAmbient();
+      shell.refresh();
+    },
+    onToggleSound: (on) => {
+      if (!window.CM || !window.CM.audio) return;
+      const muted = !!window.CM.audio.muted;
+      if (on === muted) window.CM.audio.toggleMute();
+      shell.syncAmbient();
       shell.refresh();
     },
     onReplayTutorial: () => startTutorial(shell),
     onNewCat: () => confirmNewCatFlow(shell),
     onResetAll: () => confirmWipeFlow(shell),
-    onClose: () => shell.refresh(),
+    onClose: () => {
+      shell.refresh();
+      shell.renderChrome();
+    },
   });
 }
 

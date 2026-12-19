@@ -13,7 +13,9 @@ export function chainById(id) {
 
 function inRange(step, week) {
   const [a, b] = step.triggerWeekRange || [1, 52];
-  return week >= a && week <= b;
+  // v2.4 P0-4 — 한 주에 강제 연쇄 1개만 열리므로, 정해진 창(triggerWeekRange)을 놓친 단계는
+  //   다음 빈 주에 이어서 연다 (창이 열린 뒤 적어도 한 번은 반드시 열리도록).
+  return week >= a;
 }
 
 /** 이번 주에 열릴 연속 서사 단계 전부 (같은 주에 여러 체인이 시작될 수 있다) */

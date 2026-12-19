@@ -67,7 +67,7 @@ export function mountPostEndingBanner(container, options = {}) {
 
   const ngPlusBtn = document.createElement('button');
   ngPlusBtn.type = 'button';
-  ngPlusBtn.textContent = '🌱 새 회차(NG+) 시작';
+  ngPlusBtn.textContent = '🌱 새 고양이로 이어하기';
   ngPlusBtn.style.cssText =
     'flex:1;padding:8px 10px;border-radius:10px;border:none;background:#6b5344;color:#fffaf2;font-size:12px;font-weight:800;cursor:pointer;';
 
@@ -153,9 +153,9 @@ export function mountPostEndingBanner(container, options = {}) {
       'width:100%;max-width:360px;background:#fdf8ee;border:2px solid #d9c8ae;border-radius:16px;padding:18px;box-shadow:0 12px 28px rgba(0,0,0,0.24);color:#4a3b2c;';
 
     modal.innerHTML = `
-      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">🌱 ${cycleCount + 1}회차(NG+)를 시작할까요?</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">🌱 ${cycleCount + 1}회차, 새 고양이로 이어할까요?</div>
       <p style="margin:0 0 14px;font-size:13px;line-height:1.55;color:#5a4636;">
-        해금된 앨범·칭호·뉴게임+ 특전을 이어받은 채 새로운 1주차 아지트 생활을 시작합니다.
+        해금된 앨범·칭호·새 고양이로 이어하기 특전을 이어받은 채 새로운 1주차 아지트 생활을 시작합니다.
       </p>
     `;
 

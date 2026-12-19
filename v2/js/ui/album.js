@@ -23,6 +23,13 @@ export function mountAlbum(shell, root, opts = {}) {
   function render() {
     const s = e.state;
     const got = new Set(s.albumUnlocked || []);
+    // v2.4 P1-1 — 상점에서 산 앨범 프레임을 사진 카드에 입힌다
+    const ownedFrames = Array.isArray(s.ownedShopItems) ? s.ownedShopItems : [];
+    const frameClass = ownedFrames.includes('frame_hanji_gold')
+      ? ' frame-hanji-gold'
+      : ownedFrames.includes('frame_polaroid_star')
+        ? ' frame-polaroid-star'
+        : '';
     head.innerHTML = '';
     head.appendChild(el('h2', { text: '추억 앨범' }));
     head.appendChild(el('span', { class: 'sub', text: `${got.size} / ${ALBUM_CATALOG.length}장 수집` }));
@@ -50,7 +57,7 @@ export function mountAlbum(shell, root, opts = {}) {
       } else {
         ph.appendChild(el('span', { class: 'wash', text: owned ? '🐾' : '🔒' }));
       }
-      const node = el('div', { class: `polaroid${owned ? '' : ' locked'}`, 'data-album-id': card.id, 'data-own-breed': ownBreedArt ? '1' : '0' }, [
+      const node = el('div', { class: `polaroid${owned ? '' : ' locked'}${owned ? frameClass : ''}`, 'data-album-id': card.id, 'data-own-breed': ownBreedArt ? '1' : '0', 'data-frame': frameClass ? frameClass.trim().replace('frame-', '') : null }, [
         ph,
         el('div', { class: 'cap', text: card.title }),
         el('div', { class: 'kind', text: card.kind }),

@@ -1258,3 +1258,32 @@ body { display: flex; justify-content: center; }
   font-size: 12px;
   font-weight: 700;
 }
+
+/* ============================================================================
+   v2.4 P0-1 — 메인 HUD 대개편 (메인 클릭 요소 5개) · 동네 안 탭 · 앨범 프레임
+   ============================================================================ */
+.home-body { overflow-y: auto; }
+.home-main-row { display: flex; gap: 7px; position: sticky; bottom: 0; }
+.home-main-row .btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; position: relative; }
+.home-main-row .btn .lb { font-size: 12.5px; font-weight: 800; }
+.home-main-row .btn .sub { font-size: 9.5px; color: var(--ink-3); font-weight: 600; }
+.home-news-dot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #d9483b; box-shadow: 0 0 0 2px #fffdf8; }
+.home-ad-row { display: flex; justify-content: center; margin-top: 2px; padding-bottom: 4px; }
+.home-ad-btn { border: 1px solid var(--line); background: #fffdf8; color: var(--ink-2); border-radius: 999px; padding: 6px 12px; font-size: 11.5px; font-weight: 700; font-family: inherit; box-shadow: var(--shadow-soft); cursor: pointer; }
+.home-ad-btn.is-low { width: 100%; padding: 11px 12px; font-size: 13px; font-weight: 800; color: #8a4a12; background: #fff3df; border-color: #e6b06a; box-shadow: 0 4px 12px rgba(201, 113, 63, 0.22); }
+.home-actions .home-go-town { padding: 15px 12px; font-size: 15.5px; }
+
+#tabs.subnav { height: calc(44px + env(safe-area-inset-bottom)); padding: 4px 12px; align-items: center; gap: 8px; justify-content: space-between; background: #fdf8ee; border-top: 1px solid var(--line); }
+#tabs.subnav .tab.subnav-back { flex: 0 0 auto; flex-direction: row; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 10px; background: #fff6e4; border: 1px solid #ecd8b4; color: var(--ink); }
+#tabs.subnav .subnav-title { font-size: 12px; color: var(--ink-3); font-weight: 700; }
+
+.town-nav { display: flex; gap: 6px; margin-bottom: 8px; }
+.town-nav-btn { flex: 1; border: 1px solid var(--line); background: #fffdf8; border-radius: 12px; padding: 9px 4px; font-size: 12px; font-weight: 800; font-family: inherit; color: var(--ink-2); box-shadow: var(--shadow-soft); cursor: pointer; }
+.town-nav-btn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.ev-skip-btn { margin-left: auto; border: 1px solid var(--line); background: #faf3e6; color: var(--ink-2); border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; font-family: inherit; cursor: pointer; }
+
+.polaroid.frame-hanji-gold { box-shadow: 0 0 0 2px #d4a843, 0 0 0 5px #f6e7b8, var(--shadow); }
+.polaroid.frame-hanji-gold .ph { border: 2px solid #d4a843; }
+.polaroid.frame-polaroid-star { box-shadow: 0 0 0 2px #6f7cc4, 0 0 0 5px #dfe3ff, var(--shadow); }
+.polaroid.frame-polaroid-star .ph { border: 2px solid #8f9be0; }

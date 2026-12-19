@@ -107,8 +107,11 @@ export function openAccessorySheet(options = {}) {
     stageElement = null,
     onBuy = null,
     onEquipChange = null,
-    onClose = null
+    onClose = null,
+    getPrice = null
   } = options;
+  // v2.4 P0-3 — 표시가와 차감액 모두 같은 가격 함수(상점 단일 가격 소스)에서 나온다
+  const priceOf = (acc) => (typeof getPrice === "function" ? Number(getPrice(acc)) : Number(acc.price) || 0);
 
   injectStyleOnce();
 
@@ -200,13 +203,16 @@ export function openAccessorySheet(options = {}) {
         btn.textContent = "🔒 잠김";
       } else if (!owned) {
         btn.classList.add("is-buy");
-        btn.disabled = coins < acc.price;
-        btn.textContent = coins >= acc.price ? `구매 (${acc.price} 코인)` : `코인 부족 (${acc.price})`;
+        const price = priceOf(acc);
+        btn.dataset.accId = acc.id;
+        btn.dataset.price = String(price);
+        btn.disabled = coins < price;
+        btn.textContent = coins >= price ? `구매 (${price}🪙)` : `엽전 부족 (${price}🪙)`;
         btn.addEventListener("click", () => {
-          if ((gameState.coins ?? 0) < acc.price) return;
-          gameState.coins -= acc.price;
+          if ((gameState.coins ?? 0) < price) return;
+          gameState.coins -= price;
           ownedSet.add(acc.id);
-          if (typeof onBuy === "function") onBuy(acc);
+          if (typeof onBuy === "function") onBuy(acc, price);
           toggleEquip(acc);
           render();
         });

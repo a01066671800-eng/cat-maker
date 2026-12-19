@@ -64,7 +64,7 @@ export const I18N_DICT = {
       equip: "착용하기",
       walkTogether: "함께 산책 동반하기",
       viewCredits: "추억 크레딧 보기",
-      startNgPlus: "새 회차(NG+) 시작",
+      startNgPlus: "새 고양이로 이어하기",
       confirm: "확인",
       cancel: "취소",
       close: "닫기"
@@ -104,7 +104,7 @@ export const I18N_DICT = {
       wild: "Wildness",
       curiosity: "Curiosity",
       bond: "Bond",
-      stamina: "Stamina",
+      stamina: "Energy",
       coins: "Coins"
     },
     seasons: {

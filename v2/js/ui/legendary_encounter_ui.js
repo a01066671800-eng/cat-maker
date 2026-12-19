@@ -303,7 +303,8 @@ export function openLegendaryEncounterSheet({ state, encounterState, onResolve, 
     `;
 
     const wrap = sheet.querySelector('#le-choices');
-    for (const choice of encounter.choices) {
+    // v2.4 P0-4 — 선택지는 2개 이하 (나머지는 '지나가기'로)
+    for (const choice of encounter.choices.slice(0, 2)) {
       const cost = choice.costCoins ?? 0;
       const canAfford = coins >= cost;
 

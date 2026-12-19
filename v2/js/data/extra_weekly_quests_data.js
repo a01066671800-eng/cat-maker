@@ -115,8 +115,8 @@ export const EXTRA_WEEKLY_QUESTS = [
   },
   {
     id: 'wq_extra_12',
-    title: '이웃 NPC 안부 묻기',
-    desc: '마을 NPC(생선가게·편의점·동물병원·아이들)와 2회 이상 교류하세요.',
+    title: '동네 이웃 안부 묻기',
+    desc: '동네 이웃(생선가게·편의점·동물병원·아이들)과 2회 이상 교류하세요.',
     targetType: 'npc_interact_count',
     targetValue: 2,
     rewardCoin: 23,

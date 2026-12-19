@@ -128,7 +128,7 @@ export const STRAY_FRIENDS = [
       },
       walkTogether: {
         minAffinity: 3,
-        description: "한옥 찻집 앞·기와지붕 산책 시 NPC 호감도 및 평가전 인상 점수가 추가됩니다.",
+        description: "한옥 찻집 앞·기와지붕 산책 시 동네 이웃 호감도 및 평가전 인상 점수가 추가됩니다.",
         effects: { npcAffinityBonus: 2, obedience: 2 }
       }
     }

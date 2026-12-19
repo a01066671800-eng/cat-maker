@@ -206,6 +206,12 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     /* --- 9차 최종 완성(영역 다툼 사료 자리 버프·전설 고양이 조우·fx 키트) --- */
     territoryBuff: null, // 사료 자리 점유 버프 { name, weeksLeft, weeklyEffect:{ fullness, foodCostDiscount }, setWeek }
     freeFoodWeeks: 0, // 전설의 벨라 '4주간 사료비 0엽전' 남은 주 수
+    /* --- v2.4 P0-2·P0-4·P1-3·P1-1: 주간 돌봄 3회 · 주간 페이싱 · 통합 쿨다운 · 상점 소유 --- */
+    weeklyCare: { week: 1, functionalCount: 0, petStatCount: 0 }, // 기능성 돌봄 주 3회 / 쓰다듬기 효과 주 3회
+    weeklyPacing: { week: 1, forcedChainCount: 0, forcedChainIds: [], touches: { ap: 0, care: 0, story: 0, settle: 0 }, skipped: 0 },
+    cooldownTracker: {}, // { 'event:ID' | 'dream:ID' | 'encounter:ID' | 'festival:ID': { count, lastWeek } }
+    ownedShopItems: [], // 앨범 프레임 등 1회성 상점 해금 품목
+    deferredFestival: null, // 같은 주 강제 연쇄 1개 제한으로 다음 주로 미룬 축제 id
     pendingLegendary: null, // 표시 대기 중인 전설 고양이 조우 { encounter, resolved, selectedChoiceId, week }
     legendaryLog: [], // [{ id, choice, week }] — 조우 선택 기록
     legendarySeen: [], // 한 번이라도 마주친 전설 고양이 id
@@ -291,6 +297,12 @@ export function loadState() {
     // 9차 — 사료 자리 버프·전설 조우·fx 키트 필드 보정(옛 세이브 호환)
     if (!('territoryBuff' in merged)) merged.territoryBuff = null;
     if (typeof merged.freeFoodWeeks !== 'number') merged.freeFoodWeeks = 0;
+    // v2.4 — 주간 돌봄·페이싱·통합 쿨다운·상점 소유 필드 보정(옛 세이브 호환)
+    if (!merged.weeklyCare || typeof merged.weeklyCare !== 'object') merged.weeklyCare = { week: merged.week || 1, functionalCount: 0, petStatCount: 0 };
+    if (!merged.weeklyPacing || typeof merged.weeklyPacing !== 'object') merged.weeklyPacing = null;
+    if (!merged.cooldownTracker || typeof merged.cooldownTracker !== 'object') merged.cooldownTracker = {};
+    if (!Array.isArray(merged.ownedShopItems)) merged.ownedShopItems = [];
+    if (!('deferredFestival' in merged)) merged.deferredFestival = null;
     if (!('pendingLegendary' in merged)) merged.pendingLegendary = null;
     if (!Array.isArray(merged.legendaryLog)) merged.legendaryLog = [];
     if (!Array.isArray(merged.legendarySeen)) merged.legendarySeen = [];

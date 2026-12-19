@@ -37,7 +37,22 @@ export function openFestivalSheet(shell) {
   const foot = el('div', { class: 'sheet-foot' });
   const badge = el('span', { class: 'badge-type' });
   const sheet = el('div', { class: 'sheet festival-sheet' }, [
-    el('div', { class: 'sheet-head' }, [el('h3', { text: `🎪 ${festival.title}` }), badge]),
+    el('div', { class: 'sheet-head' }, [
+      el('h3', { text: `🎪 ${festival.title}` }),
+      badge,
+      // v2.4 P0-4 — 축제도 건너뛰기 가능 (기본 선택으로 마무리)
+      el('button', {
+        class: 'ev-skip-btn festival-skip-btn',
+        text: '건너뛰기 ⏭',
+        onclick: () => {
+          e.skipFestival();
+          shell.close();
+          shell.refresh();
+          shell.toast('축제를 건너뛰고 다음 장면으로 이동했어요.', 1400);
+          import('./story_flow.js').then((m) => m.runPending(shell));
+        },
+      }),
+    ]),
     body,
     foot,
   ]);
@@ -77,7 +92,8 @@ export function openFestivalSheet(shell) {
     }
     body.appendChild(el('div', { class: 'festival-prompt', text: stageDef.prompt }));
     const list = el('div', { class: 'choice-list festival-choices' });
-    (stageDef.choices || []).forEach((c) => {
+    // v2.4 P0-4 — 선택지 2개 이하
+    (stageDef.choices || []).slice(0, 2).forEach((c) => {
       list.appendChild(
         el('button', {
           class: 'choice festival-choice',

@@ -676,19 +676,346 @@ export const ALBUM_U_VARIANTS = {
     "white"
   ],
   "album_u12_window_sparrow_chatter": [
+    "black",
+    "brown",
     "calico",
     "cheese",
-    "mackerel"
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u13_cherry_blossom_nose": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u14_bell_collar_mirror": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u15_paper_boat_basin": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u16_lighthouse_boots": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u17_turntable_lp_spin": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u18_puddle_sky_step": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u19_curtain_sunbeam_peek": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "album_u20_telescope_stargazing": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
   ]
 };
 
-export const DREAM_VARIANTS = {};
+export const DREAM_VARIANTS = {
+  "dream_01_silver_anchovy_milkyway": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_02_parcel_box_maze": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_03_full_moon_whisper": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_04_warm_lap_cloud": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_05_hanji_butterfly_field": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_06_raindrop_ensemble": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_07_fishing_lighthouse_beam": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_08_red_yarn_mountain": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_09_shadow_chase": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_10_teacup_steam_story": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_11_first_snow_secret_map": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "dream_12_twin_window_sunbeams": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ]
+};
 
-export const RARE_VARIANTS = {};
+export const RARE_VARIANTS = {
+  "rare_01_autumn_leaf_walker": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_02_spring_flower_nap": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_03_rainy_eave_drops": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_04_snowflake_nose_tip": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_05_summer_straw_hat_shade": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_06_acorn_pillow_forest": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_07_citron_tea_mug": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_08_paper_balloon_bounce": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_09_fan_breeze_ribbon": [
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "rare_10_persimmon_basket_peek": [
+    "cheese"
+  ],
+  "rare_11_morning_dew_clover": [
+    "mackerel"
+  ],
+  "rare_12_paper_pinwheel_hill": [
+    "calico"
+  ]
+};
 
 export const LEGENDARY_VARIANTS = {};
 
-export const FESTIVAL_VARIANTS = {};
+export const FESTIVAL_VARIANTS = {
+  "fest_autumn_harvest": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "fest_autumn_maple": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "fest_spring_cherry": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "fest_spring_picnic": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "fest_summer_lantern": [
+    "black",
+    "brown",
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ],
+  "fest_winter_snowman": [
+    "calico",
+    "cheese",
+    "mackerel",
+    "tuxedo",
+    "white"
+  ]
+};
 
 export const BG_VARIANTS = {
   "bg_cs07_towel": [
@@ -866,4 +1193,4 @@ export const LEGENDARY_COUNT = LEGENDARY_FILES.length;
 export const FESTIVAL_COUNT = FESTIVAL_FILES.length;
 export const PROP_COUNT = PROP_FILES.length;
 export const BG_COUNT = BG_FILES.length;
-export const ART_FILE_COUNT = 534;
+export const ART_FILE_COUNT = 782;

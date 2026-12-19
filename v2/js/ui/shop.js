@@ -1,10 +1,10 @@
-// 아지트 상점 — 기본 사료·츄르 + 확장 소품 6종(아지트 꾸미기) + 특별 간식·장난감 6종
+// 아지트 상점 — v2.4 P0-3·P1-1: 표시 가격과 실제 차감액이 모두 상점 단일 가격 소스(shop_single_source)에서만 나온다.
+//   탭: 🛋️ 소품(6) · 🍥 간식(3) · 🧶 장난감(3) · 🍚 기본(2) · 🎀 꾸미기(8) · 🖼️ 앨범 프레임(2)
 import { el, clear, assetUrl } from './dom.js';
-import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 import { propArt } from '../data/art_map.js';
-import { shopItemById, decorKeyOf } from '../core/engine.js';
 import { STAT_LABEL } from '../core/store.js';
 import { APP_VERSION } from '../core/version.js';
+import { SHOP_TABS, getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
 
 const ITEM_ICON = {
   decor_hanji_lamp: '🏮',
@@ -20,13 +20,6 @@ const ITEM_ICON = {
   toy_wool_mouse: '🐭',
   toy_laser_pointer: '🔴',
 };
-
-const TABS = [
-  { id: 'decor', label: '🛋️ 소품', icon: '🛋️' },
-  { id: 'consumable', label: '🍥 간식', icon: '🍥' },
-  { id: 'toy', label: '🧶 장난감', icon: '🧶' },
-  { id: 'goods', label: '🍚 기본', icon: '🍚' },
-];
 
 /** 9차 — 상점 아이템 → 아지트 소품 도감 그림 키 (일러스트가 있는 것만) */
 const SHOP_PROP_KEY = {
@@ -50,6 +43,13 @@ function effectChips(item) {
   if (item.statDelta?.stamina) chips.push(`체력 ${item.statDelta.stamina > 0 ? '+' : ''}${item.statDelta.stamina}`);
   if (item.staminaHeal) chips.push(`체력 ${item.staminaHeal > 0 ? '+' : ''}${item.staminaHeal}`);
   if (item.moodDelta) chips.push(`기분 +${item.moodDelta}`);
+  if (item.statBonus) {
+    for (const [k, v] of Object.entries(item.statBonus)) {
+      if (!v) continue;
+      const label = { bond: '유대감', charm: '매력', stamina: '체력', curiosity: '호기심', wild: '야생미', obedience: '순응' }[k] || k;
+      chips.push(`${label} +${v}`);
+    }
+  }
   return chips.join(' · ');
 }
 
@@ -68,7 +68,7 @@ export function openShop(shell) {
 
   function drawTabs() {
     clear(tabsEl);
-    for (const t of TABS) {
+    for (const t of SHOP_TABS) {
       tabsEl.appendChild(
         el('button', {
           class: `shop-tab${tab === t.id ? ' on' : ''}`,
@@ -82,6 +82,30 @@ export function openShop(shell) {
     }
   }
 
+  function buyByDef(def, buyBtn) {
+    const isGoods = def.source === 'goods';
+    const res = isGoods ? e.buy(def.id) : e.buyShopItem(def.id);
+    if (!res.ok) {
+      if (res.reason === 'NO_COINS') shell.toast(`엽전이 모자라요 (${res.price ?? getItemPrice(def.id, s)}🪙 필요)`);
+      else if (res.reason === 'OWNED') shell.toast('이미 가지고 있는 물건이에요.');
+      else shell.toast('지금은 살 수 없어요.');
+      return;
+    }
+    if (def.source === 'extra' && def.rawCategory === 'decor') {
+      shell.toast(`🛋️ ${def.name} 배치 완료!`);
+      shell.announceAlbum(res.newAlbum || []);
+    } else if (def.source === 'accessory') {
+      shell.toast(`🎀 ${def.name} 구입! (꾸미기에서 착용할 수 있어요)`);
+    } else if (def.source === 'frame') {
+      shell.toast(`🖼️ ${def.name} 구입! 추억 앨범에 적용됩니다.`);
+    } else if (isGoods) {
+      shell.toast(`${def.name} 구입! (남은 엽전 ${res.coins})`);
+    } else {
+      shell.toast(`${def.name} 구입! (보유 ${res.left}개)`);
+    }
+    refreshAll();
+  }
+
   function draw() {
     drawTabs();
     clear(body);
@@ -92,84 +116,51 @@ export function openShop(shell) {
         class: 'ev-desc',
         text:
           `가진 엽전 ${s.coins}🪙 · 사료 ${s.inventory.dryFood || 0}개 · 츄르 ${s.inventory.churu || 0}개` +
-          (discount ? ` · 뉴게임+ 상점 ${Math.round(discount * 100)}% 할인 적용 중` : ''),
+          (discount ? ` · 새 고양이로 이어하기 상점 ${Math.round(discount * 100)}% 할인 적용 중` : ''),
       })
     );
 
-    if (tab === 'goods') {
-      const grid = el('div', { class: 'shop-grid' });
-      [
-        { id: 'dryFood', icon: '🍚', name: '사료 1개', price: 2, desc: '배부름 +22' },
-        { id: 'churu', icon: '🍥', name: '츄르 1개', price: 4, desc: '배부름 +14 · 기분 +10' },
-      ].forEach((g) => {
-        grid.appendChild(
-          el('div', { class: 'shop-item' }, [
-            el('div', { class: 'si-top' }, [el('span', { class: 'ico', text: g.icon }), el('b', { text: g.name })]),
-            el('div', { class: 'si-desc', text: g.desc }),
-            el('button', {
-              class: 'btn small primary si-buy',
-              text: `${g.price}🪙 구입`,
-              onclick: () => {
-                const res = e.buy(g.id);
-                if (!res.ok) shell.toast(res.reason === 'NO_COINS' ? '엽전이 모자라요. 의뢰·탐험으로 모아 보세요.' : '지금은 살 수 없어요.');
-                else shell.toast(`${g.name} 구입! (남은 엽전 ${res.coins})`);
-                refreshAll();
-              },
-            }),
-          ])
-        );
+    const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
+    for (const item of getShopDisplayList(s, tab)) {
+      const art = propArt(SHOP_PROP_KEY[item.id] || '');
+      const qty = item.oneTime ? 0 : s.inventory[item.id] || 0;
+      const price = item.displayPrice;
+      const owned = item.owned;
+      const buyBtn = el('button', {
+        class: `btn small ${owned ? 'ghost' : 'primary'} si-buy`,
+        text: owned ? '보유 중' : `${price}🪙 구입`,
+        'data-price': String(price),
+        'data-shop-id': item.id,
+        disabled: owned ? true : undefined,
+        onclick: () => {
+          if (owned) return;
+          buyByDef(item, buyBtn);
+        },
       });
-      body.appendChild(grid);
-    } else {
-      const items = SHOP_ITEMS_EXTRA.filter((i) => i.category === tab);
-      const grid = el('div', { class: 'shop-grid' });
-      for (const item of items) {
-        const price = Math.round(item.price * (1 - discount));
-        const ownedDecor = item.category === 'decor' && (s.decor || []).includes(decorKeyOf(item.id));
-        const qty = item.category === 'decor' ? 0 : s.inventory[item.id] || 0;
-        const buyBtn = el('button', {
-          class: `btn small ${ownedDecor ? 'ghost' : 'primary'} si-buy`,
-          text: ownedDecor ? '보유 중' : `${price}🪙 구입`,
-          disabled: ownedDecor ? true : undefined,
-          onclick: () => {
-            if (ownedDecor) return;
-            const res = e.buyShopItem(item.id);
-            if (!res.ok) {
-              shell.toast(res.reason === 'NO_COINS' ? `엽전이 모자라요 (${res.price}🪙 필요)` : res.reason === 'OWNED' ? '이미 가진 소품이에요.' : '지금은 살 수 없어요.');
-            } else if (item.category === 'decor') {
-              shell.toast(`🛋️ ${item.name} 배치 완료!`);
-              shell.announceAlbum(res.newAlbum || []);
-            } else {
-              shell.toast(`${item.name} 구입! (보유 ${res.left}개)`);
-            }
-            refreshAll();
-          },
-        });
-        const itemArt = propArt(SHOP_PROP_KEY[item.id] || '');
-        grid.appendChild(
-          el('div', { class: `shop-item${ownedDecor ? ' owned' : ''}` }, [
-            el('div', { class: 'si-top' }, [
-              el('span', { class: `ico${itemArt ? ' si-art' : ''}`, 'data-art': itemArt || null }, [
-                itemArt ? el('img', { src: assetUrl(itemArt), alt: item.name, loading: 'lazy' }) : ITEM_ICON[item.id] || '🎁',
-              ]),
-              el('b', { text: item.name }),
-              qty > 0 ? el('span', { class: 'si-qty', text: `×${qty}` }) : null,
+      grid.appendChild(
+        el('div', { class: `shop-item${owned ? ' owned' : ''}`, 'data-shop-id': item.id, 'data-price': String(price) }, [
+          el('div', { class: 'si-top' }, [
+            el('span', { class: `ico${art ? ' si-art' : ''}`, 'data-art': art || null }, [
+              art ? el('img', { src: assetUrl(art), alt: item.name, loading: 'lazy' }) : item.icon || ITEM_ICON[item.id] || '🎁',
             ]),
-            el('div', { class: 'si-desc', text: item.description }),
-            el('div', { class: 'si-fx', text: effectChips(item) }),
-            buyBtn,
-          ])
-        );
-      }
-      body.appendChild(grid);
+            el('b', { text: item.name }),
+            qty > 0 ? el('span', { class: 'si-qty', text: `×${qty}` }) : null,
+          ]),
+          el('div', { class: 'si-desc', text: item.desc || item.description || '' }),
+          el('div', { class: 'si-fx', text: effectChips(item) }),
+          buyBtn,
+        ])
+      );
     }
+    body.appendChild(grid);
 
     // 보유한 특별 간식·장난감 — 바로 사용
-    const owned = SHOP_ITEMS_EXTRA.filter((i) => i.category !== 'decor' && (s.inventory[i.id] || 0) > 0);
-    if (owned.length) {
+    const ownedExtra = Object.values(getShopDisplayList(s))
+      .filter((i) => i.source === 'extra' && i.rawCategory !== 'decor' && (s.inventory[i.id] || 0) > 0);
+    if (ownedExtra.length) {
       body.appendChild(el('div', { class: 'section-title' }, ['가방 · 보유 아이템', el('span', { text: '눌러서 바로 써요' })]));
       const bag = el('div', { class: 'bag-list' });
-      for (const item of owned) {
+      for (const item of ownedExtra) {
         bag.appendChild(
           el('div', { class: 'bag-item' }, [
             el('span', { class: 'ico', text: ITEM_ICON[item.id] || '🎁' }),
@@ -179,14 +170,13 @@ export function openShop(shell) {
             ]),
             el('button', {
               class: 'btn small primary',
-              text: item.category === 'toy' ? '놀아주기' : '사용',
+              text: item.rawCategory === 'toy' ? '놀아주기' : '사용',
               onclick: () => {
                 const res = e.useItem(item.id);
                 if (!res.ok) shell.toast('지금은 쓸 수 없어요.');
                 else {
-                  shell.toast(`${item.name} 사용! ${item.category === 'toy' ? '신나게 놀았어요.' : `남은 수량 ${res.left}개`}`);
+                  shell.toast(`${item.name} 사용! ${item.rawCategory === 'toy' ? '신나게 놀았어요.' : `남은 수량 ${res.left}개`}`);
                   shell.announceAlbum(res.newAlbum || []);
-                  if (typeof shell.toast === 'function' && owned.length === 1) shell.refresh();
                 }
                 refreshAll();
               },
@@ -200,14 +190,14 @@ export function openShop(shell) {
     body.appendChild(
       el('p', {
         class: 'town-tip',
-        text: '아지트 소품을 모으면 앨범 「원목 2단 전망대」·「나만의 아지트」가 열려요. 소품 효과는 배치 즉시 적용됩니다.',
+        text: '아지트 소품을 모으면 앨범 「원목 2단 전망대」·「나만의 아지트」가 열려요. 꾸미기·앨범 프레임·특별 간식·소품은 갖고 싶을 때 모으는 선택 지출처예요.',
       })
     );
   }
 
   draw();
   shell.open(
-    el('div', { class: 'sheet' }, [
+    el('div', { class: 'sheet shop-sheet' }, [
       el('div', { class: 'sheet-head' }, [el('h3', { text: '아지트 상점' }), el('span', { class: 'badge-type', text: `새 골목 이야기 · ${APP_VERSION}` })]),
       tabsEl,
       body,

@@ -27,6 +27,7 @@ function ensureStyle() {
     .kd-chip.title{background:#fff2dc;border-color:#e8c79a;color:#8a5a2b}
     .kd-diario{font-size:11.5px;line-height:1.55;color:#6f5842;border-left:3px solid #cfa56e;padding:6px 9px;background:#faf2e2;border-radius:6px;margin-top:6px}
     .kd-continue{width:100%;margin-top:10px;border:none;border-radius:12px;padding:11px;background:#6b5344;color:#fffaf2;font-size:13.5px;font-weight:800;cursor:pointer}
+    .kd-skip-btn{width:100%;margin-top:8px;border:1px solid #e0cfb4;border-radius:12px;padding:9px;background:#fffdf8;color:#7a654f;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer}
     .kd-art{margin:8px 0 10px;border-radius:14px;overflow:hidden;border:1px solid #e2d0b2;box-shadow:0 6px 16px rgba(90,60,30,.14);background:#f6e9d2}
     .kd-art img{display:block;width:100%;height:158px;object-fit:cover;object-position:center 42%}
   `;
@@ -35,7 +36,7 @@ function ensureStyle() {
 
 const STAT_LABEL = { obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력' };
 
-export function openKneadingModal({ container = document.body, event, onChoose, onClose, artSuffix = null } = {}) {
+export function openKneadingModal({ container = document.body, event, onChoose, onClose, onSkip = null, artSuffix = null } = {}) {
   if (!event) return null;
   ensureStyle();
   const backdrop = document.createElement('div');
@@ -83,7 +84,8 @@ export function openKneadingModal({ container = document.body, event, onChoose, 
 
       const list = document.createElement('div');
       list.className = 'kd-choices';
-      (event.choices || []).forEach((c, i) => {
+      // v2.4 P0-4 — 선택지 2개 이하
+      (event.choices || []).slice(0, 2).forEach((c, i) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'kd-choice-btn';
@@ -95,6 +97,16 @@ export function openKneadingModal({ container = document.body, event, onChoose, 
         list.appendChild(btn);
       });
       card.appendChild(list);
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.className = 'kd-skip-btn';
+      skip.textContent = '건너뛰기 ⏭';
+      skip.addEventListener('click', () => {
+        backdrop.remove();
+        if (typeof onSkip === 'function') onSkip();
+        else if (typeof onClose === 'function') onClose();
+      });
+      card.appendChild(skip);
       return;
     }
 

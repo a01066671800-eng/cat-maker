@@ -34,7 +34,7 @@ export const IAP_PRODUCTS = [
       { type: "perk", id: "instant_daily_bonus", label: "일일 간식 보상 즉시 수령" },
       { type: "coins", amount: 300, label: "감사 보너스 엽전 300개" }
     ],
-    previewNote: "영구 적용 · 새 회차(NG+)에서도 유지"
+    previewNote: "영구 적용 · 새 고양이로 이어하기에서도 유지"
   },
   {
     id: "iap_coin_pouch",

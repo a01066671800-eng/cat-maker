@@ -38,7 +38,7 @@ export function showNgPlusNotice(shell, engine, onClose) {
   ]);
   shell.open(
     el('div', { class: 'sheet ngp-sheet' }, [
-      el('div', { class: 'sheet-head' }, [el('h3', { text: '✨ 뉴게임+ 특전' }), el('span', { class: 'badge-type', text: `${applied.length}종 적용` })]),
+      el('div', { class: 'sheet-head' }, [el('h3', { text: '✨ 새 고양이로 이어하기 특전' }), el('span', { class: 'badge-type', text: `${applied.length}종 적용` })]),
       body,
       foot,
     ]),

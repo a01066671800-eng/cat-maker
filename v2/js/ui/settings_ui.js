@@ -1,9 +1,11 @@
 // settings_ui.js — 환경설정 모달 시트 (알밤2호(@albam2ho9)님 비서 모듈 원문, 한/영 언어 전환 훅 추가)
 import { decorateSheet } from './sheet_kit.js';
+import { APP_VERSION } from '../core/version.js';
 /**
  * 〈길냥이 메이커 2.0〉 환경설정 모달 시트 (settings_ui.js)
  * - 바닐라 JS ES Module (외부 라이브러리 없음)
- * - BGM/효과음 음량 슬라이더, 진동 토글, 저사양 모드(30fps 절약), 튜토리얼 다시 보기 및 변경 콜백 지원
+ * - BGM/효과음 음소거(소리) · 환경음 토글(비·파도·밤벌레)은 이 설정 안에 모여 있다 (v2.4 P0-1)
+ * - 진동 토글, 저사양 절약 모드, 튜토리얼 다시 보기 및 변경 콜백 지원
  */
 
 const DEFAULT_SETTINGS = {
@@ -11,6 +13,8 @@ const DEFAULT_SETTINGS = {
   sfxVolume: 80,
   vibration: true,
   lowPowerMode: false,
+  ambientOn: true,
+  soundOn: true,
   lang: "ko" // 한/영 언어 전환 훅 (i18n_ui_data.js 의 t(key, lang))
 };
 
@@ -59,7 +63,11 @@ export function openSettingsSheet(options = {}) {
     container = document.body,
     settings: initialSettings = {},
     storageKey = "catmaker_v2_settings",
+    ambientOn = null,
+    soundOn = null,
     onChange = null,
+    onToggleAmbient = null,
+    onToggleSound = null,
     onReplayTutorial = null,
     onNewCat = null,
     onResetAll = null,
@@ -128,6 +136,30 @@ export function openSettingsSheet(options = {}) {
     <input class="set-range" type="range" min="0" max="100" value="${state.sfxVolume}" data-sfx-input />
   `;
 
+  // 2-1. 소리 (전체 음소거) — v2.4: HUD 에서 설정 안으로 옴
+  const soundRow = document.createElement("div");
+  soundRow.className = "set-row set-row-inline";
+  const soundState = { on: soundOn !== null ? !!soundOn : state.soundOn !== false };
+  soundRow.innerHTML = `
+    <div>
+      <div class="set-label">🔊 소리 켜기</div>
+      <div class="set-sub">배경음악·효과음·고양이 목소리를 한 번에 켜고 끄기</div>
+    </div>
+    <button type="button" class="set-toggle hud-sound-toggle${soundState.on ? " is-on" : ""}" data-sound-toggle aria-label="소리 켜기/끄기"></button>
+  `;
+
+  // 2-2. 환경음 (비·파도·밤벌레) — v2.4: HUD 에서 설정 안으로 옴
+  const ambRow = document.createElement("div");
+  ambRow.className = "set-row set-row-inline";
+  const ambState = { on: ambientOn !== null ? !!ambientOn : state.ambientOn !== false };
+  ambRow.innerHTML = `
+    <div>
+      <div class="set-label">🎧 환경음 (골목 바람·빗소리·밤벌레)</div>
+      <div class="set-sub">비 오는 날·밤·바닷가에서 고양이 주변의 자연 소리가 들려요</div>
+    </div>
+    <button type="button" class="set-toggle set-ambient-toggle${ambState.on ? " is-on" : ""}" data-ambient-toggle aria-label="환경음 켜기/끄기"></button>
+  `;
+
   // 3. 진동
   const vibRow = document.createElement("div");
   vibRow.className = "set-row set-row-inline";
@@ -139,13 +171,13 @@ export function openSettingsSheet(options = {}) {
     <button type="button" class="set-toggle${state.vibration ? " is-on" : ""}" data-vib-toggle aria-label="진동 켜기/끄기"></button>
   `;
 
-  // 4. 저사양 모드
+  // 4. 저사양 모드 (v2.4 P1-4: 개발용 문구 제거)
   const lowRow = document.createElement("div");
   lowRow.className = "set-row set-row-inline";
   lowRow.innerHTML = `
     <div>
       <div class="set-label">🔋 저사양 절약 모드</div>
-      <div class="set-sub">Canvas 렌더링을 30fps로 제한해 배터리를 절약합니다</div>
+      <div class="set-sub">화면 움직임을 한결 차분하게 줄여 배터리를 아낍니다</div>
     </div>
     <button type="button" class="set-toggle${state.lowPowerMode ? " is-on" : ""}" data-low-toggle aria-label="저사양 모드 켜기/끄기"></button>
   `;
@@ -179,13 +211,13 @@ export function openSettingsSheet(options = {}) {
   resetAllBtn.style.cssText = "border-color:#e2b4ae;background:#fbeeed;color:#8f2a20";
   resetAllBtn.textContent = "🗑️ 전체 초기화 (모든 기록 삭제)";
 
-  body.append(bgmRow, sfxRow, vibRow, lowRow, langRow, tutBtn);
+  body.append(bgmRow, sfxRow, soundRow, ambRow, vibRow, lowRow, langRow, tutBtn);
   if (typeof onNewCat === "function") body.append(newCatBtn);
   if (typeof onResetAll === "function") body.append(resetAllBtn);
   const verNote = document.createElement("div");
   verNote.className = "set-sub set-version-note";
   verNote.style.textAlign = "center";
-  verNote.textContent = "길냥이 메이커 2.0 v2.3";
+  verNote.textContent = `길냥이 메이커 2.0 ${APP_VERSION}`;
   body.append(verNote);
   sheet.append(head, body);
   backdrop.appendChild(sheet);
@@ -213,6 +245,21 @@ export function openSettingsSheet(options = {}) {
     state.vibration = !state.vibration;
     vibToggle.classList.toggle("is-on", state.vibration);
     emitChange();
+  });
+
+  // v2.4 — 소리(전체) · 환경음 토글
+  const soundToggle = soundRow.querySelector("[data-sound-toggle]");
+  soundToggle.addEventListener("click", () => {
+    soundState.on = !soundState.on;
+    soundToggle.classList.toggle("is-on", soundState.on);
+    if (typeof onToggleSound === "function") onToggleSound(soundState.on);
+  });
+
+  const ambToggle = ambRow.querySelector("[data-ambient-toggle]");
+  ambToggle.addEventListener("click", () => {
+    ambState.on = !ambState.on;
+    ambToggle.classList.toggle("is-on", ambState.on);
+    if (typeof onToggleAmbient === "function") onToggleAmbient(ambState.on);
   });
 
   const lowToggle = lowRow.querySelector("[data-low-toggle]");

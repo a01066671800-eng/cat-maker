@@ -95,7 +95,7 @@ export function renderOnboard(shell) {
     totalClears = meta.totalClears || 0;
     const { unlocked } = evaluateNgPlusPerks(meta);
     if (unlocked.length) {
-      ngPlusNote = `✨ 뉴게임+ 특전 ${unlocked.length}종 준비됨 — 누적 클리어 ${meta.totalClears}회 · 엔딩 ${(meta.unlockedEndings || []).length}종 · 업적 ${(meta.unlockedAchievements || []).length}개. 시작하면 자동 적용됩니다.`;
+      ngPlusNote = `✨ 새 고양이로 이어하기 특전 ${unlocked.length}종 준비됨 — 누적 클리어 ${meta.totalClears}회 · 엔딩 ${(meta.unlockedEndings || []).length}종 · 업적 ${(meta.unlockedAchievements || []).length}개. 시작하면 자동 적용됩니다.`;
     }
   } catch (e) {
     ngPlusNote = '';

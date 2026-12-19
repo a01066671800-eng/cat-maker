@@ -60,7 +60,7 @@ export function openIapShopSheet(options = {}) {
   head.innerHTML = `
     <div>
       <h2 class="iap-title">🛍️ 집사 응원 상점</h2>
-      <div class="iap-sub">결제 연동 전 테스트용 모의 구매 모드</div>
+      <div class="iap-sub">결제 연동 준비 중 — 응원 상품을 미리 살펴보세요</div>
     </div>
   `;
   const closeBtn = document.createElement("button");
@@ -122,7 +122,8 @@ export function openIapShopSheet(options = {}) {
         buyBtn.disabled = true;
         buyBtn.textContent = "보유 중";
       } else {
-        buyBtn.textContent = `${product.priceLabel} (모의 구매)`;
+        buyBtn.textContent = "준비 중";
+        buyBtn.disabled = true;
         buyBtn.addEventListener("click", () => {
           if (product.oneTimePurchase) ownedSet.add(product.id);
           if (typeof onMockPurchase === "function") onMockPurchase(product, [...ownedSet]);

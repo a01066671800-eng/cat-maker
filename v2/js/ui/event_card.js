@@ -99,6 +99,18 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     el('div', { class: 'sheet-head' }, [
       el('h3', { text: node ? node.name : '동네' }),
       el('span', { class: 'badge-type', text: TYPE_LABEL[event.type] || '탐험' }),
+      el('button', {
+        class: 'ev-skip-btn',
+        text: '건너뛰기 ⏭',
+        title: '이 사건을 건너뛰여요',
+        onclick: () => {
+          const res = shell.engine.skipEvent();
+          shell.close();
+          shell.refresh();
+          if (res && res.ok) shell.toast('사건을 건너뛰었어요.', 1200);
+          import('./story_flow.js').then((m) => m.runPending(shell));
+        },
+      }),
     ]),
     body,
     foot,
@@ -145,7 +157,8 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     }
     if (event.choices && event.choices.length) {
       const list = el('div', { class: 'choice-list' });
-      event.choices.forEach((c, i) => {
+      // v2.4 P0-4 — 선택지는 복재 2개 이하로만 보여 준다
+      event.choices.slice(0, 2).forEach((c, i) => {
         list.appendChild(
           el('button', {
             class: 'choice',
@@ -169,7 +182,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
       : res.reply || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.');
     body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: replyText })]));
     if (gift) {
-      body.appendChild(el('div', { class: 'ev-gift', text: `🎁 선물을 주웠어요: ${gift.emoji} ${gift.name} — 단골 NPC에게 전하면 답례 편지를 받을 수 있어요.` }));
+      body.appendChild(el('div', { class: 'ev-gift', text: `🎁 선물을 주웠어요: ${gift.emoji} ${gift.name} — 동네 이웃에게 전하면 답례 편지를 받을 수 있어요.` }));
     }
     for (const m of rareMoments || []) {
       body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
@@ -235,6 +248,18 @@ export function openChainSheet(shell, chain, step) {
     el('div', { class: 'sheet-head' }, [
       el('h3', { text: chain.chainTitle }),
       el('span', { class: 'badge-type', text: `${step.step}장` }),
+      el('button', {
+        class: 'ev-skip-btn',
+        text: '건너뛰기 ⏭',
+        title: '이번 연속 서사 단계를 건너뛰여요',
+        onclick: () => {
+          shell.engine.skipChain();
+          shell.close();
+          shell.refresh();
+          shell.toast('이번 이야기는 건너뛰었어요. 다음 주에 또 이어질 수 있어요.', 1600);
+          import('./story_flow.js').then((m) => m.runPending(shell));
+        },
+      }),
     ]),
     body,
     foot,
@@ -264,7 +289,8 @@ export function openChainSheet(shell, chain, step) {
     body.appendChild(el('h3', { text: fillWeekTokens(step.title, week), style: { margin: '0 0 6px', fontSize: '15px' } }));
     body.appendChild(el('div', { class: 'ev-desc', text: fillWeekTokens(step.description, week) }));
     const list = el('div', { class: 'choice-list' });
-    step.choices.forEach((c, i) => {
+    // v2.4 P0-4 — 선택지 2개 이하
+    step.choices.slice(0, 2).forEach((c, i) => {
       list.appendChild(
         el('button', {
           class: 'choice',

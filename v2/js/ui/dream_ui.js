@@ -32,6 +32,7 @@ function injectDreamStyleOnce() {
     .drm-effects{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
     .drm-pill{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,227,158,.18);border:1px solid rgba(255,227,158,.45);color:#ffe8a3}
     .drm-wake-btn{width:100%;padding:11px 14px;border:none;border-radius:14px;font-size:14px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#ffd685,#f6a96c);color:#3a2414;box-shadow:0 6px 18px rgba(246,169,108,.32)}
+    .drm-skip-btn{width:100%;margin-top:8px;padding:9px 14px;border:1px solid rgba(222,212,255,.28);border-radius:12px;background:rgba(255,255,255,.08);color:#d9d4f5;font-size:12.5px;font-weight:700;cursor:pointer}
     .drm-art{position:relative;z-index:1;margin:0 0 12px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 22px rgba(6,8,24,.38);max-height:190px;background:rgba(15,18,40,.3)}
     .drm-art img{display:block;width:100%;height:170px;object-fit:cover;object-position:center 45%}
   `;
@@ -85,7 +86,8 @@ export function openDreamModal(options = {}) {
     if (typeof onClose === "function") onClose(selectedChoice, dreamEvent);
   }
 
-  (dreamEvent.choices || []).forEach((choice) => {
+  // v2.4 P0-4 — 선택지는 2개 이하
+  (dreamEvent.choices || []).slice(0, 2).forEach((choice) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "drm-choice-btn";
@@ -128,7 +130,17 @@ export function openDreamModal(options = {}) {
     choicesWrap.appendChild(btn);
   });
 
+  // v2.4 P0-4 — 모든 사건은 건너뛸 수 있다: 보상 없이 꿈을 닫는다
+  const skipBtn = document.createElement("button");
+  skipBtn.type = "button";
+  skipBtn.className = "drm-skip-btn";
+  skipBtn.textContent = "건너뛰기 ⏭";
+  skipBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    close("skip");
+  });
   card.appendChild(choicesWrap);
+  card.appendChild(skipBtn);
   backdrop.appendChild(card);
   container.appendChild(backdrop);
 

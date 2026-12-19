@@ -13,6 +13,10 @@ import { openTownBoardSheet } from './town_board_ui.js';
 import { TOWN_BOARD_POSTS } from '../data/town_board_data.js';
 import { playPolaroidShutter } from '../minigames/sfx_extra.js';
 import { mountWeatherBanner } from './weather_banner_ui.js';
+// v2.4 P0-1 — 아지트 메인에서 빠진 의뢰 · 상점 · 손맛 놀이를 동네 화면 안으로 통합한다
+import { openShop } from './shop.js';
+import { openMinigamePicker } from './minigame.js';
+import { t } from '../data/i18n_ui_data.js';
 
 const SEASON_ICON = { spring: '🌸', summer: '🌊', autumn: '🍁', winter: '❄️' };
 
@@ -32,7 +36,18 @@ export function mountTown(shell, root) {
   const weatherHost = el('div');
   const swHost = el('div', { class: 'weather-banner-host town-weather-banner' });
   const boardHost = el('div', { class: 'board-host' });
-  root.appendChild(el('div', { class: 'town' }, [head, mapBoard, phaseStrip, rivalHost, boardHost, tip, swHost, weatherHost, npcHost]));
+  // v2.4 — 동네 안 탭: 지도 · 의뢰 · 상점 · 손맛 놀이 (언어 설정을 따른다)
+  const navLabel = (key, fallback) => {
+    const v = t(key, shell.lang);
+    return v === key ? fallback : v;
+  };
+  const townNav = el('div', { class: 'town-nav' }, [
+    el('button', { class: 'town-nav-btn on', 'data-town-nav': 'map', text: `🗺️ ${navLabel('menu.townMap', '지도')}` }),
+    el('button', { class: 'town-nav-btn', 'data-town-nav': 'quests', 'data-tutorial': 'quest', text: `📜 ${navLabel('menu.quests', '의뢰')}`, onclick: () => shell.mount('quests') }),
+    el('button', { class: 'town-nav-btn', 'data-town-nav': 'shop', text: `🏪 ${navLabel('menu.shop', '상점')}`, onclick: () => openShop(shell) }),
+    el('button', { class: 'town-nav-btn', 'data-town-nav': 'minigame', text: '🎮 손맛 놀이', onclick: () => openMinigamePicker(shell) }),
+  ]);
+  root.appendChild(el('div', { class: 'town' }, [head, townNav, mapBoard, phaseStrip, rivalHost, boardHost, tip, swHost, weatherHost, npcHost]));
 
   function render() {
     const s = e.state;

@@ -44,6 +44,23 @@ function singlesOf(files, variants) {
   return new Set((files || []).filter((b) => !v[b]));
 }
 
+/**
+ * v2.4 P1-2 — 모든 이미지 품종·계절 게이트.
+ *  · 품종 변형(variants)이 있는 그림은 '내 품종 변형'만 보여 준다.
+ *  · 변형이 있는데 내 품종 변형이 없으면 null → 다른 품종이 그려진 단일 그림을 대신 쓰지 않는다.
+ *  · 변형이 아예 없는 단일 그림(풍경·소품 등)은 그대로 허용한다.
+ */
+function gatedVariantUrl(dir, base, suffix, variants) {
+  const list = variants && variants[base];
+  if (list && list.length) {
+    if (suffix) return list.includes(suffix) ? `assets/art/${dir}/${base}__${suffix}.webp` : null;
+    // 품종을 지정하지 않은 감사용 호출은 대표 변형 1장(치즈)을 돌려준다
+    const rep = list.includes('cheese') ? 'cheese' : list[0];
+    return `assets/art/${dir}/${base}__${rep}.webp`;
+  }
+  return `assets/art/${dir}/${base}.webp`;
+}
+
 /** `{dir}:{base}` 또는 `{base}` → 해당 품종(artSuffix) 그림 경로. 없으면 null. */
 function artPath(spec, suffix, defaultDir) {
   if (!spec) return null;
@@ -574,7 +591,7 @@ const DREAM_SINGLES = new Set(DREAM_SINGLE_FILES);
 export function dreamArt(dreamId, artSuffix = null) {
   const base = DREAM_ART[dreamId];
   if (!base || !dreamSet.has(base)) return null;
-  return variantUrl('dream', base, artSuffix, DREAM_VARIANTS, DREAM_SINGLES) || `assets/art/dream/${base}.webp`;
+  return gatedVariantUrl('dream', base, artSuffix, DREAM_VARIANTS);
 }
 /** 꿈 그림이 내 품종으로 그려진 그림인지 (변형 없으면 false → 내 고양이 배지) */
 export function dreamArtOwnBreed(dreamId, artSuffix) {
@@ -607,7 +624,7 @@ const RARE_SINGLES = new Set(RARE_SINGLE_FILES);
 export function rareArt(momentId, artSuffix = null) {
   const base = RARE_ART[momentId];
   if (!base || !rareSet.has(base)) return null;
-  return variantUrl('rare', base, artSuffix, RARE_VARIANTS, RARE_SINGLES) || `assets/art/rare/${base}.webp`;
+  return gatedVariantUrl('rare', base, artSuffix, RARE_VARIANTS);
 }
 export function rareArtOwnBreed(momentId, artSuffix) {
   const base = RARE_ART[momentId];
@@ -668,7 +685,7 @@ const FESTIVAL_SINGLES = new Set(FESTIVAL_SINGLE_FILES);
 export function festivalArt(festivalId, stage = 1, artSuffix = null) {
   const base = FESTIVAL_ART[festivalId]?.[stage];
   if (!base || !festivalSet.has(base)) return null;
-  return variantUrl('festival', base, artSuffix, FESTIVAL_VARIANTS, FESTIVAL_SINGLES) || `assets/art/festival/${base}.webp`;
+  return gatedVariantUrl('festival', base, artSuffix, FESTIVAL_VARIANTS);
 }
 
 /* ------------------------------------------------ 아지트 소품 도감 10종 (9차 · props/prop_*) */

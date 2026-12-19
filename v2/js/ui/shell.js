@@ -175,11 +175,15 @@ export class Shell {
   }
 
   /* ---------------------------------------------------------------- HUD */
+  /**
+   * v2.4 P0-1 — HUD 는 읽기 전용 상태 요약(주차·계절·행동력·엽전)만 보여 준다.
+   * 버튼(앨범·광고·환경음·소리)은 아지트 메인의 「추억 앨범」「광고」「메뉴 ☰ > 설정」으로 옮겼다.
+   * 하단 탭 4개도 메뉴 드로어·아지트 버튼으로 통합하고, 홈이 아닌 화면에만 '← 아지트' 줄을 둔다.
+   */
   renderChrome() {
     const e = this.engine;
     if (!e) return;
     const s = e.state;
-    // 7차 — 환경음 모드를 먼저 맞춰 HUD 버튼 아이콘에 반영
     this.syncAmbient();
 
     clear(this.hudEl);
@@ -194,88 +198,29 @@ export class Shell {
         el('span', { text: e.stage.label }),
         el(
           'span',
-          { class: 'ap-dots', title: `행동력 ${s.ap}/${s.maxAp}` },
+          { class: 'ap-dots', title: `행동력 ${s.ap}/${s.maxAp}`, 'data-ap': String(s.ap) },
           Array.from({ length: s.maxAp }, (_, i) => el('i', { class: `ap-dot${i < s.ap ? ' on' : ''}` }))
         ),
       ])
     );
     this.hudEl.appendChild(el('div', { class: 'hud-spacer' }));
-    // 8차 — 새로 해금된 앨범이 있으면 HUD 에 바로가기 버튼: 누르면 그 앨범 컷으로 자동 포커스한다 (피드백 3)
-    const recentAlbums = Array.isArray(s.recentAlbumIds) ? s.recentAlbumIds : [];
-    if (recentAlbums.length) {
-      this.hudEl.appendChild(
-        el('button', {
-          class: 'hud-new-album-btn',
-          'data-recent-count': recentAlbums.length,
-          'aria-label': `새 앨범 ${recentAlbums.length}장 보기`,
-          title: `새 앨범 ${recentAlbums.length}장 보기`,
-          text: `📷 ${recentAlbums.length}`,
-          onclick: () => this.openNewAlbum(),
-        })
-      );
-    }
     this.hudEl.appendChild(
-      el('div', { class: 'hud-coins', title: NEED_LABEL.coins }, [el('span', { class: 'coin', text: '🪙' }), `${s.coins}`])
-    );
-    // v2.2 — 보상형 광고로 엽전 +25 (주 3회). 이번 주 한도가 남아 있으면 HUD 에 버튼을 띄운다
-    const adInfo = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { left: 0, used: 0, limit: 3, reward: 25 };
-    if (adInfo.left > 0) {
-      this.hudEl.appendChild(
-        el('button', {
-          class: 'hud-icon-btn hud-ad-coin-btn',
-          'data-ad-coin-left': String(adInfo.left),
-          title: `광고 보고 엽전 +${adInfo.reward} 받기 (이번 주 ${adInfo.used}/${adInfo.limit}회)`,
-          text: `📺+${adInfo.reward}`,
-          onclick: () => this.openCoinAd(),
-        })
-      );
-    }
-    // 7차 — 환경 앰비언트 사운드 토글 버튼 (비·파도·밤벌레)
-    const ambMode = ambientSFX.getCurrentMode();
-    const ambOn = s.ambientOn !== false && ambientAudioAllowed();
-    this.hudEl.appendChild(
-      el('button', {
-        class: `hud-icon-btn hud-ambient-btn${ambOn ? ' on' : ''}`,
-        'data-ambient-mode': ambOn && ambMode ? ambMode : '',
-        title: ambOn ? `환경음 켜짐${ambMode ? ` (${ambMode})` : ''} — 눌러서 끄기` : '환경음 꺼짐 — 눌러서 켜기',
-        text: ambOn ? (ambMode && AMBIENT_ICON[ambMode]) || '🎧' : '🔕',
-        onclick: () => this.toggleAmbient(),
-      })
-    );
-    this.hudEl.appendChild(
-      el('button', {
-        class: 'hud-icon-btn',
-        title: '소리',
-        text: window.CM && window.CM.audio && window.CM.audio.muted ? '🔇' : '🔊',
-        onclick: () => {
-          if (!window.CM || !window.CM.audio) return;
-          window.CM.audio.toggleMute();
-          this.syncAmbient();
-          this.renderChrome();
-        },
-      })
+      el('div', { class: 'hud-coins', 'data-coins': String(s.coins), title: NEED_LABEL.coins }, [el('span', { class: 'coin', text: '🪙' }), `${s.coins}`])
     );
 
     clear(this.tabsEl);
-    const questsLeft = (s.quests || []).filter((q) => !q.done).length;
-    const newAlbum = (s.albumUnlocked || []).length;
-    for (const tab of TABS) {
-      const tabLabel = tab.key ? t(tab.key, this.lang) : tab.label;
-      const btn = el('button', { class: `tab${this.screen === tab.id ? ' on' : ''}` }, [
-        el('span', { class: 'ico', text: tab.icon }),
-        el('span', { text: tabLabel === tab.key ? TAB_LABEL_FALLBACK[tab.id] || tab.label : tabLabel }),
-      ]);
-      if (tab.id === 'quests' && questsLeft) btn.appendChild(el('span', { class: 'dot', text: String(questsLeft) }));
-      if (tab.id === 'album' && newAlbum) btn.appendChild(el('span', { class: 'dot', text: String(Math.min(99, newAlbum)) }));
-      // 6차 배치 — 첫 1주차 튜토리얼 3단계가 실제 버튼을 가리킬 수 있게
-      if (tab.id === 'quests') btn.setAttribute('data-tutorial', 'quest');
-      if (tab.id === 'town') btn.setAttribute('data-tutorial', 'explore');
-      btn.addEventListener('click', () => {
-        if (this.screen === tab.id) return;
-        this.mount(tab.id);
-      });
-      this.tabsEl.appendChild(btn);
+    if (this.screen === 'home') {
+      this.tabsEl.style.display = 'none';
+      return;
     }
+    this.tabsEl.style.display = 'flex';
+    const titles = { town: 'menu.townMap', quests: 'menu.quests', album: 'menu.album' };
+    const backLabel = t('menu.azit', this.lang);
+    this.tabsEl.appendChild(
+      el('button', { class: 'tab subnav-back', text: `← ${backLabel === 'menu.azit' ? '아지트' : backLabel}`, onclick: () => this.mount('home') })
+    );
+    const titleLabel = t(titles[this.screen] || '', this.lang);
+    this.tabsEl.appendChild(el('span', { class: 'subnav-title', text: `🏠 ${titleLabel === (titles[this.screen] || '') ? ({ town: '동네', quests: '의뢰', album: '추억 앨범' })[this.screen] || '' : titleLabel}` }));
   }
 
   /** 새 앨범으로 앨범 탭을 열면서 방금 해금된 컷으로 자동 포커스 */
@@ -293,7 +238,7 @@ export class Shell {
         el('span', { class: 'badge-type', text: `이번 주 ${info.used}/${info.limit}회` }),
       ]),
       el('div', { class: 'sheet-body' }, [
-        el('div', { class: 'ad-coin-slot', 'data-ad-slot': 'mock', text: '광고가 재생되는 자리입니다 (모의 광고)' }),
+        el('div', { class: 'ad-coin-slot', 'data-ad-slot': 'mock', text: '보상형 광고가 여기에 표시돼요' }),
         el('p', { class: 'ev-desc', text: `짧은 광고를 끝까지 보면 엽전 +${info.reward}을 받아요. 이번 주에 ${info.left}번 더 받을 수 있어요.` }),
       ]),
       el('div', { class: 'sheet-foot' }, [
@@ -411,7 +356,7 @@ export class Shell {
     }
     const first = cards[0];
     const more = cards.length > 1 ? ` 외 ${cards.length - 1}장` : '';
-    this.toast(`📷 새 앨범: ${first.title}${more} — HUD의 「새 앨범」을 누르면 바로 보여요`, 2800);
+    this.toast(`📷 새 추억 사진이 도착했어요: ${first.title}${more} — 「추억 앨범」에서 바로 볼 수 있어요`, 2800);
     if (extraSfxAllowed()) {
       try {
         playPolaroidShutter();

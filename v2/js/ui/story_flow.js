@@ -36,6 +36,11 @@ export async function runPending(shell) {
             }
             return { reply: res.reply, delta, title: res.title, choice: res.choice };
           },
+          onSkip: () => {
+            e.skipKneading();
+            shell.refresh();
+            runPending(shell);
+          },
           onClose: () => {
             shell.refresh();
             runPending(shell);
@@ -59,7 +64,11 @@ export async function runPending(shell) {
           onChoose: (choice) => {
             e.resolveDream(dream.choices.indexOf(choice));
           },
-          onClose: () => {
+          onClose: (selectedChoice) => {
+            if (selectedChoice === 'skip' || selectedChoice === null) {
+              // v2.4 P0-4 — 건너뛰기 또는 빈 닫기: 보상 없이 꿈을 넘긴다
+              if (e.state.pendingDream) e.skipDream();
+            }
             shell.refresh();
             runPending(shell);
           },

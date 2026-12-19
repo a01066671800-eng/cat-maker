@@ -14,7 +14,7 @@ export function openAchievementsSheet(shell) {
   const head = el('div', { class: 'ach-summary' }, [
     el('div', { class: 'ach-rate', text: `${done} / ${total} 달성 · ${pct}%` }),
     el('div', { class: 'bar ach-bar' }, [el('i', { style: { width: `${pct}%` } })]),
-    el('div', { class: 'town-tip', text: '업적은 회차를 넘어 누적 기록(엔딩·품종·사건)으로 이어집니다. 달성한 업적은 뉴게임+ 특전의 조건이 됩니다.' }),
+    el('div', { class: 'town-tip', text: '업적은 회차를 넘어 누적 기록(엔딩·품종·사건)으로 이어집니다. 달성한 업적은 새 고양이로 이어하기 특전의 조건이 됩니다.' }),
   ]);
 
   const cards = el('div', { class: 'ach-list' });

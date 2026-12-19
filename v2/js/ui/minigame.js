@@ -281,7 +281,8 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra) {
         onclick: () => {
           cleanup();
           shell.announceAlbum(out.newAlbum || []);
-          shell.refresh();
+          // v2.4 — 손맛 놀이는 동네 화면 안에서 열리므로 '아지트로'는 홈으로 돌아간다
+          shell.mount('home');
         },
       }),
     ]),
@@ -299,6 +300,65 @@ function loadImage(src) {
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+/** v2.4 — 손맛 놀이 선택 시트 (아지트 메인에서 빼고 동네 화면 안으로 옮겼다) */
+export function openMinigamePicker(shell) {
+  const e = shell.engine;
+  const schedule = e.minigameSchedule();
+  const byId = Object.fromEntries(schedule.map((x) => [x.id, x]));
+  const unlockedCount = schedule.filter((x) => x.unlocked).length;
+  const next = schedule.find((x) => !x.unlocked);
+  const diff = e.difficulty;
+  const prof = e.difficultyProfile;
+  const body = el('div', { class: 'sheet-body mg-picker-body' }, [
+    el('div', { class: 'mg-picker-head' }, [
+      el('div', { class: 'mg-diff-line', 'data-difficulty': String(diff), text: `난이도 ${diff} · ${prof.label} — 보상 ${prof.rewardMultiplier}x` }),
+      el('div', { class: 'mg-unlock-line', text: `해금 ${unlockedCount}/${schedule.length}종${next ? ` · 다음: ${next.unlockWeek}주차 「${next.title}」` : ' · 전부 해금!'}` }),
+    ]),
+    el('p', { class: 'ev-desc', text: '4주 간격으로 순차 해금되는 손맛 미니게임 17종입니다. 주차·성장 단계에 따라 난이도(1~4)와 보상(1.0x→2.0x)이 함께 올라갑니다.' }),
+    el(
+      'div',
+      { class: 'care-grid mg-grid', style: { marginTop: '12px' } },
+      MINIGAMES.map((g) => {
+        const info = byId[g.kind] || { unlockWeek: 1, unlocked: true, title: g.label, emoji: g.icon, category: '' };
+        const locked = !info.unlocked;
+        const subNode = locked
+          ? el('span', { class: 'mg-lock-badge', text: `🔒 ${info.unlockWeek}주차 해금` })
+          : el('span', { class: 'sub', text: g.hint });
+        return el(
+          'button',
+          {
+            class: `care-btn mg-card${locked ? ' locked' : ''}`,
+            'data-mg-kind': g.kind,
+            'data-unlocked': locked ? '0' : '1',
+            disabled: locked ? true : undefined,
+            onclick: () => {
+              if (locked) return;
+              shell.close();
+              openMinigame(shell, g);
+            },
+          },
+          [
+            el('span', { class: 'ico', text: g.icon }),
+            el('span', { class: 'lb', text: g.label }),
+            el('span', { class: 'sub mg-cat', text: info.category || g.hint }),
+            subNode,
+          ]
+        );
+      })
+    ),
+  ]);
+  shell.open(
+    el('div', { class: 'sheet mg-picker-sheet' }, [
+      el('div', { class: 'sheet-head' }, [
+        el('h3', { text: `손맛 놀이 ${unlockedCount}/${schedule.length}` }),
+        el('span', { class: 'badge-type', text: `난이도 ${diff} · 보상 ${prof.rewardMultiplier}x` }),
+      ]),
+      body,
+      el('div', { class: 'sheet-foot' }, [el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => shell.close() })]),
+    ])
+  );
 }
 
 export default openMinigame;
