@@ -164,6 +164,12 @@ import {
   dismissForcedNarrative,
   settleWeeklyCoinsWithLedger,
 } from './v33_polish_and_ledger_fix.js';
+// v3.4 — 아지트 구매 소품 배치(기본 0개 · 구매 시 자동 배치) · 고양이 2배 확장 (알밤2호(@albam2ho9) 비서 모듈)
+import {
+  ensureAzitPropState,
+  purchaseAzitProp,
+  clearAzitPlacements,
+} from '../stage/azit_prop_placement_v34.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -291,6 +297,8 @@ export class Engine extends GameLoopStateMachine {
     ensureBabyPrologueState(this.state);
     // v3.3 — 생활 수치 미러·방치 주수·강제 서사 가드 상태 보장
     ensureV33LifeStats(this.state);
+    // v3.4 — 아지트 소품 배치 상태 보장 (기본 소품 0개: ownedProps = [], placedProps = [])
+    ensureAzitPropState(this.state);
     if (!this.state.v33NarrativeGuard || typeof this.state.v33NarrativeGuard !== 'object') {
       this.state.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
     }
@@ -495,12 +503,26 @@ export class Engine extends GameLoopStateMachine {
       return purchasePropSafely(s, def, () => {
         s.decor = Array.isArray(s.decor) ? s.decor : [];
         if (!s.decor.includes(key)) s.decor.push(key);
+        // v3.4 — 구매한 소품을 ownedProps 에 넣고 처음 1회 자동 배치("아지트에 놓였어요!")
+        const propRes = purchaseAzitProp(s, itemId);
         guardBreedOnPatch(s, { decor: s.decor });
         if (def.statDelta) this._applyDirectStatDelta(def.statDelta);
         if (def.moodDelta) s.mood = clamp(s.mood + def.moodDelta);
         const fresh = evaluateAlbum(s);
         this.save();
-        return { ok: true, item: def, price, decor: s.decor.slice(), coins: s.coins, newAlbum: fresh, breed: s.breed };
+        return {
+          ok: true,
+          item: def,
+          price,
+          decor: s.decor.slice(),
+          coins: s.coins,
+          newAlbum: fresh,
+          breed: s.breed,
+          ownedProps: s.ownedProps.slice(),
+          placedProps: s.placedProps.slice(),
+          autoPlaced: !!propRes.autoPlaced,
+          toastMessage: propRes.ok ? propRes.toastMessage : null,
+        };
       });
     }
     if (def.source === 'extra') {
@@ -2274,6 +2296,8 @@ export class Engine extends GameLoopStateMachine {
         const decorDef = shopItemById(shopItemId);
         applied.decorName = decorDef ? decorDef.name : decorKey;
       }
+      // v3.4 — NPC 답례 소품도 아지트 보유·배치 목록에 넣는다 (이미 보유면 자동 배치 안 함)
+      if (purchaseAzitProp(s, shopItemId).ok) applied.propPlaced = true;
     }
     if (v2Npc) s.npcBond[v2Npc] = clamp((s.npcBond[v2Npc] || 0) + 2, 0, 20);
     const fresh = evaluateAlbum(s);
@@ -2331,7 +2355,11 @@ export class Engine extends GameLoopStateMachine {
     if (sm.maxWeekOverride) s.maxWeeks = sm.maxWeekOverride;
     if (mode.rules?.maxWeeks) s.maxWeeks = mode.rules.maxWeeks;
     if (sm.forcedWeatherId) s.forcedWeatherId = sm.forcedWeatherId;
-    if (sm.clearPlacedProps) s.decor = [];
+    if (sm.clearPlacedProps) {
+      s.decor = [];
+      s.ownedProps = [];
+      clearAzitPlacements(s);
+    }
     return mode;
   }
 

@@ -235,6 +235,9 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     babyWeeklyActionCounts: { feed: 0, touch: 0, sleep: 0, sibling_play: 0 }, // v3.3 1~4주 같은 돌봄 주당 최대 2회
     babyWeeklyActionTotal: 0,
     v33NarrativeGuard: { triggeredWeeks: {}, dismissedKeys: {} }, // v3.3 강제 서사 주 1회·닫기 재노출 가드
+    /* --- v3.4 아지트 4계절 육아 쉼터 · 고양이 2배 · 구매 소품 배치 --- */
+    ownedProps: [], // v3.4 — 상점에서 구매한 아지트 소품 id (기본 소품 0개로 시작)
+    placedProps: [], // v3.4 — 아지트에 실제로 놓인 소품 id (0개면 빈 쉼터 무대)
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
   };
 }
@@ -344,6 +347,19 @@ export function loadState() {
     if (typeof merged.babyWeeklyActionTotal !== 'number') merged.babyWeeklyActionTotal = 0;
     if (!merged.v33NarrativeGuard || typeof merged.v33NarrativeGuard !== 'object') {
       merged.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
+    }
+    // v3.4 아지트 소품 배치 필드 보정 — 옛 세이브에 ownedProps 가 없을 때만 decor 에서 한 번 이전한다
+    if (Array.isArray(parsed.ownedProps) && Array.isArray(parsed.placedProps)) {
+      merged.ownedProps = parsed.ownedProps;
+      merged.placedProps = parsed.placedProps;
+    } else {
+      const owned = [];
+      for (const raw of merged.decor || []) {
+        const hitId = String(raw) === 'cat_tower' ? 'decor_cat_tower_mini' : String(raw);
+        if (String(hitId).startsWith('decor_') && !owned.includes(hitId)) owned.push(hitId);
+      }
+      merged.ownedProps = owned;
+      merged.placedProps = owned.slice();
     }
     return merged;
   } catch (e) {

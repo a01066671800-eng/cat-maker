@@ -560,3 +560,39 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
   - 사건 정규화(합성 400/80 → +15·동시 상승 0) · 실제 사건 95개 이벤트 175선택지+7보상 전수 스캔 위반 0 · 전설 은빛 갈기/벨라 +50/-20 실제 적용·모달 표기 · 강제 서사 X 닫기/건너뛰기 재노출 0 · 새 시작 확인창 1회(확인 후 온보딩 바로 시작).
 - 결과 `deliverables/길냥이메이커_v3_3_검증_2026-12-20/qa_v33_result.json` · 스크린샷 15장 동일 폴더.
 - `verify_live_v2.py` — v3.3 라이브 동선(톡톡 반응 무제한 · 아기 미니게임 4종 12회 + ⚡ 버튼 확인 · 5주차 `꼬마냥`/`행동력` 표기)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).
+
+## v3.4 (2026-12-20) — 4계절 육아 비밀 쉼터 배경 · 고양이 2배 · 구매 소품 배치 시스템
+
+대선님 지시("아지트는 실제 고양이가 육아할만한 장소로 변경" · 고양이 2배 · 상점 소품은 산 것만 배치)에 따라 아지트 무대를 4계절 육아 비밀 쉼터로 전면 개편했습니다. `APP_VERSION = 'v3.4'`.
+
+### 1) 새 모듈 · 에셋
+- **`js/stage/azit_prop_placement_v34.js`** (알밤2호(@albam2ho9) 비서 모듈 원문 통합)
+  - `BASE_CAT_SCALE = 0.80` → **`CAT_SCALE = 1.60`**(2배) · `CAT_STAGE_ANCHOR`(x 0.50 · y 0.70 · 화면 390×844 기준 고양이 중심 195,591)
+  - `AZIT_PROP_CATALOG` — 상점 아지트 소품 6종(손뜨개 체크 방석·도자기 물레 급수기·원목 2단 나무 전망대·싱싱한 캣그라스 화분·한지 달빛 무드등·물고기 놋쇠 풍경) + 원문 호환 키 5종(cushion·feeder·scratcher·tower·fishing_rod)
+  - `PROP_SLOTS` 7개 — 커진 고양이(가로 ~180px) 좌·우 앞뒤 모서리(`left_front` 0.175/0.742 · `right_front` 0.825/0.742 · `left_back` 0.15/0.655 · `right_back` 0.85/0.655) · 앞 모서리(`center_front_edge`) · 처마 매다는 소품(`eave_left` 0.14/0.275 · `eave_right` 0.74/0.245)
+  - `ensureAzitPropState`(기본 소품 0개 `ownedProps = []`, `placedProps = []`) · `purchaseAzitProp`(구매 시 ownedProps 추가 + 최초 1회 자동 배치 + "🏡 …이(가) 아지트에 놓였어요!") · `togglePlacedProp`(놓기/치우기) · `getAzitStageProps` · `getCatRenderMetrics` · `migrateAzitPropsFromDecor`(옛 세이브 호환) · `clearAzitPlacements`
+- **`js/ui/azit_decor_ui_v34.js`** (대선(@daeseon9) 비서 모듈 원문 통합)
+  - **`openAzitDecorModal`** — 구매 완료한 소품만 목록 표시 · 각 소품 `[치우기]` / `[아지트에 놓기]` 토글 즉시 `state.placedProps`·`azitStage.setPlacedProps` 실시간 반영 · 미구매 시 "상점에서 아늑한 소품을 사면 여기에 놓을 수 있어요" + `상점 바로가기` 버튼
+  - `AZIT_SHELTER_BACKGROUNDS`(`bg_azit_shelter_{spring,summer,autumn,winter}.webp`) ↔ `EXPLORE_ALLEY_BACKGROUNDS`(`bg_alley_*`, 동네 탐험 전용) 완전 분리 · `getAzitShelterBackground` · `preloadAzitShelterBackgrounds` · `bindAzitShelterBackground`
+- **`assets/art/bg/bg_azit_shelter_{spring,summer,autumn,winter}.webp`** — 이미지 생성으로 새로 만든 4계절 수채화 쉼터(720×1280 · 고양이·사람·글자 없음 · 담벼락 처마 아래 낡은 나무 사과 상자와 접힌 담요 · 넉넉한 빈 흙바닥). spring 원본에서 --edit 으로 여름(담쟁이·수국)·가을(은행잎·노을)·겨울(처마 눈·한지 등불)을 파생해 구도 통일.
+
+### 2) 무대·엔진·화면 통합
+- `azit_stage.js` — 아지트 배경을 `bg_azit_shelter_{season}` 로 전면 교체(세로 9:16 일러스트를 화면 세로 창에 cover → 세로 잘림 0), 계절·시간대 전환 시 450ms 크로스페이드. `DEFAULT_PROPS = []`(기본 소품 0개) · `setPlacedProps(state | ids)` 로 배치된 소품만 그림 · `setSeason` · `setBackgroundImage` · `CAT_SCALE = 1.60` · 캣그라스 화분·한지 무드등·물고기 풍경 수채화 소품 드로잉 추가(매다는 소품은 그림자 없이 바람에 흔들림).
+- `store.js` — `newState` 에 `ownedProps: []`, `placedProps: []` 추가 · `loadState` 에서 옛 세이브는 `decor` 에서 한 번 이전.
+- `engine.js` — 생성 시 `ensureAzitPropState` · `buyShopItem(decor_*)` 가 `purchaseAzitProp` 호출(자동 배치 + `toastMessage` 반환) · NPC 답례 소품도 보유·배치에 반영 · `clearPlacedProps` 챌린지는 ownedProps·placedProps 비움.
+- `shop.js` — 소품 구매 토스트를 "🏡 …아지트에 놓였어요!" 로 바꾸고 구매 직후 무대에 반영.
+- `home.js` — 아지트 생성 시 `preloadAzitShelterBackgrounds`·`bindAzitShelterBackground` 연동, 갱신마다 `stage.setPlacedProps(state)`. 메뉴 드로어 `azit_decor` → `openAzitDecorModal` 연결(아지트 꾸미기). `PROP_ANCHOR` 에 catgrass·lamp·wind_chime 추가.
+- `menu_drawer_ui.js` — 꾸미기 그룹 맨 앞에 `🏡 아지트 꾸미기`(드로어 22항목).
+- `breed_lock_guard.js` — `NEUTRAL_BG_ASSETS.azit` → `bg_azit_shelter_spring.webp`.
+- `art_manifest.js` — BG 목록에 쉼터 4장 추가(ART_FILE_COUNT 786).
+- `version.js` — `APP_VERSION = 'v3.4'`.
+
+### 3) QA 실측 (390×844)
+- 신규 `tools/qa_v2_v34.py` **ALL PASS 36/36** (실패 0 · 콘솔 오류 0 · 페이지 예외 0 · 4xx/5xx 0):
+  - 모듈 상수/순수 함수(CAT_SCALE 1.60 · 카탈로그 6종+호환 5종 · 기본 0개 · 구매 자동 배치·토스트 · 토글 · 슬롯 7개 범위 · 배경 분리 · 쉼터 4장 720×1280 로드).
+  - 1주차 아지트: `bg_azit_shelter_spring` 로드·캔버스 렌더 · 소품 0개 · 고양이 2배(catEntityScale 1.952) · 상단 HUD/하단 독 미가림 · 캔버스 안.
+  - 5주차 빈 쉼터 → 동네 → 상점 소품 탭 6종 → 방석(65)·도자기 물레 급수기(165) 구매(엽전 230 차감 · '아지트에 놓였어요!' 토스트) → 아지트에 그 2종만 배치 → 메뉴 드로어 22항목 → 꾸미기 모달 2종 [치우기] → 즉시 1종 → [아지트에 놓기] → 즉시 2종 복귀. 소품 6종 전부 배치 시 6종 모두 서로 다른 슬롯.
+  - 미구매 모달 안내 문구 + 상점 바로가기 → 상점 소품 탭 연결.
+  - 봄(5주)·여름(20주)·가을(33주)·겨울(46주) 쉼터 배경 로드·렌더(평균 색상 4종 모두 다름) · 아지트는 `bg_alley_*` 미사용.
+- 결과 `deliverables/길냥이메이커_v3_4_검증_2026-12-20/qa_v34_result.json` · 스크린샷 18장 동일 폴더.
+- `verify_live_v2.py` — v3.4 라이브 동선(쉼터 배경·0소품·2배 고양이 · 상점 2종 구매·배치 · 꾸미기 모달 토글 · 4계절 배경 · 드로어 22항목)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).

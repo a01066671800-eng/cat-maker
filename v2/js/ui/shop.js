@@ -92,8 +92,13 @@ export function openShop(shell) {
       return;
     }
     if (def.source === 'extra' && def.rawCategory === 'decor') {
-      shell.toast(`🛋️ ${def.name} 배치 완료!`);
+      // v3.4 — 구매 즉시 ownedProps 추가 + 최초 1회 자동 배치("아지트에 놓였어요!") · 무대 실시간 반영
+      if (window.__V2__ && window.__V2__.shell && window.__V2__.shell.lastStage) {
+        window.__V2__.shell.lastStage.setPlacedProps(s.placedProps);
+      }
       shell.announceAlbum(res.newAlbum || []);
+      // 앨범 알림 뒤에 배치 안내를 마지막으로 띄운다(사용자가 놓임 안내를 바로 본다)
+      shell.toast(res.toastMessage || `🏡 ${def.name}이(가) 아지트에 놓였어요!`, 2200);
     } else if (def.source === 'accessory') {
       shell.toast(`🎀 ${def.name} 구입! (꾸미기에서 착용할 수 있어요)`);
     } else if (def.source === 'frame') {

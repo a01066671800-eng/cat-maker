@@ -62,7 +62,7 @@ export const NEUTRAL_BG_ASSETS = Object.freeze({
   summer: 'assets/art/bg/bg_alley_summer.webp',
   autumn: 'assets/art/bg/bg_alley_autumn.webp',
   winter: 'assets/art/bg/bg_alley_winter.webp',
-  azit: 'assets/art/bg/bg_alley_spring.webp',
+  azit: 'assets/art/bg/bg_azit_shelter_spring.webp',
   dream: 'assets/art/bg/bg_alley_night.webp',
   festival: 'assets/art/bg/bg_alley_spring.webp',
   event: 'assets/art/bg/bg_alley_spring.webp',

@@ -506,6 +506,10 @@ export const BG_FILES = [
   "bg_alley_spring",
   "bg_alley_summer",
   "bg_alley_winter",
+  "bg_azit_shelter_autumn",
+  "bg_azit_shelter_spring",
+  "bg_azit_shelter_summer",
+  "bg_azit_shelter_winter",
   "bg_cherry_night",
   "bg_conv_afternoon",
   "bg_conv_morning",
@@ -1115,6 +1119,10 @@ export const BG_SINGLE_FILES = [
   "bg_alley_spring",
   "bg_alley_summer",
   "bg_alley_winter",
+  "bg_azit_shelter_autumn",
+  "bg_azit_shelter_spring",
+  "bg_azit_shelter_summer",
+  "bg_azit_shelter_winter",
   "bg_cherry_night",
   "bg_conv_afternoon",
   "bg_conv_morning",
@@ -1193,4 +1201,4 @@ export const LEGENDARY_COUNT = LEGENDARY_FILES.length;
 export const FESTIVAL_COUNT = FESTIVAL_FILES.length;
 export const PROP_COUNT = PROP_FILES.length;
 export const BG_COUNT = BG_FILES.length;
-export const ART_FILE_COUNT = 782;
+export const ART_FILE_COUNT = 786;

@@ -76,6 +76,13 @@ import {
 } from './baby_minigame_bridge_v32.js';
 // v3.3 — 1~4주 같은 돌봄 주 2회 제한 · 아지트 고양이 톡톡 반응 무제한(카운트·시드 제외)
 import { canPerformBabyCareAction, triggerHideoutPetReaction } from '../core/v33_life_stat_balance.js';
+// v3.4 — 아지트 꾸미기(구매 소품 배치 모달) · 4계절 육아 비밀 쉼터 배경 연동
+import {
+  openAzitDecorModal,
+  preloadAzitShelterBackgrounds,
+  bindAzitShelterBackground,
+} from './azit_decor_ui_v34.js';
+import { ensureAzitPropState } from '../stage/azit_prop_placement_v34.js';
 
 let babyHideoutPetLineIdx = -1;
 
@@ -89,6 +96,9 @@ const PROP_ANCHOR = {
   scratcher: 'scratch',
   cattower: 'tower',
   fishing_rod: 'rod',
+  catgrass: 'toy',
+  lamp: 'touch',
+  wind_chime: 'toy',
   toy: 'toy',
 };
 
@@ -219,6 +229,15 @@ export function mountHome(shell, root) {
     breed: e.breed.id,
     weatherFX: weather,
   }).init(root.querySelector('#stageCanvas'));
+
+  // v3.4 — 4계절 육아 비밀 쉼터 배경 프리로드·크로스페이드 연동 (대선(@daeseon9) 비서 모듈)
+  //        기본 소품 0개 — 상점에서 구매해 placedProps 에 놓인 소품만 무대에 그린다
+  ensureAzitPropState(e.state);
+  preloadAzitShelterBackgrounds().then(() => {
+    if (stage) stage._backdropKey = '';
+  });
+  bindAzitShelterBackground(stage, { initialSeason: e.seasonId, basePath: 'assets/art/bg/', fadeDurationMs: 450 });
+  stage.setPlacedProps(e.state);
 
   stage.setBabyPhase({ babyMode: isBabyPrologueWeek(e.state.week || 1), eyesClosed: !!e.state.eyesClosed });
   stage.setMood(moodFor(e));
@@ -608,6 +627,8 @@ export function mountHome(shell, root) {
       timeOfDay: e.stageTimeOfDay(),
       breed: e.breed.id,
     });
+    // v3.4 — 배치된 소품(placedProps)만 무대에 반영 (토글·구매 직후 즉시)
+    stage.setPlacedProps(st);
     // v3.2 — 1~4주차: 차분히 앉아 눈 감은(1주) / 눈 뜬(2~4주) 아기 · 5주차~: 프메 모드
     stage.setBabyPhase({ babyMode, eyesClosed: phaseGuard.eyesClosed });
     stage.setMood(moodFor(e));
@@ -763,6 +784,7 @@ export function mountHome(shell, root) {
           case 'friends': return openFriends(shell);
           case 'snack_craft': return openSnackCraft(shell);
           case 'customize': return openAccessories(shell, stageWrap);
+          case 'azit_decor': return openAzitDecor(shell, stageWrap, stage);
           case 'props': return openDecorReactionsSheet(shell);
           case 'jukebox': return openJukebox(shell);
           case 'butler_support': return openIapShop(shell);
@@ -819,6 +841,27 @@ function openRareMoments(shell) {
 }
 
 /* ---------------------------------------------------------------- 6차 배치 시트 열기 */
+
+/** v3.4 — 아지트 꾸미기 모달 (구매 완료한 소품만 · [아지트에 놓기]/[치우기] 실시간 반영) */
+function openAzitDecor(shell, stageWrap, stage) {
+  const e = shell.engine;
+  const stg = stage || shell.lastStage;
+  ensureAzitPropState(e.state);
+  return openAzitDecorModal(e.state, {
+    mountEl: document.body,
+    azitStage: stg,
+    onOpenShop: () => openShop(shell),
+    onUpdate: () => {
+      e.save();
+      shell.refresh();
+    },
+    onToast: (msg) => shell.toast(msg, 1500),
+    onClose: () => {
+      e.save();
+      shell.refresh();
+    },
+  });
+}
 
 function openAccessories(shell, stageWrap) {
   const e = shell.engine;

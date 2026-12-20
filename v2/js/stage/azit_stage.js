@@ -11,6 +11,12 @@
 //    수채화 골목 일러스트(assets/art/bg/bg_alley_*.webp) 위에 한지 톤·계절·시간대·비 연출과
 //    처마·매다는 한지 등불·담쟁이·돌바닥 디테일을 얹는다 (정적 배경은 오프스크린 캐시).
 //  · 소품 5종(계단형 궤짝 쉼터·상자 담요 방석·통나무 스크래처·길냥이 급식소·강아지풀 낚싯대)도 골목 감성으로.
+// 6차 업그레이드 (v3.4 · 2026-12-20)
+//  · 아지트 배경을 4계절 '육아 비밀 쉼터' 수채화(assets/art/bg/bg_azit_shelter_*.webp)로 전면 교체
+//    (담벼락 처마 아래 나무 사과 상자·담요가 있는 빈 무대 · 계절 전환 시 450ms 크로스페이드).
+//    동네 탐험 배경(bg_alley_*)은 탐험·사건 전용으로만 남긴다.
+//  · 고양이 크기 2배(CAT_SCALE 0.80 → 1.60 · azit_prop_placement_v34.js 단일 원본).
+//  · 기본 소품 0개 — 상점에서 구매해 placedProps 에 놓인 소품만 슬롯(PROP_SLOTS)에 그린다.
 // 외부 API(onAction·onTapCat·setMood·setStage·attachWeatherFX·triggerPropAction)와
 // 소품 id·actionType·좌표, TIME_THEMES(morning/sunset/night/rainy) 전환은 그대로입니다.
 
@@ -23,6 +29,14 @@ const ALLEY_BG_DIR = 'assets/art/bg/';
 
 // v3.2 — 1주차 눈 감은 아기 오버레이(대선 피클 모듈 B) · 1~4주 아기 연출
 import { drawBabyEyesClosedOverlay } from '../core/baby_milestone_and_ui_v32.js';
+// v3.4 — 아지트 구매 소품 배치 시스템 · 고양이 2배 확장(알밤2호 비서 모듈) · 4계절 육아 쉼터 배경(대선 비서 모듈)
+import {
+  CAT_SCALE,
+  CAT_STAGE_ANCHOR,
+  getAzitStageProps,
+  ensureAzitPropState,
+} from './azit_prop_placement_v34.js';
+import { AZIT_SHELTER_BACKGROUNDS } from '../ui/azit_decor_ui_v34.js';
 
 /** 도형 폴백용 팔레트 (스프라이트 로드 전·실패 시에만 사용) */
 const BREED_PALETTES = {
@@ -147,22 +161,14 @@ const SEASON_SCENE = {
  *  · 소품 y 는 worldH 대비 비율(yFrac)로 두어 어떤 화면 높이에서도 같은 자리에 선다.
  *  · prop.y < anchorY 로 두어 고양이가 그 소품 앞(아래)에 섰을 때 스프라이트가 위에 그려지게 한다.
  */
-const DEFAULT_PROPS = [
-  // v3.2 — 고양이 크기 축소 + 한 줄 배치: 고양이(중앙) 양옆으로 소품 5종이 서로 겹치지 않게 놓인다
-  //  · 왼쪽 뒤: 나무 전망대 · 강아지풀 낚싯대 / 왼쪽 앞: 밥그릇 / 오른쪽 앞: 방석 / 오른쪽 뒤: 스크래처
-  { id: 'cattower', label: '나무 전망대', actionType: 'climb', x: 44, yFrac: 0.688, anchorDX: 38, anchorDY: 6, radius: 40 },
-  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 138, yFrac: 0.688, anchorDX: -12, anchorDY: 4, radius: 30 },
-  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 134, yFrac: 0.757, anchorDX: 12, anchorDY: 4, radius: 30 },
-  { id: 'cushion', label: '방석', actionType: 'sleep', x: 226, yFrac: 0.750, anchorDX: 0, anchorDY: 4, radius: 36 },
-  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 340, yFrac: 0.700, anchorDX: -16, anchorDY: 6, radius: 30 },
-];
+// v3.4 — 아지트는 기본 소품 0개(빈 무대)로 시작한다. 상점에서 산 소품 중 placedProps 에 놓인 것만 그린다.
+const DEFAULT_PROPS = [];
 
-/** v3.2 — 소품 배율(기존 1.22 유지) · 고양이 배율은 그 위에 CAT_SCALE 0.80 을 곱해 기존보다 약 20% 작게 */
+/** v3.2 — 소품 배율(1.22 유지) · v3.4 — 고양이는 CAT_SCALE 1.60 (azit_prop_placement_v34.js 단일 원본 · 기존 0.80 의 2배) */
 const ENTITY_SCALE = 1.22;
-const CAT_SCALE = 0.80;
-/** 고양이가 앉아 있는 자리(월드 높이 대비 발바닥 y 비율) — 화면 중앙 */
-const CAT_HOME_X = 195;
-const CAT_HOME_Y_FRAC = 0.70;
+/** 고양이가 앉아 있는 자리 — 390×worldH 월드의 가운데 바닥(화면 높이 70%). 2배가 되어도 상단 HUD·하단 독 위에 놓인다 */
+const CAT_HOME_X = Math.round(LOGICAL_W * CAT_STAGE_ANCHOR.xRatio);
+const CAT_HOME_Y_FRAC = CAT_STAGE_ANCHOR.yRatio;
 /** 기본 월드 높이(390×844 기준). _handleResize 에서 실제 화면 높이로 갱신된다 */
 const DEFAULT_WORLD_H = 844;
 /** 고양이·소품이 서는 바닥 밴드(화면 높이 대비 비율) — 하단 버튼 영역(~78%) 위 */
@@ -262,7 +268,7 @@ export class AzitStage {
     this.floorTop = Math.round(DEFAULT_WORLD_H * FLOOR_BAND_TOP);
     this.floorBottom = Math.round(DEFAULT_WORLD_H * FLOOR_BAND_BOTTOM);
     this.entityScale = ENTITY_SCALE;
-    // v3.2 — 고양이 전용 배율(기존 entityScale 의 80% 크기) · 아기 시절 모드 · 차분히 앉아 있기
+    // v3.4 — 고양이 전용 배율 2배(CAT_SCALE = 1.60 · 기존 0.80 대비 2배) · 아기 시절 모드 · 차분히 앉아 있기
     this.catScale = CAT_SCALE;
     this.catEntityScale = ENTITY_SCALE * CAT_SCALE;
     this.babyMode = false;
@@ -275,7 +281,7 @@ export class AzitStage {
       season: options.season || 'spring',
       timeOfDay: options.timeOfDay || 'morning',
       breed: options.breed || 'calico',
-      props: options.props || DEFAULT_PROPS.map((p) => ({ ...p, enabled: true })),
+      props: Array.isArray(options.props) ? options.props : DEFAULT_PROPS.map((p) => ({ ...p, enabled: true })),
     };
 
     this.mood = options.mood || 'calm'; // happy | calm | hungry | sleepy | playful | curious
@@ -338,9 +344,12 @@ export class AzitStage {
     // 스프라이트 · 배경 캐시
     this._sprites = new Map(); // `${prefix}|${cut}` → { img, state, natural }
     this._tints = new Map(); // `${prefix}|${cut}|${timeOfDay}` → canvas
-    this._bgImages = new Map(); // 'bg_alley_*' → { img, state }
+    this._bgImages = new Map(); // 'bg_azit_shelter_*' | 'bg_alley_*' → { img, state }
     this._backdrop = null;
     this._backdropKey = '';
+    this._backdropPrev = null; // v3.4 — 계절·시간대 전환 크로스페이드용 이전 배경
+    this._bgFadeStart = 0;
+    this._bgFadeDuration = 450;
 
     this._shyTimer = 0; // 방금 쓰다듬음/놀람 → shy(angry) 컷
     this._squash = 0; // 착지 스쿼시
@@ -464,6 +473,41 @@ export class AzitStage {
       timeOfDay: this.stage.timeOfDay,
       breed: this.stage.breed,
     });
+  }
+
+  /** v3.4 — daeseon(@daeseon9) 모듈 호환: 계절만 바꾸는 짧은 이름 */
+  setSeason(season) {
+    if (season) this.setStage({ season });
+  }
+
+  /**
+   * v3.4 — 아지트에 실제로 그릴 소품(placedProps)만 무대에 올린다.
+   *   · 배열(소품 id 목록) 또는 game state 를 받는다 · 0개면 빈 무대(기본 소품 없음)
+   */
+  setPlacedProps(input) {
+    const state = Array.isArray(input)
+      ? { ownedProps: input.slice(), placedProps: input.slice() }
+      : input && typeof input === 'object'
+        ? input
+        : { ownedProps: [], placedProps: [] };
+    ensureAzitPropState(state);
+    this.stage.props = getAzitStageProps(state).map((p) => ({ ...p, enabled: true }));
+    this._layoutProps();
+    return this.stage.props.length;
+  }
+
+  setProps(input) {
+    return this.setPlacedProps(input);
+  }
+
+  /** v3.4 — bindAzitShelterBackground(daeseon 모듈)가 미리 불러 둔 배경 이미지를 받는다 */
+  setBackgroundImage(img, meta = {}) {
+    if (!img || !img.naturalWidth) return false;
+    const season = meta.season || this.stage.season;
+    const key = this._bgKeyForSeason(season);
+    this._bgImages.set(key, { img, state: 'loaded', natural: { w: img.naturalWidth, h: img.naturalHeight } });
+    this._backdropKey = '';
+    return true;
   }
 
   /**
@@ -1103,14 +1147,18 @@ export class AzitStage {
 
   /* ---------------------------------------------------------------- 배경 (야외 골목 비밀 아지트 · 수채화 한지 톤 · 오프스크린 캐시) */
 
-  /** 시간대·계절에 맞는 수채화 골목 배경 키 (assets/art/bg/*.webp) */
+  /**
+   * v3.4 — 아지트 배경 키: 계절별 육아 비밀 쉼터(bg_azit_shelter_{season}).
+   * 시간대(아침·노을·밤·비)는 배경 그림을 바꾸지 않고 _paintTimeMood 오버레이로만 입힌다.
+   * (기존 bg_alley_* 는 동네 탐험 배경 전용 — azit_decor_ui_v34.EXPLORE_ALLEY_BACKGROUNDS)
+   */
+  _bgKeyForSeason(season) {
+    const file = AZIT_SHELTER_BACKGROUNDS[season] || AZIT_SHELTER_BACKGROUNDS.spring;
+    return String(file).replace(/\.webp$/i, '');
+  }
+
   _bgKeyFor() {
-    const { season, timeOfDay } = this.stage;
-    if (timeOfDay === 'rainy') return 'bg_alley_rainy';
-    if (timeOfDay === 'night') return 'bg_alley_night';
-    if (timeOfDay === 'sunset') return season === 'winter' ? 'bg_alley_winter' : 'bg_alley_afternoon';
-    const bySeason = { spring: 'bg_alley_spring', summer: 'bg_alley_summer', autumn: 'bg_alley_autumn', winter: 'bg_alley_winter' };
-    return bySeason[season] || 'bg_alley_spring';
+    return this._bgKeyForSeason(this.stage.season);
   }
 
   _bgEntry(key) {
@@ -1131,7 +1179,7 @@ export class AzitStage {
   }
 
   _ensureBackdrop(theme) {
-    const key = `${this.stage.season}|${this.stage.timeOfDay}|${this._bgKeyFor()}`;
+    const key = `${this.stage.season}|${this.stage.timeOfDay}|${this._bgKeyFor()}|${Math.round(this.worldH)}`;
     if (this._backdrop && this._backdropKey === key) return this._backdrop;
     const c = document.createElement('canvas');
     const s = 2;
@@ -1140,6 +1188,11 @@ export class AzitStage {
     const g = c.getContext('2d');
     g.scale(s, s);
     this._paintAlley(g, theme);
+    // v3.4 — 새 배경이 준비되면 이전 배경 위에 450ms 크로스페이드로 부드럽게 바꾼다
+    if (this._backdrop) {
+      this._backdropPrev = this._backdrop;
+      this._bgFadeStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    }
     this._backdrop = c;
     this._backdropKey = key;
     return c;
@@ -1152,14 +1205,25 @@ export class AzitStage {
     const scene = SEASON_SCENE[season] || SEASON_SCENE.spring;
     const rnd = mulberry32(20261218);
 
-    // 1) 수채화 골목 일러스트 — cover 로 390×480을 꽉 채운다
-    const entry = this._bgEntry(this._bgKeyFor());
+    // 1) v3.4 — 4계절 육아 비밀 쉼터 수채화(9:16 세로)를 화면에 보이는 세로 창(aspect 390:844)에 맞춰 채운다.
+    //    390×480 백드롭의 가운데 보이는 영역(폭 LOGICAL_W / view.scale)을 기준으로 cover → 세로 잘림 없이 전체 구도가 들어온다.
+    const bgKey = this._bgKeyFor();
+    const shelterBg = bgKey.startsWith('bg_azit_shelter');
+    const entry = this._bgEntry(bgKey);
     if (entry.state === 'loaded' && entry.img.naturalWidth > 0) {
       const img = entry.img;
-      const sc = Math.max(LOGICAL_W / img.naturalWidth, LOGICAL_H / img.naturalHeight);
+      const visScale = Math.max(1, this.view?.scale || 1);
+      const visW = shelterBg ? Math.min(LOGICAL_W, LOGICAL_W / visScale) : LOGICAL_W;
+      const winX = (LOGICAL_W - visW) / 2;
+      const sc = Math.max(visW / img.naturalWidth, LOGICAL_H / img.naturalHeight);
       const dw = img.naturalWidth * sc;
       const dh = img.naturalHeight * sc;
-      g.drawImage(img, (LOGICAL_W - dw) / 2, (LOGICAL_H - dh) / 2, dw, dh);
+      if (shelterBg && visW < LOGICAL_W) {
+        // 백드롭 캐시의 보이지 않는 좌우 여백까지 같은 그림으로 채워 둔 뒤, 보이는 창에 맞춰 그린다
+        const fillSc = Math.max(LOGICAL_W / img.naturalWidth, LOGICAL_H / img.naturalHeight);
+        g.drawImage(img, (LOGICAL_W - img.naturalWidth * fillSc) / 2, (LOGICAL_H - img.naturalHeight * fillSc) / 2, img.naturalWidth * fillSc, img.naturalHeight * fillSc);
+      }
+      g.drawImage(img, winX + (visW - dw) / 2, (LOGICAL_H - dh) / 2, dw, dh);
     } else {
       this._paintAlleyFallback(g, theme, scene);
     }
@@ -1183,13 +1247,13 @@ export class AzitStage {
     // 3) 시간대 분위기 (아침 햇살 · 노을 · 밤 별·달·가로등 · 비 젖은 바닥)
     this._paintTimeMood(g, theme, tod);
 
-    // 4) 계절 손길 (봄 벚꽃 가지 · 여름 초록 잎 · 가을 단풍 가지 · 겨울 눈 + 바닥 흩뿌림)
-    this._paintSeasonTouch(g, theme, season, tod, scene, rnd);
+    // 4) 계절 손길 — v3.4 쉼터 일러스트에는 계절 풍경이 이미 그려져 있으므로 절차적 가지·눈 봉우리는 얹지 않는다
+    if (!shelterBg) this._paintSeasonTouch(g, theme, season, tod, scene, rnd);
 
-    // 5) 처마 프레임 (나무 서까래·기와 끝·담쟁이·매다는 한지 등불)
-    this._paintShelterEave(g, theme, season);
+    // 5) 처마 프레임 — 쉼터 일러스트의 기와 처마를 살리기 위해 절차적 서까래·등불은 얹지 않는다
+    if (!shelterBg) this._paintShelterEave(g, theme, season);
 
-    // 6) 골목 땅바닥 디테일 (풀숲·자갈·물웅덩이)
+    // 6) 땅바닥 디테일 (풀숲·자갈·물기 — 아주 옅어 일러스트를 가리지 않는다)
     this._paintAlleyGround(g, theme, season, tod, rnd);
 
     // 7) 비네트 — 낮에는 거의 느껴지지 않을 만큼만 (v2.5: 회색 덮개 제거)
@@ -1736,7 +1800,23 @@ export class AzitStage {
     const v = this.view;
     ctx.fillStyle = '#e9dcc4';
     ctx.fillRect(0, 0, LOGICAL_W, this.worldH);
-    ctx.drawImage(bg, v.dx, v.dy, LOGICAL_W * v.scale, LOGICAL_H * v.scale);
+    // v3.4 — 계절·시간대가 바뀔 때 이전 배경 위로 새 배경을 450ms 크로스페이드
+    if (this._backdropPrev) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const t = this._bgFadeDuration > 0 ? Math.min(1, Math.max(0, (now - this._bgFadeStart) / this._bgFadeDuration)) : 1;
+      ctx.drawImage(this._backdropPrev, v.dx, v.dy, LOGICAL_W * v.scale, LOGICAL_H * v.scale);
+      if (t < 1) {
+        ctx.save();
+        ctx.globalAlpha = t;
+        ctx.drawImage(bg, v.dx, v.dy, LOGICAL_W * v.scale, LOGICAL_H * v.scale);
+        ctx.restore();
+      } else {
+        this._backdropPrev = null;
+        ctx.drawImage(bg, v.dx, v.dy, LOGICAL_W * v.scale, LOGICAL_H * v.scale);
+      }
+    } else {
+      ctx.drawImage(bg, v.dx, v.dy, LOGICAL_W * v.scale, LOGICAL_H * v.scale);
+    }
 
     // 야외 날씨 오버레이 (빗줄기·처마 물방울·눈 폴백)
     this._drawAlleyWeather(ctx, theme);
@@ -1775,7 +1855,7 @@ export class AzitStage {
       // 처마 끝에서 떨어지는 물방울 — 처마·바닥은 배경 씬(390×480) 좌표를 cover 뷰로 변환한다
       const v = this.view;
       const xs = [30, 84, 140, 198, 252, 304, 360];
-      const yTop = 44 * v.scale + v.dy;
+      const yTop = 100 * v.scale + v.dy; // v3.4 — 쉼터 처마 끝(화면 높이 약 20%)
       const yBot = FLOOR_TOP_Y * v.scale + v.dy;
       for (let i = 0; i < xs.length; i++) {
         const x = xs[i] * v.scale + v.dx;
@@ -1850,19 +1930,23 @@ export class AzitStage {
   }
 
   _drawProp(ctx, prop) {
+    const stageProp = prop.stageProp || prop.id;
     const isInteracting =
       (this.cat.state === 'interact' && this.cat.activeProp?.id === prop.id) ||
       (this._propWobble && this._propWobble.id === prop.id && this._propWobble.t > 0);
     const wobble = isInteracting ? Math.sin(this._elapsed * 18) * 2.2 * Math.min(1, (this._propWobble?.t ?? 1) * 1.4) : 0;
     const night = this.stage.timeOfDay === 'night' || this.stage.timeOfDay === 'rainy';
+    const propScale = (this.entityScale || 1) * (prop.scale || 1);
 
     ctx.save();
     ctx.translate(prop.x, prop.y);
-    ctx.scale(this.entityScale || 1, this.entityScale || 1);
+    ctx.scale(propScale, propScale);
 
-    // v2.5 — 수채화 지면 그림자 (넓고 연한 펜움브라 → 접지점 핵)
-    const shadowW = prop.id === 'cattower' ? 44 : prop.id === 'cushion' ? 34 : prop.id === 'fishing_rod' ? 23 : prop.id === 'bowl' ? 31 : 25;
-    this._drawGroundShadow(ctx, 0, 11, shadowW, 8.5, { night, strength: isInteracting ? 1.08 : 1 });
+    // v2.5 — 수채화 지면 그림자 (넓고 연한 펜움브라 → 접지점 핵) · 처마에 매다는 소품은 그림자 없음
+    if (!prop.hanging) {
+      const shadowW = stageProp === 'cattower' ? 44 : stageProp === 'cushion' ? 34 : stageProp === 'fishing_rod' ? 23 : stageProp === 'bowl' ? 31 : stageProp === 'catgrass' ? 24 : 25;
+      this._drawGroundShadow(ctx, 0, 11, shadowW, 8.5, { night, strength: isInteracting ? 1.08 : 1 });
+    }
 
     // 공통 헬퍼: 그라데이션·펜선·하이라이트
     const lgrad = (x0, y0, x1, y1, stops) => {
@@ -1882,7 +1966,7 @@ export class AzitStage {
       return gr;
     };
 
-    if (prop.id === 'bowl') {
+    if (stageProp === 'bowl') {
       // 길냥이 급식소 — 물그릇 + 사료그릇 (도자기 그라데이션 · 펜선 · 하이라이트)
       // 물그릇
       ctx.fillStyle = lgrad(-30, -4, -4, 12, [[0, '#a9cbdb'], [0.55, '#82abbf'], [1, '#5f8a9f']]);
@@ -1951,7 +2035,7 @@ export class AzitStage {
       ctx.arc(-25, -28, 1.6, 0, Math.PI * 2);
       ctx.arc(-32, -28, 1.4, 0, Math.PI * 2);
       ctx.fill();
-    } else if (prop.id === 'cushion') {
+    } else if (stageProp === 'cushion') {
       // 펼친 골판지 깔개 위 평평한 담요 방석 (납작한 layered 타원 · 스티치 · 술)
       // 골판지 깔개
       ctx.fillStyle = lgrad(0, 0, 0, 18, [[0, '#e2c394'], [0.55, '#cfa878'], [1, '#ab8558']]);
@@ -2014,7 +2098,7 @@ export class AzitStage {
         ctx.lineTo(sx + (sx < 0 ? -2 : 2), 7.5);
         ctx.stroke();
       }
-    } else if (prop.id === 'scratcher') {
+    } else if (stageProp === 'scratcher') {
       ctx.translate(wobble * 0.4, 0);
       // 골목 나무판자·통나무 스크래처 (원통 그라데이션 · 밧줄 · 나뭇결)
       ctx.fillStyle = lgrad(-22, 4, 22, 14, [[0, '#b18a60'], [0.5, '#9a744e'], [1, '#755436']]);
@@ -2084,7 +2168,7 @@ export class AzitStage {
       ctx.beginPath();
       ctx.ellipse(bx - 1.4, -17.8, 1.2, 0.9, -0.5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (prop.id === 'cattower') {
+    } else if (stageProp === 'cattower') {
       // 계단형 나무 궤짝 쉼터 (작은 기와 지붕 + 둥근 출입구 + 지푸라기 + 방울)
       // 아래 궤짝
       ctx.fillStyle = lgrad(0, -6, 0, 18, [[0, '#d3aa78'], [0.55, '#bb8f5d'], [1, '#9a7245']]);
@@ -2210,7 +2294,7 @@ export class AzitStage {
       ctx.beginPath();
       ctx.ellipse(bellX - 1.2, -17.6, 1.1, 0.8, -0.5, 0, Math.PI * 2);
       ctx.fill();
-    } else if (prop.id === 'fishing_rod') {
+    } else if (stageProp === 'fishing_rod') {
       // 강아지풀·끈 달린 낚싯대 장난감 (대나무 그라데이션 · 펜선 · 리본)
       // 대대 — 밝은 심과 그늘 테두리를 겹쳐 그린다
       pen('rgba(74, 52, 30, 0.5)', 4.6);
@@ -2282,6 +2366,208 @@ export class AzitStage {
       ctx.beginPath();
       ctx.arc(lx - 1, -16.2, 0.9, 0, Math.PI * 2);
       ctx.fill();
+    } else if (stageProp === 'catgrass') {
+      // v3.4 — 싱싱한 캣그라스 화분 (바닥 기준 y=0) : 사기 화분 + 초록 새싹
+      ctx.translate(wobble * 0.6, 0);
+      ctx.fillStyle = lgrad(-18, -30, 18, 2, [[0, '#e6c49a'], [0.5, '#cfa572'], [1, '#a67d4e']]);
+      roundRect(ctx, -17, -25, 34, 26, 7);
+      ctx.fill();
+      pen('rgba(96, 66, 38, 0.55)', 1.05);
+      roundRect(ctx, -17, -25, 34, 26, 7);
+      ctx.stroke();
+      ctx.fillStyle = lgrad(-19, -30, 19, -20, [[0, '#f3dcb8'], [0.6, '#d9b586'], [1, '#b78d5c']]);
+      ctx.beginPath();
+      ctx.ellipse(0, -25, 18.5, 5.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      pen('rgba(110, 78, 46, 0.5)', 1);
+      ctx.beginPath();
+      ctx.ellipse(0, -25, 18.5, 5.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(92, 66, 44, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(0, -24.6, 14.5, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 초록 새싹 잎 — 바람에 살랑
+      const sway = Math.sin(this._elapsed * 1.6) * 1.6;
+      const blades = [
+        [-10, -52, -0.5], [-6, -62, -0.25], [-2, -68, -0.05], [3, -66, 0.12], [7, -58, 0.32], [11, -50, 0.5],
+        [-13, -44, -0.72], [13, -43, 0.72], [0, -58, 0.02],
+      ];
+      for (let i = 0; i < blades.length; i++) {
+        const [bx, by, lean] = blades[i];
+        const tipX = bx + lean * 16 + sway * (0.5 + (i % 3) * 0.25);
+        const tipY = by - 4;
+        ctx.strokeStyle = i % 2 === 0 ? '#6fa352' : '#88bd62';
+        ctx.lineWidth = 3.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx * 0.55, -24);
+        ctx.quadraticCurveTo(bx * 0.9 + lean * 8 + sway * 0.4, -38, tipX, tipY);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(214, 240, 168, 0.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(bx * 0.55 - 0.6, -25);
+        ctx.quadraticCurveTo(bx * 0.9 + lean * 8 - 0.8, -38, tipX - 0.6, tipY);
+        ctx.stroke();
+      }
+      // 작은 화분 이름표
+      ctx.fillStyle = lgrad(-6, -14, 10, -2, [[0, '#f7ebd2'], [1, '#d9bf94']]);
+      roundRect(ctx, -8, -15, 16, 11, 2.4);
+      ctx.fill();
+      pen('rgba(104, 74, 44, 0.5)', 0.9);
+      roundRect(ctx, -8, -15, 16, 11, 2.4);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(112, 150, 78, 0.9)';
+      ctx.beginPath();
+      ctx.ellipse(-1, -9.5, 3.4, 1.9, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (stageProp === 'lamp') {
+      // v3.4 — 처마에 매다는 한지 달빛 무드등 (origin = 매다는 고리)
+      const sway = Math.sin(this._elapsed * 1.3) * 0.045 + wobble * 0.01;
+      ctx.save();
+      ctx.rotate(sway);
+      ctx.strokeStyle = 'rgba(86, 62, 42, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(0, 6);
+      ctx.stroke();
+      ctx.fillStyle = '#6b4a34';
+      roundRect(ctx, -8, 4, 16, 4.5, 2);
+      ctx.fill();
+      // 은은한 불빛 번짐
+      const glowA = 0.5 + Math.sin(this._elapsed * 2.2) * 0.06;
+      const lg = ctx.createRadialGradient(0, 26, 2, 0, 26, 62);
+      lg.addColorStop(0, `rgba(255, 214, 130, ${(0.55 * glowA).toFixed(3)})`);
+      lg.addColorStop(0.45, `rgba(255, 186, 96, ${(0.22 * glowA).toFixed(3)})`);
+      lg.addColorStop(1, 'rgba(255, 186, 96, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(-64, -38, 128, 128);
+      // 한지 등 몸통
+      ctx.fillStyle = rgrad(-4, 20, 2, 26, [[0, '#fff3cf'], [0.5, '#ffe0a0'], [1, '#e9b45f']]);
+      ctx.beginPath();
+      ctx.ellipse(0, 26, 13.5, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      pen('rgba(150, 104, 60, 0.55)', 1.05);
+      ctx.beginPath();
+      ctx.ellipse(0, 26, 13.5, 17, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(170, 118, 62, 0.42)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 26, 8, 16, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, 9.5);
+      ctx.lineTo(0, 42.5);
+      ctx.moveTo(-12.4, 26);
+      ctx.lineTo(12.4, 26);
+      ctx.stroke();
+      ctx.fillStyle = '#6b4a34';
+      roundRect(ctx, -7, 6.5, 14, 4, 1.6);
+      ctx.fill();
+      roundRect(ctx, -7, 41, 14, 4, 1.6);
+      ctx.fill();
+      ctx.strokeStyle = '#c95a4a';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 45);
+      ctx.lineTo(-1, 58);
+      ctx.moveTo(-3.6, 45.6);
+      ctx.lineTo(-4.6, 56);
+      ctx.moveTo(3.6, 45.6);
+      ctx.lineTo(4.6, 56);
+      ctx.stroke();
+      ctx.restore();
+    } else if (stageProp === 'wind_chime') {
+      // v3.4 — 물고기 놋쇠 풍경 (origin = 매다는 고리) : 바람에 살랑 흔들린다
+      const sway = Math.sin(this._elapsed * 1.9) * 0.09 + wobble * 0.03;
+      ctx.save();
+      ctx.rotate(sway);
+      ctx.strokeStyle = 'rgba(86, 62, 42, 0.85)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, -20);
+      ctx.lineTo(0, 6);
+      ctx.stroke();
+      ctx.fillStyle = '#8a6544';
+      roundRect(ctx, -10, 4, 20, 5, 2.4);
+      ctx.fill();
+      // 놋쇠 물고기 몸통
+      ctx.fillStyle = lgrad(-14, 12, 14, 30, [[0, '#f2d488'], [0.45, '#d8a94f'], [1, '#a87a30']]);
+      ctx.beginPath();
+      ctx.moveTo(-14, 20);
+      ctx.quadraticCurveTo(-6, 9, 8, 13);
+      ctx.quadraticCurveTo(15, 16, 16, 22);
+      ctx.quadraticCurveTo(10, 29, -2, 29);
+      ctx.quadraticCurveTo(-12, 28, -14, 20);
+      ctx.closePath();
+      ctx.fill();
+      pen('rgba(110, 78, 36, 0.55)', 1);
+      ctx.beginPath();
+      ctx.moveTo(-14, 20);
+      ctx.quadraticCurveTo(-6, 9, 8, 13);
+      ctx.quadraticCurveTo(15, 16, 16, 22);
+      ctx.quadraticCurveTo(10, 29, -2, 29);
+      ctx.quadraticCurveTo(-12, 28, -14, 20);
+      ctx.closePath();
+      ctx.stroke();
+      // 꼬리지느러미
+      ctx.fillStyle = lgrad(-22, 15, -12, 26, [[0, '#e9c672'], [1, '#b3843a']]);
+      ctx.beginPath();
+      ctx.moveTo(-13, 20);
+      ctx.lineTo(-23, 13);
+      ctx.lineTo(-21, 26);
+      ctx.closePath();
+      ctx.fill();
+      pen('rgba(110, 78, 36, 0.5)', 0.9);
+      ctx.beginPath();
+      ctx.moveTo(-13, 20);
+      ctx.lineTo(-23, 13);
+      ctx.lineTo(-21, 26);
+      ctx.closePath();
+      ctx.stroke();
+      // 눈·비늘
+      ctx.fillStyle = 'rgba(60, 40, 20, 0.85)';
+      ctx.beginPath();
+      ctx.arc(8, 18, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(110, 78, 36, 0.45)';
+      ctx.lineWidth = 0.8;
+      for (const [sx, sy] of [[0, 19], [-4, 22], [4, 22]]) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.6, Math.PI * 0.15, Math.PI * 0.9);
+        ctx.stroke();
+      }
+      // 종 추
+      const clapX = 2 + Math.sin(this._elapsed * 3.4) * 2;
+      ctx.strokeStyle = 'rgba(86, 62, 42, 0.8)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(2, 29);
+      ctx.lineTo(clapX, 38);
+      ctx.stroke();
+      ctx.fillStyle = rgrad(clapX - 1, 39, 0.4, 3.4, [[0, '#f7e2a6'], [0.6, '#d8aa52'], [1, '#9f7430']]);
+      ctx.beginPath();
+      ctx.arc(clapX, 40, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      // 종이 풍경 (바람에 팔랑)
+      const stripSway = Math.sin(this._elapsed * 2.6) * 3.4;
+      ctx.save();
+      ctx.translate(2, 30);
+      ctx.rotate(stripSway * 0.02);
+      ctx.fillStyle = lgrad(-4, 0, 6, 26, [[0, '#fff6e2'], [0.6, '#f3e2c2'], [1, '#dbc39c']]);
+      roundRect(ctx, -4.5, 2, 9, 22, 1.8);
+      ctx.fill();
+      pen('rgba(140, 104, 62, 0.45)', 0.8);
+      roundRect(ctx, -4.5, 2, 9, 22, 1.8);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(201, 90, 74, 0.75)';
+      ctx.beginPath();
+      ctx.arc(0, 11, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
     }
 
     ctx.restore();

@@ -37,6 +37,7 @@ export const MENU_GROUPS = [
     id: 'decorate',
     title: '꾸미기',
     items: [
+      { id: 'azit_decor', label: '아지트 꾸미기', icon: '🏡' },
       { id: 'customize', label: '꾸미기', icon: '🎀' },
       { id: 'props', label: '소품', icon: '🪴' },
       { id: 'jukebox', label: '주크박스', icon: '🎵' },
