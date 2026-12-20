@@ -1758,8 +1758,10 @@ export class Engine extends GameLoopStateMachine {
       coinBase = LEGACY_MINIGAME_COINS[grade] || 2;
     }
     const baseCoinRaw = coinBase * diffMult * MINIGAME_COIN_SCALE;
+    // 직접 플레이(good/great)만 스냅 해금 — 호출부가 snapId 를 주지 않으면 미니게임 종류별 기본 스냅 id 사용
+    const directSnapId = extra.snapId ?? (gradeKey === 'good' || gradeKey === 'great' ? `snap_${kind}` : null);
     const scaled = calculateScaledOutcome(
-      { stats: rawStats, coins: baseCoinRaw, snapId: extra.snapId ?? null, directCoinBonus: extra.directCoinBonus },
+      { stats: rawStats, coins: baseCoinRaw, snapId: directSnapId, directCoinBonus: extra.directCoinBonus },
       gradeKey,
       skippedWithLightning
     );
