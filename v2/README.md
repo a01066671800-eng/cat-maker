@@ -454,3 +454,46 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 결과 `deliverables/길냥이메이커_v3_2_검증_2026-12-20/qa_v32_result.json` · 스크린샷: `01_1주차_아지트` · `02_2주차_첫개안_컷신` · `03_2주차_첫개안후_아지트` · `03b_2주차_첫눈맞춤_앨범카드` · `A_04_5주차_성장리포트_모달` · `05_5주차_메인아지트` · `06_5주차_메뉴드로어_연습미니게임` · `07_5주차_주간정산` · `08_삼색이_1주차_아기` · `B_04_5주차_성장리포트_모달(먹기 위주)`.
 - `verify_live_v2.py` — v3.2 라이브 동선(아기 4주 → 5주차)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).
 - 참고: `qa_v2_v31.py`(v3.1 고정 기대값)는 1주차 아지트가 v3.2 아기 시절로 바뀌어 의도적으로 실패하며 `qa_v2_v32.py` 로 대체합니다.
+
+---
+
+## v3.2.1 (2026-12-20) — 1~4주차 아기 미니게임 4종(우유·쭙쭙이·재우기·형제놀이) 실연동 + 무수치 감성 결과창
+
+1~4주차 아기 돌봄 버튼이 말풍선만 띄우고 끝나던 문제를 고쳐, 누르면 **실제 아기 미니게임**(Canvas)이 열리고 완료하면 **무수치 감성 결과창(하트 연출 + 감성 한 줄)**을 띄운 뒤 하트 1칸이 채워지도록 했습니다. `APP_VERSION = 'v3.2.1'`.
+두 피클 비서의 모듈 원문(알밤2호 `baby_minigames_v32.js` · 대선 `baby_minigame_bridge_v32.js`)을 v2_rebuild 실제 상태 키(`babyCareCounts` feed/touch/sleep · `week` · `eyesClosed` · `engine.babyCare`)와 에셋·fx 키트에 맞춰 통합했습니다.
+
+### 1) 아기 미니게임 4종 — `js/minigames/baby_minigames_v32.js`
+- **`🍼 우유 먹이기` (`mountBabyFeedMinigame`)** — 한지 수채화 배경 위 내 품종 아기 고양이(1주차 눈 감음 오버레이 / 2~4주차 눈 뜬 아기)에게 젖병을 물리는 5모금 타이밍 게임. 우유방울 바늘이 가운데 분홍 영역(24~76%)에 올 때 쭙쭙! 성공 시 젖병이 입가로 쏙 들어오고 하트·"쭙쭙!" 파티클 + `kitten_mew` 음성.
+- **`✋ 쭙쭙이·쓰다듬기` (`mountBabyTouchMinigame`)** — 7.5초 안에 Canvas를 문지르거나 톡톡 터치해 온기 100% 채우기. 손길마다 분홍 글로우·하트·음표·"♪♡"가 피어오르고 `purr`/`kitten_mew` 음성. 온기 게이지 바.
+- **`😴 토닥토닥 재우기` (`mountBabySleepMinigame`)** — 밤하늘 한지 배경(초승달·별·Zzz)과 달빛 고리. 약 0.78초 박자에 맞춰 6회 토닥이기(판정 ±430ms). 토닥일 때마다 아기가 꿀렁·별 파티클·"토닥♥" 연출 + `purr` 음성.
+- **`🐾 형제들이랑 놀기` (`mountSiblingPlayMinigame`)** — **2주차 첫 개안 이후(2~4주차) 해금**. 종이상자 앞에서 수채화 아기 형제 3마리(치즈·고등어·삼색)가 꼬물거리다 💫 반짝일 때 톡톡 건드려 함께 놀기(10초·목표 8회). 내 아기 고양이도 맨 앞에서 함께 어울림.
+- 공통: `minigame_fx_kit.js`의 `drawHanjiBackdrop`·`createFxController`(버스트·플로팅 텍스트·흔들림)·`loadBreedSprite`/`drawBreedSprite`(내 품종 수채화 아기 고양이) + `cat_voices.js`(아기 고양이 음성) 연동. `ctx.done({ minigameId, careKey, grade, score, maxScore, careWeight })` 규격.
+- **성적 가중치**: `BABY_CARE_GRADE_WEIGHTS` — 대성공(`great`) **1.5** / 성공(`good`) **1.0** / 아쉬움(`miss`) **0.7**. `applyBabyMinigameOutcome(state, minigameId, outcome)`이 `babyCareCounts`에 누적하며, `sibling_play`는 `touch 70% + sleep 30%`로 분산 누적하고 `state.siblingPlayCount`를 올립니다.
+- `getAvailableBabyMinigames(week, eyesClosed)` — 1주차 눈 감은 시기에는 `sibling_play` 제외(3종), 2~4주차 개안 후 4종.
+
+### 2) 브리지 — `js/ui/baby_minigame_bridge_v32.js`
+- **버튼 스펙 `getBabyAzitButtonSpecs(week)`**
+  - 1주차: `🍼 우유 먹이기` · `✋ 쭙쭙이·쓰다듬기` · `😴 토닥토닥 재우기` · `📸 추억 앨범`
+  - 2~4주차: 위 3종 + **`🐾 형제들이랑 놀기`** + `📸 추억 앨범` (홈 하단 독은 2~4주차 4버튼 2×2 그리드 + 앨범 전폭)
+- **실행기 `launchBabyCareMinigame`** — 버튼 클릭 시 오버레이(`.v321-overlay[data-v321-minigame]`) 안에 실제 미니게임을 마운트하고 진행 바를 갱신. 완료 시 대성공/성공/아쉬움을 기록하고 감성 결과창을 띄웁니다. 닫기(✕)로 중도 취소하면 카운트되지 않습니다.
+- **무수치 감성 결과창 `renderBabyMinigameResultModal`** — 스탯·엽전·숫자를 일절 표시하지 않고, 내 품종 아기 고양이 그림 + 감성 한 줄(예: "배불리 우유를 쭙쭙 마셨어요!", "형제들이랑 신나게 뒹굴었어요!") + 하트 연출(♥♥♥ · 떠오르는 하트 5개)만 보여 줍니다.
+- `applyBabyCareCompletion` — 원문 규격의 독립 완료 반영 헬퍼(홈에서는 `engine.babyCare`가 단일 원본).
+- 홈 `onBabyCare()` (buttons·고양이 터치 모두) → 미니게임 열기 → 완료 시 `engine.babyCare(actionId, { grade, careWeight, minigameId })` → `babyCareCounts` 가중치 반영 · 하트 1칸 → 결과창 닫으면 3회째에 2주차 첫 개안 모달(또는 5주차 성장 리포트)로 이어짐.
+
+### 3) 코어 변경
+- `baby_prologue_loop.js` — `BABY_MAIN_ACTIONS` 새 라벨 + `sibling_play`(unlockWeek 2) · `getBabyMainActions(week)` · `performBabyCareAction(state, actionType, { careWeight, grade, countsApplied })` (가중치 누적 · `sibling_play` 지원 · 3회째 주간 전환/첫 개안/5주차 졸업).
+- `engine.js` — `babyCare(actionId, opts)` 가 `applyBabyMinigameOutcome`으로 성적 가중치를 반영하고 `sibling_play`(2주차~, touch 70%+sleep 30%, 기분·건강 보듬기)를 처리. 결과에 `grade`·`careWeight`·`appliedWeights`·`minigameId`를 담아 반환.
+- `baby_milestone_and_ui_v32.js` — `BABY_CARE_ACTIONS.play`(형제들이랑 놀기 대사) + `CARE_KEY_TO_ACTION` 매핑.
+- `home.js` — 아기 독을 브리지 스펙으로 동적 렌더(주차별 버튼) · `injectBabyMinigameStyles` · `onBabyCare` 미니게임 실행·커밋·결과창 후 주간 전환 처리.
+- `css/style.css` — 1주차 3버튼 라벨 줄바꿈 · 2~4주차 4버튼 2×2 그리드.
+- `version.js` — `APP_VERSION = 'v3.2.1'`.
+
+### 4) QA 실측 (390×844)
+- 신규 `tools/qa_v2_v32.py` (**ALL PASS** · 실패 0 · 콘솔 0 · 예외 0 · 4xx/5xx 0):
+  - **모듈**: `v3.2.1` · 가중치 `great 1.5 / good 1.0 / miss 0.7` · `applyBabyMinigameOutcome`(형제놀이 great → touch 1.05 + sleep 0.45 · siblingPlayCount 1) · 1주차 형제놀이 잠금/2주차 해금 · 브리지 버튼 스펙(1주 4개 · 2~4주 5개) · 감성 문구 풀.
+  - **1주차**: `🍼 우유 먹이기`·`✋ 쭙쭙이·쓰다듬기`·`😴 토닥토닥 재우기` 버튼 클릭 → 각 미니게임 오버레이(Canvas 330×275 · 품종 수채화 스프라이트 로드 · 한지 배경/파티클 렌더 확인) → 대성공 플레이 → **무수치 감성 결과창(숫자 0 · 스탯/엽전 문구 0 · 하트 연출 · 품종 그림)** → 하트 1칸(`1.5` 가중치) → 3회 완료 시 **2주차 첫 개안 모달**.
+  - **2주차**: `🐾 형제들이랑 놀기` 버튼 신규 노출 → 실제 Canvas 플레이·대성공 → 무수치 결과창 → 하트 1칸 · `babyCareCounts` `{feed:1.5, touch:2.55, sleep:1.95}` · `siblingPlayCount 1` · 주차 유지.
+  - **성향 분기(5주차)**: 모든 미니게임 대성공(1.5배) 기준 — 만지기 위주(12·3·3) → **애교쟁이** 순응 **154** · 야생 87 · 호기심 106 · 유대감 **162** · 체력 77 · 기분 80 / 먹기 위주(3·12·3) → **씩씩이** 순응 98 · 야생 **156** · 호기심 101 · 유대감 99 · 체력 **90** · 기분 76 (v3.2 8·2·2 비율과 동일 결과).
+  - **5주차 이후 PM 회귀**: 📅 이번 주 스케줄 단일 · 🎮 미니게임 중복 없음 · ☰ 메뉴 21항목 · 3칸 ⚡ 건너뛰기 → 주간 정산 → 6주차.
+- 결과 `deliverables/길냥이메이커_v3_2_1_검증_2026-12-20/qa_v32_result.json` · 스크린샷: `A_아기우유_플레이중`·`A_아기우유_결과창` · `A_아기쭙쭙_플레이중`·`A_아기쭙쭙_결과창` · `A_아기재우기_플레이중`·`A_아기재우기_결과창` · `C_아기형제_플레이중`·`C_아기형제_결과창` · `03_2주차_첫개안후_아지트` · `C_2주차_형제버튼_아지트` · `01_1주차_아지트` · `A_04_5주차_성장리포트_모달` · `B_04_5주차_성장리포트_모달(먹기 위주)`.
+- `verify_live_v2.py` — v3.2.1 라이브 동선(고양이 터치 → 쭙쭙이 미니게임 · 주차별 3종 미니게임 + 2주차 형제놀이 실플레이 → 5주차 성장 리포트)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).

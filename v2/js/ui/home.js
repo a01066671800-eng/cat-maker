@@ -68,6 +68,12 @@ import {
   applyBabyPhaseUiGuard,
   babyCareQuote,
 } from '../core/baby_milestone_and_ui_v32.js';
+// v3.2.1 — 1~4주차 아기 미니게임 4종 실연동 브리지 (버튼 스펙 · 미니게임 실행 · 무수치 감성 결과창)
+import {
+  getBabyAzitButtonSpecs,
+  launchBabyCareMinigame,
+  injectBabyMinigameStyles,
+} from './baby_minigame_bridge_v32.js';
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -162,14 +168,12 @@ export function mountHome(shell, root) {
   const actions = el('div', { class: 'home-actions' }, [goBtn, endWeekBtn]);
   const dock = el('div', { class: 'azit-bottom' }, [bubble, schedRow, menuRow, actions]);
 
-  // v3.2 — 1~4주차 심쿵 아기 독: 🍼 먹기 · ✋ 만지기 · 😴 자기 · 📸 추억 앨범 4버튼만
+  // v3.2 — 1~4주차 심쿵 아기 독: 돌봄 버튼(주차별 · 2~4주차 형제들이랑 놀기 포함) + 📸 추억 앨범
+  // v3.2.1 — 버튼을 누르면 실제 아기 미니게임이 열린다 (브리지 스펙을 따라 매 갱신 시 동적 렌더)
   const babyBubble = el('div', { class: 'bubble baby-bubble' });
   const babyHearts = el('div', { class: 'baby-care-progress', 'data-baby-progress': '1', 'aria-label': '이번 주 돌봄' });
-  const babyFeedBtn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': 'feed' });
-  const babyTouchBtn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': 'touch' });
-  const babySleepBtn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': 'sleep' });
+  const babyCareRow = el('div', { class: 'baby-care-row' });
   const babyAlbumBtn = el('button', { type: 'button', class: 'btn baby-album-btn', 'data-baby-action': 'album' });
-  const babyCareRow = el('div', { class: 'baby-care-row' }, [babyFeedBtn, babyTouchBtn, babySleepBtn]);
   const babyDock = el('div', { class: 'azit-bottom baby-bottom' }, [babyBubble, babyHearts, babyCareRow, babyAlbumBtn]);
 
   const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
@@ -183,6 +187,7 @@ export function mountHome(shell, root) {
   const homeRoot = el('div', { class: 'home home-full' }, [stageWrap]);
   root.appendChild(homeRoot);
   injectBabyPhaseStyles(document);
+  injectBabyMinigameStyles(document);
   ensureBabyPrologueState(e.state);
 
   /** 1~4주차 심쿵 아기 시절인가 */
@@ -331,7 +336,7 @@ export function mountHome(shell, root) {
     }
   });
 
-  /* ---------------------------------------------------------------- v3.2 심쿵 아기 돌봄 (1~4주차) */
+  /* ---------------------------------------------------------------- v3.2.1 심쿵 아기 돌봄 → 실제 미니게임 4종 */
   function renderBabyDock() {
     const st = e.state;
     const done = Math.max(0, Math.min(BABY_ACTIONS_PER_WEEK, Number(st.babyActionsThisWeek) || 0));
@@ -340,16 +345,15 @@ export function mountHome(shell, root) {
     for (let i = 0; i < BABY_ACTIONS_PER_WEEK; i += 1) {
       babyHearts.appendChild(el('i', { class: `baby-heart${i < done ? ' on' : ''}`, text: i < done ? '♥' : '♡' }));
     }
-    const defs = [
-      [babyFeedBtn, 'feed', '🍼 먹기', '우유'],
-      [babyTouchBtn, 'touch', '✋ 만지기', '쓰다듬기·쭙쭙이'],
-      [babySleepBtn, 'sleep', '😴 자기', '낮잠'],
-    ];
-    for (const [btn, id, label, sub] of defs) {
-      btn.innerHTML = '';
-      btn.append(el('span', { class: 'lb', text: label }), el('span', { class: 'sub', text: sub }));
+    const specs = getBabyAzitButtonSpecs(st.week || 1).filter((sp) => sp.type === 'care');
+    babyCareRow.innerHTML = '';
+    babyCareRow.classList.toggle('four', specs.length >= 4);
+    for (const spec of specs) {
+      const btn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': spec.key });
+      btn.append(el('span', { class: 'lb', text: spec.label }), el('span', { class: 'sub', text: spec.sub || '' }));
       btn.dataset.remaining = String(Math.max(0, BABY_ACTIONS_PER_WEEK - done));
-      btn.onclick = () => onBabyCare(id);
+      btn.onclick = () => onBabyCare(spec.key);
+      babyCareRow.appendChild(btn);
     }
     babyAlbumBtn.innerHTML = '';
     babyAlbumBtn.append(el('span', { class: 'lb', text: '📸 추억 앨범' }), el('span', { class: 'sub', text: '성장 기록' }));
@@ -358,47 +362,71 @@ export function mountHome(shell, root) {
     };
   }
 
+  // v3.2.1 — 아기 돌봄 버튼 = 딸깍 카운트가 아니라 실제 미니게임 실행 → 무수치 감성 결과창 → 하트 1칸
   function onBabyCare(actionId) {
     const st = e.state;
     if (!isBabyPrologueWeek(st.week || 1)) return;
+    if (document.querySelector('.v321-overlay')) return;
+    if (actionId === 'sibling_play' && Number(st.week || 1) < 2) return;
+    if (Number(st.babyActionsThisWeek || 0) >= BABY_ACTIONS_PER_WEEK) return;
     if (typeof e.recordActualTouch === 'function') e.recordActualTouch('baby_care', actionId);
-    const res = e.babyCare(actionId);
-    if (!res || !res.ok) return;
-    const fallbackQuote = babyCareQuote(actionId);
-    say(res.quote || (fallbackQuote && fallbackQuote.quote) || res.reactionText, st.catName);
-    shell.noteVoice(res.voiceKey || 'kitten_mew');
-    // 고양이는 땅에 가만히 앉아 있고, 소품·파티클만 잔잔히 반응한다
-    suppressStageActions = true;
-    try {
-      if (actionId === 'touch') stage.playFeedback('pet');
-      else if (actionId === 'feed') stage.playFeedback('feed');
-      else if (actionId === 'sleep') stage.playFeedback('nap');
-    } finally {
-      suppressStageActions = false;
-    }
-    voice('kitten_mew');
-    if (window.CM && window.CM.audio) {
-      const sfx = { feed: 'pour', touch: 'sparkle', sleep: 'sleep' }[actionId];
-      if (sfx) window.CM.audio.play(sfx);
-    }
-    if (sfxAllowed()) {
-      try {
-        playPurr(null, 0.5);
-      } catch (err) {
-        /* 무시 */
-      }
-    }
-    shell.refresh();
-    if (res.weekAdvanced) {
-      const nw = res.nextWeek;
-      if (nw === 2) shell.toast('🍼 2주차 — 드디어 눈을 뜨나 봐요!', 1900);
-      else if (nw === 5) shell.toast('🎉 5주차 — 아기 시절 졸업, 본격 육성 시작!', 1900);
-      else shell.toast(`🍼 ${nw}주차 · 아기 시절`, 1600);
-      // 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트는 story_flow 가 모달로 띄운다
-      setTimeout(() => {
-        import('./story_flow.js').then((m) => m.runPending(shell));
-      }, 320);
-    }
+
+    const sfxVol = (st.settings && st.settings.sfxVolume) || 80;
+    const muted = Boolean(window.CM && window.CM.audio && window.CM.audio.muted);
+    launchBabyCareMinigame(st, actionId, {
+      mountEl: document.body,
+      playVoice: (key) => voice(key || 'kitten_mew'),
+      sfxVolume: sfxVol,
+      muted,
+      breed: (e.breed && (e.breed.sprite || e.breed.id)) || st.breed || 'cheese',
+      eyesClosed: Boolean(st.eyesClosed),
+      onComplete: (record) => {
+        const res = e.babyCare(actionId, {
+          grade: record.grade,
+          careWeight: record.careWeight,
+          minigameId: record.minigameId,
+        });
+        if (!res || !res.ok) return null;
+        const fallbackQuote = babyCareQuote(actionId);
+        say(res.quote || record.quote || (fallbackQuote && fallbackQuote.quote) || res.reactionText, st.catName);
+        shell.noteVoice(res.voiceKey || 'kitten_mew');
+        // 고양이는 땅에 가만히 앉아 있고, 소품·파티클만 잔잔히 반응한다
+        suppressStageActions = true;
+        try {
+          if (actionId === 'touch' || actionId === 'sibling_play') stage.playFeedback('pet');
+          else if (actionId === 'feed') stage.playFeedback('feed');
+          else if (actionId === 'sleep') stage.playFeedback('nap');
+        } finally {
+          suppressStageActions = false;
+        }
+        if (window.CM && window.CM.audio) {
+          const sfx = { feed: 'pour', touch: 'sparkle', sleep: 'sleep', sibling_play: 'sparkle' }[actionId];
+          if (sfx) window.CM.audio.play(sfx);
+        }
+        if (sfxAllowed()) {
+          try {
+            playPurr(null, 0.5);
+          } catch (err) {
+            /* 무시 */
+          }
+        }
+        shell.refresh();
+        return res;
+      },
+      onClose: (record, commit) => {
+        shell.refresh();
+        if (commit && commit.weekAdvanced) {
+          const nw = commit.nextWeek;
+          if (nw === 2) shell.toast('🍼 2주차 — 드디어 눈을 뜨나 봐요!', 1900);
+          else if (nw === 5) shell.toast('🎉 5주차 — 아기 시절 졸업, 본격 육성 시작!', 1900);
+          else shell.toast(`🍼 ${nw}주차 · 아기 시절`, 1600);
+          // 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트는 story_flow 가 모달로 띄운다
+          setTimeout(() => {
+            import('./story_flow.js').then((m) => m.runPending(shell));
+          }, 320);
+        }
+      },
+    });
   }
 
   /* ---------------------------------------------------------------- 화면 갱신 */

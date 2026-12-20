@@ -1560,3 +1560,30 @@ body { display: flex; justify-content: center; }
 /* 1~4주차 상단 HUD(아지트 밖 화면 포함)는 한 줄 감성 표기만 */
 #hud[data-baby-phase="true"] { justify-content: center; }
 #hud[data-baby-phase="true"] .baby-hud-line { font-size: 13.5px; font-weight: 700; color: #5c4433; }
+
+/* ============================================================================
+   v3.2.1 — 1~4주 아기 미니게임 4종 실연동 (버튼 라벨 줄바꿈 · 2~4주차 4버튼 2×2 배치)
+   ============================================================================ */
+.azit-bottom .baby-care-row .baby-care-btn .lb {
+  font-size: 12px;
+  line-height: 1.18;
+  white-space: normal;
+  word-break: keep-all;
+  text-align: center;
+}
+.azit-bottom .baby-care-row .baby-care-btn .sub { line-height: 1.15; }
+.azit-bottom .baby-care-row.four {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.azit-bottom .baby-care-row.four .baby-care-btn {
+  min-height: 52px;
+  padding: 8px 4px;
+  flex-direction: row;
+  gap: 5px;
+  border-radius: 16px;
+}
+.azit-bottom .baby-care-row.four .baby-care-btn .lb { font-size: 12.5px; }
+.azit-bottom .baby-care-row.four .baby-care-btn .sub { font-size: 9px; }
+

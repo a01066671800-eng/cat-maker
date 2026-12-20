@@ -144,6 +144,8 @@ import {
   getVisibleUiConfig as getBabyVisibleUiConfig,
 } from './baby_prologue_loop.js';
 import { babyCareQuote } from './baby_milestone_and_ui_v32.js';
+// v3.2.1 — 아기 미니게임 성적 가중치(대성공 1.5 / 성공 1.0 / 아쉬움 0.7)을 babyCareCounts 에 반영하는 원문 모듈
+import { applyBabyMinigameOutcome } from '../minigames/baby_minigames_v32.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -898,31 +900,53 @@ export class Engine extends GameLoopStateMachine {
   }
 
   /**
-   * 1~4주차 아기 돌봄 1회 — feed(먹기·우유) | touch(만지기·쓰다듬기) | sleep(자기·낮잠)
+   * 1~4주차 아기 돌봄 1회 — feed(우유 먹이기) | touch(쭙쭙이·쓰다듬기) | sleep(토닥토닥 재우기) | sibling_play(형제들이랑 놀기 · 2주차~)
+   *  · v3.2.1: opts.grade(대성공/성공/아쉬움)·opts.careWeight 로 babyCareCounts 가중치(1.5/1.0/0.7) 반영
+   *    - sibling_play 는 touch 70% + sleep 30% 로 분산 누적된다 (applyBabyMinigameOutcome)
    *  · 주간 3회를 채우면 다음 주로 전환(1→2주 첫 개안 마일스톤 · 4→5주 프메 육성/첫 스탯·기질 결정)
    *  · 아기 시절에는 숫자·스탯을 올리지 않고, 5주차 전환 시 돌봄 성향 비율로 첫 스탯을 부여한다
    */
-  babyCare(actionId) {
+  babyCare(actionId, opts = {}) {
     const s = this.state;
     ensureBabyPrologueState(s);
     if (!isBabyPrologueWeek(s.week)) return { ok: false, reason: 'not_baby_prologue' };
-    if (!['feed', 'touch', 'sleep'].includes(actionId)) return { ok: false, reason: 'invalid_baby_action' };
+    const isSibling = actionId === 'sibling_play' || actionId === 'sibling' || actionId === 'play_siblings';
+    const careType = isSibling ? 'sibling_play' : actionId;
+    if (!['feed', 'touch', 'sleep', 'sibling_play'].includes(careType)) return { ok: false, reason: 'invalid_baby_action' };
+    if (isSibling && Number(s.week) < 2) return { ok: false, reason: 'sibling_locked' };
+
+    const minigameId = opts.minigameId || (careType === 'feed' ? 'baby_feed' : careType === 'touch' ? 'baby_touch' : careType === 'sleep' ? 'baby_sleep' : 'sibling_play');
+    const grade = opts.grade && ['great', 'good', 'miss'].includes(opts.grade) ? opts.grade : 'good';
 
     // 무수치 돌봄이지만 생활 게이지는 조용히 돌봐 준다 (1~4주 아기가 지치지 않게)
     //  · 주간 전환(5주차 졸업)보다 먼저 적용해야 졸업 첫 스탯·기분이 돌봄의 최종값으로 정해진다
-    if (actionId === 'feed') {
+    if (careType === 'feed') {
       s.needs.full = clamp(s.needs.full + 18);
       s.needs.health = clamp(s.needs.health + 2);
-    } else if (actionId === 'touch') {
+    } else if (careType === 'touch') {
       s.mood = clamp(s.mood + 7);
       s.needs.clean = clamp(s.needs.clean + 2);
-    } else if (actionId === 'sleep') {
+    } else if (careType === 'sleep') {
       s.needs.health = clamp(s.needs.health + 8);
       s.mood = clamp(s.mood + 4);
+    } else if (careType === 'sibling_play') {
+      s.mood = clamp(s.mood + 5);
+      s.needs.health = clamp(s.needs.health + 2);
     }
 
-    const result = performBabyPrologueCare(s, actionId);
+    // v3.2.1 — 원문 모듈 applyBabyMinigameOutcome 으로 성적 가중치 누적 (sibling_play 는 touch 70% + sleep 30%)
+    const outcome = applyBabyMinigameOutcome(s, minigameId, { grade, careWeight: opts.careWeight });
+    const result = performBabyPrologueCare(s, careType, {
+      careWeight: outcome ? outcome.weight : undefined,
+      grade,
+      countsApplied: true,
+    });
     if (!result.ok) return result;
+
+    result.grade = grade;
+    result.careWeight = outcome ? outcome.weight : 1;
+    result.appliedWeights = outcome ? outcome.appliedWeights : null;
+    result.minigameId = minigameId;
 
     const line = babyCareQuote(actionId);
     result.quote = line ? line.quote : result.reactionText;

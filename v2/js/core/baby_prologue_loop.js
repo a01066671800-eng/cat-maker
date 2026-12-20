@@ -10,12 +10,20 @@
 export const BABY_PROLOGUE_END_WEEK = 4;
 export const BABY_ACTIONS_PER_WEEK = 3;
 
+// v3.2.1 — 1~4주차 아기 돌봄 버튼은 실제 아기 미니게임으로 연결된다 (2주차 첫 개안 후 🐾 형제들이랑 놀기 해금)
 export const BABY_MAIN_ACTIONS = [
-  { id: 'feed', icon: '🍼', label: '먹기', subLabel: '우유' },
-  { id: 'touch', icon: '✋', label: '만지기', subLabel: '쓰다듬기/쭙쭙이' },
-  { id: 'sleep', icon: '😴', label: '자기', subLabel: '낮잠' },
+  { id: 'feed', icon: '🍼', label: '우유 먹이기', subLabel: '쭙쭙 우유' },
+  { id: 'touch', icon: '✋', label: '쭙쭙이·쓰다듬기', subLabel: '골골송 쓰다듬기' },
+  { id: 'sleep', icon: '😴', label: '토닥토닥 재우기', subLabel: '포대기 낮잠' },
+  { id: 'sibling_play', icon: '🐾', label: '형제들이랑 놀기', subLabel: '뒹굴뒹굴', unlockWeek: 2 },
   { id: 'album', icon: '📸', label: '추억 앨범', subLabel: '성장 기록' },
 ];
+
+/** 주차별 아기 메인 행동(1주차에는 형제들이랑 놀기 비노출) */
+export function getBabyMainActions(week = 1) {
+  const w = Number(week ?? 1);
+  return BABY_MAIN_ACTIONS.filter((a) => !a.unlockWeek || w >= a.unlockWeek);
+}
 
 export const TEMPERAMENTS = {
   affectionate: {
@@ -70,6 +78,7 @@ export function ensureBabyPrologueState(state) {
   if (typeof state.babyActionsThisWeek !== 'number') state.babyActionsThisWeek = 0;
   if (!Array.isArray(state.milestones)) state.milestones = [];
   if (!state.storyFlags || typeof state.storyFlags !== 'object') state.storyFlags = {};
+  state.siblingPlayCount = Number(state.siblingPlayCount ?? 0);
   if (!state.babySeedStats || typeof state.babySeedStats !== 'object') {
     state.babySeedStats = { stamina: 0, bond: 0, obedience: 0, curiosity: 0, wild: 0 };
   }
@@ -100,7 +109,7 @@ export function getVisibleUiConfig(week = 1) {
       showOutdoorActivities: false, // 사냥/영역다툼/알바 비노출
       showScheduleButton: false,
       showDuplicateMinigameButton: false,
-      mainButtons: BABY_MAIN_ACTIONS,
+      mainButtons: getBabyMainActions(week),
       hamburgerDrawerItems: [],
     };
   }
@@ -123,24 +132,47 @@ export function getVisibleUiConfig(week = 1) {
   };
 }
 
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
+
 /**
- * 1~4주차 돌봄 행동 실행 (feed | touch | sleep)
+ * 1~4주차 돌봄 행동 실행 (feed | touch | sleep | sibling_play)
+ * - v3.2.1: opts.careWeight (성적 가중치 1.5/1.0/0.7) 만큼 babyCareCounts 누적
+ *   · opts.countsApplied=true 면 engine 이 baby_minigames_v32.applyBabyMinigameOutcome 으로 이미 누적한 상태
+ *   · sibling_play 는 touch 70% + sleep 30% 분산 누적(단, countsApplied 가 아니면 여기서 동일하게 분산)
  * - 3회 행동 시 자동 주간 마감 & 다음 주 전환
  * - 2주차 진입 시 첫 개안 마일스톤 이벤트 반환
  */
-export function performBabyCareAction(state, actionType) {
+export function performBabyCareAction(state, actionType, opts = {}) {
   ensureBabyPrologueState(state);
   const week = Number(state.week ?? 1);
 
   if (!isBabyPrologueWeek(week)) return { ok: false, reason: 'not_baby_prologue' };
-  if (!['feed', 'touch', 'sleep'].includes(actionType)) return { ok: false, reason: 'invalid_baby_action' };
+  const isSibling = actionType === 'sibling_play' || actionType === 'sibling' || actionType === 'play_siblings';
+  const careType = isSibling ? 'sibling_play' : actionType;
+  if (!['feed', 'touch', 'sleep', 'sibling_play'].includes(careType)) return { ok: false, reason: 'invalid_baby_action' };
+  if (isSibling && week < 2) return { ok: false, reason: 'sibling_locked' };
 
-  state.babyCareCounts[actionType] += 1;
+  const rawWeight = Number(opts.careWeight ?? 1);
+  const careWeight = Number.isFinite(rawWeight) && rawWeight > 0 ? rawWeight : 1;
+
+  if (!opts.countsApplied) {
+    if (isSibling) {
+      state.babyCareCounts.touch = round2((state.babyCareCounts.touch ?? 0) + careWeight * 0.7);
+      state.babyCareCounts.sleep = round2((state.babyCareCounts.sleep ?? 0) + careWeight * 0.3);
+      state.siblingPlayCount = Number(state.siblingPlayCount ?? 0) + 1;
+    } else {
+      state.babyCareCounts[careType] = round2((state.babyCareCounts[careType] ?? 0) + careWeight);
+    }
+  }
   state.babyActionsThisWeek += 1;
 
   // 내부 기질 시드(수치 비노출 · 성장 계산은 비율이 단일 원본)
-  const seed = { feed: { stamina: 2, bond: 2, wild: 1 }, touch: { bond: 3, obedience: 2 }, sleep: { stamina: 3, curiosity: 2 } }[actionType];
-  for (const [k, v] of Object.entries(seed)) state.babySeedStats[k] = (state.babySeedStats[k] ?? 0) + v;
+  const seed = isSibling
+    ? { bond: 2, curiosity: 2, wild: 2 }
+    : { feed: { stamina: 2, bond: 2, wild: 1 }, touch: { bond: 3, obedience: 2 }, sleep: { stamina: 3, curiosity: 2 } }[careType];
+  for (const [k, v] of Object.entries(seed || {})) {
+    state.babySeedStats[k] = round2((state.babySeedStats[k] ?? 0) + v * careWeight);
+  }
 
   const reactionPool = {
     feed: state.eyesClosed
@@ -152,12 +184,16 @@ export function performBabyCareAction(state, actionType) {
     sleep: state.eyesClosed
       ? '포근한 이불 속에서 앞발을 꼼지락거리며 깊게 잠들었습니다.'
       : '식빵을 구우려다 스르르 눈이 감겨 낮잠에 빠졌습니다.',
+    sibling_play:
+      '형제 아기 고양이들과 상자 앞에서 꼬물꼬물 뒹굴며 신나게 놀았습니다.',
   };
 
   const result = {
     ok: true,
-    actionType,
-    reactionText: reactionPool[actionType],
+    actionType: careType,
+    careWeight,
+    grade: opts.grade || null,
+    reactionText: reactionPool[careType],
     eyesClosed: !!state.eyesClosed,
     careCounts: { ...state.babyCareCounts },
     actionsDone: state.babyActionsThisWeek,
@@ -326,7 +362,7 @@ export function renderMainActionBar(container, { state, onBabyAction, onOpenAlbu
     bar.innerHTML = `
       <div class="sc-baby-week-hint">아기 시절 ${state.week}주차 · 이번 주 돌봄 ${remain}회 남음${state.eyesClosed ? ' (눈 감은 아기)' : ''}</div>
       <div class="sc-baby-buttons">
-        ${BABY_MAIN_ACTIONS.map((btn) => `<button type="button" data-baby-action="${btn.id}">${btn.icon} ${btn.label}</button>`).join('')}
+        ${getBabyMainActions(state.week).map((btn) => `<button type="button" data-baby-action="${btn.id}">${btn.icon} ${btn.label}</button>`).join('')}
       </div>
     `;
     bar.addEventListener('click', (e) => {
@@ -363,6 +399,7 @@ export default {
   BABY_PROLOGUE_END_WEEK,
   BABY_ACTIONS_PER_WEEK,
   BABY_MAIN_ACTIONS,
+  getBabyMainActions,
   TEMPERAMENTS,
   isBabyPrologueWeek,
   isBabyEyesClosed,

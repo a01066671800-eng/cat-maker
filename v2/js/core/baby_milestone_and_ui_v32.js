@@ -390,9 +390,34 @@ export const BABY_CARE_ACTIONS = Object.freeze({
     ],
     statSeed: { stamina: 3, curiosity: 1 },
   },
+  // v3.2.1 — 2~4주차 첫 개안 후 해금: 형제들이랑 놀기 (touch 70% + sleep 30% 가중치는 엔진·미니게임 모듈이 반영)
+  play: {
+    key: 'play',
+    actionId: 'sibling_play',
+    label: '형제들이랑 놀기',
+    voiceKey: 'kitten_mew',
+    fallbackVoice: 'purr',
+    quotes: [
+      '형제들이랑 신나게 뒹굴었어요!',
+      '꼬리를 바짝 세우고 아장아장 뛰어놀았어요.',
+      '형제들과 엉켜 구르며 웃음꽃이 피었어요!',
+    ],
+    statSeed: { bond: 2, curiosity: 2, wild: 2 },
+  },
 });
 
-export const CARE_KEY_TO_ACTION = Object.freeze({ feed: 'milk', touch: 'pet', sleep: 'nap', milk: 'milk', pet: 'pet', nap: 'nap' });
+export const CARE_KEY_TO_ACTION = Object.freeze({
+  feed: 'milk',
+  touch: 'pet',
+  sleep: 'nap',
+  milk: 'milk',
+  pet: 'pet',
+  nap: 'nap',
+  sibling_play: 'play',
+  sibling: 'play',
+  play_siblings: 'play',
+  play: 'play',
+});
 
 export function ensureBabyCareState(state = {}) {
   ensureBabyPrologueState(state);
