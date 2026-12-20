@@ -1,6 +1,8 @@
 // '길냥이 도감/상식' 30종의 해금 조건 판정 — 모듈의 조건 문자열을 v2의 실제 7개 지역 키에 맞춘다.
 import { CAT_ENCYCLOPEDIA, getEncyclopediaByCategory } from '../data/cat_encyclopedia_data.js';
 import { seasonName } from './store.js';
+// v2.5 P1 — 해금 조건 개발용 ID(evt_catgrass_planted 등)를 한글 라벨로 바꾸는 단일 매핑
+import { formatUnlockCondition } from './display_consistency_fix.js';
 
 export { CAT_ENCYCLOPEDIA, getEncyclopediaByCategory };
 
@@ -76,30 +78,10 @@ export function encConditionMet(cond, state, meta = {}) {
   return false;
 }
 
-/** 잠긴 항목에 보여 줄 조건 안내 문구 */
+/** 잠긴 항목에 보여 줄 조건 안내 문구 — 개발용 ID 노출 0건 (v2.5 display_consistency_fix 단일 매핑) */
 export function encConditionLabel(cond) {
   if (!cond || cond === 'always') return '';
-  const c = String(cond).trim();
-  let m;
-  if ((m = c.match(/^stats\.(\w+)\s*>=\s*(\d+)$/))) {
-    const label = { bond: '유대감', obedience: '순응', wild: '야생', curiosity: '호기심', stamina: '체력' }[m[1]] || m[1];
-    return `${label} ${m[2]} 이상`;
-  }
-  if ((m = c.match(/^week\s*>=\s*(\d+)$/))) return `${m[1]}주차 이상`;
-  if ((m = c.match(/^season\s*===\s*(\w+)$/))) {
-    return `${({ spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' }[m[1]] || m[1])} 계절`;
-  }
-  if ((m = c.match(/^flag:\s*(.+)$/))) return `특별한 경험(깃발 ${m[1]})`;
-  if ((m = c.match(/^breed\s*===\s*(\w+)$/))) {
-    return `${({ cheese: '치즈태비', mackerel: '고등어태비', calico: '삼색이', tuxedo: '턱시도', brown_tabby: '갈색태비', black: '까망', white: '하양' }[m[1]] || m[1])}로 키우기`;
-  }
-  if ((m = c.match(/^visited:\s*(.+)$/))) {
-    const map = { market: '골목길', conv: '편의점 앞', hospital: '뒷산 정자' };
-    return `${map[m[1].trim()] || m[1]} 방문`;
-  }
-  if ((m = c.match(/^ending:\s*(.+)$/))) return `엔딩 「${m[1].trim()}」 달성`;
-  if ((m = c.match(/^meta\.totalClears\s*>=\s*(\d+)$/))) return `엔딩 ${m[1]}회 이상`;
-  return c;
+  return formatUnlockCondition(cond);
 }
 
 /** 항목별 해금 여부를 붙여 돌려준다 (카테고리 필터 가능) — v2.3: 새 고양이로 시작해도 보존된 도감 아카이브 포함 */

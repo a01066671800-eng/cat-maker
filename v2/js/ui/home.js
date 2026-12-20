@@ -51,6 +51,8 @@ import { STAT_GAIN_SCALE } from '../core/engine.js';
 import { clearMeta } from '../core/meta.js';
 import { seasonBadge, weatherDisplay } from '../core/display.js';
 import { confirmNewCatFlow, confirmWipeFlow, resetCountsFor } from './reset_flows.js';
+// v2.5 — 보상형 광고는 SDK 연동 전까지 정직하게 '준비 중'으로만 표시
+import { getRewardedAdButtonState } from '../core/coin_economy_rebalance.js';
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -65,20 +67,19 @@ const PROP_ANCHOR = {
   toy: 'toy',
 };
 
-// v2.4 P0-1 — 메인 화면에는 아래 5개 버튼만 보인다:
-//   ① 큰 버튼 「동네로 나가기 (AP 3)」 ② 「돌봄」 ③ 「추억 앨범」 ④ 「메뉴 ☰」 ⑤ 광고 버튼
-//   돌봄 6종은 돌봄 시트(care_sheet_ui), 20개 메뉴는 메뉴 드로어(menu_drawer_ui) 안에 있다.
+// v2.5 — 메인 화면 버튼: ① 「동네로 나가기 (AP 3)」 ② 「돌봄」 ③ 「추억 앨범」 ④ 「메뉴 ☰」 ⑤ 광고(준비 중)
+//   + 상단 1줄 컴팩트 바 토글(▾) = 기본 클릭 요소 6개(조건부 배지 포함 최대 10개 이하).
+//   상세 스탯/니즈 카드는 컴팩트 바를 탭했을 때만 펼쳐진다. 돌봄 6종은 돌봄 시트, 20개 메뉴는 드로어 안에 있다.
 
 export function mountHome(shell, root) {
   const e = shell.engine;
   const s = e.state;
 
-  /* ---------------------------------------------------------------- v2.4.1 풀화면 아지트
+  /* ---------------------------------------------------------------- v2.5 풀화면 아지트
    *  · 골목 배경 · 고양이 · 소품 · 계절/날씨 파티클 캔버스가 100dvh 전체를 꽉 채운다.
-   *  · 상단: 반투명 유리 헤더(주차·계절·시간대·기상·엽전) + 얇은 핵심 스탯 요약 카드
-   *    (순응·야생·호기심·유대감·체력 + 배부름·청결·건강·기분을 작게 한눈에)
-   *  · 하단: 플로팅 반투명 버튼(동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 조건부 광고)
-   *  · 메인 클릭 요소는 v2.4 와 같이 기본 5개(조건부 배지 포함 최대 10개 이하)를 유지한다.
+   *  · 상단: 평소에는 1줄 컴팩트 바(1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 | ▾)만 얇게 띄우고,
+   *    바(또는 ▾)를 탭했을 때만 상세 스탯·니즈 카드가 펼쳐진다.
+   *  · 하단: 플로팅 버튼(동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 광고 준비 중)
    */
   const chipSeason = el('span', { text: seasonBadge(e.seasonId) });
   const chipPhase = el('span', { text: `🕒 ${e.phaseName}` });
@@ -88,21 +89,45 @@ export function mountHome(shell, root) {
   const weekEl = el('div', { class: 'azit-week' });
   const apDots = el('span', { class: 'ap-dots azit-ap-dots' });
   const coinsEl = el('div', { class: 'hud-coins azit-coins' });
+  const hudCaret = el('span', { class: 'azit-caret', 'aria-hidden': 'true', text: '▾' });
+  const hudToggle = el(
+    'button',
+    {
+      type: 'button',
+      class: 'azit-glass azit-headbar azit-hud-toggle',
+      'data-hud-toggle': '1',
+      'aria-expanded': 'false',
+      'aria-label': '상태 자세히 보기',
+    },
+    [weekEl, chipHost, el('span', { class: 'azit-sep', text: '|' }), apDots, el('span', { class: 'azit-sep', text: '|' }), coinsEl, hudCaret]
+  );
 
   const headEl = el('div', { class: 'cat-head azit-cat-head' });
   const barsHost = el('div', { class: 'azit-bars' });
   const needsHost = el('div', { class: 'azit-needs' });
+  const detailCard = el('div', { class: 'azit-glass azit-statcard azit-detail', 'data-hud-detail': '1', hidden: true }, [headEl, barsHost, needsHost]);
 
-  // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지 호스트
+  // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지 호스트 (조건이 있을 때만 표시)
   const postEndingHost = el('div', { class: 'post-ending-host azit-cond' });
   const weatherHost = el('div', { class: 'weather-banner-host azit-cond' });
   const conditionHost = el('div', { class: 'condition-badge-host azit-cond' });
   const condRow = el('div', { class: 'azit-cond-row' }, [postEndingHost, weatherHost, conditionHost]);
 
-  const topBar = el('header', { class: 'azit-top' }, [
-    el('div', { class: 'azit-glass azit-headbar' }, [weekEl, chipHost, apDots, el('div', { class: 'azit-spacer' }), coinsEl]),
-    el('div', { class: 'azit-glass azit-statcard' }, [headEl, condRow, barsHost, needsHost]),
-  ]);
+  const topBar = el('header', { class: 'azit-top' }, [hudToggle, condRow, detailCard]);
+
+  let hudExpanded = false;
+  function setHudExpanded(open) {
+    hudExpanded = !!open;
+    detailCard.hidden = !hudExpanded;
+    hudToggle.setAttribute('aria-expanded', String(hudExpanded));
+    hudToggle.setAttribute('aria-label', hudExpanded ? '상태 요약 접기' : '상태 자세히 보기');
+    hudCaret.textContent = hudExpanded ? '▴' : '▾';
+    topBar.classList.toggle('is-open', hudExpanded);
+    // 무대 위 액세서리 배지가 헤더 아래에 붙도록 높이를 다시 맞춘다
+    const accBadge = stageWrap.querySelector('.azit-acc-badge');
+    if (accBadge) accBadge.style.top = `${topBar.offsetHeight + 8}px`;
+  }
+  hudToggle.addEventListener('click', () => setHudExpanded(!hudExpanded));
 
   const bubble = el('div', { class: 'bubble' });
   const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
@@ -257,13 +282,14 @@ export function mountHome(shell, root) {
     const wxNow = weatherDisplay(st);
     chipWeather.textContent = `${wxNow.icon} ${wxNow.label}`;
     chipWeather.dataset.special = wxNow.special ? '1' : '0';
-    // v2.4.1 — 풀화면 유리 헤더: 주차 · 행동력 점 · 엽전
+    // v2.5 — 1줄 컴팩트 바: 1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 | ▾
     clear(weekEl);
     weekEl.appendChild(el('b', { class: 'wk', text: `${st.week}주` }));
     clear(apDots);
     apDots.dataset.ap = String(st.ap);
     apDots.title = `행동력 ${st.ap}/${st.maxAp}`;
     apDots.appendChild(el('span', { class: 'ap-lb', text: 'AP' }));
+    apDots.appendChild(el('span', { class: 'ap-num', text: String(st.ap) }));
     for (let i = 0; i < st.maxAp; i += 1) apDots.appendChild(el('i', { class: `ap-dot${i < st.ap ? ' on' : ''}` }));
     coinsEl.dataset.coins = String(st.coins);
     coinsEl.title = '엽전';
@@ -318,13 +344,15 @@ export function mountHome(shell, root) {
     clear(needsHost);
     needsHost.appendChild(shell.needChips());
 
-    // v2.4 P0-1 — 메인 화면 클릭 요소는 5개뿐: 동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 광고
+    // v2.5 — 메인 화면 버튼 유지: 동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 광고(준비 중) + 상단 토글
     goBtn.textContent = st.ap <= 0 ? '이번 주 마감하기' : `동네로 나가기 (AP ${st.ap})`;
     goBtn.onclick = () => {
       if (st.ap <= 0) {
+        e.recordActualTouch('settle_request', '이번 주 마감하기');
         st.fsmState = 'WEEK_SETTLE';
         import('./story_flow.js').then((m) => m.runPending(shell));
       } else {
+        e.recordActualTouch('town_open', '동네로 나가기');
         shell.mount('town');
       }
     };
@@ -349,22 +377,21 @@ export function mountHome(shell, root) {
     if (hasNews) menuBtn.appendChild(el('span', { class: 'home-news-dot', 'data-news-dot': '1', 'aria-label': '새 소식' }));
     menuBtn.onclick = () => openMenuDrawerNow();
 
-    // 7차 — 광고 버튼: 엽전 부족할 때만 크게(강조), 평소에는 작게
+    // v2.5 — 보상형 광고는 SDK 연동 전까지 정직하게 '준비 중' 버튼으로만 표시한다 (가짜 지급 없음)
     clear(adRow);
-    const adInfo = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { left: 0, used: 0, limit: 3, reward: 25 };
-    if (adInfo.left > 0) {
-      const low = (st.coins || 0) < 30;
-      adRow.appendChild(
-        el('button', {
-          class: `hud-ad-coin-btn home-ad-btn${low ? ' is-low' : ''}`,
-          'data-ad-coin-left': String(adInfo.left),
-          'data-ad-emphasis': low ? 'high' : 'low',
-          title: `광고 보고 엽전 +${adInfo.reward} 받기 (이번 주 ${adInfo.used}/${adInfo.limit}회)`,
-          text: low ? `📺 광고 보고 엽전 +${adInfo.reward} 받기` : `📺 +${adInfo.reward}`,
-          onclick: () => shell.openCoinAd(),
-        })
-      );
-    }
+    const adState = getRewardedAdButtonState(st);
+    adRow.appendChild(
+      el('button', {
+        type: 'button',
+        class: 'hud-ad-coin-btn home-ad-btn is-preparing',
+        'data-ad-ready': adState.ready ? '1' : '0',
+        'data-ad-emphasis': 'none',
+        'aria-disabled': adState.disabled ? 'true' : 'false',
+        title: adState.notice || adState.label,
+        text: `📺 ${adState.label}`,
+        onclick: () => shell.openCoinAd(),
+      })
+    );
 
     stage.setStage({
       season: e.seasonId,
@@ -381,6 +408,7 @@ export function mountHome(shell, root) {
 
   /** v2.4 P0-2 — 돌봄 실행 + 돌봄 시트에 돌려줄 결과 */
   function performCare(careId) {
+    e.recordActualTouch('care', careId);
     const res = e.care(careId);
     const wc = e.state.weeklyCare || {};
     if (!res.ok) {
@@ -436,12 +464,15 @@ export function mountHome(shell, root) {
     };
   }
 
-  /** v2.4 P0-1 — 메인 「돌봄」 버튼 → 돌봄 6종 바텀시트 */
+  /** v2.5 — 메인 「돌봄」 버튼 → 돌봄 6종 바텀시트 (열기 1터치 · 연속 클릭 · 3회 소진 시 자동 닫힘) */
   function openCareSheetNow() {
+    e.recordActualTouch('care_open', '돌봄');
     return openCareSheet({
       container: document.body,
       weeklyCareState: e.state.weeklyCare || {},
       inventory: e.state.inventory || {},
+      continuousMode: true,
+      autoCloseDelay: 750,
       onAction: (careId) => performCare(careId),
       onClose: () => shell.refresh(),
     });

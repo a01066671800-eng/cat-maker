@@ -83,8 +83,12 @@ export function playCutscene(shell, cutsceneId) {
       titleEl,
       el('button', {
         class: 'cs-skip',
-        text: '건너뛰기',
-        onclick: () => finish(),
+        text: '이번 주 건너뛰기 ⏭',
+        onclick: () => {
+          // v2.5 P0 — 건너뛰기 1번으로 이번 주 강제 화면·연쇄를 한 번에 건너뛴다
+          if (e && typeof e.skipAllWeeklyInterrupts === 'function') e.skipAllWeeklyInterrupts();
+          finish();
+        },
       }),
     ]),
     el('div', { class: 'cs-dialogue' }, [

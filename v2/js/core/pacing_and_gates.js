@@ -28,6 +28,10 @@ export function createWeeklyPacing(week = 1) {
     forcedChainCount: 0,
     forcedChainIds: [],
     touches: { ap: 0, care: 0, story: 0, settle: 0 },
+    // v2.5 — 실제 화면 터치(열기·닫기·건너뛰기·정산·다음 주 시작 포함) 별도 계측
+    actualTouches: 0,
+    touchLog: [],
+    skippedThisWeek: false,
     skipped: 0,
   };
 }
@@ -42,6 +46,10 @@ export function ensureWeeklyPacingState(state, week = null) {
   for (const k of ['ap', 'care', 'story', 'settle']) p.touches[k] = Number(p.touches[k]) || 0;
   p.forcedChainCount = Number(p.forcedChainCount) || 0;
   if (!Array.isArray(p.forcedChainIds)) p.forcedChainIds = [];
+  if (!Array.isArray(p.touchLog)) p.touchLog = [];
+  p.actualTouches = Number(p.actualTouches) || p.touchLog.length;
+  p.skippedThisWeek = !!p.skippedThisWeek;
+  p.skipped = Number(p.skipped) || 0;
   return p;
 }
 
@@ -53,6 +61,9 @@ export function getTotalWeeklyTouches(state, week = state?.week ?? 1) {
 /** 이번 주에 강제 스토리 연쇄를 하나 더 띄울 수 있는가 (최대 1개 + 터치 예산 8 이하) */
 export function canTriggerForcedChain(state, week = state?.week ?? 1) {
   const p = ensureWeeklyPacingState(state, week);
+  if (p.skippedThisWeek) {
+    return { allowed: false, reason: 'SKIPPED_BY_USER' };
+  }
   if (p.forcedChainCount >= PACING_RULES.MAX_FORCED_CHAINS_PER_WEEK) {
     return { allowed: false, reason: 'WEEKLY_CHAIN_CAP_REACHED' };
   }
@@ -81,6 +92,20 @@ export function recordSkip(state, week = state?.week ?? 1) {
   const p = ensureWeeklyPacingState(state, week);
   p.skipped = (p.skipped || 0) + 1;
   return p.skipped;
+}
+
+/** v2.5 — 실제 화면 터치 1회 기록 (열기·닫기·건너뛰기·정산·다음 주 시작 포함) */
+export function recordActualTouch(state, kind = 'touch', label = '') {
+  const p = ensureWeeklyPacingState(state, state?.week ?? 1);
+  p.actualTouches = (Number(p.actualTouches) || 0) + 1;
+  p.touchLog.push({ kind, label: label || kind, week: state?.week ?? 1 });
+  if (p.touchLog.length > 120) p.touchLog = p.touchLog.slice(-120);
+  return p.actualTouches;
+}
+
+export function getActualWeeklyTouches(state, week = state?.week ?? 1) {
+  const p = ensureWeeklyPacingState(state, week);
+  return Number(p.actualTouches) || (Array.isArray(p.touchLog) ? p.touchLog.length : 0);
 }
 
 /** 건너뛰기 지원 강제 + 선택지 2개 이하 유지 */
@@ -220,6 +245,8 @@ export default {
   recordForcedChain,
   recordCoreTouch,
   recordSkip,
+  recordActualTouch,
+  getActualWeeklyTouches,
   normalizeSceneConfig,
   normalizeSeason,
   isImageAssetAllowed,

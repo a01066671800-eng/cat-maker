@@ -3,6 +3,9 @@
 // - 바닐라 JS ES Module, Promise<boolean> 및 onConfirm/onCancel 콜백 동시 지원
 // - 취소·ESC·배경 클릭 시 false 로 resolve 되고 기존 데이터는 100% 그대로다.
 
+// v2.5 P1 — 두 확인창이 같은 보존 수량 계산 함수(getResetPreservationSummary) 하나만 본다.
+import { getResetPreservationSummary } from '../core/display_consistency_fix.js';
+
 const STYLE_ID = 'straycat-confirm-reset-style';
 const MODAL_ID = 'straycat-confirm-reset-modal';
 
@@ -49,6 +52,7 @@ export function openResetConfirmModal(options = {}) {
   const {
     mode = 'preserve',
     counts = {},
+    summary = null,
     title,
     confirmText,
     cancelText = '취소',
@@ -56,14 +60,17 @@ export function openResetConfirmModal(options = {}) {
     onCancel,
   } = options;
 
-  const albumCount = Number(counts.albumCount ?? 0);
-  const codexCount = Number(counts.codexCount ?? 0);
-  const codexTotal = Number(counts.codexTotal ?? 30);
-  const endingCount = Number(counts.endingCount ?? 0);
-  const currentWeek = Number(counts.currentWeek ?? 1);
-  const achievementCount = Number(counts.achievementCount ?? 0);
-  const titleCount = Number(counts.titleCount ?? 0);
   const isWipe = mode === 'wipe';
+  const sum = summary || getResetPreservationSummary(counts, isWipe ? 'full_reset' : 'new_cat');
+  const src = isWipe ? sum.deleted : sum.preserved;
+  const albumCount = Number(src.albumCount ?? 0);
+  const codexCount = Number(src.codexCount ?? 0);
+  const codexTotal = Number(sum.counts?.codexTotal ?? counts.codexTotal ?? 30);
+  const endingCount = Number(src.endingCount ?? 0);
+  const currentWeek = Number(sum.counts?.currentWeek ?? counts.currentWeek ?? 1);
+  const achievementCount = Number(src.achievementCount ?? 0);
+  const titleCount = Number(src.titleCount ?? 0);
+  const preserved = sum.preserved || {}; const deleted = sum.deleted || {};
 
   const modalTitle = title ?? (isWipe ? '모든 기록을 초기화할까요?' : '새로운 고양이로 시작할까요?');
   const confirmLabel = confirmText ?? (isWipe ? '전체 초기화' : '새 고양이 시작');
@@ -94,8 +101,8 @@ export function openResetConfirmModal(options = {}) {
     summaryEl.className = `sc-reset-summary${isWipe ? ' is-danger' : ''}`;
 
     if (!isWipe) {
-      // P0-2 지정 문구 — 실제 수량을 숫자로 동적 표시
-      descEl.textContent = `앨범 ${albumCount}장, 도감 ${codexCount}/${codexTotal}, 엔딩 ${endingCount}종은 그대로 보존돼요. 현재 고양이의 52주 기록만 새로 시작해요.`;
+      // P0-2 지정 문구 — 단일 계산 함수(sum)가 돌려준 보존 수량을 그대로 표시
+      descEl.textContent = sum.message;
       summaryEl.innerHTML = `
         <strong>보존되는 기록</strong>
         <ul class="sc-reset-list">
@@ -106,18 +113,21 @@ export function openResetConfirmModal(options = {}) {
         </ul>
       `;
     } else {
-      descEl.textContent = '전체 초기화를 진행하면 보존 기록(앨범·도감·엔딩·업적)까지 모두 삭제되며 되돌릴 수 없어요.';
+      descEl.textContent = sum.message;
       summaryEl.innerHTML = `
-        <strong>삭제되는 항목</strong>
+        <strong>삭제되는 항목 (보존 0개)</strong>
         <ul class="sc-reset-list">
           <li>현재 고양이 진행 기록: <strong>${currentWeek}주차</strong></li>
-          <li>수집한 앨범: <strong>${albumCount}장</strong></li>
-          <li>도감 달성 기록: <strong>${codexCount}/${codexTotal}종</strong></li>
-          <li>해금한 엔딩: <strong>${endingCount}종</strong></li>
-          <li>달성한 업적·칭호: <strong>${achievementCount}개 · ${titleCount}개</strong></li>
+          <li>수집한 앨범: <strong>${deleted.albumCount ?? 0}장</strong> → 0장</li>
+          <li>도감 달성 기록: <strong>${deleted.codexCount ?? 0}/${codexTotal}종</strong> → 0종</li>
+          <li>해금한 엔딩: <strong>${deleted.endingCount ?? 0}종</strong> → 0종</li>
+          <li>달성한 업적·칭호: <strong>${deleted.achievementCount ?? 0}개 · ${deleted.titleCount ?? 0}개</strong> → 0개</li>
         </ul>
       `;
     }
+    backdrop.dataset.preservedAlbums = String(preserved.albumCount ?? 0);
+    backdrop.dataset.preservedCodex = String(preserved.codexCount ?? 0);
+    backdrop.dataset.preservedEndings = String(preserved.endingCount ?? 0);
 
     const actionsEl = document.createElement('div');
     actionsEl.className = 'sc-reset-actions';

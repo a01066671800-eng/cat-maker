@@ -249,6 +249,8 @@ export function mountTown(shell, root) {
       shell.toast('오늘의 행동력(AP)을 모두 썼어요. 이번 주를 마감하거나 다음 주에 다시 나와요.');
       return;
     }
+    // v2.5 P0 — 지역을 누르면 중간 확인 모달 없이 바로 이벤트 카드가 열린다 (탐험 1회 = 지역 터치 1)
+    e.recordActualTouch('explore_region', node.id);
     const res = e.explore(node.id);
     if (!res.ok) {
       if (res.reason === 'NO_AP') shell.toast('행동력이 부족해요. 아지트에서 쉬거나 주를 마감하세요.');

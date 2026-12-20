@@ -45,7 +45,8 @@ export function openFestivalSheet(shell) {
         class: 'ev-skip-btn festival-skip-btn',
         text: '건너뛰기 ⏭',
         onclick: () => {
-          e.skipFestival();
+          // v2.5 P0 — 건너뛰기 1번으로 이번 주 강제 화면·연쇄를 한 번에 건너뛴다
+          e.skipAllWeeklyInterrupts();
           shell.close();
           shell.refresh();
           shell.toast('축제를 건너뛰고 다음 장면으로 이동했어요.', 1400);

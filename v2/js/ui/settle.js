@@ -2,6 +2,8 @@
 import { el } from './dom.js';
 import { NEED_LABEL } from '../core/store.js';
 import { catSpriteEl } from './cat_sprite.js';
+// v2.5 P1 — 정산 문구와 실제 반영 수치 100% 일치 검증 (표시 불일치 전수 제거)
+import { verifyWeeklySettleConsistency } from '../core/display_consistency_fix.js';
 
 export function openSettle(shell) {
   const engine = shell.engine;
@@ -18,31 +20,47 @@ export function openSettle(shell) {
   }
   const s = engine.state;
 
+  // 실제 반영된 변화량(정산 전 스냅숏 → 정산 직후 상태) — 표시되는 모든 수치의 유일한 원본
+  const actualDelta = {
+    full: Math.round(s.needs.full - before.needs.full),
+    clean: Math.round(s.needs.clean - before.needs.clean),
+    health: Math.round(s.needs.health - before.needs.health),
+    mood: Math.round(s.mood - before.mood),
+    stamina: Math.round(s.stats.stamina - before.stamina),
+    coins: Math.round(s.coins - before.coins),
+  };
+  const settleVerify = verifyWeeklySettleConsistency((res.settleMessage && res.settleMessage.text) || '', actualDelta);
   const rows = [];
   const row = (label, value, delta, unit = '') => {
+    const d = Math.round(delta);
     rows.push(
       el('div', { class: 'settle-row' }, [
         el('span', { class: 'k', text: label }),
         el('span', { class: 'v', text: `${Math.round(value)}${unit}` }),
-        el('span', { class: `d ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}`, text: delta ? `${delta > 0 ? '+' : ''}${Math.round(delta)}` : '—' }),
+        el('span', { class: `d ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`, text: d ? `${d > 0 ? '+' : ''}${d}` : '—' }),
       ])
     );
   };
-  // settleWeek 이후 상태와 정산 전 스냅숏의 차이를 보여 준다(주 시작 시 체력 회복분 포함)
-  row('배부름', s.needs.full, s.needs.full - before.needs.full);
-  row('청결', s.needs.clean, s.needs.clean - before.needs.clean);
-  row('건강', s.needs.health, s.needs.health - before.needs.health);
-  row('기분', s.mood, s.mood - before.mood);
-  row('체력', s.stats.stamina, s.stats.stamina - before.stamina);
-  row('엽전', s.coins, s.coins - before.coins);
+  row('배부름', s.needs.full, actualDelta.full);
+  row('청결', s.needs.clean, actualDelta.clean);
+  row('건강', s.needs.health, actualDelta.health);
+  row('기분', s.mood, actualDelta.mood);
+  row('체력', s.stats.stamina, actualDelta.stamina);
+  row('엽전', s.coins, actualDelta.coins);
 
   const rewardList = (res.rewards || []).map((q) =>
     el('div', { class: 'settle-row' }, [
       el('span', { class: 'k', text: '의뢰' }),
       el('span', { class: 'v', text: q.text, style: { fontWeight: '500', fontSize: '11.5px' } }),
-      el('span', { class: 'd up', text: `+${q.reward?.coins || 0}🪙` }),
+      el('span', { class: 'd up', text: `+${q.creditedCoins ?? q.reward?.coins ?? 0}🪙 (엽전 변동에 포함)` }),
     ])
   );
+  // v2.5 — 엽전 변동 내역 합계 = 실제 엽전 변동 (문구·수치 100% 일치)
+  const ledger = res.coinLedger || null;
+  const ledgerText = ledger
+    ? `엽전 내역 · 의뢰 +${ledger.quests} · 골목의 인심 +${ledger.base}${ledger.festival ? ` · 축제 +${ledger.festival}` : ''} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
+    : null;
+  const ledgerSumOk = ledger ? ledger.quests + ledger.base + ledger.festival === actualDelta.coins : null;
 
   // 주간 결산 — 내 고양이 스프라이트를 함께 보여 준다(늦은 밤 마감이면 졸린 표정)
   const settleCut = engine.phase === 'night' ? 'sleepy' : 'happy';
@@ -57,10 +75,17 @@ export function openSettle(shell) {
       catArt,
       el('div', { class: 'wk', text: `${res.finishedWeek}주차 마감 · 다음은 ${res.nextWeek}주차` }),
       el('h2', { text: `${res.finishedWeek}주를 함께 보냈어요` }),
-      res.settleMessage && res.settleMessage.text
-        ? el('div', { class: 'settle-msg', 'data-settle-week': String(res.finishedWeek), text: res.settleMessage.text })
+      settleVerify.text
+        ? el('div', {
+            class: 'settle-msg',
+            'data-settle-week': String(res.finishedWeek),
+            'data-settle-verify': settleVerify.ok ? 'ok' : 'mismatch',
+            'data-settle-delta': settleVerify.verifiedDeltaText,
+            text: settleVerify.text,
+          })
         : null,
-      el('div', { class: 'settle-rows' }, [...rows, ...rewardList]),
+      el('div', { class: 'settle-rows', 'data-settle-actual': JSON.stringify(actualDelta) }, [...rows, ...rewardList]),
+      ledgerText ? el('div', { class: 'town-tip settle-ledger', 'data-ledger-ok': ledgerSumOk ? '1' : '0', text: ledgerText }) : null,
       res.interstitial
         ? el('div', { class: 'ad-slot' }, [
             el('b', { text: '잠깐 쉬어가는 시간' }),
@@ -86,9 +111,12 @@ export function openSettle(shell) {
 
   const foot = el('div', { class: 'sheet-foot' }, [
     el('button', {
-      class: 'btn primary grow',
-      text: `${res.nextWeek}주차 시작`,
+      class: 'btn primary grow settle-next-btn',
+      text: `${res.nextWeek}주차로 (다음 주 시작)`,
       onclick: () => {
+        // v2.5 — 정산 카드 안에서 다음 주 시작까지 원탭 (방금 마감한 주의 마지막 터치 1회)
+        if (typeof shell.engine.recordSettleNextTouch === 'function') shell.engine.recordSettleNextTouch(res.finishedWeek, res.nextWeek);
+        else shell.engine.recordActualTouch('settle_next', `week${res.nextWeek}`);
         shell.close();
         shell.announceAlbum(res.newAlbum || []);
         shell.mount('home');

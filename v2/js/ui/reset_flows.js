@@ -4,6 +4,8 @@ import { openResetConfirmModal } from './confirm_reset_ui.js';
 import { collectionCounts, syncCollection } from '../core/collection.js';
 import { clearState } from '../core/store.js';
 import { loadMeta, clearMeta } from '../core/meta.js';
+// v2.5 P1 — 새 고양이 시작 · 전체 초기화 확인창의 보존 수량을 단일 계산 함수로 통일
+import { getResetPreservationSummary } from '../core/display_consistency_fix.js';
 
 /** 확인창에 넘길 지금 수량 */
 export function resetCountsFor(shell) {
@@ -15,9 +17,11 @@ export function resetCountsFor(shell) {
 export function confirmNewCatFlow(shell, opts = {}) {
   const state = (opts && opts.state) || (shell && shell.engine ? shell.engine.state : null);
   const counts = collectionCounts(state);
+  const summary = getResetPreservationSummary(counts, 'new_cat');
   return openResetConfirmModal({
     mode: 'preserve',
     counts,
+    summary,
     title: opts.title || '새로운 고양이로 시작할까요?',
     confirmText: opts.confirmText || '새 고양이 시작',
     cancelText: opts.cancelText || '취소',
@@ -38,9 +42,11 @@ export function confirmNewCatFlow(shell, opts = {}) {
 export function confirmWipeFlow(shell, opts = {}) {
   const state = (opts && opts.state) || (shell && shell.engine ? shell.engine.state : null);
   const counts = collectionCounts(state);
+  const summary = getResetPreservationSummary(counts, 'full_reset');
   return openResetConfirmModal({
     mode: 'wipe',
     counts,
+    summary,
     title: opts.title || '모든 기록을 초기화할까요?',
     confirmText: opts.confirmText || '전체 초기화',
     cancelText: opts.cancelText || '취소',

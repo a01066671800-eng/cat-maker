@@ -2,6 +2,8 @@
 // 아지트 돌봄·동네 탐험·미니게임·인연이 진행도로 쌓인다.
 import { TOWN_NODES } from './town_map.js';
 import { EXTRA_WEEKLY_QUESTS } from './extra_weekly_quests_data.js';
+// v2.5 — 주간 의뢰 엽전 보상 하향 (생성 시점에 한 번만 적용해 표시=실제 지급이 같도록)
+import { COIN_INCOME_TABLE } from '../core/coin_economy_rebalance.js';
 
 export const TRACK_LABEL = {
   'care.pet': '쓰다듬기',
@@ -77,7 +79,10 @@ export function adaptExtraQuest(q) {
     need: q.targetValue,
     progress: 0,
     done: false,
-    reward: { coins: q.rewardCoin || 0, stat: { bond: q.rewardBond || 0 } },
+    reward: {
+      coins: q.rewardCoin ? Math.max(1, Math.round(q.rewardCoin * COIN_INCOME_TABLE.extraQuestCoinScale)) : 0,
+      stat: { bond: q.rewardBond || 0 },
+    },
     extra: true,
     season: q.season || null,
     breed: q.breed || null,
@@ -112,12 +117,17 @@ export function generateWeeklyQuests(week, season, flags = {}, breed = null) {
   const quests = [];
   const push = (q) => {
     seq += 1;
+    // v2.5 — 기본 의뢰 엽전 보상도 같은 배율로 낮춘다 (문구에 보이는 보상 = 실제 정산 지급)
+    const reward = q.reward ? { ...q.reward } : q.reward;
+    if (reward && typeof reward.coins === 'number' && reward.coins > 0) {
+      reward.coins = Math.max(1, Math.round(reward.coins * COIN_INCOME_TABLE.questCoinScale));
+    }
     quests.push({
       id: `q${week}_${seq}`,
       text: q.text,
       track: q.track,
       need: q.need,
-      reward: q.reward,
+      reward,
       progress: 0,
       done: false,
     });

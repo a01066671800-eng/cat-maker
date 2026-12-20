@@ -33,17 +33,17 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   churu: 12,
   item_goat_milk: 35,
   item_salmon_steak: 55,
-  item_catnip_ball: 80,
+  item_catnip_ball: 90,
   toy_wool_mouse: 45,
   toy_pheasant_wand: 70,
-  toy_laser_pointer: 95,
+  toy_laser_pointer: 110,
   // 아지트 소품 (영구 해금)
   decor_catgrass_pot: 45,
   decor_knitted_rug: 65,
   decor_wind_chime: 85,
-  decor_hanji_lamp: 110,
-  decor_ceramic_fountain: 140,
-  decor_cat_tower_mini: 180,
+  decor_hanji_lamp: 130,
+  decor_ceramic_fountain: 165,
+  decor_cat_tower_mini: 210,
   // 고양이 꾸미기 (영구 해금)
   acc_bell_ribbon: 45,
   acc_red_scarf: 60,
@@ -51,11 +51,11 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   acc_straw_hat: 85,
   acc_maple_brooch: 100,
   acc_pompom_beanie: 110,
-  acc_starlight_scarf: 125,
-  acc_golden_crown: 150,
+  acc_starlight_scarf: 140,
+  acc_golden_crown: 170,
   // 앨범 프레임 (영구 해금)
-  frame_hanji_gold: 65,
-  frame_polaroid_star: 95,
+  frame_hanji_gold: 75,
+  frame_polaroid_star: 115,
 });
 
 const FRAME_ITEMS = [

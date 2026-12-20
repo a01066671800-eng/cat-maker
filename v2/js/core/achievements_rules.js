@@ -2,6 +2,8 @@
 // 모듈이 기대하는 state 모양(gold·visitedLocations·allLocationsCount·meta…)으로 어댑터를 거쳐 넘긴다.
 import { ACHIEVEMENTS, evaluateAchievements } from '../data/achievements_data.js';
 import { loadMeta, saveMeta } from './meta.js';
+// v2.5 P1 — 업적 문구의 개발 용어·오타를 플레이어 표기로 정리
+import { sanitizeDisplayText } from './display_consistency_fix.js';
 
 export { ACHIEVEMENTS };
 
@@ -65,10 +67,10 @@ export function achievementStatus(state, meta) {
     }
     list.push({
       id: ach.id,
-      title: ach.title,
-      description: ach.description,
-      rewardTitle: ach.rewardTitle,
-      rewardHint: ach.rewardHint,
+      title: sanitizeDisplayText(ach.title),
+      description: sanitizeDisplayText(ach.description),
+      rewardTitle: sanitizeDisplayText(ach.rewardTitle),
+      rewardHint: sanitizeDisplayText(ach.rewardHint),
       done: known.has(ach.id) || live,
     });
   }

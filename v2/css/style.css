@@ -1314,29 +1314,42 @@ body { display: flex; justify-content: center; }
 }
 .azit-top > * { pointer-events: auto; }
 .azit-glass {
-  background: rgba(255, 251, 243, 0.6);
+  background: rgba(255, 251, 243, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.62);
   border-radius: 16px;
-  box-shadow: 0 6px 18px rgba(52, 36, 20, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 5px 14px rgba(52, 36, 20, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
   color: #3b2f26;
 }
-.azit-headbar { display: flex; align-items: center; gap: 6px; padding: 5px 8px; min-height: 34px; }
+.azit-headbar { display: flex; align-items: center; gap: 5px; padding: 5px 10px; min-height: 36px; }
+/* v2.5 — 1줄 컴팩트 바 토글: 1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 | ▾ */
+.azit-hud-toggle {
+  width: 100%; appearance: none; -webkit-appearance: none;
+  font-family: inherit; text-align: left; cursor: pointer;
+  border-radius: 14px; min-height: 38px; padding: 6px 10px;
+}
+.azit-hud-toggle:active { background: rgba(255, 251, 243, 0.78); }
 .azit-week { display: flex; align-items: baseline; gap: 4px; font-weight: 800; flex: 0 0 auto; }
-.azit-week .wk { font-size: 15px; letter-spacing: -0.3px; line-height: 1; }
-.azit-top .stage-chip { position: static; display: flex; gap: 4px; align-items: center; z-index: auto; overflow: hidden; min-width: 0; pointer-events: none; }
+.azit-week .wk { font-size: 14.5px; letter-spacing: -0.3px; line-height: 1; }
+.azit-top .stage-chip { position: static; display: flex; gap: 0; align-items: center; z-index: auto; overflow: hidden; min-width: 0; pointer-events: none; }
 .azit-top .stage-chip span {
-  font-size: 10px; padding: 2px 6px; border-radius: 999px; white-space: nowrap; line-height: 1.3;
-  background: rgba(255, 252, 244, 0.8); border: 1px solid rgba(214, 194, 164, 0.75); color: #6b5a48;
+  font-size: 11px; padding: 0 1px; border-radius: 0; white-space: nowrap; line-height: 1.25;
+  background: transparent; border: 0; color: #4a3b30; font-weight: 700;
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.azit-top .stage-chip span[data-special="1"] { background: #fff1e2; border-color: #e6b98a; color: #8a4a12; font-weight: 700; }
+.azit-top .stage-chip span + span::before { content: '·'; margin: 0 3px; color: #9a8a78; font-weight: 600; }
+.azit-top .stage-chip span[data-special="1"] { background: #fff1e2; border: 1px solid #e6b98a; padding: 1px 5px; border-radius: 999px; color: #8a4a12; font-weight: 700; }
 .azit-ap-dots { display: inline-flex; gap: 3px; flex: 0 0 auto; align-items: center; }
-.azit-ap-dots .ap-dot { width: 6px; height: 6px; }
+.azit-ap-dots .ap-lb { font-size: 10px; font-weight: 800; color: #7a6653; margin-right: 1px; letter-spacing: 0.02em; }
+.azit-ap-dots .ap-num { font-size: 11.5px; font-weight: 800; color: #4a3b30; margin-right: 1px; }
+.azit-ap-dots .ap-dot { width: 5px; height: 5px; }
+.azit-sep { color: rgba(122, 102, 83, 0.5); font-size: 11px; flex: 0 0 auto; }
 .azit-spacer { flex: 1 1 auto; }
-.azit-coins { flex: 0 0 auto; padding: 3px 8px !important; font-size: 12px !important; gap: 3px !important; background: rgba(255, 245, 223, 0.85) !important; border: 1px solid rgba(236, 216, 180, 0.9) !important; }
+.azit-coins { flex: 0 0 auto; padding: 2px 7px !important; font-size: 11.5px !important; gap: 3px !important; background: rgba(255, 245, 223, 0.85) !important; border: 1px solid rgba(236, 216, 180, 0.9) !important; }
+.azit-caret { margin-left: auto; flex: 0 0 auto; font-size: 12px; line-height: 1; color: #6b5a48; padding-left: 2px; }
 
+.azit-detail[hidden] { display: none !important; }
 .azit-statcard { display: flex; flex-direction: column; gap: 5px; padding: 7px 10px 8px; }
 .azit-statcard .cat-head { gap: 6px; min-height: 16px; }
 .azit-statcard .cat-head .name { font-size: 12.5px; font-weight: 800; letter-spacing: -0.2px; }
@@ -1367,63 +1380,49 @@ body { display: flex; justify-content: center; }
   padding: 0 10px calc(8px + env(safe-area-inset-bottom));
   pointer-events: none;
 }
-.azit-bottom::before {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; top: -76px;
-  background: linear-gradient(180deg, rgba(24, 16, 10, 0) 0%, rgba(24, 16, 10, 0.14) 46%, rgba(24, 16, 10, 0.32) 100%);
-  pointer-events: none; z-index: -1;
-}
+/* v2.5 — 배경을 뭉개던 하단 덮개 그라데이션 제거: 버튼 뒤 배경을 그대로 보여 준다 */
+.azit-bottom::before { content: none; background: none; }
 .azit-bottom > * { pointer-events: auto; }
 .azit-bottom > .bubble {
   position: absolute; left: 2px; right: 2px; bottom: calc(100% + 6px);
   pointer-events: none; z-index: 2;
-  background: rgba(255, 253, 247, 0.94);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  background: rgba(255, 253, 247, 0.97);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
   border: 1px solid rgba(236, 223, 200, 0.9);
 }
 .azit-bottom .home-actions { display: flex; gap: 7px; margin: 0; padding: 0; position: static; background: none; }
 .azit-bottom .home-main-row { display: flex; gap: 7px; position: static; }
 .azit-bottom .home-ad-row { display: flex; justify-content: center; margin: 0; padding: 0; }
 .azit-bottom .btn {
-  border: 1px solid rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 16px;
-  background: rgba(255, 251, 243, 0.82);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
-  backdrop-filter: blur(14px) saturate(1.15);
-  box-shadow: 0 6px 18px rgba(44, 30, 16, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  background: rgba(255, 251, 243, 0.94);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 4px 12px rgba(44, 30, 16, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   color: #3b2f26;
 }
 .azit-bottom .btn.primary {
-  background: linear-gradient(180deg, rgba(226, 162, 103, 0.96), rgba(201, 113, 63, 0.96));
+  background: linear-gradient(180deg, rgba(226, 162, 103, 0.98), rgba(201, 113, 63, 0.98));
   border-color: rgba(255, 255, 255, 0.35);
   color: #fff8ef;
-  box-shadow: 0 8px 22px rgba(120, 62, 24, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 16px rgba(120, 62, 24, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .azit-bottom .home-actions .home-go-town { padding: 13px 12px; font-size: 16px; letter-spacing: -0.2px; }
 .azit-bottom .home-main-row .btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px; position: relative; }
 .azit-bottom .home-main-row .btn .lb { font-size: 12.5px; font-weight: 800; }
 .azit-bottom .home-main-row .btn .sub { font-size: 9.5px; color: #7a6653; font-weight: 600; }
 .azit-bottom .home-ad-btn {
-  border: 1px solid rgba(230, 194, 122, 0.95) !important;
-  background: rgba(255, 243, 214, 0.9) !important;
-  color: #7a4b12 !important;
+  border: 1px solid rgba(214, 196, 166, 0.9) !important;
+  background: rgba(250, 244, 233, 0.94) !important;
+  color: #6b5a48 !important;
   padding: 5px 12px !important;
   font-size: 11px !important;
   border-radius: 999px;
-  box-shadow: 0 4px 12px rgba(44, 30, 16, 0.22);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 3px 8px rgba(44, 30, 16, 0.16);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
   cursor: pointer;
 }
-.azit-bottom .home-ad-btn.is-low {
-  width: 100% !important;
-  padding: 10px 12px !important;
-  font-size: 13px !important;
-  font-weight: 800;
-  color: #8a4a12 !important;
-  background: rgba(255, 243, 223, 0.92) !important;
-  border-color: #e6b06a !important;
-  box-shadow: 0 4px 12px rgba(201, 113, 63, 0.28);
-}
+.azit-bottom .home-ad-btn.is-preparing { opacity: 0.92; }
 
 /* 풀화면 아지트에서 액세서리 배지가 상단 헤더 바로 아래에 오도록 */
 .home-full .azit-acc-badge { bottom: auto; }
-.azit-ap-dots .ap-lb { font-size: 9px; font-weight: 800; color: #7a6653; margin-right: 1px; letter-spacing: 0.02em; }

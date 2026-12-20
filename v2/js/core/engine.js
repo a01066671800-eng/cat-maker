@@ -89,10 +89,16 @@ import {
   recordForcedChain,
   recordCoreTouch,
   recordSkip,
+  recordActualTouch,
+  getActualWeeklyTouches,
   canTriggerWithCooldown,
   recordCooldownTrigger,
   isImageAssetAllowed,
 } from './pacing_and_gates.js';
+// v2.5 — 엽전 적체 해소 밸런스 · 보상형 광고 정직한 '준비 중' 표기
+import { COIN_INCOME_TABLE, getRewardedAdButtonState } from './coin_economy_rebalance.js';
+// v2.5 — 한 주 실제 터치 8회 이하 페이싱 (건너뛰기 1회로 연쇄 전체 스킵)
+import { skipAllWeeklyInterrupts as buildSkippedPacing } from './touch_budget_pacing.js';
 
 const CARE_AP = { nap: 1 };
 const chainCooldownCategory = 'event';
@@ -154,8 +160,8 @@ const MODULE_REWARD_MULT = {
 
 /** 기존 v12 미니게임 등급별 기본 엽전 */
 const LEGACY_MINIGAME_COINS = { 대성공: 8, 성공: 5, 아쉬움: 2, 실패: 1 };
-/** v2.2 — 미니게임 엽전 보상에 곱하는 최종 배율 (수입 밸런스) */
-const MINIGAME_COIN_SCALE = 0.35;
+/** v2.5 — 미니게임 엽전 보상에 곱하는 최종 배율 (coin_economy_rebalance 단일 원본) */
+const MINIGAME_COIN_SCALE = COIN_INCOME_TABLE.minigameCoinScale;
 
 /** 상점 소품 id → 앨범 해금 조건(decor) 키. 나무 전망대는 앨범 decor_tower 가 'cat_tower' 를 본다. */
 export const DECOR_KEY = {
@@ -450,6 +456,68 @@ export class Engine extends GameLoopStateMachine {
   /** 아지트 소품 상호작용 → 확장 의뢰 카운트 */
   recordPropInteract() {
     bumpQuests(this.state.quests, 'prop.interact');
+  }
+
+  /* ---------------------------------------------------------------- v2.5 실제 터치 계측 · 일괄 건너뛰기 */
+  /** 실제 화면 터치 1회를 이번 주 예산 장부에 남긴다 (열기·닫기·건너뛰기·정산·뒤 주 시작 포함) */
+  recordActualTouch(kind = 'touch', label = '') {
+    if (this._sim) return 0;
+    return recordActualTouch(this.state, kind, label);
+  }
+
+  /** 이번 주 실제 화면 터치 총합 (QA·검증용) */
+  actualWeeklyTouches() {
+    return getActualWeeklyTouches(this.state);
+  }
+
+  /**
+   * v2.5 P0 — 건너뛰기 1번으로 이번 주 강제 화면·연쇄를 한 번에 끝낸다.
+   * 컷신·연속 서사·축제·꿈·꾹꾹이·전설 조우를 모두 정리하고, 이번 주에는 더 이상 강제 화면을 띄우지 않는다.
+   */
+  skipAllWeeklyInterrupts() {
+    const s = this.state;
+    const p = ensureWeeklyPacingState(s, s.week);
+    if (!this._sim) recordActualTouch(s, 'skip_interrupt', '이번 주 건너뛰기');
+    const cut = s.pendingCutscene || cutsceneFor(s, this.meta);
+    if (cut && Array.isArray(s.seenCutscenes) && !s.seenCutscenes.includes(cut)) s.seenCutscenes.push(cut);
+    s.pendingCutscene = null;
+    if (s.pendingChain) {
+      s.doneSteps = Array.isArray(s.doneSteps) ? s.doneSteps : [];
+      if (!s.doneSteps.includes(s.pendingChain.stepId)) s.doneSteps.push(s.pendingChain.stepId);
+    }
+    s.pendingChain = null;
+    s.chainQueue = [];
+    if (s.pendingFestival || s.activeFestival) {
+      this._autoFinishFestival();
+      s.pendingFestival = null;
+      s.activeFestival = null;
+    }
+    if (s.pendingDream) {
+      const id = s.pendingDream.id;
+      s.seenDreams = Array.isArray(s.seenDreams) ? s.seenDreams : [];
+      if (id && !s.seenDreams.includes(id)) s.seenDreams.push(id);
+      s.dreamLog = Array.isArray(s.dreamLog) ? s.dreamLog : [];
+      s.dreamLog.push({ week: s.pendingDream.week || s.week, id, choice: 'skip' });
+      s.pendingDream = null;
+    }
+    if (s.pendingKneading) {
+      const id = s.pendingKneading.id || null;
+      s.kneadingSeen = Array.isArray(s.kneadingSeen) ? s.kneadingSeen : [];
+      if (id && !s.kneadingSeen.includes(id)) s.kneadingSeen.push(id);
+      s.pendingKneading = null;
+    }
+    if (s.pendingLegendary) {
+      const encId = s.pendingLegendary.encounter?.id || null;
+      s.legendaryLog = Array.isArray(s.legendaryLog) ? s.legendaryLog : [];
+      s.legendaryLog.push({ id: encId, choice: 'leave', week: s.week });
+      if (encId) recordCooldownTrigger(s, this._legendaryEntry(encId), s.week, 'encounter');
+      s.pendingLegendary = null;
+    }
+    const skipped = buildSkippedPacing(p, []);
+    s.weeklyPacing = { ...p, skippedThisWeek: true, queuedInterrupts: [] };
+    recordSkip(s, s.week);
+    this.save();
+    return { ok: true, skipped: true, skippedThisWeek: true, skippedIds: skipped.skippedIds };
   }
 
   /* ---------------------------------------------------------------- 주차 시작 */
@@ -786,12 +854,12 @@ export class Engine extends GameLoopStateMachine {
     let weatherCoins = 0;
     const wMult = swDef?.exploreBonus?.coinMultiplier || 1;
     if (wMult > 1) {
-      weatherCoins = Math.max(1, Math.round((wMult - 1) * 4)); // v2.2 — 특수 기상 보너스 엽전 축소(주 수입 조정)
+      weatherCoins = Math.max(1, Math.round((wMult - 1) * 4 * COIN_INCOME_TABLE.exploreCoinScale)); // v2.5 — 특수 기상 보너스 엽전 하향
       s.coins += weatherCoins;
     }
     let companionCoins = 0;
     if (compBonus?.effects?.coinMultiplier) {
-      companionCoins = Math.max(1, Math.round((compBonus.effects.coinMultiplier - 1) * 2)); // v2.2 — 동반 산책 보너스 엽전 축소
+      companionCoins = Math.max(1, Math.round((compBonus.effects.coinMultiplier - 1) * 2 * COIN_INCOME_TABLE.exploreCoinScale)); // v2.5 — 동반 산책 보너스 엽전 하향
       s.coins += companionCoins;
     }
     // 8차 — 탐험 재료 줍기 (특수 기상은 희귀 아이템 확률 보정)
@@ -852,8 +920,10 @@ export class Engine extends GameLoopStateMachine {
         applied.push(this._applyStatDelta({ wild: choice.wild }));
       }
       if (choice.coins) {
-        s.coins += choice.coins;
-        applied.push({ coins: choice.coins });
+        // v2.5 — 탐험 엽전 보상 하향 (표시되는 applied 칩도 같은 값)
+        const evCoins = Math.max(1, Math.round(choice.coins * COIN_INCOME_TABLE.exploreCoinScale));
+        s.coins += evCoins;
+        applied.push({ coins: evCoins });
       }
       if (choice.setFlag) s.storyFlags[choice.setFlag] = true;
       if (Array.isArray(choice.addFlags)) for (const f of choice.addFlags) s.storyFlags[f] = true;
@@ -864,8 +934,9 @@ export class Engine extends GameLoopStateMachine {
         applied.push(this._applyStatDelta(event.reward.statDelta));
       }
       if (event.reward.coins) {
-        s.coins += event.reward.coins;
-        applied.push({ coins: event.reward.coins });
+        const evCoins = Math.max(1, Math.round(event.reward.coins * COIN_INCOME_TABLE.exploreCoinScale));
+        s.coins += evCoins;
+        applied.push({ coins: evCoins });
       }
       if (event.reward.giveItem) s.inventory[event.reward.giveItem] = (s.inventory[event.reward.giveItem] || 0) + 1;
       if (event.reward.unlockAlbum && !s.albumUnlocked.includes(event.reward.unlockAlbum)) {
@@ -929,7 +1000,7 @@ export class Engine extends GameLoopStateMachine {
       else if (k === 'clean') s.needs.clean = clamp(s.needs.clean + n);
       else if (k === 'health') s.needs.health = clamp(s.needs.health + n);
       else if (k === 'fatigue') s.stats.stamina = clamp(s.stats.stamina + n, 0, 100);
-      else if (k === 'coins') s.coins += n;
+      else if (k === 'coins') s.coins += n > 0 ? Math.round(n * COIN_INCOME_TABLE.exploreCoinScale) : n;
     }
     const after = {
       mood: s.mood,
@@ -1299,8 +1370,10 @@ export class Engine extends GameLoopStateMachine {
       applied.push({ stamina: fx.stamina });
     }
     if (fx.coins) {
-      s.coins += fx.coins;
-      applied.push({ coins: fx.coins });
+      // v2.5 — 축제 엽전 보상 하향 (표시되는 applied 칩도 같은 값)
+      const festCoins = Math.max(0, Math.round(fx.coins * COIN_INCOME_TABLE.festivalCoinScale));
+      s.coins += festCoins;
+      applied.push({ coins: festCoins });
     }
     for (const f of choice.addFlags || []) s.storyFlags[f] = true;
     if (!s.seenEvents.includes(`fest:${festival.id}`)) s.seenEvents.push(`fest:${festival.id}`);
@@ -2144,8 +2217,11 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 주간 정산 */
   settleWeek() {
     const s = this.state;
+    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, base: 0, total: 0, end: 0 };
     // 남은 축제가 있으면 기본 선택지로 마무리 (정산이 막히지 않게)
+    const coinsBeforeFestival = s.coins || 0;
     this._autoFinishFestival();
+    coinLedger.festival = (s.coins || 0) - coinsBeforeFestival;
     // 조건형 확장 의뢰는 주간 마감 직전의 상태로 판정한다(체력·방문·지출 등)
     this._refreshSpecialQuests();
     const seasonNow = this.seasonId;
@@ -2202,14 +2278,23 @@ export class Engine extends GameLoopStateMachine {
     for (const q of s.quests) {
       if (!q.done || q.claimed) continue;
       q.claimed = true;
-      if (q.reward?.coins) s.coins += Math.round(q.reward.coins * rewardMult);
+      if (q.reward?.coins) {
+        const gain = Math.round(q.reward.coins * rewardMult);
+        s.coins += gain;
+        coinLedger.quests += gain;
+        q.creditedCoins = gain;
+      }
       if (q.reward?.stat) this._applyStatDelta(q.reward.stat);
       if (q.reward?.npc) s.npcBond[q.reward.npc] = clamp((s.npcBond[q.reward.npc] || 0) + 2, 0, 20);
       rewards.push(q);
     }
 
-    // 골목의 인심 — 탐험을 적게 해도 최소한의 사료값은 생긴다
-    s.coins += 2;
+    // 골목의 인심 — 탐험을 적게 해도 최소한의 사료값은 생긴다 (v2.5: 주간 기본 수입은 이 한 곳에서만)
+    const baseAllowance = COIN_INCOME_TABLE.weeklyBaseAllowance;
+    s.coins += baseAllowance;
+    coinLedger.base = baseAllowance;
+    coinLedger.end = s.coins;
+    coinLedger.total = coinLedger.end - coinLedger.start;
     // v2.4 P0-4 — 정산 확인 1터치(평범한 한 주 6~8터치의 마지막 1개)
     recordCoreTouch(s, 'settle', s.week);
 
@@ -2285,10 +2370,24 @@ export class Engine extends GameLoopStateMachine {
       }
       const endingAlbum = evaluateAlbum(s);
       this.save();
-      return { ending: s.ending, rewards, newAlbum: fresh.concat(endingAlbum), weeks: s.week, challengeResult: s.challengeResult || null, territory, freeFoodWeeks: s.freeFoodWeeks || 0, settleMessage: settleMsg };
+      return { ending: s.ending, rewards, newAlbum: fresh.concat(endingAlbum), weeks: s.week, challengeResult: s.challengeResult || null, territory, freeFoodWeeks: s.freeFoodWeeks || 0, settleMessage: settleMsg, coinLedger }; 
     }
 
     const finishedWeek = s.week;
+    // v2.5 — 주가 넘어가기 전에 이번 주 실제 터치 장부를 보관한다 (정산 카드의 '다음 주' 탭도 이 장부에 붙는다)
+    {
+      const pNow = ensureWeeklyPacingState(s, finishedWeek);
+      s.lastWeekTouchSummary = {
+        week: finishedWeek,
+        actualTouches: Number(pNow.actualTouches) || 0,
+        touchLog: Array.isArray(pNow.touchLog) ? pNow.touchLog.slice() : [],
+        forcedChainCount: Number(pNow.forcedChainCount) || 0,
+        skippedThisWeek: !!pNow.skippedThisWeek,
+      };
+      s.touchHistory = Array.isArray(s.touchHistory) ? s.touchHistory : [];
+      s.touchHistory.push(JSON.parse(JSON.stringify(s.lastWeekTouchSummary)));
+      if (s.touchHistory.length > 60) s.touchHistory = s.touchHistory.slice(-60);
+    }
     s.week += 1;
     const started = this.beginWeek();
     // 7차 — 주간 정산(새 주를 시작하던 밤)에 가끔 꿈이 찾아온다 → 다음 날 아침 스탯 보너스
@@ -2308,20 +2407,66 @@ export class Engine extends GameLoopStateMachine {
       freeFoodWeekUsed,
       freeFoodWeeks: s.freeFoodWeeks || 0,
       settleMessage: settleMsg,
+      coinLedger,
+      finishedWeekTouches: s.lastWeekTouchSummary,
     };
+  }
+
+  /** v2.5 — 정산 카드의 '다음 주' 원탭은 방금 마감한 주의 마지막 터치로 센다 */
+  recordSettleNextTouch(finishedWeek, nextWeek) {
+    const s = this.state;
+    if (this._sim) return 0;
+    const h = s.lastWeekTouchSummary;
+    if (h && h.week === finishedWeek) {
+      h.actualTouches = (Number(h.actualTouches) || 0) + 1;
+      h.touchLog.push({ kind: 'settle_next', label: `week${nextWeek}`, week: finishedWeek });
+      const hist = Array.isArray(s.touchHistory) ? s.touchHistory : [];
+      const last = hist[hist.length - 1];
+      if (last && last.week === finishedWeek) {
+        last.actualTouches = h.actualTouches;
+        last.touchLog = h.touchLog.slice();
+      }
+    }
+    s.settleNextTouches = (s.settleNextTouches || 0) + 1;
+    return h ? h.actualTouches : 0;
   }
 
   /* ---------------------------------------------------------------- 보상형 광고 자리 */
   grantAd(type) {
+    // v2.5 — 광고 SDK 연동 전에는 어떤 보상도 지급하지 않고 정직하게 '준비 중'만 알린다
+    if (type === 'coin' && !getRewardedAdButtonState(this.state).ready) {
+      const st = getRewardedAdButtonState(this.state);
+      return { ok: false, reason: 'AD_NOT_CONNECTED', ready: false, message: st.notice, label: st.label };
+    }
     const res = super.grantRewardedAd(type);
     if (res.ok) this.save();
     return res;
   }
 
-  /** v2.2 — 이번 주 보상형 광고 엽전 사용 현황 { used, limit, left } */
+  /** v2.5 — 보상형 광고 버튼 상태 (미연동 단계: disabled · '보상형 광고 +25 엽전 (준비 중)') */
   adCoinInfo() {
+    const st = getRewardedAdButtonState(this.state);
     const used = Number(this.state?.rewardedAd?.coin) || 0;
-    return { used, limit: 3, left: Math.max(0, 3 - used), reward: 25 };
+    return {
+      ...st,
+      used,
+      limit: COIN_INCOME_TABLE.rewardedAdWeeklyCap,
+      left: st.ready ? Math.max(0, COIN_INCOME_TABLE.rewardedAdWeeklyCap - used) : 0,
+      reward: COIN_INCOME_TABLE.rewardedAdAmount,
+    };
+  }
+
+  /** v2.5 — 이번 주 실제 터치 장부 (QA 표·디버그) */
+  weeklyTouchSummary() {
+    const p = ensureWeeklyPacingState(this.state, this.state.week);
+    return {
+      week: p.week,
+      actualTouches: p.actualTouches,
+      touchLog: p.touchLog.slice(),
+      core: { ...p.touches },
+      forcedChainCount: p.forcedChainCount,
+      skippedThisWeek: p.skippedThisWeek,
+    };
   }
 
   /** v2.4 P1-1 — 시뮬레이션용: 여유가 있으면 선택적 지출처(프레임·소품·꾸미기·특별 간식)를 사 모은다 */

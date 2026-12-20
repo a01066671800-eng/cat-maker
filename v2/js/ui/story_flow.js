@@ -11,6 +11,7 @@ import { maybeStartTutorial } from './tutorial_launcher.js';
 import { evaluateAlbum } from '../core/album_rules.js';
 import { STORY_EVENT_CHAINS } from '../data/story_chains.js';
 import { cutsceneFor } from '../data/cutscenes.js';
+import { canTriggerForcedChain, recordForcedChain } from '../core/pacing_and_gates.js';
 
 export async function runPending(shell) {
   const e = shell.engine;
@@ -18,6 +19,22 @@ export async function runPending(shell) {
   if (shell._pendingBusy) return;
   shell._pendingBusy = true;
   try {
+    // v2.5 P0 — 이번 주 건너뛰기를 한 번 눌렀으면 강제 화면·연쇄를 더 띄우지 않는다
+    if (e.state.weeklyPacing && e.state.weeklyPacing.skippedThisWeek) {
+      if (e.state.pendingDream) e.state.pendingDream = null;
+      if (e.state.pendingKneading) e.state.pendingKneading = null;
+      if (e.state.pendingLegendary) e.state.pendingLegendary = null;
+      if (e.state.pendingChain) {
+        e.state.doneSteps = Array.isArray(e.state.doneSteps) ? e.state.doneSteps : [];
+        if (e.state.doneSteps && e.state.pendingChain.stepId && !e.state.doneSteps.includes(e.state.pendingChain.stepId)) e.state.doneSteps.push(e.state.pendingChain.stepId);
+        e.state.pendingChain = null;
+        e.state.chainQueue = [];
+      }
+      if (e.state.pendingFestival || e.state.activeFestival) {
+        e.state.pendingFestival = null;
+        e.state.activeFestival = null;
+      }
+    }
     // 0-1) 8차 — 꾹꾹이 · 눈키스 특별 이벤트 모달 (쓰다듬기 순간 조건을 채우면 발동)
     if (e.state.pendingKneading && !shell.overlayOpen && !document.querySelector('.kd-backdrop')) {
       const kev = e.pendingKneadingEvent();
@@ -37,7 +54,7 @@ export async function runPending(shell) {
             return { reply: res.reply, delta, title: res.title, choice: res.choice };
           },
           onSkip: () => {
-            e.skipKneading();
+            e.skipAllWeeklyInterrupts();
             shell.refresh();
             runPending(shell);
           },
@@ -66,8 +83,8 @@ export async function runPending(shell) {
           },
           onClose: (selectedChoice) => {
             if (selectedChoice === 'skip' || selectedChoice === null) {
-              // v2.4 P0-4 — 건너뛰기 또는 빈 닫기: 보상 없이 꿈을 넘긴다
-              if (e.state.pendingDream) e.skipDream();
+              // v2.5 — 건너뛰기 1번으로 이번 주 강제 화면·연쇄를 모두 넘긴다
+              if (e.state.pendingDream) e.skipAllWeeklyInterrupts();
             }
             shell.refresh();
             runPending(shell);
@@ -89,6 +106,7 @@ export async function runPending(shell) {
         },
         onClose: (info) => {
           // 9차 — '조용히 눈인사만 하고 지나가기'(미해결 닫기)면 pendingLegendary 를 비워야 다시 열리지 않는다
+          //      (v2.5: 이 조우만 닫는 것이므로 그 주 전체 건너뛰기로 번지지 않게 dismissLegendary 유지)
           if (e.state.pendingLegendary && !(info && info.resolved)) e.dismissLegendary();
           shell.refresh();
           runPending(shell);
@@ -100,14 +118,34 @@ export async function runPending(shell) {
     // 1) 컷신 (기존 6종 + 추가 4종 = 10종)
     const cut = cutsceneFor(e.state, e.meta);
     if (cut && !shell.overlayOpen && !document.querySelector('.cutscene')) {
-      e.state.pendingCutscene = cut;
-      await playCutscene(shell, cut);
-      if (!e.state.seenCutscenes.includes(cut)) e.state.seenCutscenes.push(cut);
-      e.state.pendingCutscene = null;
-      const fresh = evaluateAlbum(e.state);
-      e.save();
-      shell.announceAlbum(fresh);
-      shell.refresh();
+      const pending = e.state.pendingCutscene === cut;
+      // v2.5 P1 — 주당 강제 화면 1개 엄격 가드: 주 시작에 예약된 컷신이 아니면 이번 주 예산을 확인한다
+      const guard = pending ? { allowed: true } : canTriggerForcedChain(e.state, e.state.week);
+      if (guard.allowed) {
+        if (!pending) recordForcedChain(e.state, `cutscene:${cut}`, e.state.week);
+        e.state.pendingCutscene = cut;
+        await playCutscene(shell, cut);
+        if (!e.state.seenCutscenes.includes(cut)) e.state.seenCutscenes.push(cut);
+        e.state.pendingCutscene = null;
+        const fresh = evaluateAlbum(e.state);
+        e.save();
+        shell.announceAlbum(fresh);
+        shell.refresh();
+      }
+    }
+
+    // v2.5 — 컷신을 건너뛰어 이번 주 스킵이 켜졌으면 이어지는 강제 연쇄·축제도 열지 않는다
+    if (e.state.weeklyPacing && e.state.weeklyPacing.skippedThisWeek) {
+      if (e.state.pendingChain) {
+        e.state.doneSteps = Array.isArray(e.state.doneSteps) ? e.state.doneSteps : [];
+        if (e.state.pendingChain.stepId && !e.state.doneSteps.includes(e.state.pendingChain.stepId)) e.state.doneSteps.push(e.state.pendingChain.stepId);
+        e.state.pendingChain = null;
+        e.state.chainQueue = [];
+      }
+      if (e.state.pendingFestival || e.state.activeFestival) {
+        e.state.pendingFestival = null;
+        e.state.activeFestival = null;
+      }
     }
 
     // 2) 연속 서사 단계

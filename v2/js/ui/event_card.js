@@ -7,6 +7,8 @@ import { NODE_META, TOWN_NODES } from '../data/town_map.js';
 import { assetUrl } from './dom.js';
 
 const TYPE_LABEL = { encounter: '돌발 인연', hidden_item: '숨은 보물', npc_quest: '단골 의뢰', breed: '품종 에피소드' };
+// v2.5 P0 — 결과 카드의 '계속'을 자동으로 진행해 결과 닫기 터치를 없앤다 (원하면 누르면 즉시 진행)
+const RESULT_AUTO_ADVANCE_MS = 2600;
 
 /** 9차 — 희귀 순간 해금 카드: 전용 폴라로이드 그림(assets/art/rare/) 1:1 표시
  *  v2.2 — 내 품종으로 그려진 판이 없으면(다른 품종 고양이가 그려진 그림) '내 고양이' 스프라이트 배지를 함께 단다. */
@@ -104,6 +106,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
         text: '건너뛰기 ⏭',
         title: '이 사건을 건너뛰여요',
         onclick: () => {
+          shell.engine.recordActualTouch('skip_event', event.id || 'event');
           const res = shell.engine.skipEvent();
           shell.close();
           shell.refresh();
@@ -172,6 +175,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
   }
 
   function choose(i) {
+    shell.engine.recordActualTouch('explore_choice', event.id || 'event');
     const res = shell.engine.resolveEvent(i);
     if (!res.ok) return;
     body.innerHTML = '';
@@ -197,20 +201,25 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     if (res.ap !== undefined) {
       body.appendChild(el('div', { class: 'town-tip', text: `행동력 ${res.ap} 남음 · 지금은 ${res.phase}` }));
     }
+    function proceed() {
+      shell.close();
+      shell.announceAlbum(res.newAlbum || []);
+      if (res.questsDone && res.questsDone.length) shell.toast(`📜 의뢰 달성: ${res.questsDone[0].text}`, 2200);
+      shell.refresh();
+      import('./story_flow.js').then((m) => m.runPending(shell));
+    }
     foot.innerHTML = '';
     foot.appendChild(
       el('button', {
-        class: 'btn primary grow',
+        class: 'btn primary grow ev-continue-btn',
         text: '계속',
-        onclick: () => {
-          shell.close();
-          shell.announceAlbum(res.newAlbum || []);
-          if (res.questsDone && res.questsDone.length) shell.toast(`📜 의뢰 달성: ${res.questsDone[0].text}`, 2200);
-          shell.refresh();
-          import('./story_flow.js').then((m) => m.runPending(shell));
-        },
+        onclick: proceed,
       })
     );
+    // 결과를 읽을 시간을 준 뒤 자동으로 진행(터치 0) — 탭하면 바로 진행
+    setTimeout(() => {
+      if (sheet.isConnected) proceed();
+    }, RESULT_AUTO_ADVANCE_MS);
   }
 
   drawIntro();
@@ -253,10 +262,11 @@ export function openChainSheet(shell, chain, step) {
         text: '건너뛰기 ⏭',
         title: '이번 연속 서사 단계를 건너뛰여요',
         onclick: () => {
-          shell.engine.skipChain();
+          // v2.5 P0 — 건너뛰기 1번으로 이번 주 강제 화면·연쇄를 한 번에 건너뛴다
+          shell.engine.skipAllWeeklyInterrupts();
           shell.close();
           shell.refresh();
-          shell.toast('이번 이야기는 건너뛰었어요. 다음 주에 또 이어질 수 있어요.', 1600);
+          shell.toast('이번 주 이야기는 건너뛰었어요. 다음 주에 또 이어질 수 있어요.', 1600);
           import('./story_flow.js').then((m) => m.runPending(shell));
         },
       }),
@@ -303,6 +313,7 @@ export function openChainSheet(shell, chain, step) {
   }
 
   function choose(i) {
+    shell.engine.recordActualTouch('chain_choice', step.id || 'chain');
     const res = shell.engine.resolveChain(i);
     const choice = step.choices[i];
     body.innerHTML = '';
@@ -317,19 +328,23 @@ export function openChainSheet(shell, chain, step) {
     if (choice.setFlag) {
       body.appendChild(el('div', { class: 'town-tip', text: '이 선택은 몇 주 뒤에 다시 돌아옵니다.' }));
     }
+    function proceed() {
+      shell.close();
+      shell.announceAlbum(res.newAlbum || []);
+      shell.refresh();
+      import('./story_flow.js').then((m) => m.runPending(shell));
+    }
     foot.innerHTML = '';
     foot.appendChild(
       el('button', {
-        class: 'btn primary grow',
+        class: 'btn primary grow ev-continue-btn',
         text: '계속',
-        onclick: () => {
-          shell.close();
-          shell.announceAlbum(res.newAlbum || []);
-          shell.refresh();
-          import('./story_flow.js').then((m) => m.runPending(shell));
-        },
+        onclick: proceed,
       })
     );
+    setTimeout(() => {
+      if (sheet.isConnected) proceed();
+    }, RESULT_AUTO_ADVANCE_MS);
   }
 
   drawIntro();

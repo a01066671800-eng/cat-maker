@@ -31,7 +31,7 @@ export const CARE_ACTIONS = Object.freeze([
   { id: 'churu', label: '간식', icon: '🍥', type: 'functional', sub: '기분', item: 'churu', itemLabel: '남은 간식', effectText: '배부름 +14 · 기분 +10' },
   { id: 'play_toy', label: '장난감', icon: '🎣', type: 'functional', sub: '호기심', effectText: '호기심 · 야생 · 기분' },
   { id: 'groom', label: '빗질', icon: '🪮', type: 'functional', sub: '청결', effectText: '청결 +14' },
-  { id: 'nap', label: '낮잠', icon: '😴', type: 'functional', sub: '체력 · AP 1', effectText: '체력 +35' },
+  { id: 'nap', label: '낮잠 (행동력 1 소모)', icon: '😴', type: 'functional', sub: '체력 · AP 1', effectText: '체력 +35' },
   { id: 'pet', label: '쓰다듬기', icon: '🖐️', type: 'pet', sub: '유대 · 순응', effectText: '유대 · 순응' },
 ]);
 

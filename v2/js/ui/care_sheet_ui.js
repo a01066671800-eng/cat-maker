@@ -3,6 +3,8 @@
 //  · 기능성 돌봄 5종(밥·간식·장난감·빗질·낮잠)은 합산 주 3회 — 3회 소진 시 비활성화 + 안내 문구.
 //  · 쓰다듬기는 무제한 반응(수치 효과는 주당 처음 3회까지).
 import { CARE_ACTIONS, getCareSheetState } from '../core/care_rules.js';
+// v2.5 P0 — 돌봄 시트 연속 클릭 + 기능성 3회 소진 시 자동 닫힘 (열기·닫기 터치 낭비 제거)
+import { resolveCareSheetAfterAction } from '../core/touch_budget_pacing.js';
 
 const STYLE_ID = 'straycat-care-sheet-style';
 
@@ -24,7 +26,8 @@ function ensureStyles() {
     .sc-care-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .sc-care-btn.is-pet { border-color: #e6c9a8; background: #fff7ec; }
     .sc-care-btn-icon { font-size: 22px; }
-    .sc-care-btn-name { font-size: 13.5px; font-weight: 700; }
+    .sc-care-btn-name { font-size: 13.5px; font-weight: 700; word-break: keep-all; line-height: 1.2; }
+    .sc-care-btn[data-care-id="nap"] .sc-care-btn-name { font-size: 10.5px; }
     .sc-care-btn-sub { font-size: 10.5px; color: #786e63; text-align: center; line-height: 1.3; }
     .sc-care-toast { margin-top: 10px; min-height: 18px; font-size: 12.5px; font-weight: 700; color: #b14a3a; text-align: center; }
     .sc-care-foot { margin-top: 12px; display: flex; }
@@ -96,9 +99,16 @@ export function openCareSheet(options = {}) {
   backdrop.appendChild(sheet);
   container.appendChild(backdrop);
 
+  const continuousMode = options.continuousMode !== false;
+  const autoCloseDelay = Number.isFinite(options.autoCloseDelay) ? options.autoCloseDelay : 750;
+  let autoCloseTimer = null;
+  let closed = false;
   let sheetState = getCareSheetState(options.weeklyCareState || {}, options.inventory || null);
 
   function close() {
+    if (closed) return;
+    closed = true;
+    clearTimeout(autoCloseTimer);
     document.removeEventListener('keydown', onKeydown);
     backdrop.remove();
     if (typeof onClose === 'function') onClose();
@@ -131,7 +141,7 @@ export function openCareSheet(options = {}) {
       sub.textContent = item.subLabel;
       btn.append(icon, name, sub);
       btn.addEventListener('click', () => {
-        if (btn.disabled) return;
+        if (btn.disabled || closed) return;
         const res = typeof onAction === 'function' ? onAction(action.id) : null;
         if (res && res.weeklyState) {
           sheetState = getCareSheetState(res.weeklyState, res.inventory || null);
@@ -148,6 +158,18 @@ export function openCareSheet(options = {}) {
           toast.textContent = '';
         }
         render();
+        // v2.5 — 기능성 돌봄 3회를 다 쓰면 안내를 보여 준 뒤 시트가 스스로 닫혀(닫기 터치 0)
+        const decision = resolveCareSheetAfterAction({
+          actionType: action.type,
+          functionalRemaining: sheetState.functionalRemaining,
+          continuousMode,
+        });
+        if (decision.autoClose && res && res.ok !== false) {
+          clearTimeout(autoCloseTimer);
+          autoCloseTimer = setTimeout(() => {
+            if (!closed && backdrop.isConnected) close();
+          }, autoCloseDelay);
+        }
       });
       grid.appendChild(btn);
     }

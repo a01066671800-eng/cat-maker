@@ -1,10 +1,12 @@
-// v2.4 P0-1 — 통합 메뉴 드로어 (알밤2호(@albam2ho9)님 비서 모듈을 v2_rebuild 20개 메뉴에 맞춰 적용)
-//  · 메인 화면의 '메뉴 ☰' 버튼 1개로 열린다.
-//  · 20개 메뉴를 [기록 / 수집 / 꾸미기 / 설정] 4그룹으로 정리한다. (기능은 하나도 삭제하지 않는다)
-//  · 소리·환경음 토글은 설정 시트 안에 있다. 실연동 전 결제(집사 응원)는 '준비 중' 배지로 표시한다.
+// v2.5 P0 — 풀스크린 통합 메뉴 드로어 (알밤2호(@albam2ho9)님 비서 모듈을 v2_rebuild 20개 메뉴에 맞춰 적용)
+//  · `.sc-drawer-overlay` 를 position: fixed; inset: 0; z-index: 9999; width: 100%; height: 100dvh; overflow: hidden 으로 두어
+//    상태창·하단 버튼과 1px 도 겹치지 않는 완전한 풀스크린 오버레이가 된다.
+//  · `.sc-drawer-header`(✕ 닫기 버튼)는 flex-shrink: 0 으로 고정 — 스크롤 없이 항상 보인다.
+//  · `.sc-drawer-body`만 내부 스크롤(390×844 에서는 20개 항목이 스크롤 없이 한 화면에 들어간다).
+//  · 오픈 시 html/body 스크롤을 잠그고 닫힐 때 복구한다.
 import { sanitizePlayerText } from '../core/player_text.js';
 
-const STYLE_ID = 'straycat-menu-drawer-style';
+const STYLE_ID = 'straycat-menu-drawer-v25-style';
 
 export const MENU_GROUPS = [
   {
@@ -60,75 +62,204 @@ function ensureStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    /* v2.4.1 — 반쪽 패널 대신 꽉 찬 풀화면(100%) 메뉴 모달 */
-    .sc-drawer-backdrop { position: fixed; inset: 0; z-index: 9500; background: rgba(20, 18, 16, 0.5); display: flex; }
-    .sc-drawer-panel { width: 100%; max-width: none; height: 100%; height: 100dvh; background: #fffdf9; color: #262320; padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; box-shadow: none; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; animation: scDrawerIn 0.22s ease-out; }
-    @keyframes scDrawerIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-    .sc-drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .sc-drawer-title { margin: 0; font-size: 20px; font-weight: 800; }
-    .sc-drawer-close { border: 0; background: #efeae2; color: #3d3833; width: 38px; height: 38px; border-radius: 12px; font-size: 17px; cursor: pointer; }
-    .sc-drawer-group { margin-bottom: 16px; }
-    .sc-drawer-group-title { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #7d746b; letter-spacing: 0.04em; }
-    .sc-drawer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .sc-drawer-item { position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 12px; border-radius: 14px; border: 1px solid #ece5da; background: #faf7f1; color: #2c2824; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+    .sc-drawer-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      background: #fffdf9;
+      color: #262320;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding:
+        env(safe-area-inset-top, 0px)
+        env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px)
+        env(safe-area-inset-left, 0px);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    .sc-drawer-panel {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    .sc-drawer-header {
+      flex-shrink: 0;
+      height: 52px;
+      padding: 0 14px 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #fffdf9;
+      border-bottom: 1px solid #ece4d8;
+      box-sizing: border-box;
+    }
+    .sc-drawer-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .sc-drawer-close {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 10px;
+      background: #efeae2;
+      color: #2d2925;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .sc-drawer-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 14px 16px;
+      box-sizing: border-box;
+    }
+    .sc-drawer-group { margin-bottom: 8px; }
+    .sc-drawer-group:last-child { margin-bottom: 0; }
+    .sc-drawer-group-title {
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #7d746b;
+      letter-spacing: 0.03em;
+    }
+    .sc-drawer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .sc-drawer-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 7px 10px;
+      border-radius: 11px;
+      border: 1px solid #ece5da;
+      background: #faf7f1;
+      color: #2c2824;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      box-sizing: border-box;
+    }
     .sc-drawer-item:active { background: #f3ead9; }
     .sc-drawer-item.is-disabled { opacity: 0.65; }
-    .sc-drawer-badge { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: #e9e2d6; color: #635b52; }
-    .sc-drawer-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #d9483b; }
-    .sc-drawer-sub { margin: 0 0 14px; font-size: 12.5px; color: #8a7c6c; }
+    .sc-drawer-item-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sc-drawer-badge {
+      margin-left: auto;
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #e9e2d6;
+      color: #635b52;
+    }
+    .sc-drawer-dot {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d9483b;
+    }
   `;
   document.head.appendChild(style);
 }
 
 /**
- * 통합 메뉴 드로어 열기
+ * 풀스크린 통합 메뉴 드로어 열기
  * @param {object} options
  * @param {(menuId: string) => void} options.onSelect
  * @param {string | null} [options.highlightMenuId] - 새 소식 점 배지를 표시할 메뉴 1개
- * @param {object} [options.badges] - { menuId: '준비 중' 같은 보조 배지 }
  */
 export function openMenuDrawer(options = {}) {
   ensureStyles();
   const { onSelect, highlightMenuId = null, container = document.body } = options;
 
-  const backdrop = document.createElement('div');
-  backdrop.className = 'sc-drawer-backdrop';
-  backdrop.setAttribute('role', 'dialog');
-  backdrop.setAttribute('aria-modal', 'true');
+  // 중복 오픈 방지 — 이미 열린 드로어가 있으면 스크롤 잠금을 먼저 풀고 정리한다
+  const existing = document.querySelector('.sc-drawer-overlay');
+  if (existing) {
+    existing.remove();
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+  }
 
-  const panel = document.createElement('aside');
+  const prevHtmlOverflow = document.documentElement.style.overflow;
+  const prevBodyOverflow = document.body.style.overflow;
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'sc-drawer-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', '전체 메뉴');
+
+  const panel = document.createElement('div');
   panel.className = 'sc-drawer-panel';
 
-  const header = document.createElement('div');
+  const header = document.createElement('header');
   header.className = 'sc-drawer-header';
+
   const title = document.createElement('h2');
   title.className = 'sc-drawer-title';
   title.textContent = '메뉴';
+
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'sc-drawer-close';
   closeBtn.textContent = '✕';
   closeBtn.setAttribute('aria-label', '메뉴 닫기');
   header.append(title, closeBtn);
-  panel.appendChild(header);
 
-  const sub = document.createElement('p');
-  sub.className = 'sc-drawer-sub';
-  sub.textContent = '기록 · 수집 · 꾸미기 · 설정 — 모았던 모든 메뉴가 여기 있어요.';
-  panel.appendChild(sub);
+  const body = document.createElement('div');
+  body.className = 'sc-drawer-body';
 
-  const close = () => {
+  let closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
     document.removeEventListener('keydown', onKeydown);
-    backdrop.remove();
-  };
+    document.documentElement.style.overflow = prevHtmlOverflow;
+    document.body.style.overflow = prevBodyOverflow;
+    overlay.remove();
+  }
 
   MENU_GROUPS.forEach((group) => {
     const section = document.createElement('section');
     section.className = 'sc-drawer-group';
     section.dataset.group = group.id;
+
     const groupTitle = document.createElement('h3');
     groupTitle.className = 'sc-drawer-group-title';
     groupTitle.textContent = group.title;
+
     const grid = document.createElement('div');
     grid.className = 'sc-drawer-grid';
 
@@ -137,11 +268,14 @@ export function openMenuDrawer(options = {}) {
       btn.type = 'button';
       btn.className = `sc-drawer-item${item.disabled ? ' is-disabled' : ''}`;
       btn.dataset.menuId = item.id;
+
       const icon = document.createElement('span');
       icon.textContent = item.icon;
       const label = document.createElement('span');
+      label.className = 'sc-drawer-item-label';
       label.textContent = sanitizePlayerText(item.label);
       btn.append(icon, label);
+
       if (item.badge) {
         const badge = document.createElement('span');
         badge.className = 'sc-drawer-badge';
@@ -153,6 +287,7 @@ export function openMenuDrawer(options = {}) {
         dot.className = 'sc-drawer-dot';
         btn.appendChild(dot);
       }
+
       btn.addEventListener('click', () => {
         if (item.disabled) return;
         close();
@@ -160,21 +295,20 @@ export function openMenuDrawer(options = {}) {
       });
       grid.appendChild(btn);
     });
+
     section.append(groupTitle, grid);
-    panel.appendChild(section);
+    body.appendChild(section);
   });
 
   const onKeydown = (e) => {
     if (e.key === 'Escape') close();
   };
   closeBtn.addEventListener('click', close);
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) close();
-  });
   document.addEventListener('keydown', onKeydown);
 
-  backdrop.appendChild(panel);
-  container.appendChild(backdrop);
+  panel.append(header, body);
+  overlay.appendChild(panel);
+  container.appendChild(overlay);
   return { close };
 }
 
