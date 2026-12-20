@@ -134,8 +134,8 @@ import {
   pickV31ForcedStory,
   ensurePacingState as ensureForcedStoryPacing,
 } from './economy_and_pacing_v31.js';
-/** v3.1 — 미니게임 스탯 보상에도 52주 성장 페이스를 적용하는 배율(스케줄 성장과 같은 곡선) */
-const V31_MINIGAME_PACE_FACTOR = 0.28;
+/** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
+const V31_MINIGAME_PACE_FACTOR = 0.14;
 
 const CARE_AP = { nap: 1 };
 const chainCooldownCategory = 'event';
@@ -1403,16 +1403,17 @@ export class Engine extends GameLoopStateMachine {
     const tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS[1];
     const mult = tier.rewardMultiplier;
     // v3.1 — 52주 성장 페이스(단계별 0.40→0.48)와 번개 건너뛰기 35%를 미니게임 스탯 보상에도 적용
+    //  · 직접 플레이(100~130%)는 최소 +1, ⚡ 건너뛰기(35%)는 반올림 결과가 0이면 지급하지 않는다
     const skippedWithLightning = Boolean(extra.skippedWithLightning);
     const pace = getStagePaceScale(s.week);
     const skipRatio = skippedWithLightning ? LIGHTNING_SKIP_RATIO : 1;
     const delta = {};
     for (const [k, v] of Object.entries(table[kind] || { bond: 2 })) {
       const raw = v * gradeBonus * mult * pace * V31_MINIGAME_PACE_FACTOR * skipRatio;
-      delta[k] = v < 0 ? Math.min(-1, Math.round(raw)) : Math.max(1, Math.round(raw));
+      delta[k] = v < 0 ? Math.min(-1, Math.round(raw)) : skippedWithLightning ? Math.max(0, Math.round(raw)) : Math.max(1, Math.round(raw));
     }
-    // 실제 반영된 변화량(500 스케일 보정 후)을 결과 칩에 보여 준다
-    const appliedDelta = this._applyStatDelta(delta);
+    // v3.1 — 상한(500 · 체력 100)만 클램프하고 계산된 델타를 그대로 반영한다
+    const appliedDelta = this._applyV31StatDelta(delta);
     s.needs.clean = clamp(s.needs.clean - 3);
     s.needs.full = clamp(s.needs.full - 2);
     s.grades[kind] = grade;
