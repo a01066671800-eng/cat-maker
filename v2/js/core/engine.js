@@ -20,6 +20,7 @@ import { buildWeeklySettleMessage } from '../data/settle_messages.js';
 import { generateWeeklyQuests, bumpQuests, bumpQuestsAmount } from '../data/weekly_quests.js';
 import { evaluateAlbum } from './album_rules.js';
 import { judgeEnding, updateBadWeeks } from './endings_rule.js';
+import { ENDINGS as ENDINGS_TABLE } from '../data/endings_data.js';
 import { TOWN_NODES, NODE_META, rollNodeEvent, npcLine } from '../data/town_map.js';
 import { dueChainStep, dueChainSteps } from '../data/story_chains.js';
 import { cutsceneFor } from '../data/cutscenes.js';
@@ -146,6 +147,23 @@ import {
 import { babyCareQuote } from './baby_milestone_and_ui_v32.js';
 // v3.2.1 — 아기 미니게임 성적 가중치(대성공 1.5 / 성공 1.0 / 아쉬움 0.7)을 babyCareCounts 에 반영하는 원문 모듈
 import { applyBabyMinigameOutcome } from '../minigames/baby_minigames_v32.js';
+// v3.3 — 5주차 이후 생활 수치 100 포화 해소 · 1~4주 같은 돌봄 제한 · 아기 건너뛰기 (알밤2호(@albam2ho9) 비서 모듈)
+import {
+  applyWeeklyLifeBalance as applyV33WeeklyLifeBalance,
+  applyActivityLifeDelta as applyV33ActivityLifeDelta,
+  ensureLifeStats as ensureV33LifeStats,
+  evaluateLifeHealthEndingBranch,
+  canPerformBabyCareAction as canPerformV33BabyCareAction,
+  applyLifeRecoveryItem as applyV33LifeRecoveryItem,
+} from './v33_life_stat_balance.js';
+// v3.3 — 사건 상한(+15/전설 +50·-20) · 강제 서사 가드 · 결산 장부 100% 일치 · 표시 정리 (대선(@daeseon9) 비서 모듈)
+import {
+  normalizeEventStatDelta,
+  canOpenForcedNarrative,
+  markForcedNarrativeTriggered,
+  dismissForcedNarrative,
+  settleWeeklyCoinsWithLedger,
+} from './v33_polish_and_ledger_fix.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -271,6 +289,11 @@ export class Engine extends GameLoopStateMachine {
     ensureRunEventTracker(this.state);
     // v3.2 — 1~4주 심쿵 아기 시절 상태(babyCareCounts·eyesClosed·milestones) 보장
     ensureBabyPrologueState(this.state);
+    // v3.3 — 생활 수치 미러·방치 주수·강제 서사 가드 상태 보장
+    ensureV33LifeStats(this.state);
+    if (!this.state.v33NarrativeGuard || typeof this.state.v33NarrativeGuard !== 'object') {
+      this.state.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
+    }
     // v3.0 주간 3칸 스케줄 상태 보장
     ensurePmScheduleSlots(this.state);
     if (!Array.isArray(this.state.scheduleLog)) this.state.scheduleLog = [];
@@ -616,8 +639,11 @@ export class Engine extends GameLoopStateMachine {
     if (cut && Array.isArray(s.seenCutscenes) && !s.seenCutscenes.includes(cut)) s.seenCutscenes.push(cut);
     s.pendingCutscene = null;
     if (s.pendingChain) {
+      const pc = s.pendingChain;
       s.doneSteps = Array.isArray(s.doneSteps) ? s.doneSteps : [];
-      if (!s.doneSteps.includes(s.pendingChain.stepId)) s.doneSteps.push(s.pendingChain.stepId);
+      if (!s.doneSteps.includes(pc.stepId)) s.doneSteps.push(pc.stepId);
+      // v3.3 — 건너뛰기 시 같은 주·같은 체인 단계 재노출 가드
+      dismissForcedNarrative(s, { week: s.week, chainId: pc.chainId, step: pc.stepId });
     }
     s.pendingChain = null;
     s.chainQueue = [];
@@ -732,12 +758,16 @@ export class Engine extends GameLoopStateMachine {
       const storyGate = canTriggerForcedStory(s, s.week);
       if (chainList.length && !cutscene && !s.pendingFestival && canTriggerForcedChain(s, s.week).allowed && storyGate.allowed) {
         const first = this._pickV31ChainStep(chainList);
-        const entry = { chainId: first.chain.chainId, stepId: first.step.id };
-        s.chainQueue = [entry];
-        s.pendingChain = entry;
-        chain = first;
-        recordForcedChain(s, `chain:${first.chain.chainId}:${first.step.id}`);
-        recordForcedStoryWeek(s, s.week, first.step.id);
+        // v3.3 — 강제 서사 주 1회·닫기 재노출 0 가드
+        if (canOpenForcedNarrative(s, { week: s.week, chainId: first.chain.chainId, step: first.step.id })) {
+          const entry = { chainId: first.chain.chainId, stepId: first.step.id };
+          s.chainQueue = [entry];
+          s.pendingChain = entry;
+          chain = first;
+          markForcedNarrativeTriggered(s, { week: s.week, chainId: first.chain.chainId, step: first.step.id });
+          recordForcedChain(s, `chain:${first.chain.chainId}:${first.step.id}`);
+          recordForcedStoryWeek(s, s.week, first.step.id);
+        }
       }
       // 9차 — 새 주를 여는 밤에 11% 확률로 전설의 고양이가 골목에 나타난다 (v2.4: 통합 쿨다운 8주·최대 2회·주 1연쇄)
       legendary = this._rollLegendary('week');
@@ -815,6 +845,8 @@ export class Engine extends GameLoopStateMachine {
     s.lockedBreed = getLockedBreed(s);
     // v2.3 — 체력은 저장 시점에도 0~100 으로 고정
     clampStaminaState(s);
+    // v3.3 — 생활 수치 미러(lifeStats)를 실제 needs/stats 값으로 저장 직전 동기화
+    ensureV33LifeStats(s);
     // 이번 주 최저 체력 갱신 (확장 의뢰: 체력 유지)
     s.weekMinStamina = Math.min(s.weekMinStamina ?? s.stats.stamina, s.stats.stamina);
     this._refreshSpecialQuests();
@@ -899,6 +931,21 @@ export class Engine extends GameLoopStateMachine {
     };
   }
 
+  /** v3.3 — 일반 돌발 사건·조우의 스탯 보상을 적용한다(양수 최대 +15, wild↔obedience 동시 상승 차단) */
+  _applyEventStatDelta(rawDelta = {}, opts = {}) {
+    const merged = {};
+    for (const [k, v] of Object.entries(rawDelta || {})) {
+      if (!STAT_KEYS.includes(k)) continue;
+      const n = Number(v) || 0;
+      if (!n) continue;
+      merged[k] = n > 0 ? Math.max(1, Math.round(n * STAT_GAIN_SCALE)) : Math.min(-1, Math.round(n * STAT_GAIN_SCALE));
+    }
+    if (!Object.keys(merged).length) return {};
+    // v3.3 모듈 normalizeEventStatDelta: 양수 +15 상한 · wild↔obedience 동시 양수 가드
+    const capped = normalizeEventStatDelta(merged, opts);
+    return this._applyV31StatDelta(capped);
+  }
+
   /**
    * 1~4주차 아기 돌봄 1회 — feed(우유 먹이기) | touch(쭙쭙이·쓰다듬기) | sleep(토닥토닥 재우기) | sibling_play(형제들이랑 놀기 · 2주차~)
    *  · v3.2.1: opts.grade(대성공/성공/아쉬움)·opts.careWeight 로 babyCareCounts 가중치(1.5/1.0/0.7) 반영
@@ -914,6 +961,19 @@ export class Engine extends GameLoopStateMachine {
     const careType = isSibling ? 'sibling_play' : actionId;
     if (!['feed', 'touch', 'sleep', 'sibling_play'].includes(careType)) return { ok: false, reason: 'invalid_baby_action' };
     if (isSibling && Number(s.week) < 2) return { ok: false, reason: 'sibling_locked' };
+    // v3.3 P0-2 — 1~4주 같은 돌봄 주당 최대 2회 제한 (세 번째 같은 돌봄은 잠금·안내)
+    const babyLimit = canPerformV33BabyCareAction(s, careType);
+    if (!babyLimit.allowed) {
+      return {
+        ok: false,
+        reason: 'BABY_SAME_CARE_LIMIT',
+        locked: true,
+        message: babyLimit.reason,
+        remainingTotal: babyLimit.remainingTotal,
+        remainingSame: babyLimit.remainingSame,
+        baby: this.babyInfo(),
+      };
+    }
 
     const minigameId = opts.minigameId || (careType === 'feed' ? 'baby_feed' : careType === 'touch' ? 'baby_touch' : careType === 'sleep' ? 'baby_sleep' : 'sibling_play');
     const grade = opts.grade && ['great', 'good', 'miss'].includes(opts.grade) ? opts.grade : 'good';
@@ -941,7 +1001,7 @@ export class Engine extends GameLoopStateMachine {
       grade,
       countsApplied: true,
     });
-    if (!result.ok) return result;
+    if (!result.ok) return { ...result, baby: this.babyInfo() };
 
     result.grade = grade;
     result.careWeight = outcome ? outcome.weight : 1;
@@ -1191,24 +1251,28 @@ export class Engine extends GameLoopStateMachine {
     this._capNotes = [];
 
     if (choice) {
+      // v3.3 P0-3 — 일반 돌발 사건/조우의 스탯 보상은 한 번에 합쳐 양수 +15 상한 · wild↔obedience 동시 상승 차단
+      const rawStatDelta = {};
       if (choice.statDelta) {
-        applied.push(this._applyStatDelta(choice.statDelta));
+        for (const [k, v] of Object.entries(choice.statDelta)) {
+          if (STAT_KEYS.includes(k)) rawStatDelta[k] = (Number(rawStatDelta[k]) || 0) + (Number(v) || 0);
+        }
       }
       if (choice.effects) {
         // 확장 이벤트는 effects 안에 5스탯 키(obedience 등)가 섞여 올 수 있다 → 나눠서 적용
-        const statDelta = {};
         const needEffects = {};
         for (const [k, v] of Object.entries(choice.effects)) {
-          if (STAT_KEYS.includes(k)) statDelta[k] = v;
+          if (STAT_KEYS.includes(k)) rawStatDelta[k] = (Number(rawStatDelta[k]) || 0) + (Number(v) || 0);
           else needEffects[k] = v;
-        }
-        if (Object.keys(statDelta).length) {
-          applied.push(this._applyStatDelta(statDelta));
         }
         if (Object.keys(needEffects).length) applied.push(this.applyEffects(needEffects));
       }
       if (typeof choice.wild === 'number' && choice.wild) {
-        applied.push(this._applyStatDelta({ wild: choice.wild }));
+        rawStatDelta.wild = (Number(rawStatDelta.wild) || 0) + Number(choice.wild);
+      }
+      if (Object.keys(rawStatDelta).length) {
+        const appliedStats = this._applyEventStatDelta(rawStatDelta, { encounterId: event.id || null });
+        if (Object.keys(appliedStats).length) applied.push(appliedStats);
       }
       if (choice.coins) {
         // v2.5 — 탐험 엽전 보상 하향 (표시되는 applied 칩도 같은 값)
@@ -1222,7 +1286,8 @@ export class Engine extends GameLoopStateMachine {
       if (choice.unlockAlbum && !s.albumUnlocked.includes(choice.unlockAlbum)) s.albumUnlocked.push(choice.unlockAlbum);
     } else if (event.reward) {
       if (event.reward.statDelta) {
-        applied.push(this._applyStatDelta(event.reward.statDelta));
+        const rewardStats = this._applyEventStatDelta(event.reward.statDelta, { encounterId: event.id || null });
+        if (Object.keys(rewardStats).length) applied.push(rewardStats);
       }
       if (event.reward.coins) {
         const evCoins = Math.max(1, Math.round(event.reward.coins * COIN_INCOME_TABLE.exploreCoinScale));
@@ -1334,6 +1399,8 @@ export class Engine extends GameLoopStateMachine {
       if (choice.giveItem) s.inventory[choice.giveItem] = (s.inventory[choice.giveItem] || 0) + 1;
     }
     if (!s.doneSteps.includes(step.id)) s.doneSteps.push(step.id);
+    // v3.3 — 정상 진행한 강제 서사도 주차·체인 단계를 소진 처리
+    markForcedNarrativeTriggered(s, { week: s.week, chainId: pending.chainId, step: pending.stepId });
     // v2.4 P0-4 — 같은 주에 다음 연쇄를 이어서 열지 않는다(강제 스토리 연쇄 주당 1개). 남은 단계는 다음 주에 열린다.
     s.chainQueue = [];
     s.pendingChain = null;
@@ -1348,11 +1415,27 @@ export class Engine extends GameLoopStateMachine {
     const pending = s.pendingChain;
     if (!pending) return { ok: false, reason: 'NO_CHAIN' };
     if (!s.doneSteps.includes(pending.stepId)) s.doneSteps.push(pending.stepId);
+    dismissForcedNarrative(s, { week: week ?? s.week, chainId: pending.chainId, step: pending.stepId });
     s.chainQueue = [];
     s.pendingChain = null;
     recordSkip(s, week ?? s.week);
     this.save();
     return { ok: true, skipped: true, stepId: pending.stepId };
+  }
+
+  /** v3.3 — X 닫기로 강제 연속 서사를 닫을 때 같은 주·체인 재노출을 막는다 */
+  dismissChain() {
+    const s = this.state;
+    const pending = s.pendingChain;
+    if (!pending) return { ok: false, reason: 'NO_CHAIN' };
+    s.doneSteps = Array.isArray(s.doneSteps) ? s.doneSteps : [];
+    if (!s.doneSteps.includes(pending.stepId)) s.doneSteps.push(pending.stepId);
+    dismissForcedNarrative(s, { week: s.week, chainId: pending.chainId, step: pending.stepId });
+    s.chainQueue = [];
+    s.pendingChain = null;
+    recordSkip(s, s.week);
+    this.save();
+    return { ok: true, dismissed: true, stepId: pending.stepId };
   }
 
   /** v2.4 P0-4 — 탐험 사건 건너뛰기: 선택 효과 없이 사건을 닫는다 */
@@ -1452,6 +1535,13 @@ export class Engine extends GameLoopStateMachine {
     return { ok: true, price, fullness: s.needs.full, foodCount: s.inventory.dryFood, coins: s.coins };
   }
 
+  /** v3.3 — 상점·돌봄 아이템 생활 수치 회복(v33_life_stat_balance.LIFE_SHOP_ITEMS)을 엔진 상태에 적용 */
+  applyLifeRecoveryItem(itemKey) {
+    const res = applyV33LifeRecoveryItem(this.state, itemKey);
+    if (res && res.ok) this.save();
+    return res;
+  }
+
   /**
    * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
    *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
@@ -1465,7 +1555,10 @@ export class Engine extends GameLoopStateMachine {
     }
     const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio, grade, skippedWithLightning });
     this._capNotes = [];
-    const appliedStats = this._applyV31StatDelta(g.statDelta);
+    // v3.3 P0-1 — 체력 변화는 생활 밸런스(v33_life_stat_balance)가 단일 경로로 관리(기존 rest_walk statDelta.stamina 중복 제거)
+    const growthDelta = { ...(g.statDelta || {}) };
+    delete growthDelta.stamina;
+    const appliedStats = this._applyV31StatDelta(growthDelta);
     if (g.coinGain > 0) s.coins = Math.max(0, Number(s.coins || 0) + g.coinGain);
     if (g.territoryWeeks > 0) s.territoryWeeks = Math.max(Number(s.territoryWeeks) || 0, g.territoryWeeks);
     let foodGain = 0;
@@ -1474,9 +1567,16 @@ export class Engine extends GameLoopStateMachine {
       foodGain = g.foodGain;
     }
     const moodBefore = Number(s.mood || 0);
-    for (const [k, v] of Object.entries(g.needsDelta || {})) {
-      if (typeof s.needs[k] === 'number' && v) s.needs[k] = clamp(s.needs[k] + v, 0, 100);
-    }
+    // v3.3 P0-1 — 스케줄 활동 생활 델타(배부름·청결·건강·체력)는 원문 ACTIVITY_LIFE_DELTAS 로 일원화
+    //  · 기존 g.needsDelta(활동별 ±)와 중복 적용하지 않는다
+    const lifeBefore = { full: Number(s.needs.full) || 0, clean: Number(s.needs.clean) || 0, health: Number(s.needs.health) || 0, stamina: Number(s.stats.stamina) || 0 };
+    const lifeRes = applyV33ActivityLifeDelta(s, actId);
+    const lifeDelta = {
+      full: (Number(s.needs.full) || 0) - lifeBefore.full,
+      clean: (Number(s.needs.clean) || 0) - lifeBefore.clean,
+      health: (Number(s.needs.health) || 0) - lifeBefore.health,
+      stamina: (Number(s.stats.stamina) || 0) - lifeBefore.stamina,
+    };
     if (g.moodDelta) s.mood = clamp(Number(s.mood || 0) + g.moodDelta, 0, 100);
     const act = g.activity;
     const mgId = minigameId || pickPmMinigame(act, s.week, slotIndex);
@@ -1500,7 +1600,9 @@ export class Engine extends GameLoopStateMachine {
       foodGain,
       territoryWeeks: g.territoryWeeks || 0,
       moodDelta: Math.round(Number(s.mood || 0) - moodBefore),
-      needsDelta: { ...(g.needsDelta || {}) },
+      needsDelta: { full: lifeDelta.full, clean: lifeDelta.clean, health: lifeDelta.health },
+      staminaDelta: lifeDelta.stamina,
+      lifeDelta: { ...lifeDelta, raw: lifeRes.delta },
     };
     if (!Array.isArray(s.scheduleLog)) s.scheduleLog = [];
     s.scheduleLog = s.scheduleLog.filter((l) => l.slotIndex !== slotIndex).concat(entry).sort((a, b) => a.slotIndex - b.slotIndex);
@@ -2651,11 +2753,13 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 주간 정산 */
   settleWeek() {
     const s = this.state;
-    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, base: 0, upkeep: 0, capCut: 0, feedRecover: 0, total: 0, end: 0 };
+    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, base: 0, upkeep: 0, capCut: 0, feedRecover: 0, total: 0, end: 0, items: [], ledgerDiff: 0 };
+    const ledgerItems = [];
     // 남은 축제가 있으면 기본 선택지로 마무리 (정산이 막히지 않게)
     const coinsBeforeFestival = s.coins || 0;
     this._autoFinishFestival();
     coinLedger.festival = (s.coins || 0) - coinsBeforeFestival;
+    if (coinLedger.festival) ledgerItems.push({ label: '축제 수입', amount: coinLedger.festival });
     // 조건형 확장 의뢰는 주간 마감 직전의 상태로 판정한다(체력·방문·지출 등)
     this._refreshSpecialQuests();
     const seasonNow = this.seasonId;
@@ -2667,19 +2771,26 @@ export class Engine extends GameLoopStateMachine {
     }
     const scheduleWasExecuted = !!s.scheduleExecuted;
     const unlockedBeforeWeek = getPmUnlockedMinigames(s.week).unlocked.length;
-    // v2.4 P0-2 — 주간 자연 감소량은 care_rules.js 의 WEEKLY_CARE_DECAY 하나만 본다 (배부름 -8 · 청결 -6 · 기분 -5 · 건강 +4/-6)
     const winter = seasonNow === 'winter';
-    const decayed = applyWeeklyCareDecay(
-      { full: s.needs.full, clean: s.needs.clean, energy: s.mood, health: s.needs.health },
-      { winter }
-    );
-    s.needs.full = decayed.full;
-    s.needs.clean = decayed.clean;
-    s.mood = decayed.energy;
-    s.needs.health = decayed.health;
-    // 겨울은 해가 짧고 추워서 회복이 더디다 (한파 엔딩 조건)
-    s.stats.stamina = clamp(s.stats.stamina + (winter ? WEEKLY_CARE_DECAY.staminaRecoverWinter : WEEKLY_CARE_DECAY.staminaRecover));
-    const careGood = s.needs.full >= 28 && s.needs.clean >= 28;
+    let lifeBalance = null;
+    if (isBabyPrologueWeek(s.week)) {
+      // 1~4주 아기 시절은 무수치 아기 돌봄 밸런스(기존 주간 자연 감소)를 유지한다
+      const decayed = applyWeeklyCareDecay(
+        { full: s.needs.full, clean: s.needs.clean, energy: s.mood, health: s.needs.health },
+        { winter }
+      );
+      s.needs.full = decayed.full;
+      s.needs.clean = decayed.clean;
+      s.mood = decayed.energy;
+      s.needs.health = decayed.health;
+      s.stats.stamina = clamp(s.stats.stamina + (winter ? WEEKLY_CARE_DECAY.staminaRecoverWinter : WEEKLY_CARE_DECAY.staminaRecover));
+    } else {
+      // v3.3 P0-1 — 5주차 이후 생활 수치 100 포화 해소:
+      //  · 스케줄 활동 소모는 applyScheduleSlot 에서 즉시 반영됨 → 여기서는 주간 기본 소모 + 결핍 방치 시 건강 저하/양호 시 회복
+      lifeBalance = applyV33WeeklyLifeBalance(s, []);
+      s.mood = clamp((Number(s.mood) || 0) - 5, 0, 100);
+      s.lifeEfficiencyMultiplier = lifeBalance.efficiencyMultiplier;
+    }
     // 8차 — 빗질을 거른 주가 이어지면 털 뭉침 조건이 될 수 있다
     s.daysWithoutGroom = s.weekGroomed ? 0 : (s.daysWithoutGroom || 0) + 1;
     // 8차 — 챌린지 '극한 겨울 생존': 매주 추가 체력 소모
@@ -2730,6 +2841,7 @@ export class Engine extends GameLoopStateMachine {
       if (q.reward?.npc) s.npcBond[q.reward.npc] = clamp((s.npcBond[q.reward.npc] || 0) + 2, 0, 20);
       rewards.push(q);
     }
+    if (coinLedger.quests) ledgerItems.push({ label: '주간 의뢰 보상', amount: coinLedger.quests });
 
     // v3.0 — 계절 품평회(봄·여름·가을·겨울): 12·24·36·48주 결산 때 점수·등급·보상을 확정한다
     let contestResult = null;
@@ -2760,18 +2872,46 @@ export class Engine extends GameLoopStateMachine {
     const baseAllowance = COIN_INCOME_TABLE.weeklyBaseAllowance;
     s.coins += baseAllowance;
     coinLedger.base = baseAllowance;
+    if (baseAllowance) ledgerItems.push({ label: '골목의 인심', amount: baseAllowance });
     // v3.1 — 주간 사료·돌봄 유지비 + 4주마다 소모품 순환 정산 (동네인사/알바 중심 수입으로 관리 긴장감)
+    const coinsBeforeUpkeep = Number(s.coins) || 0;
     const v31Econ = applyWeeklyEconomySettlement(
       s,
       scheduleSummary.map((l) => ({ coinsEarned: l.coinGain || 0 })),
       0,
       { deductOnly: true, applyFeed: true }
     );
-    coinLedger.upkeep = -v31Econ.upkeepCost;
+    // v3.3 P1-2 — 표시/장부 일치: 유지비·상한(150)·하한(0) 보정을 모두 항목으로 기록한다
+    const upkeepRaw = -Number(v31Econ.upkeepCost || 0);
+    const upkeepActual = (Number(s.coins) || 0) - coinsBeforeUpkeep;
+    const upkeepAdjust = upkeepActual - upkeepRaw;
+    if (upkeepRaw) ledgerItems.push({ label: '주간 사료·돌봄비', amount: upkeepRaw });
+    if (upkeepAdjust) {
+      ledgerItems.push({
+        label: upkeepAdjust < 0 ? '보유 엽전 상한(150) 보정' : '보유 엽전 하한(0) 보정',
+        amount: upkeepAdjust,
+      });
+    }
+    coinLedger.upkeep = upkeepRaw;
     coinLedger.capCut = v31Econ.capCut || 0;
+    coinLedger.upkeepAdjust = upkeepAdjust;
     coinLedger.feedRecover = v31Econ.feedRecover;
     coinLedger.cleanRecover = v31Econ.cleanRecover;
     coinLedger.upkeepDetail = v31Econ.upkeep;
+
+    // v3.3 P1-2 — 모듈 settleWeeklyCoinsWithLedger 로 항목 합계 === 실제 엽전 잔액 변화(ledgerDiff === 0) 보장
+    const actualEndBeforeLedger = Math.round(Number(s.coins) || 0);
+    const ledgerStart = Math.round(Number(coinLedger.start) || 0);
+    let reconciled = settleWeeklyCoinsWithLedger({ coins: ledgerStart }, ledgerItems);
+    if (reconciled.afterCoins !== actualEndBeforeLedger) {
+      // 누락된 변동이 있으면 숨기지 않고 명시적 항목으로 보정한다
+      const hiddenDiff = actualEndBeforeLedger - reconciled.afterCoins;
+      ledgerItems.push({ label: hiddenDiff > 0 ? '기타 수입' : '기타 차감', amount: hiddenDiff });
+      reconciled = settleWeeklyCoinsWithLedger({ coins: ledgerStart }, ledgerItems);
+    }
+    s.coins = reconciled.afterCoins;
+    coinLedger.items = reconciled.items;
+    coinLedger.ledgerDiff = reconciled.ledgerDiff;
     coinLedger.end = s.coins;
     coinLedger.total = coinLedger.end - coinLedger.start;
     // v2.4 P0-4 — 정산 확인 1터치(평범한 한 주 6~8터치의 마지막 1개)
@@ -2813,7 +2953,24 @@ export class Engine extends GameLoopStateMachine {
     s.lastSettleMessage = settleMsg.text;
 
     if (s.week >= s.maxWeeks) {
+      // v3.3 — 생활 수치 방치/건강 상태 분기도 함께 기록한다(기존 judgeEnding 엔딩과 함께 방치 시 나쁜 엔딩으로 수렴)
+      const lifeBranch = evaluateLifeHealthEndingBranch(s);
+      s.lifeEndingBranch = lifeBranch.branch;
       s.ending = judgeEnding(s);
+      if (lifeBranch.branch === 'neglected_weak_ending' && s.ending.kind !== 'bad') {
+        const badDef = ENDINGS_TABLE?.bad_sick || null;
+        if (badDef) {
+          s.ending = {
+            id: 'bad_sick',
+            title: badDef.title,
+            line: badDef.line,
+            hint: badDef.hint,
+            kind: badDef.kind,
+            reason: '생활 수치 방치로 건강이 무너진 채 1년이 지났다.',
+            reasons: ['생활 수치 방치', `방치 ${s.neglectWeeks || 0}주`, `건강 ${Math.round(s.needs.health)}/100`],
+          };
+        }
+      }
       s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
       s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
       // 8차 — 다회차 챌린지 클리어 판정 (1회차 이후 선택한 모드)
@@ -2859,6 +3016,8 @@ export class Engine extends GameLoopStateMachine {
         freeFoodWeeks: s.freeFoodWeeks || 0,
         settleMessage: settleMsg,
         coinLedger,
+        lifeBalance,
+        lifeHealthBranch: s.lifeEndingBranch || null,
         schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
         contest: contestResult ? { ...contestResult, week: s.week } : null,
         newlyUnlockedMinigames: [],
@@ -2914,6 +3073,7 @@ export class Engine extends GameLoopStateMachine {
       freeFoodWeeks: s.freeFoodWeeks || 0,
       settleMessage: settleMsg,
       coinLedger,
+      lifeBalance,
       finishedWeekTouches: s.lastWeekTouchSummary,
       schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
       contest: contestResult ? { ...contestResult, week: finishedWeek } : null,

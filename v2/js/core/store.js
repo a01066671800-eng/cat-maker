@@ -228,6 +228,13 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     lastScheduleSlots: null, // 지난주 3칸 편성 자동 기억(결산 때 저장 · "직전 주 유지" 원탭 복원)
     activePreset: null, // 마지막으로 적용한 스케줄 프리셋 id
     pacing: null, // 강제 서사 3주 간격 가드 상태 { lastForcedStoryWeek, forcedStoryHistory, usedStoryIds }
+    /* --- v3.3 생활 수치 밸런스 · 아기 같은 돌봄 제한 · 강제 서사 가드 --- */
+    neglectWeeks: 0, // 결핍 방치 주 수 (v33_life_stat_balance)
+    lifeStats: null, // 원문 모듈 미러 { fullness, cleanliness, health, stamina } — 실제 수치는 needs/stats 가 단일 원본
+    lifeEfficiencyMultiplier: 1, // 저체력·저건강 시 활동 효율 배율(1.0 / 0.7)
+    babyWeeklyActionCounts: { feed: 0, touch: 0, sleep: 0, sibling_play: 0 }, // v3.3 1~4주 같은 돌봄 주당 최대 2회
+    babyWeeklyActionTotal: 0,
+    v33NarrativeGuard: { triggeredWeeks: {}, dismissedKeys: {} }, // v3.3 강제 서사 주 1회·닫기 재노출 가드
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
   };
 }
@@ -327,6 +334,17 @@ export function loadState() {
     if (!Array.isArray(merged.contestHistory)) merged.contestHistory = [];
     if (!('pendingContest' in merged)) merged.pendingContest = null;
     if (!Array.isArray(merged.recentVisualKeys)) merged.recentVisualKeys = [];
+    // v3.3 필드 보정(옛 세이브 호환)
+    if (typeof merged.neglectWeeks !== 'number') merged.neglectWeeks = 0;
+    if (typeof merged.lifeEfficiencyMultiplier !== 'number') merged.lifeEfficiencyMultiplier = 1;
+    if (!merged.lifeStats || typeof merged.lifeStats !== 'object') merged.lifeStats = null;
+    if (!merged.babyWeeklyActionCounts || typeof merged.babyWeeklyActionCounts !== 'object') {
+      merged.babyWeeklyActionCounts = { feed: 0, touch: 0, sleep: 0, sibling_play: 0 };
+    }
+    if (typeof merged.babyWeeklyActionTotal !== 'number') merged.babyWeeklyActionTotal = 0;
+    if (!merged.v33NarrativeGuard || typeof merged.v33NarrativeGuard !== 'object') {
+      merged.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
+    }
     return merged;
   } catch (e) {
     return null;
@@ -366,7 +384,7 @@ export function clampStaminaState(state) {
 
 export function growthStage(week) {
   if (week <= 4) return { id: 'baby', label: '아기', scale: 0.72 };
-  if (week <= 16) return { id: 'kitten', label: '새끼고양이', scale: 0.84 };
-  if (week <= 34) return { id: 'juvenile', label: '어린 고양이', scale: 0.94 };
-  return { id: 'adult', label: '어른 고양이', scale: 1 };
+  if (week <= 16) return { id: 'kitten', label: '꼬마냥', scale: 0.84 };
+  if (week <= 34) return { id: 'juvenile', label: '청소년냥', scale: 0.94 };
+  return { id: 'adult', label: '어른냥', scale: 1 };
 }

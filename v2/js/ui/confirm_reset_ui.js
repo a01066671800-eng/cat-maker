@@ -46,8 +46,9 @@ function ensureStyles() {
  */
 export function openResetConfirmModal(options = {}) {
   ensureStyles();
+  // v3.3 P1-1 — 같은 확인창이 중복으로 뜨지 않게 단일 인스턴스만 유지 (이미 열려 있으면 새로 띄우지 않는다)
   const existing = document.getElementById(MODAL_ID);
-  if (existing) existing.remove();
+  if (existing) return Promise.resolve(false);
 
   const {
     mode = 'preserve',

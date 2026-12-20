@@ -361,7 +361,17 @@ export function openChainSheet(shell, chain, step) {
   }
 
   drawIntro();
-  shell.open(sheet, { dismissible: false });
+  shell.open(sheet, {
+    dismissible: false,
+    // v3.3 P1-1 — X 닫기로 연속 서사를 닫아도 같은 주·체인이 다시 열리지 않게 소진 처리
+    onClose: () => {
+      const eng = shell.engine;
+      if (eng && eng.state && eng.state.pendingChain) {
+        eng.dismissChain();
+        shell.refresh();
+      }
+    },
+  });
 }
 
 export { statChips };

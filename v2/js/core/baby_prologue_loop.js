@@ -7,8 +7,18 @@
 //    - 성장 4종(순응·야생·호기심·유대감)은 500 스케일, 체력·기분은 0~100
 //  · 5주차~: 스탯 HUD 및 '📅 이번 주 스케줄' 해금, 메인 중복 '🎮 미니게임' 버튼 제거(연습용은 ☰ 메뉴 내부로 이동)
 
+// v3.3 — 1~4주 같은 돌봄 번복 제한(주당 최대 2회) · 아지트 톡톡 반응 무제한은 v33_life_stat_balance 가 단일 원본
+import {
+  BABY_SAME_ACTION_MAX_PER_WEEK,
+  ensureBabyCareLimitState,
+  canPerformBabyCareAction,
+  recordBabyCareAction,
+  resetBabyWeeklyCareLimits,
+} from './v33_life_stat_balance.js';
+
 export const BABY_PROLOGUE_END_WEEK = 4;
 export const BABY_ACTIONS_PER_WEEK = 3;
+export { BABY_SAME_ACTION_MAX_PER_WEEK, canPerformBabyCareAction };
 
 // v3.2.1 — 1~4주차 아기 돌봄 버튼은 실제 아기 미니게임으로 연결된다 (2주차 첫 개안 후 🐾 형제들이랑 놀기 해금)
 export const BABY_MAIN_ACTIONS = [
@@ -76,7 +86,9 @@ export function ensureBabyPrologueState(state) {
     state.babyCareCounts.sleep = Number(state.babyCareCounts.sleep ?? 0);
   }
   if (typeof state.babyActionsThisWeek !== 'number') state.babyActionsThisWeek = 0;
-  if (!Array.isArray(state.milestones)) state.milestones = [];
+  // v3.3 — 같은 돌봄 주당 최대 2회 카운터 보장(옛 세이브 호환)
+  ensureBabyCareLimitState(state);
+  if (Array.isArray(state.milestones) === false) state.milestones = [];
   if (!state.storyFlags || typeof state.storyFlags !== 'object') state.storyFlags = {};
   state.siblingPlayCount = Number(state.siblingPlayCount ?? 0);
   if (!state.babySeedStats || typeof state.babySeedStats !== 'object') {
@@ -155,6 +167,22 @@ export function performBabyCareAction(state, actionType, opts = {}) {
   const rawWeight = Number(opts.careWeight ?? 1);
   const careWeight = Number.isFinite(rawWeight) && rawWeight > 0 ? rawWeight : 1;
 
+  // v3.3 P0-2 — 같은 돌봄은 한 주에 최대 2번까지만 유효 (다른 돌봄을 골라야 주간 3회를 채울 수 있다)
+  const limitCheck = canPerformBabyCareAction(state, careType);
+  if (!limitCheck.allowed) {
+    return {
+      ok: false,
+      reason: 'BABY_SAME_CARE_LIMIT',
+      locked: true,
+      message: limitCheck.reason,
+      actionType: careType,
+      careCounts: { ...state.babyCareCounts },
+      weeklyCounts: { ...state.babyWeeklyActionCounts },
+      remainingTotal: limitCheck.remainingTotal,
+      remainingSame: limitCheck.remainingSame,
+    };
+  }
+
   if (!opts.countsApplied) {
     if (isSibling) {
       state.babyCareCounts.touch = round2((state.babyCareCounts.touch ?? 0) + careWeight * 0.7);
@@ -164,7 +192,9 @@ export function performBabyCareAction(state, actionType, opts = {}) {
       state.babyCareCounts[careType] = round2((state.babyCareCounts[careType] ?? 0) + careWeight);
     }
   }
-  state.babyActionsThisWeek += 1;
+  // v3.3 — 주간 같은 돌봄 카운트/총 횟수 갱신 (babyActionsThisWeek 와 동기화)
+  recordBabyCareAction(state, careType, careWeight, { countsApplied: true });
+  state.babyActionsThisWeek = state.babyWeeklyActionTotal;
 
   // 내부 기질 시드(수치 비노출 · 성장 계산은 비율이 단일 원본)
   const seed = isSibling
@@ -225,6 +255,8 @@ export function advanceBabyWeek(state) {
 
   state.week = nextWeek;
   state.babyActionsThisWeek = 0;
+  // v3.3 — 다음 주차 진입 시 같은 돌봄 주간 카운터 초기화
+  resetBabyWeeklyCareLimits(state);
 
   let milestoneEvent = null;
   let graduatedToPm = null;

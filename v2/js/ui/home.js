@@ -74,6 +74,10 @@ import {
   launchBabyCareMinigame,
   injectBabyMinigameStyles,
 } from './baby_minigame_bridge_v32.js';
+// v3.3 — 1~4주 같은 돌봄 주 2회 제한 · 아지트 고양이 톡톡 반응 무제한(카운트·시드 제외)
+import { canPerformBabyCareAction, triggerHideoutPetReaction } from '../core/v33_life_stat_balance.js';
+
+let babyHideoutPetLineIdx = -1;
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -267,11 +271,23 @@ export function mountHome(shell, root) {
 
   stage.onTapCat(() => {
     const now = Date.now();
-    // v3.2 — 1~4주차 아기 시절: 고양이를 톡 치면 「✋ 만지기」와 같은 아기 돌봄 반응
+    // v3.3 P0-2 — 1~4주차 아기 시절: 고양이를 톡톡 쓰다듬으면 대사 반응만 무제한(미니게임·주간 카운트·스탯 시드 제외)
     if (isBabyNow()) {
-      if (now - lastTap > 1100) {
+      if (now - lastTap > 500) {
         lastTap = now;
-        onBabyCare('touch');
+        babyHideoutPetLineIdx += 1;
+        const react = triggerHideoutPetReaction(e.state, babyHideoutPetLineIdx);
+        say(react.line, s.catName);
+        voice(s.week <= 1 ? 'kitten_mew' : 'purr');
+        if (window.CM && window.CM.audio) window.CM.audio.purrPulse(600);
+        suppressStageActions = true;
+        try {
+          stage.playFeedback('pet');
+        } catch (err) {
+          /* 무시 */
+        } finally {
+          suppressStageActions = false;
+        }
       }
       return;
     }
@@ -349,8 +365,21 @@ export function mountHome(shell, root) {
     babyCareRow.innerHTML = '';
     babyCareRow.classList.toggle('four', specs.length >= 4);
     for (const spec of specs) {
-      const btn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': spec.key });
-      btn.append(el('span', { class: 'lb', text: spec.label }), el('span', { class: 'sub', text: spec.sub || '' }));
+      const limit = canPerformBabyCareAction(st, spec.key);
+      const sameLocked = !limit.allowed && (limit.remainingTotal ?? 0) > 0;
+      const btn = el('button', {
+        type: 'button',
+        class: `btn baby-care-btn${!limit.allowed ? ' is-locked' : ''}`,
+        'data-baby-action': spec.key,
+        'data-limited': sameLocked ? '1' : '0',
+        'data-lock-reason': limit.reason || '',
+        disabled: !limit.allowed ? true : undefined,
+        title: limit.reason || '',
+      });
+      btn.append(
+        el('span', { class: 'lb', text: spec.label }),
+        el('span', { class: 'sub', text: sameLocked ? '이번 주 2/2 완료' : limit.allowed ? spec.sub || '' : limit.reason || '' })
+      );
       btn.dataset.remaining = String(Math.max(0, BABY_ACTIONS_PER_WEEK - done));
       btn.onclick = () => onBabyCare(spec.key);
       babyCareRow.appendChild(btn);
@@ -368,6 +397,13 @@ export function mountHome(shell, root) {
     if (!isBabyPrologueWeek(st.week || 1)) return;
     if (document.querySelector('.v321-overlay')) return;
     if (actionId === 'sibling_play' && Number(st.week || 1) < 2) return;
+    // v3.3 P0-2 — 같은 돌봄 주당 2회 제한: 3회째는 실행 전 잠금 안내
+    const babyLimit = canPerformBabyCareAction(st, actionId);
+    if (!babyLimit.allowed) {
+      shell.toast(babyLimit.reason || '같은 돌봄은 한 주에 최대 2번까지 할 수 있어요.', 2000);
+      shell.refresh();
+      return;
+    }
     if (Number(st.babyActionsThisWeek || 0) >= BABY_ACTIONS_PER_WEEK) return;
     if (typeof e.recordActualTouch === 'function') e.recordActualTouch('baby_care', actionId);
 
@@ -450,7 +486,7 @@ export function mountHome(shell, root) {
     clear(apDots);
     apDots.dataset.ap = String(st.ap);
     apDots.title = `행동력 ${st.ap}/${st.maxAp}`;
-    apDots.appendChild(el('span', { class: 'ap-lb', text: 'AP' }));
+    apDots.appendChild(el('span', { class: 'ap-lb', text: '행동력' }));
     apDots.appendChild(el('span', { class: 'ap-num', text: String(st.ap) }));
     for (let i = 0; i < st.maxAp; i += 1) apDots.appendChild(el('i', { class: `ap-dot${i < st.ap ? ' on' : ''}` }));
     coinsEl.dataset.coins = String(st.coins);
@@ -529,7 +565,7 @@ export function mountHome(shell, root) {
 
     // v3.2 — 메인 중복 '🎮 미니게임' 버튼은 제거하고 '📅 이번 주 스케줄' 하나로 통일
     //        (연습용 미니게임 목록은 ☰ 메뉴 > 연습 미니게임 안에만 있다)
-    goBtn.textContent = `동네로 나가기 (AP ${st.ap})`;
+    goBtn.textContent = `동네로 나가기 (행동력 ${st.ap})`;
     goBtn.disabled = st.ap <= 0;
     goBtn.classList.toggle('is-disabled', st.ap <= 0);
     goBtn.onclick = () => {
@@ -539,7 +575,7 @@ export function mountHome(shell, root) {
     };
     endWeekBtn.innerHTML = '';
     endWeekBtn.classList.toggle('is-ready', st.ap <= 0);
-    endWeekBtn.append(el('span', { class: 'lb', text: '⏭ 이번 주 마감' }), el('span', { class: 'sub', text: st.ap > 0 ? `AP ${st.ap} 남아도 바로 마감` : '정산하러 가기' }));
+    endWeekBtn.append(el('span', { class: 'lb', text: '⏭ 이번 주 마감' }), el('span', { class: 'sub', text: st.ap > 0 ? `행동력 ${st.ap} 남아도 바로 마감` : '정산하러 가기' }));
     endWeekBtn.onclick = () => {
       endWeekNow({ shell, engine: e });
     };
@@ -950,7 +986,7 @@ function openIapShop(shell) {
     container: document.body,
     ownedProductIds: e.state.iapOwned || [],
     onMockPurchase: () => {
-      shell.toast('🛍️ 집사 응원은 준비 중이에요. 곧 만나요!');
+      shell.toast('🛍️ 집사 응원 상점은 앱 출시와 함께 열려요.');
     },
     onClose: () => shell.refresh(),
   });

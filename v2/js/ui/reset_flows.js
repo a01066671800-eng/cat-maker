@@ -30,6 +30,10 @@ export function confirmNewCatFlow(shell, opts = {}) {
       try {
         syncCollection(loadMeta(), state);
       } catch (e) {}
+      // v3.3 P1-1 — 이미 1회 확인한 새 시작 흐름이 온보딩에서 다시 확인창을 띄우지 않게 표시
+      try {
+        sessionStorage.setItem('catmaker.v2.skipOnboardNewConfirm', '1');
+      } catch (e) {}
       clearState();
       if (typeof opts.onDone === 'function') opts.onDone();
       else location.reload();

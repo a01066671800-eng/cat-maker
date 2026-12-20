@@ -62,14 +62,27 @@ export function openSettle(shell) {
       el('span', { class: 'd up', text: `+${q.creditedCoins ?? q.reward?.coins ?? 0}🪙 (엽전 변동에 포함)` }),
     ])
   );
-  // v2.5 — 엽전 변동 내역 합계 = 실제 엽전 변동 (문구·수치 100% 일치)
+  // v2.5 · v3.3 P1-2 — 엽전 변동 내역 합계 = 실제 엽전 변동 (모든 차감·보정 항목을 빠짐없이 표시, ledgerDiff === 0)
   const ledger = res.coinLedger || null;
-  const contestPart = ledger && ledger.contest ? ` · 품평회 +${ledger.contest}` : '';
-  const upkeepPart = ledger && ledger.upkeep ? ` · 주간 유지비 ${ledger.upkeep}` : '';
+  const ledgerItems = ledger && Array.isArray(ledger.items) && ledger.items.length
+    ? ledger.items
+    : ledger
+      ? [
+          ledger.quests ? { label: '주간 의뢰 보상', amount: ledger.quests } : null,
+          ledger.base ? { label: '골목의 인심', amount: ledger.base } : null,
+          ledger.festival ? { label: '축제 수입', amount: ledger.festival } : null,
+          ledger.contest ? { label: '계절 품평회 보상', amount: ledger.contest } : null,
+          ledger.upkeep ? { label: '주간 사료·돌봄비', amount: ledger.upkeep } : null,
+          ledger.capCut ? { label: '보유 엽전 상한(150) 보정', amount: ledger.capCut } : null,
+        ].filter(Boolean)
+      : [];
+  const ledgerSum = ledgerItems.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
   const ledgerText = ledger
-    ? `엽전 내역 · 의뢰 +${ledger.quests}${ledger.base ? ` · 골목의 인심 +${ledger.base}` : ''}${ledger.festival ? ` · 축제 +${ledger.festival}` : ''}${contestPart}${upkeepPart} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
+    ? `엽전 내역 · ${ledgerItems.length ? ledgerItems.map((it) => `${it.label} ${Number(it.amount) >= 0 ? '+' : ''}${Number(it.amount)}`).join(' · ') : '변동 없음'} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
     : null;
-  const ledgerSumOk = ledger ? ledger.quests + ledger.base + ledger.festival + (ledger.contest || 0) + (ledger.upkeep || 0) + (ledger.capCut || 0) === actualDelta.coins : null;
+  const ledgerSumOk = ledger
+    ? ledgerSum === actualDelta.coins && (ledger.ledgerDiff == null || ledger.ledgerDiff === 0)
+    : null;
   const upkeepDetail = ledger && ledger.upkeepDetail ? ledger.upkeepDetail : null;
 
   // 주간 결산 — 내 고양이 스프라이트를 함께 보여 준다(늦은 밤 마감이면 졸린 표정)
@@ -94,13 +107,13 @@ export function openSettle(shell) {
             text: settleVerify.text,
           })
         : null,
-      el('div', { class: 'settle-rows', 'data-settle-actual': JSON.stringify(actualDelta), 'data-hud-coins-sync': String(s.coins) }, [...rows, ...rewardList]),
-      ledgerText ? el('div', { class: 'town-tip settle-ledger', 'data-ledger-ok': ledgerSumOk ? '1' : '0', text: ledgerText }) : null,
+      el('div', { class: 'settle-rows', 'data-settle-actual': JSON.stringify(actualDelta), 'data-hud-coins-sync': String(s.coins), 'data-ledger-diff': ledger && ledger.ledgerDiff != null ? String(ledger.ledgerDiff) : '' }, [...rows, ...rewardList]),
+      ledgerText ? el('div', { class: 'town-tip settle-ledger', 'data-ledger-ok': ledgerSumOk ? '1' : '0', 'data-ledger-diff': ledger && ledger.ledgerDiff != null ? String(ledger.ledgerDiff) : '', text: ledgerText }) : null,
       upkeepDetail
         ? el('div', {
             class: 'town-tip v3-settle-upkeep',
             'data-settle-upkeep': String(upkeepDetail.totalCost),
-            text: `🏠 ${upkeepDetail.breakdownText} — 주간 사료 급여로 배부름 +${ledger.feedRecover || 0}`,
+            text: `🏠 ${upkeepDetail.breakdownText}${ledger.feedRecover ? ` — 주간 사료 급여로 배부름 +${ledger.feedRecover}` : ''}${ledger.cleanRecover ? ` · 청결 +${ledger.cleanRecover}` : ''}`,
           })
         : null,
       res.interstitial

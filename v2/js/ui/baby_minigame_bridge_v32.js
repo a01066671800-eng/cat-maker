@@ -14,6 +14,8 @@ import {
   applyBabyMinigameOutcome,
   mountBabyMinigame,
 } from '../minigames/baby_minigames_v32.js';
+// v3.3 P1-3 — 아기 미니게임 '⚡ 건너뛰기' 버튼 부착 (0.5x 가중치 + 무수치 감성 한 줄)
+import { attachBabySkipButton, BABY_SKIP_WEIGHT } from '../core/v33_life_stat_balance.js';
 
 export const BABY_PHASE_MAX_WEEK = 4;
 
@@ -583,15 +585,18 @@ export function launchBabyCareMinigame(
     finished = true;
     const grade = res && res.grade && BABY_CARE_GRADE_WEIGHTS[res.grade] ? res.grade : 'good';
     const careWeight = Number((res && res.careWeight != null ? res.careWeight : BABY_CARE_GRADE_WEIGHTS[grade]).toFixed(2));
+    const skipped = Boolean(res && res.skipped);
     const record = {
       actionKey: key,
       minigameId: (res && res.minigameId) || meta.minigameId,
       label: meta.label,
       grade,
       careWeight,
+      skipped,
       score: res ? res.score : 0,
       maxScore: res ? res.maxScore : 0,
-      quote: pickQuote(meta.resultQuotes, rng),
+      // v3.3 P1-3 — 건너뛰기 결과창은 모듈의 무수치 감성 한 줄을 그대로 보여 준다
+      quote: res && res.emotionLine ? res.emotionLine : pickQuote(meta.resultQuotes, rng),
       voiceKey: meta.voiceKey,
       week: stateWeek,
       babyPhase: isBabyPhase(stateWeek),
@@ -670,6 +675,42 @@ export function launchBabyCareMinigame(
     throw err;
   }
 
+  // v3.3 P1-3 — 4종 아기 미니게임 모달에 '⚡ 건너뛰기' 버튼 부착 (0.5x 가중치 · 무수치 감성 한 줄)
+  try {
+    const card = overlay.querySelector('.v321-card');
+    const skipBtn = attachBabySkipButton(
+      card,
+      meta.minigameId,
+      (outcome) => {
+        finishMinigame({
+          minigameId: outcome.minigameId,
+          grade: outcome.grade,
+          careWeight: outcome.careWeight ?? BABY_SKIP_WEIGHT,
+          skipped: true,
+          emotionLine: outcome.emotionLine,
+          score: 0,
+          maxScore: 0,
+          gradeLabel: '건너뛰기',
+        });
+      },
+      () => {
+        try {
+          if (handle && typeof handle.unmount === 'function') handle.unmount();
+          else if (typeof handle === 'function') handle();
+        } catch (err) {
+          /* 무시 */
+        }
+        handle = null;
+      }
+    );
+    if (skipBtn) {
+      skipBtn.style.display = 'block';
+      skipBtn.style.margin = '10px auto 0';
+    }
+  } catch (err) {
+    /* 건너뛰기 버튼 부착 실패해도 미니게임은 정상 진행 */
+  }
+
   return {
     actionKey: key,
     minigameId: meta.minigameId,
@@ -740,6 +781,7 @@ export function renderBabyMinigameResultModal(state = {}, record, { mountEl = ty
   overlay.setAttribute('data-v321-result', '1');
   overlay.setAttribute('data-action', record.actionKey || '');
   overlay.setAttribute('data-grade', record.grade || '');
+  overlay.setAttribute('data-skipped', record.skipped ? '1' : '0');
   overlay.setAttribute('data-minigame-id', record.minigameId || '');
   overlay.innerHTML = `
     <div class="v321-card v321-result-card" role="dialog" aria-modal="true" aria-label="아기 돌봄 결과" data-baby-phase="${babyMode ? 'true' : 'false'}">

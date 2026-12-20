@@ -28,6 +28,8 @@ import {
 } from '../core/pm_schedule_loop.js';
 import { resolveNonRepeatingScene } from '../core/v3_bridge_and_polish.js';
 import { seasonName } from '../core/store.js';
+// v3.3 P0-1 — 스케줄 활동 생활 수치 미리보기(원문 ACTIVITY_LIFE_DELTAS)
+import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 
 const STYLE_ID = 'v3-schedule-style';
 
@@ -138,7 +140,18 @@ function fmtMult(v) {
 
 function statPreviewLine(activity, slotIndex, state) {
   const g = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공' });
-  const parts = Object.entries(g.statDelta).map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`);
+  const parts = [];
+  for (const [k, v] of Object.entries(g.statDelta)) {
+    if (!v) continue;
+    if (k === 'stamina') continue; // v3.3 — 체력은 ACTIVITY_LIFE_DELTAS 로 표시
+    parts.push(`${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`);
+  }
+  // v3.3 P0-1 — 배부름·청결·건강·체력 생활 수치 변화를 함께 보여 준다
+  const life = getActivityLifeDelta(activity.id) || {};
+  if (life.fullness) parts.push(`배부름 ${life.fullness > 0 ? '+' : ''}${life.fullness}`);
+  if (life.cleanliness) parts.push(`청결 ${life.cleanliness > 0 ? '+' : ''}${life.cleanliness}`);
+  if (life.health) parts.push(`건강 ${life.health > 0 ? '+' : ''}${life.health}`);
+  if (life.stamina) parts.push(`체력 ${life.stamina > 0 ? '+' : ''}${life.stamina}`);
   if (g.coinGain) parts.push(`엽전 +${g.coinGain}`);
   if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
   if (g.moodDelta) parts.push(`기분 +${g.moodDelta}`);
@@ -178,7 +191,6 @@ export function openScheduleModal(shell) {
       el('div', { class: 'v3-sched-meta' }, [
         el('span', { class: 'v3-meta-chip', text: `${info.week}주차 · ${seasonBadge(e.seasonId)}` }),
         el('span', { class: 'v3-meta-chip stage', 'data-stage-chip': '1', text: `성장 단계 ${info.stageLabel}` }),
-        el('span', { class: 'v3-meta-chip diff', 'data-difficulty-chip': '1', text: `난이도 ${info.difficulty} · 보상 ${fmtMult(info.rewardMultiplier)}` }),
         el('span', { class: 'v3-meta-chip', 'data-unlock-chip': '1', text: `🎮 해금 ${info.unlockedCount}/${info.totalMinigames}종` }),
       ])
     );
@@ -293,7 +305,6 @@ export function openScheduleModal(shell) {
             el('span', { class: 'v3-slot-desc', text: a.desc }),
             el('span', { class: 'v3-slot-game', 'data-minigame-id': p.minigameId }, [
               `🎮 ${mg.emoji} ${mg.title}`,
-              el('span', { class: 'v3-slot-diff', text: `난이도 ${p.difficulty} · ${fmtMult(p.rewardMultiplier)}` }),
             ]),
             el('span', { class: 'v3-slot-statline', text: statPreviewLine(a, p.slotIndex, s) }),
           ]),
@@ -441,7 +452,7 @@ function showSlotIntro(shell, info) {
         el('img', { class: 'v3-intro-cat', src: assetUrl(scene.spriteSrc), alt: '', 'data-breed': scene.breed, 'data-cut': scene.cut }),
       ]),
       el('div', { class: 'v3-intro-body' }, [
-        el('div', { class: 'v3-intro-kicker', text: `${stageLabel} 단계 · 난이도 ${difficulty} · 보상 ${fmtMult(rewardMultiplier)}` }),
+        el('div', { class: 'v3-intro-kicker', text: `${stageLabel} 단계` }),
         el('h3', { class: 'v3-intro-title', text: `${activity.icon} ${activity.label}` }),
         el('p', { class: 'v3-intro-desc', text: activity.desc }),
         el('div', { class: 'v3-intro-game' }, [
@@ -472,7 +483,11 @@ function chipNodesFromEntry(entry) {
   for (const [k, v] of Object.entries(entry.needsDelta || {})) {
     if (!v) continue;
     const label = { full: '배부름', clean: '청결', health: '건강' }[k] || k;
-    chips.push({ text: `${label} ${v > 0 ? '+' : ''}${v}`, cls: v > 0 ? 'up' : '' });
+    chips.push({ text: `${label} ${v > 0 ? '+' : ''}${v}`, cls: v > 0 ? 'up' : v < 0 ? 'down' : '' });
+  }
+  // v3.3 P0-1 — 체력 생활 변화 칩
+  if (entry.staminaDelta) {
+    chips.push({ text: `체력 ${entry.staminaDelta > 0 ? '+' : ''}${entry.staminaDelta}`, cls: entry.staminaDelta > 0 ? 'up' : 'down' });
   }
   return chips;
 }

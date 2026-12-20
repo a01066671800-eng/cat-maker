@@ -6,6 +6,8 @@ import { ambientSFX } from '../audio/ambient_sfx.js';
 import { decorateSheet } from './sheet_kit.js';
 import { t } from '../data/i18n_ui_data.js';
 import { isBabyPrologueWeek } from '../core/baby_prologue_loop.js';
+// v3.3 P1-2 — 개발용 문구·영문 키·깨진 글리프 렌더 후 정리
+import { scrubDevStringsFromDom } from '../core/v33_polish_and_ledger_fix.js';
 
 const AMBIENT_ICON = { rain: '🌧️', waves: '🌊', night: '🦗' };
 
@@ -105,6 +107,15 @@ export class Shell {
   refresh() {
     this.renderChrome();
     if (this.current && this.current.update) this.current.update();
+    // v3.3 P1-2 — 화면·오버레이에 남은 개발용 문구/옛 성장 단계 표기를 렌더 직후 정리
+    try {
+      const week = this.engine && this.engine.state ? this.engine.state.week || 1 : 1;
+      scrubDevStringsFromDom(this.root, week);
+      const overlayEl = document.getElementById('overlay');
+      if (overlayEl) scrubDevStringsFromDom(overlayEl, week);
+    } catch (e) {
+      /* 정리 실패 무시 */
+    }
     // 업적 달성 알림 (엔진이 모아 둔 새 업적)
     if (this.engine && typeof this.engine.takeNewAchievements === 'function') {
       const fresh = this.engine.takeNewAchievements();
@@ -230,6 +241,11 @@ export class Shell {
     this.hudEl.appendChild(
       el('div', { class: 'hud-coins', 'data-coins': String(s.coins), title: NEED_LABEL.coins }, [el('span', { class: 'coin', text: '🪙' }), `${s.coins}`])
     );
+    try {
+      scrubDevStringsFromDom(this.root, s.week || 1);
+    } catch (e) {
+      /* 정리 실패 무시 */
+    }
 
     clear(this.tabsEl);
     if (this.screen === 'home') {

@@ -50,32 +50,41 @@ export const TOTAL_WEEKS = V31_TOTAL_WEEKS;
 
 /** 성장 단계 — 아기 1~16주 → 청소년 17~34주 → 성체 35~52주 */
 export const GROWTH_STAGES = Object.freeze({
-  kitten: {
-    id: 'kitten',
+  baby: {
+    id: 'baby',
     label: '아기',
     minWeek: 1,
+    maxWeek: 4,
+    baseDifficulty: 1,
+    rewardMultiplier: 1.0,
+    desc: '아기 시절 — 첫 눈뜸과 돌봄으로 감각을 깨워요',
+  },
+  kitten: {
+    id: 'kitten',
+    label: '꼬마냥',
+    minWeek: 5,
     maxWeek: 16,
     baseDifficulty: 1,
     rewardMultiplier: 1.0,
-    desc: '호기심 많은 아기 길냥이 — 기본 미니게임으로 감각을 깨워요',
+    desc: '호기심 많은 꼬마냥 — 기본 미니게임으로 동네를 탐험해요',
   },
   adolescent: {
     id: 'adolescent',
-    label: '청소년',
+    label: '청소년냥',
     minWeek: 17,
     maxWeek: 34,
     baseDifficulty: 2,
     rewardMultiplier: 1.25,
-    desc: '개구쟁이 청소년 냥이 — 난이도와 보상이 한 단계 올라요',
+    desc: '개구쟁이 청소년냥 — 한 단계 높은 도전이 기다려요',
   },
   adult: {
     id: 'adult',
-    label: '성체',
+    label: '어른냥',
     minWeek: 35,
     maxWeek: 52,
     baseDifficulty: 4,
     rewardMultiplier: 1.75,
-    desc: '당당한 성체 길냥이 — 골목의 달인 난이도와 최고 보상',
+    desc: '당당한 어른냥 — 골목의 달인 난이도와 최고 보상',
   },
 });
 
@@ -189,7 +198,8 @@ export function getGrowthStage(week = 1) {
   const w = Math.max(1, Math.min(TOTAL_WEEKS, Number(week) || 1));
   if (w >= GROWTH_STAGES.adult.minWeek) return GROWTH_STAGES.adult;
   if (w >= GROWTH_STAGES.adolescent.minWeek) return GROWTH_STAGES.adolescent;
-  return GROWTH_STAGES.kitten;
+  if (w >= GROWTH_STAGES.kitten.minWeek) return GROWTH_STAGES.kitten;
+  return GROWTH_STAGES.baby;
 }
 
 /** 현재 주차의 난이도(1~4)·보상 배율(1.0x→1.75x) — 12주마다 한 단계 오른다 */

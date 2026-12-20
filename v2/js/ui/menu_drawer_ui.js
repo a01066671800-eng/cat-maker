@@ -40,7 +40,7 @@ export const MENU_GROUPS = [
       { id: 'customize', label: '꾸미기', icon: '🎀' },
       { id: 'props', label: '소품', icon: '🪴' },
       { id: 'jukebox', label: '주크박스', icon: '🎵' },
-      { id: 'butler_support', label: '집사 응원', icon: '🛍️', badge: '준비 중' },
+      { id: 'butler_support', label: '집사 응원', icon: '🛍️' },
     ],
   },
   {

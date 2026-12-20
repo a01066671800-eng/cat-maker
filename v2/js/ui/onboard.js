@@ -161,6 +161,16 @@ export function renderOnboard(shell) {
           go();
         }
       };
+      // v3.3 P1-1 — 새 시작 확인창 2회 연속 중복 제거: 직전 확인창(confirmNewCatFlow)을 이미 거쳤으면 여기서 다시 묻지 않는다
+      let skipOnboardConfirm = false;
+      try {
+        skipOnboardConfirm = sessionStorage.getItem('catmaker.v2.skipOnboardNewConfirm') === '1';
+        if (skipOnboardConfirm) sessionStorage.removeItem('catmaker.v2.skipOnboardNewConfirm');
+      } catch (e) {}
+      if (skipOnboardConfirm) {
+        begin();
+        return;
+      }
       // v2.3 P0-2 — 타이틀에서 새로 시작하는 경로도 보존 수량 확인창을 거친다 (보존 기록이 없으면 바로 시작)
       if (hasPreservedProgress(null)) {
         openResetConfirmModal({

@@ -1536,6 +1536,8 @@ body { display: flex; justify-content: center; }
 .azit-bottom .baby-care-btn .lb { font-size: 14px; font-weight: 900; letter-spacing: -0.2px; }
 .azit-bottom .baby-care-btn .sub { font-size: 9.5px; font-weight: 700; color: #7a6653; }
 .azit-bottom .baby-care-btn:active { transform: scale(0.97); }
+.azit-bottom .baby-care-btn:disabled, .azit-bottom .baby-care-btn.is-locked { opacity: 0.55; filter: grayscale(0.35); cursor: not-allowed; }
+.azit-bottom .baby-care-btn.is-locked .sub { color: #9b5a45; }
 .azit-bottom .baby-album-btn {
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
   padding: 10px 12px; border-radius: 16px;

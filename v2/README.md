@@ -497,3 +497,66 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
   - **5주차 이후 PM 회귀**: 📅 이번 주 스케줄 단일 · 🎮 미니게임 중복 없음 · ☰ 메뉴 21항목 · 3칸 ⚡ 건너뛰기 → 주간 정산 → 6주차.
 - 결과 `deliverables/길냥이메이커_v3_2_1_검증_2026-12-20/qa_v32_result.json` · 스크린샷: `A_아기우유_플레이중`·`A_아기우유_결과창` · `A_아기쭙쭙_플레이중`·`A_아기쭙쭙_결과창` · `A_아기재우기_플레이중`·`A_아기재우기_결과창` · `C_아기형제_플레이중`·`C_아기형제_결과창` · `03_2주차_첫개안후_아지트` · `C_2주차_형제버튼_아지트` · `01_1주차_아지트` · `A_04_5주차_성장리포트_모달` · `B_04_5주차_성장리포트_모달(먹기 위주)`.
 - `verify_live_v2.py` — v3.2.1 라이브 동선(고양이 터치 → 쭙쭙이 미니게임 · 주차별 3종 미니게임 + 2주차 형제놀이 실플레이 → 5주차 성장 리포트)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).
+
+---
+
+## v3.3 (2026-12-20) — 생활수치 포화해소 · 같은 돌봄 제한 · 사건 상한/전설 +50 · 장부/표시 일치 · 아기 건너뛰기
+
+5주차 이후 배부름·청결·건강·체력이 100에 붙어 있던 포화를 풀고, 1~4주차 같은 돌봄 반복 제한·아기 미니게임 번개 건너뛰기·사건 보상 상한·전설 조우 +50/-20·결산 장부/성장 단계 표시 일치·강제 서사 닫기 재노출 방지를 통합했습니다. `APP_VERSION = 'v3.3'`.
+
+### 1) 새 모듈
+- **`js/core/v33_life_stat_balance.js`** (알밤2호 비서 원문 통합)
+  - `WEEKLY_BASE_DRAIN`(-11/-9/-7) · `ACTIVITY_LIFE_DELTAS`(hunt/patrol/train/part_time/rest/walk/care) · `LIFE_SHOP_ITEMS`(dry_kibble·churu_snack·warm_bath_kit·catnip_tonic)
+  - `applyWeeklyLifeBalance` (주간 기본 소모 → 결핍 1개당 건강 -6·방치 주 누적 / 양호 시 건강 +3 · 경고·활동 효율 0.7/1.0) · `applyActivityLifeDelta` · `applyLifeRecoveryItem` · `evaluateLifeHealthEndingBranch` · `simulate52WeeksLifeBalance`
+  - `BABY_SAME_ACTION_MAX_PER_WEEK = 2` (`canPerformBabyCareAction`/`recordBabyCareAction`/`resetBabyWeeklyCareLimits`) · `triggerHideoutPetReaction`(무제한 대사 4종 · 카운트/시드 미변경)
+  - `BABY_SKIP_WEIGHT = 0.5` · `BABY_SKIP_EMOTION_LINES` 4종 · `buildBabySkipOutcome` · `attachBabySkipButton`
+- **`js/core/v33_polish_and_ledger_fix.js`** (대선(@daeseon9) 비서 원문 통합)
+  - `normalizeEventStatDelta` (일반 사건 양수 +15 상한 · wild↔obedience 동시 상승 차단 · 전설 silver_mane/bella +50/-20)
+  - `canOpenForcedNarrative` / `markForcedNarrativeTriggered` / `dismissForcedNarrative` (강제 서사 주 1회·닫기/스킵 재노출 0, `state.v33NarrativeGuard`)
+  - `openSingleNewGameConfirm` (확인창 단일 인스턴스) · `settleWeeklyCoinsWithLedger` (항목 합계만으로 엽전 정산 · `ledgerDiff === 0` · 하한 보정 항목)
+  - `getGrowthStageByWeek` (1~4 아기 / 5~16 꼬마냥 / 17~34 청소년냥 / 35~52 어른냥) · `syncGrowthStageDisplay` · `sanitizeV33DisplayText` · `scrubDevStringsFromDom`
+
+### 2) 엔진·화면 통합
+- `engine.js` — `applyScheduleSlot()` 이 v33 생활 델타(배부름·청결·건강·체력)를 즉시 반영하고 기존 중복 `needsDelta`/`rest stamina` 를 제거. `settleWeek()` 은 5주차 이후 `applyWeeklyLifeBalance`(기본 소모 + 건강 규칙)로 전환, 결산 장부를 `settleWeeklyCoinsWithLedger` 로 100% 일치(상한 150·하한 0 보정도 명시 항목). `resolveEvent()` 는 `_applyEventStatDelta` 로 0.5배 환산 뒤 +15 상한·동시 상승 차단. `babyCare()` 는 같은 돌봄 2회 후 3회째 차단. `dismissChain()`·`skipChain()`·`skipAllWeeklyInterrupts()`·`resolveChain()` 에 서사 가드 연결. 52주 엔딩에서 방치 분기(`neglected_weak_ending`)는 나쁜 엔딩으로 수렴.
+- `baby_prologue_loop.js` — `performBabyCareAction` 이 같은 돌봄 주 2회 제한을 검사하고 `recordBabyCareAction` 으로 주간 카운터 갱신, `advanceBabyWeek` 에서 초기화.
+- `legendary_encounter_data.js` — 은빛 갈기 '야성의 비기' 야생 +50·순응 -20, 벨라 '예법' 순응 +50·야생 -20 로 데이터·효과 요약·적용·로그 텍스트 전면 수정(기존 +225/-75 제거, 특훈 +15/+15·교감 유대 +50 로 정리).
+- `pm_schedule_loop.js` · `store.js` — 성장 단계 라벨을 `아기 / 꼬마냥 / 청소년냥 / 어른냥` 으로 통일(내부 id 호환 유지).
+- `baby_minigame_bridge_v32.js` — 4종 아기 미니게임 모달에 `⚡ 건너뛰기` 부착(0.5x 가중치 · `data-skipped="1"` · 무수치 감성 한 줄).
+- `home.js` — 1~4주 아지트 고양이 톡톡은 대사 반응만 무제한(미니게임·카운트·시드 제외), 같은 돌봄 2회 후 버튼 잠금(`이번 주 2/2 완료`). `AP` → `행동력`.
+- `schedule_ui.js` · `minigame.js` · `settle.js` · `menu_drawer_ui.js` · `iap_shop_ui.js` · `town.js` · `cat_profile_ui.js` · `event_card.js` · `festival.js` · `reset_flows.js` · `onboard.js` · `confirm_reset_ui.js` · `shell.js` — 난이도/보상 배율 문구·집사 응원 준비 중 배지/문구 제거, 결산 장부 렌더를 `ledger.items` 기반으로 통일(5주차 `-45` = 사료·돌봄비 `-19` + 상한 보정 `-26` 로 설명), 강제 연속 서사/축제 X 닫기 소진, 새 시작 확인창을 1회로 통합(보존 수량 숫자 유지), 렌더 후 DOM 개발용 문구 정리.
+- `css/style.css` — 같은 돌봄 2/2 잠금 버튼 비활성 스타일.
+- `version.js` — `APP_VERSION = 'v3.3'`.
+
+### 3) 52주 수치 곡선 실측 (엔진 `Engine.startNew` · 시드 12345 · 1·5·13·26·39·52주차 시작 시점)
+| 루트 | 주차 | 배부름 | 청결 | 건강 | 체력 | 엽전 | 엔딩 |
+|---|---|---|---|---|---|---|---|
+| balanced | 1 | 78 | 74 | 84 | 82 | 12 | — |
+| balanced | 5 | 100 | 82 | 100 | 82 | 12 | — |
+| balanced | 13 | 94 | 74 | 100 | 65 | 84 | — |
+| balanced | 26 | 90 | 79 | 100 | 64 | 85 | — |
+| balanced | 39 | 89 | 74 | 100 | 59 | 88 | — |
+| balanced | 52 | 91 | 73 | 100 | 48 | 97 | 따뜻한 이불(happy) |
+| neglect | 1 | 78 | 74 | 84 | 82 | 12 | — |
+| neglect | 5 | 100 | 82 | 100 | 82 | 12 | — |
+| neglect | 13 | 28 | 18 | 10 | 0 | 82 | — |
+| neglect | 26 | 22 | 18 | 0 | 0 | 85 | — |
+| neglect | 39 | 22 | 18 | 0 | 0 | 102 | — |
+| neglect | 52 | 22 | 18 | 0 | 0 | 92 | 차가운 밤(bad_sick) |
+| item_assisted | 1 | 78 | 74 | 84 | 82 | 12 | — |
+| item_assisted | 5 | 100 | 82 | 100 | 82 | 12 | — |
+| item_assisted | 13 | 82 | 82 | 100 | 55 | 88 | — |
+| item_assisted | 26 | 100 | 97 | 100 | 80 | 88 | — |
+| item_assisted | 39 | 91 | 82 | 100 | 76 | 102 | — |
+| item_assisted | 52 | 82 | 97 | 100 | 69 | 92 | 따뜻한 이불(happy) |
+
+- 48주(5~52주) × 3루트 결산 장부 `ledgerDiff === 0` 전부 통과. balanced 전 구간 범위: 배부름 76~97 · 청결 71~84 · 체력 48~79(건강은 결핍 0주로 100 유지). neglect 범위: 배부름 22~91 · 청결 18~67 · 건강 0~100 · 체력 0~59(방치 46주). item_assisted 아이템 사용 100회(말린 사료 32 · 따뜻한 목욕 키트 24 · 캣닙 토닉 44).
+
+### 4) QA 실측 (390×844)
+- 신규 `tools/qa_v2_v33.py` **ALL PASS 51/51** (실패 0 · 콘솔 0 · 예외 0 · 4xx/5xx 0):
+  - 모듈 상수/순수 함수 · 성장 단계 라벨 · `sanitizeV33DisplayText` · 단일 새 시작 확인창 · `settleWeeklyCoinsWithLedger` · `simulate52WeeksLifeBalance` 엔딩 분기.
+  - 1주차 아지트 톡톡 3회 연속 다른 대사(카운트/시드 0 · 미니게임 미오픈) · ⚡ 건너뛰기 버튼 · 0.5x 가중치 · 무수치 결과창(숫자·스탯 0) · 같은 돌봄 2회 후 3회째 잠금/엔진 차단 · 잠금 상태에서도 톡톡 무제한 · 3번째 다른 돌봄 → 2주차 첫 개안.
+  - 2~4주 건너뛰기 9회 → 5주차 성장 리포트 · 5주차 아지트/스케줄 모달 `꼬마냥`·`행동력`·생활 수치 미리보기 · 난이도/보상/AP/bond/obedience/깨진 글리프/집사 응원 준비 중 0건 · 메뉴 드로어 21항목 · 연습 미니게임 17종.
+  - 5주차 3칸 ⚡ 실행 → 결산 `data-ledger-ok="1"` · `ledgerDiff 0` · 100 포화 해소 · 6주차 복귀. 13주차 아지트/HUD/스케줄 모달 `아기` 0건.
+  - 사건 정규화(합성 400/80 → +15·동시 상승 0) · 실제 사건 95개 이벤트 175선택지+7보상 전수 스캔 위반 0 · 전설 은빛 갈기/벨라 +50/-20 실제 적용·모달 표기 · 강제 서사 X 닫기/건너뛰기 재노출 0 · 새 시작 확인창 1회(확인 후 온보딩 바로 시작).
+- 결과 `deliverables/길냥이메이커_v3_3_검증_2026-12-20/qa_v33_result.json` · 스크린샷 15장 동일 폴더.
+- `verify_live_v2.py` — v3.3 라이브 동선(톡톡 반응 무제한 · 아기 미니게임 4종 12회 + ⚡ 버튼 확인 · 5주차 `꼬마냥`/`행동력` 표기)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).

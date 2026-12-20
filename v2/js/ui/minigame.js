@@ -298,7 +298,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
             /* 무시 */
           }
           unmount = null;
-          const parts = [`점수 ${res.score}`, `등급 ${raw}`, `난이도 ${out.difficulty} (보상 ${out.rewardMultiplier}x)`];
+          const parts = [`점수 ${res.score}`, `등급 ${raw}`];
           if (out.coinsGained) parts.push(`엽전 +${out.coinsGained}`);
           if (out.foodGained) parts.push(`배부름 +${out.foodGained}`);
           if (out.territory) {
@@ -414,10 +414,10 @@ export function openMinigamePicker(shell) {
   const prof = e.difficultyProfile;
   const body = el('div', { class: 'sheet-body mg-picker-body' }, [
     el('div', { class: 'mg-picker-head' }, [
-      el('div', { class: 'mg-diff-line', 'data-difficulty': String(diff), text: `난이도 ${diff} · ${prof.label} — 보상 ${prof.rewardMultiplier}x` }),
+      el('div', { class: 'mg-diff-line', 'data-difficulty': String(diff), text: `성장 단계 ${e.stage && e.stage.label ? e.stage.label : '꼬마냥'}` }),
       el('div', { class: 'mg-unlock-line', text: `해금 ${unlockedCount}/${schedule.length}종${next ? ` · 다음: ${next.unlockWeek}주차 「${next.title}」` : ' · 전부 해금!'}` }),
     ]),
-    el('p', { class: 'ev-desc', text: '4주 간격으로 순차 해금되는 손맛 미니게임 17종입니다. 주차·성장 단계에 따라 난이도(1~4)와 보상(1.0x→2.0x)이 함께 올라갑니다.' }),
+    el('p', { class: 'ev-desc', text: '4주 간격으로 순차 해금되는 손맛 미니게임 17종입니다. 주차와 성장 단계가 오를수록 더 화려한 도전이 열립니다.' }),
     el(
       'div',
       { class: 'care-grid mg-grid', style: { marginTop: '12px' } },
@@ -454,7 +454,7 @@ export function openMinigamePicker(shell) {
     el('div', { class: 'sheet mg-picker-sheet' }, [
       el('div', { class: 'sheet-head' }, [
         el('h3', { text: `손맛 놀이 ${unlockedCount}/${schedule.length}` }),
-        el('span', { class: 'badge-type', text: `난이도 ${diff} · 보상 ${prof.rewardMultiplier}x` }),
+        el('span', { class: 'badge-type', text: '자유 연습' }),
       ]),
       body,
       el('div', { class: 'sheet-foot' }, [el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => shell.close() })]),

@@ -158,7 +158,16 @@ export function openFestivalSheet(shell) {
     }
   }
 
-  shell.open(sheet, { dismissible: false });
+  shell.open(sheet, {
+    dismissible: false,
+    // v3.3 P1-1 — 축제 X 닫기 시 같은 주 재노출 방지(이번 주 강제 화면 건너뛰기로 소진)
+    onClose: () => {
+      if (e.state && (e.state.pendingFestival || e.state.activeFestival)) {
+        if (typeof e.skipAllWeeklyInterrupts === 'function') e.skipAllWeeklyInterrupts();
+        shell.refresh();
+      }
+    },
+  });
   render();
   return true;
 }

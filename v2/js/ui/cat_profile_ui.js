@@ -75,10 +75,10 @@ function injectProfileStyleOnce() {
 function resolveStageLabel(week, growthStage) {
   if (growthStage) return growthStage;
   const w = Number(week) || 1;
-  if (w <= 8) return "아기 고양이";
-  if (w <= 24) return "청소년 고양이";
-  if (w <= 44) return "어른 고양이";
-  return "우리 동네 터줏대감";
+  if (w <= 4) return "아기";
+  if (w <= 16) return "꼬마냥";
+  if (w <= 34) return "청소년냥";
+  return "어른냥";
 }
 
 function resolveFavoriteLocation(stats = {}) {

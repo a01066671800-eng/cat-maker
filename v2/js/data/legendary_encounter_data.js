@@ -1,5 +1,7 @@
 // legendary_encounter_data.js
 // 〈길냥이 메이커 2.0〉 전설의 길고양이 '은빛 갈기' & 귀족 집냥이 '벨라' 돌발 조우 모듈 (ES Module)
+// v3.3 — 대선님 확정 기준: 전설 조우 핵심 스탯은 +50 / 반대 스탯 -20 (기존 +225/-75 대체)
+import { LEGENDARY_ENCOUNTER_DELTAS } from '../core/v33_polish_and_ledger_fix.js';
 
 export const LEGENDARY_ENCOUNTERS = {
   silver_mane: {
@@ -25,15 +27,16 @@ export const LEGENDARY_ENCOUNTERS = {
         costLabel: '엽전 40 (간식 값)',
         badge: '성향 대폭 변동',
         highRisk: true,
-        riskText: '야생 본능이 크게 깨어나 순응도가 내려갑니다.',
-        effectSummary: '야생 +225, 순응 -75',
+        riskText: '야생 본능이 크게 깨어나 순응도가 다소 내려갑니다.',
+        effectSummary: '야생 +50, 순응 -20',
         desc: '은빛 갈기에게 사냥감의 맛을 대접하고, 거친 골목에서 살아남는 야생의 비기를 전수받습니다.',
         reply:
           '크르릉… 제법이군. 발톱을 세우는 법과 바람을 읽는 법을 잊지 마라. 이제 누구도 널 얕보지 못할 거다.',
         apply(state) {
-          state.stats.wild = clampStat((state.stats.wild ?? 0) + 225);
-          state.stats.obedience = clampStat((state.stats.obedience ?? 0) - 75);
-          return '은빛 갈기의 야성 비기를 전수받았다! (야생 +225, 순응 -75)';
+          const d = LEGENDARY_ENCOUNTER_DELTAS.silver_mane;
+          state.stats.wild = clampStat((state.stats.wild ?? 0) + d.wild);
+          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + d.obedience);
+          return `은빛 갈기의 야성 비기를 전수받았다! (야생 +${d.wild}, 순응 ${d.obedience})`;
         },
       },
       {
@@ -45,7 +48,7 @@ export const LEGENDARY_ENCOUNTERS = {
         badge: '체력 단련',
         highRisk: false,
         riskText: '백전노장의 특훈으로 지친 몸이 단단해지고 체력이 가득 찹니다.',
-        effectSummary: '체력 가득 회복 & 순응·호기심 +30 (체력 상한은 100 고정)',
+        effectSummary: '체력 가득 회복 & 순응·호기심 +15 (체력 상한은 100 고정)',
         desc: '물러서지 않고 당당히 맞선 뒤, 은빛 갈기의 가혹하지만 따뜻한 특별 훈련을 따라 합니다.',
         reply:
           '하하, 겁먹지 않고 버텨 냈구나! 그 튼튼한 심장과 다리라면 어떤 계절이 와도 쓰러지지 않을 게다.',
@@ -53,9 +56,9 @@ export const LEGENDARY_ENCOUNTERS = {
           // v2.3 — 체력은 0~100 을 벗어나지 않는다(101~120 표시 방지). 대신 체력을 가득 채우고 순응·호기심을 올려 준다
           state.maxStamina = 100;
           state.stats.stamina = 100;
-          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 30);
-          state.stats.curiosity = clampStat((state.stats.curiosity ?? 0) + 30);
-          return '은빛 갈기의 특훈을 버텨 냈다! (체력 가득 회복, 순응 +30, 호기심 +30 — 체력 상한 100)';
+          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 15);
+          state.stats.curiosity = clampStat((state.stats.curiosity ?? 0) + 15);
+          return '은빛 갈기의 특훈을 버텨 냈다! (체력 가득 회복, 순응 +15, 호기심 +15 — 체력 상한 100)';
         },
       },
       {
@@ -105,15 +108,16 @@ export const LEGENDARY_ENCOUNTERS = {
         costLabel: '무료 · 예절 교감',
         badge: '성향 대폭 변동',
         highRisk: true,
-        riskText: '집냥이 예법이 몸에 배어 야생성이 크게 줄어듭니다.',
-        effectSummary: '순응 +225, 야생 -75',
+        riskText: '집냥이 예법이 몸에 배어 야생성이 다소 줄어듭니다.',
+        effectSummary: '순응 +50, 야생 -20',
         desc: '꼬리를 가지런히 말고 앞발을 모으는 귀족 집냥이만의 사랑받는 비법을 전수받습니다.',
         reply:
           '호호, 참 총명하구나! 그 미소와 인사법이면 어느 골목 단골이라도 마음을 열 수밖에 없을 거야.',
         apply(state) {
-          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + 225);
-          state.stats.wild = clampStat((state.stats.wild ?? 0) - 75);
-          return '벨라에게 귀족 집냥이 예법을 배웠다! (순응 +225, 야생 -75)';
+          const d = LEGENDARY_ENCOUNTER_DELTAS.bella;
+          state.stats.obedience = clampStat((state.stats.obedience ?? 0) + d.obedience);
+          state.stats.wild = clampStat((state.stats.wild ?? 0) + d.wild);
+          return `벨라에게 귀족 집냥이 예법을 배웠다! (순응 +${d.obedience}, 야생 ${d.wild})`;
         },
       },
       {
@@ -125,14 +129,14 @@ export const LEGENDARY_ENCOUNTERS = {
         badge: '유대 대폭 상승',
         highRisk: false,
         riskText: '따뜻한 교감으로 유대감과 기분이 크게 오릅니다.',
-        effectSummary: '유대 +200, 기분 +30',
+        effectSummary: '유대 +50, 기분 +30',
         desc: '소박한 정성을 건네자 벨라가 실크 스카프에 배어 있던 은은한 향기와 온기를 나누어 줍니다.',
         reply:
           '마음이 참 따뜻한 아이네. 이 포근한 기운이 네 곁의 단골들에게도 고스란히 전해질 거야.',
         apply(state) {
-          state.stats.bond = clampStat((state.stats.bond ?? 0) + 200);
+          state.stats.bond = clampStat((state.stats.bond ?? 0) + 50);
           state.mood = clampStat((state.mood ?? 50) + 30, 100);
-          return '벨라와 다정한 시간을 보냈다! (유대 +200, 기분 +30)';
+          return '벨라와 다정한 시간을 보냈다! (유대 +50, 기분 +30)';
         },
       },
       {
