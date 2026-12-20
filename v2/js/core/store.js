@@ -216,6 +216,14 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     legendaryLog: [], // [{ id, choice, week }] — 조우 선택 기록
     legendarySeen: [], // 한 번이라도 마주친 전설 고양이 id
     weekFoodSaved: 0, // 이번 주 사료 자리 할인·무료 사료로 아낀 엽전
+    /* --- v3.0 프린세스 메이커식 주간 3칸 스케줄 육성 --- */
+    scheduleSlots: ['hunt_forage', 'train_groom', 'rest_walk'], // 이번 주 스케줄 3칸 편성(활동 id)
+    scheduleExecuted: false, // 이번 주 스케줄 3칸 실행 완료 여부
+    scheduleLog: [], // 이번 주 스케줄 슬롯별 실행 결과
+    weekScheduleCount: 0, // 이번 주 실행한 스케줄 칸 수
+    contestHistory: [], // 계절 품평회(12·24·36·48주) 기록
+    pendingContest: null, // 계절 품평회 결과 모달 대기
+    recentVisualKeys: [], // 직전 3턴 배경·고양이 포즈 키(반복 방지)
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
   };
 }
@@ -307,6 +315,14 @@ export function loadState() {
     if (!Array.isArray(merged.legendaryLog)) merged.legendaryLog = [];
     if (!Array.isArray(merged.legendarySeen)) merged.legendarySeen = [];
     if (typeof merged.weekFoodSaved !== 'number') merged.weekFoodSaved = 0;
+    // v3.0 주간 스케줄·품평회·비주얼 반복 방지 필드 보정(옛 세이브 호환)
+    if (!Array.isArray(merged.scheduleSlots) || merged.scheduleSlots.length !== 3) merged.scheduleSlots = ['hunt_forage', 'train_groom', 'rest_walk'];
+    if (typeof merged.scheduleExecuted !== 'boolean') merged.scheduleExecuted = false;
+    if (!Array.isArray(merged.scheduleLog)) merged.scheduleLog = [];
+    if (typeof merged.weekScheduleCount !== 'number') merged.weekScheduleCount = 0;
+    if (!Array.isArray(merged.contestHistory)) merged.contestHistory = [];
+    if (!('pendingContest' in merged)) merged.pendingContest = null;
+    if (!Array.isArray(merged.recentVisualKeys)) merged.recentVisualKeys = [];
     return merged;
   } catch (e) {
     return null;

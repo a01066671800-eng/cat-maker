@@ -15,10 +15,12 @@ export function mountAlbum(shell, root, opts = {}) {
     el('h2', { text: '추억 앨범' }),
     el('span', { class: 'sub', text: '' }),
   ]);
+  // v3.0 피드백 3 — 방금 얻은 새 사진으로 즉시 포커스(배너 + 해당 카드로 스크롤)
+  const focusBanner = el('div', { class: 'album-focus-banner' });
   const grid = el('div', { class: 'polaroids' });
   const specials = el('div', { class: 'special-scenes' });
   const hint = el('div', { class: 'hint-card' });
-  root.appendChild(el('div', { class: 'album' }, [head, specials, grid, hint]));
+  root.appendChild(el('div', { class: 'album' }, [head, focusBanner, specials, grid, hint]));
 
   function render() {
     const s = e.state;
@@ -138,24 +140,62 @@ export function mountAlbum(shell, root, opts = {}) {
       .replace(`${result.collectedCount} / ${result.totalCount} 수집`, `${got.size} / ${ALBUM_CATALOG.length} 수집`);
     hint.innerHTML = html;
 
-    // 새 앨범 자동 포커스: 방금 해금된 첫 컷으로 스크롤 + 반짝임 하이라이트
+    // v3.0 피드백 3 — 새 앨범 자동 포커스: 첫 페이지(맨 위)가 아니라 '방금 얻은' 새 사진으로 즉시 스크롤 + 반짝임
+    focusBanner.innerHTML = '';
     if (focusPending.length) {
       const ids = focusPending.slice();
+      // 가장 마지막에 얻은 사진(recentAlbumIds 끝)을 최우선 포커스 대상으로
+      const newestId = opts.focusNewest ? ids[ids.length - 1] : ids[ids.length - 1];
       let primaryNode = null;
       for (const id of ids) {
         const node = grid.querySelector(`.polaroid[data-album-id="${id}"]`);
         if (node) {
           node.classList.add('is-new-focus');
-          primaryNode = node;
+          node.dataset.newFocus = '1';
+          if (id === newestId) primaryNode = node;
+          if (!primaryNode) primaryNode = node;
         }
       }
-      // 가장 마지막에 해금된 컷으로 즉시 자동 스크롤 (반짝임 하이라이트는 새 컷 전부에)
-      if (primaryNode && typeof primaryNode.scrollIntoView === 'function') {
-        try {
-          primaryNode.scrollIntoView({ block: 'center' });
-        } catch (err) {
-          /* 무시 */
-        }
+      if (primaryNode) {
+        const focusId = primaryNode.dataset.albumId || newestId;
+        grid.dataset.newestFocus = focusId;
+        focusBanner.dataset.focusAlbumId = focusId;
+        focusBanner.appendChild(
+          el('div', { class: 'album-focus-banner-inner', 'data-album-focus-banner': '1' }, [
+            el('span', { class: 'album-focus-kicker', text: '📷 방금 얻은 새 사진' }),
+            el('b', { class: 'album-focus-title', text: primaryNode.querySelector('.cap')?.textContent || '' }),
+            el('button', {
+              type: 'button',
+              class: 'album-focus-jump',
+              text: '사진 보기 ▾',
+              onclick: () => {
+                try {
+                  primaryNode.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                } catch (err) {
+                  /* 무시 */
+                }
+              },
+            }),
+          ])
+        );
+        // 렌더 직후(레이아웃 계산 후) 방금 얻은 사진 카드로 즉시 스크롤
+        const scrollToNewest = () => {
+          try {
+            primaryNode.scrollIntoView({ block: 'center' });
+            const scroller = root.closest('#screen');
+            if (scroller && typeof primaryNode.getBoundingClientRect === 'function') {
+              const pr = primaryNode.getBoundingClientRect();
+              const sr = scroller.getBoundingClientRect();
+              if (pr.top < sr.top + 40 || pr.bottom > sr.bottom - 40) {
+                scroller.scrollTop += pr.top - sr.top - Math.max(60, (sr.height - pr.height) / 2);
+              }
+            }
+          } catch (err) {
+            /* 무시 */
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(scrollToNewest));
+        else setTimeout(scrollToNewest, 0);
       }
       focusPending = [];
       e.state.recentAlbumIds = [];

@@ -8,6 +8,10 @@ import { mountAlbum } from './ui/album.js';
 import { renderOnboard } from './ui/onboard.js';
 import { runPending } from './ui/story_flow.js';
 import { openEnding } from './ui/ending.js';
+import { installUnifiedCloseUI } from './core/v3_bridge_and_polish.js';
+
+// v3.0 — 모든 모달·상점·도감·팝업 닫기(✕) 버튼을 우상단 동일 위치(12px·12px)로 통일
+installUnifiedCloseUI(document);
 
 const shell = new Shell(document.getElementById('app'));
 shell.register('home', mountHome);
@@ -51,3 +55,4 @@ document.addEventListener(
 
 // QA·자동 검증용 핸들
 window.__V2__ = { shell, Engine, runPending };
+import('./ui/schedule_ui.js').then((m) => { window.__V2__.schedule = m; }).catch(() => {});

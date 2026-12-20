@@ -1,6 +1,6 @@
 // 주간 정산 시트 — 생활 게이지 변화·의뢰 보상·4주 주기 전면 광고 자리
 import { el } from './dom.js';
-import { NEED_LABEL } from '../core/store.js';
+import { NEED_LABEL, STAT_LABEL } from '../core/store.js';
 import { catSpriteEl } from './cat_sprite.js';
 // v2.5 P1 — 정산 문구와 실제 반영 수치 100% 일치 검증 (표시 불일치 전수 제거)
 import { verifyWeeklySettleConsistency } from '../core/display_consistency_fix.js';
@@ -64,10 +64,11 @@ export function openSettle(shell) {
   );
   // v2.5 — 엽전 변동 내역 합계 = 실제 엽전 변동 (문구·수치 100% 일치)
   const ledger = res.coinLedger || null;
+  const contestPart = ledger && ledger.contest ? ` · 품평회 +${ledger.contest}` : '';
   const ledgerText = ledger
-    ? `엽전 내역 · 의뢰 +${ledger.quests} · 골목의 인심 +${ledger.base}${ledger.festival ? ` · 축제 +${ledger.festival}` : ''} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
+    ? `엽전 내역 · 의뢰 +${ledger.quests} · 골목의 인심 +${ledger.base}${ledger.festival ? ` · 축제 +${ledger.festival}` : ''}${contestPart} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
     : null;
-  const ledgerSumOk = ledger ? ledger.quests + ledger.base + ledger.festival === actualDelta.coins : null;
+  const ledgerSumOk = ledger ? ledger.quests + ledger.base + ledger.festival + (ledger.contest || 0) === actualDelta.coins : null;
 
   // 주간 결산 — 내 고양이 스프라이트를 함께 보여 준다(늦은 밤 마감이면 졸린 표정)
   const settleCut = engine.phase === 'night' ? 'sleepy' : 'happy';
@@ -101,6 +102,30 @@ export function openSettle(shell) {
         : null,
       (res.newAlbum || []).length
         ? el('div', { class: 'town-tip', text: `📷 새 앨범 ${res.newAlbum.length}장이 열렸습니다.` })
+        : null,
+      // v3.0 — 이번 주 3칸 스케줄 실행 결과 요약
+      res.schedule && res.schedule.slots && res.schedule.slots.length
+        ? el('div', { class: 'v3-settle-schedule', 'data-settle-schedule': String(res.schedule.slots.length) }, [
+            el('div', { class: 'v3-settle-schedule-title', text: '📅 이번 주 스케줄 결산' }),
+            ...res.schedule.slots.map((slot) => {
+              const statText = Object.entries(slot.appliedStats || {})
+                .filter(([, v]) => v)
+                .map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`)
+                .join(' · ');
+              const parts = [statText, slot.coinGain ? `엽전 +${slot.coinGain}` : '', slot.foodGain ? `사료 +${slot.foodGain}` : ''].filter(Boolean).join(' · ');
+              return el('div', { class: 'settle-row v3-settle-slot' }, [
+                el('span', { class: 'k', text: `${slot.activityIcon || ''} ${slot.activityLabel || '일정'}`.trim() }),
+                el('span', { class: 'v', text: `${slot.skippedWithLightning ? '⚡ ' : ''}${parts || '기분 회복'}`, style: { fontWeight: '600', fontSize: '11px' } }),
+                el('span', { class: 'd up', text: slot.grade || '' }),
+              ]);
+            }),
+          ])
+        : null,
+      (res.newlyUnlockedMinigames || []).length
+        ? el('div', { class: 'town-tip v3-settle-unlock', 'data-settle-new-unlock': String(res.newlyUnlockedMinigames.length), text: `🎮 새 미니게임 해금: ${res.newlyUnlockedMinigames.map((m) => `${m.emoji} ${m.title}`).join(' · ')} (${res.unlockedCount}/17종)` })
+        : null,
+      res.contest
+        ? el('div', { class: 'town-tip v3-settle-contest', 'data-settle-contest': res.contest.rank, text: `${res.contest.emoji} ${res.contest.title} — ${res.contest.rank} (${res.contest.score}점 · 엽전 +${res.contest.rewardCoins})` })
         : null,
       // 9차 — 사료 자리 점유 버프 정산 표시
       res.territory

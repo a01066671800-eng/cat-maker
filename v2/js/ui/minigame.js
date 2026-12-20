@@ -4,6 +4,7 @@ import { el, assetUrl } from './dom.js';
 import { STAT_LABEL } from '../core/store.js';
 import { playCountdown } from '../minigames/minigame_fx_kit.js';
 import { catSpriteEl } from './cat_sprite.js';
+import { DIFFICULTY_TIERS } from '../data/difficulty_scaling.js';
 
 export const MINIGAMES = [
   { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래' },
@@ -77,17 +78,35 @@ const CUT_OF = { pet: 'happy', hunt: 'hunt', feed: 'hungry', groom: 'happy', wal
 /** 확장 미니게임의 S/A/B/C 등급을 v2 등급 이름으로 */
 const V2_GRADE = { S: '대성공', A: '성공', B: '아쉬움', C: '아쉬움' };
 
-export function openMinigame(shell, game) {
-  if (game.v2) {
-    openV2Minigame(shell, game);
+export function openMinigame(shell, game, opts = {}) {
+  return new Promise((resolve) => {
+    if (game.v2) {
+      openV2Minigame(shell, game, opts, resolve);
+      return;
+    }
+    openLegacyMinigame(shell, game, opts, resolve);
+  });
+}
+
+function finishPayload(shell, opts, resolve, payload) {
+  if (!payload || payload.cancelled) {
+    if (typeof opts.onFinished === 'function') opts.onFinished(payload || { cancelled: true });
+    resolve(payload || { cancelled: true });
     return;
   }
+  if (typeof opts.onFinished === 'function') opts.onFinished(payload);
+  resolve(payload);
+}
+
+function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
   const e = shell.engine;
   const CM = window.CM;
   if (!CM || !CM.games || !CM.games[game.kind]) {
     shell.toast('미니게임을 불러오지 못했어요.');
+    resolve({ cancelled: true });
     return;
   }
+  const difficulty = Math.max(1, Math.min(4, Number(opts.difficulty) || e.difficulty));
 
   const canvas = el('canvas', { id: 'gameCanvas' });
   const tip = el('div', { class: 'game-tip', text: '화면을 문지르거나 탭해서 놀이를 시작하세요.' });
@@ -114,9 +133,9 @@ export function openMinigame(shell, game) {
             }
             host = null;
           }
-          const out = e.finishMinigame(game.kind, '아쉬움');
+          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty });
           shell.toast('⚡ 번개 건너뛰기 — 최소 보상으로 마쳤어요.', 1500);
-          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, '번개 건너뛰기');
+          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, '번개 건너뛰기 · 최소 보상', { skipped: true, difficulty, gradeNorm: '아쉬움' });
         },
       }),
       el('button', {
@@ -127,6 +146,8 @@ export function openMinigame(shell, game) {
           if (host) host.destroy();
           layer.remove();
           shell.toast('놀이를 그만두었어요.');
+          shell.setScene(shell.audioSceneFor(shell.screen));
+          finishPayload(shell, opts, resolve, { cancelled: true, kind: game.kind });
         },
       }),
     ]),
@@ -149,10 +170,10 @@ export function openMinigame(shell, game) {
       tipEl: tip,
       onFinish: (res) => {
         const grade = res.grade || '아쉬움';
-        const out = e.finishMinigame(game.kind, grade);
+        const out = e.finishMinigame(game.kind, grade, { difficulty });
         host.destroy();
         host = null;
-        showResult(shell, layer, game, grade, out);
+        showResult(shell, layer, game, grade, out, null, { skipped: false, difficulty, gradeNorm: grade });
       },
     });
     CM.games[game.kind](host, {
@@ -173,13 +194,13 @@ export function openMinigame(shell, game) {
     shell.setScene(shell.audioSceneFor(shell.screen));
   }
 
-  function showResult(shell, layer, game, grade, out, extra) {
-    renderResult(shell, layer, game, grade, out, cleanup, extra);
+  function showResult(shell, layer, game, grade, out, extra, meta = {}) {
+    renderResult(shell, layer, game, grade, out, cleanup, extra, opts, (payload) => finishPayload(shell, opts, resolve, payload), meta);
   }
 }
 
 /** 확장 미니게임 2종 — ES 모듈의 mount(container, ctx) 규격으로 직접 실행 */
-function openV2Minigame(shell, game) {
+function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   const e = shell.engine;
   const hostEl = el('div', { class: 'v2-game-host' });
   const tip = el('div', { class: 'game-tip', text: V2_MINIGAME_TIPS[game.kind] || '미니게임을 즐겨 보세요! (15초)' });
@@ -208,7 +229,7 @@ function openV2Minigame(shell, game) {
           }
           unmount = null;
           shell.toast('⚡ 번개 건너뛰기 — 최소 보상으로 마쳤어요.', 1500);
-          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, '번개 건너뛰기 · 최소 보상');
+          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, '번개 건너뛰기 · 최소 보상', opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: true, difficulty, rawGrade: 'skip', gradeNorm: '아쉬움' });
         },
       }),
       el('button', {
@@ -236,14 +257,16 @@ function openV2Minigame(shell, game) {
   }
 
   function quit() {
-    if (!finished) shell.toast('놀이를 그만두었어요.');
+    if (finished) return;
+    if (layer.isConnected) shell.toast('놀이를 그만두었어요.');
     finished = true;
     cleanup();
+    finishPayload(shell, opts, resolve, { cancelled: true, kind: game.kind });
   }
 
   const modulePath = V2_MINIGAME_MODULES[game.kind] || '../minigames/star_walk.js';
-  const difficulty = e.difficulty;
-  const profile = e.difficultyProfile;
+  const difficulty = Math.max(1, Math.min(4, Number(opts.difficulty) || e.difficulty));
+  const profile = DIFFICULTY_TIERS[difficulty] || e.difficultyProfile;
   const sfxVol = (e.state.settings && e.state.settings.sfxVolume) || 80;
   // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
   Promise.all([
@@ -287,21 +310,39 @@ function openV2Minigame(shell, game) {
             const names = { ing_anchovy: '멸치', ing_salmon: '연어', ing_chicken: '닭가슴살', ing_catnip: '캣닢', ing_sweet_potato: '고구마', ing_pumpkin: '단호박', ing_goat_milk: '산양유', ing_egg_yolk: '노른자' };
             parts.push(`재료 ${ing.map(([k, n]) => `${names[k] || k} ${n}`).join(' · ')}`);
           }
-          renderResult(shell, layer, game, `${grade} (${raw})`, out, cleanup, parts.join(' · '));
+          renderResult(shell, layer, game, `${grade} (${raw})`, out, cleanup, parts.join(' · '), opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: false, difficulty, rawGrade: raw, gradeNorm: grade });
         },
       });
     })
     .catch(() => {
       if (!finished) shell.toast('미니게임을 불러오지 못했어요.');
       cleanup();
+      finishPayload(shell, opts, resolve, { cancelled: true, kind: game.kind, error: true });
     });
 }
 
-function renderResult(shell, layer, game, grade, out, cleanup, extra) {
+function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {}, finish = null, meta = {}) {
   const chips = Object.entries(out.delta || {})
     .filter(([, v]) => v)
     .map(([k, v]) => el('span', { class: `chip${v < 0 ? ' bad' : ''}`, text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}` }));
   if (out.coinsGained) chips.push(el('span', { class: 'chip coin', text: `엽전 +${out.coinsGained}` }));
+  // v3.0 스케줄 실행 — 미니게임 보상과 함께 활동(스케줄) 보상을 같은 결과 카드에 표시
+  if (typeof opts.afterMinigame === 'function') {
+    let extraLines = null;
+    try {
+      extraLines = opts.afterMinigame(out, {
+        grade: meta.gradeNorm || grade,
+        rawGrade: meta.rawGrade || null,
+        skipped: !!meta.skipped,
+        difficulty: meta.difficulty || out.difficulty,
+      });
+    } catch (err) {
+      extraLines = null;
+    }
+    if (Array.isArray(extraLines)) {
+      extraLines.filter(Boolean).forEach((line) => chips.push(el('span', { class: 'chip sched-reward-chip', text: String(line) })));
+    }
+  }
   // 결과 카드에도 내 고양이(품종·성장단계) 스프라이트 — 잘했으면 happy·야생 컷, 아쉬우면 sleepy/angry
   const resultCut = grade.startsWith('실패') ? 'angry' : grade.startsWith('대성공') ? (game.cut || 'happy') : (game.cut === 'hunt' || game.cut === 'jump' ? game.cut : 'happy');
   const catArt = el('div', { class: 'mg-result-cat', 'data-cat-sprite': 'shown' }, [
@@ -319,13 +360,29 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra) {
     ]),
     el('div', { class: 'sheet-foot' }, [
       el('button', {
-        class: 'btn primary grow',
-        text: '아지트로',
+        class: 'btn primary grow mg-result-continue',
+        'data-result-continue': opts.onFinished ? '1' : '0',
+        text: opts.onFinished ? opts.continueLabel || '계속 ▶' : '아지트로',
         onclick: () => {
+          const payload = {
+            kind: game.kind,
+            grade: meta.skipped ? '아쉬움' : grade,
+            skipped: !!meta.skipped,
+            difficulty: meta.difficulty || out.difficulty,
+            rawGrade: meta.rawGrade || null,
+            score: out.score || 0,
+            out,
+          };
           cleanup();
           shell.announceAlbum(out.newAlbum || []);
-          // v2.4 — 손맛 놀이는 동네 화면 안에서 열리므로 '아지트로'는 홈으로 돌아간다
-          shell.mount('home');
+          if (opts.onFinished) {
+            // v3.0 스케줄 실행: 결과 확인 후 다음 일정/주간 결산으로 이어진다 (홈으로 이동하지 않음)
+            if (typeof finish === 'function') finish(payload);
+          } else {
+            // v2.4 — 손맛 놀이는 동네 화면 안에서 열리므로 '아지트로'는 홈으로 돌아간다
+            shell.mount('home');
+            if (typeof finish === 'function') finish(payload);
+          }
         },
       }),
     ]),
@@ -334,6 +391,7 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra) {
   layer.style.background = 'rgba(24, 18, 12, 0.82)';
   layer.style.alignItems = 'center';
   layer.appendChild(panel);
+  shell.refresh();
 }
 
 function loadImage(src) {

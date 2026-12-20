@@ -108,6 +108,18 @@ import {
 } from './food_and_sink_economy.js';
 import { initRunBreedLock, guardBreedOnPatch, purchasePropSafely, getLockedBreed } from './breed_lock_guard.js';
 import { ensureRunEventTracker, markEventUsed, polishGameText, polishSceneTexts, buildVariantScene } from './polish_and_unique_events.js';
+// v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성 루프 + 계절 품평회
+import {
+  SCHEDULE_SLOT_COUNT,
+  SCHEDULE_ACTIVITIES,
+  ensureScheduleSlots as ensurePmScheduleSlots,
+  setScheduleSlot as setPmScheduleSlot,
+  pickMinigameForActivity as pickPmMinigame,
+  getStageDifficultyAndReward as stageDifficultyAndReward,
+  getUnlockedMinigames as getPmUnlockedMinigames,
+  computeActivityGrowth as computePmActivityGrowth,
+} from './pm_schedule_loop.js';
+import { evaluateContest, contestForWeek } from './v3_bridge_and_polish.js';
 
 const CARE_AP = { nap: 1 };
 const chainCooldownCategory = 'event';
@@ -229,6 +241,12 @@ export class Engine extends GameLoopStateMachine {
     // v2.6 — 회차 시작 품종 100% 고정(state.breed = state.lockedBreed) · 회차 내 사건 중복 추적
     initRunBreedLock(this.state, state?.lockedBreed ?? state?.breed);
     ensureRunEventTracker(this.state);
+    // v3.0 주간 3칸 스케줄 상태 보장
+    ensurePmScheduleSlots(this.state);
+    if (!Array.isArray(this.state.scheduleLog)) this.state.scheduleLog = [];
+    if (!('scheduleExecuted' in this.state)) this.state.scheduleExecuted = false;
+    if (!Array.isArray(this.state.recentVisualKeys)) this.state.recentVisualKeys = [];
+    if (!('pendingContest' in this.state)) this.state.pendingContest = null;
     if (!this.state.cooldownTracker || typeof this.state.cooldownTracker !== 'object') this.state.cooldownTracker = {};
     if (!Array.isArray(this.state.ownedShopItems)) this.state.ownedShopItems = [];
     this.meta = loadMeta();
@@ -613,6 +631,11 @@ export class Engine extends GameLoopStateMachine {
     s.weekMinigameCount = 0;
     s.weekFoodSaved = 0;
     s.quests = generateWeeklyQuests(s.week, this.seasonId, s.storyFlags, s.breed);
+    // v3.0 — 새 주가 시작되면 3칸 스케줄을 다시 편성할 수 있게 초기화(편성 내용은 유지)
+    ensurePmScheduleSlots(s);
+    s.scheduleExecuted = false;
+    s.scheduleLog = [];
+    s.weekScheduleCount = 0;
     s.fsmState = LOOP_STATES.HOME_CARE;
     s.activeEvent = null;
     // v2.4 P0-2·P0-4 — 주마다 돌봄 3회·핵심 터치 예산·강제 연쇄 카운터를 새로 센다
@@ -1170,6 +1193,132 @@ export class Engine extends GameLoopStateMachine {
   chainOf(id) {
     // 순환 import 를 피하려고 여기서만 지연 로딩한다
     return (this._chains || (this._chains = requireChains())).find((c) => c.chainId === id) || null;
+  }
+
+  /* ---------------------------------------------------------------- v3.0 주간 3칸 스케줄 */
+  /** 이번 주 스케줄 현황 — 편성 3칸 · 해금 미니게임 · 성장 단계 · 난이도/보상 */
+  scheduleInfo() {
+    const s = this.state;
+    const slots = ensurePmScheduleSlots(s);
+    const week = Math.max(1, Number(s.week) || 1);
+    const diff = stageDifficultyAndReward(s, 0);
+    const unlock = getPmUnlockedMinigames(week);
+    const usedMinigames = [];
+    const plan = slots.map((activityId, idx) => {
+      const activity = SCHEDULE_ACTIVITIES[activityId] || SCHEDULE_ACTIVITIES.rest_walk;
+      const minigameId = pickPmMinigame(activity, week, idx, usedMinigames);
+      usedMinigames.push(minigameId);
+      const d = stageDifficultyAndReward(s, idx);
+      return { slotIndex: idx, activityId: activity.id, activity, minigameId, difficulty: d.difficulty, rewardMultiplier: d.rewardMultiplier };
+    });
+    return {
+      week,
+      slots,
+      plan,
+      executed: !!s.scheduleExecuted,
+      log: Array.isArray(s.scheduleLog) ? s.scheduleLog.slice() : [],
+      stageId: diff.stageId,
+      stageLabel: diff.stageLabel,
+      difficulty: diff.difficulty,
+      tierLabel: diff.tierLabel,
+      rewardMultiplier: diff.rewardMultiplier,
+      unlockedCount: unlock.unlocked.length,
+      totalMinigames: unlock.total,
+      unlocked: unlock.unlocked,
+      upcoming: unlock.upcoming,
+      newlyUnlockedThisWeek: unlock.newlyUnlockedThisWeek,
+      nextUnlockWeek: unlock.nextUnlockWeek,
+    };
+  }
+
+  /** 스케줄 슬롯 활동 변경 */
+  setScheduleSlot(slotIndex, activityId) {
+    const ok = setPmScheduleSlot(this.state, slotIndex, activityId);
+    if (ok) this.save();
+    return ok;
+  }
+
+  /** 사료가 0개여도 엽전으로 즉시 사료를 사서 급여(주간 돌봄 횟수와 무관한 즉시 보충) */
+  quickBuyAndFeed() {
+    const s = this.state;
+    const price = shopPriceOf('dryFood', s);
+    if ((s.inventory.dryFood || 0) <= 0) {
+      const bought = this.buy('dryFood');
+      if (!bought.ok) return { ok: false, reason: bought.reason || 'need_coins_for_food', price, coins: s.coins };
+    }
+    s.inventory.dryFood = Math.max(0, (s.inventory.dryFood || 0) - 1);
+    s.needs.full = clamp(s.needs.full + 30, 0, 100);
+    bumpQuests(s.quests, 'care.feed');
+    this.save();
+    return { ok: true, price, fullness: s.needs.full, foodCount: s.inventory.dryFood, coins: s.coins };
+  }
+
+  /**
+   * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
+   *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
+   */
+  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = 0.85, grade = null, skippedWithLightning = false } = {}) {
+    const s = this.state;
+    const slots = ensurePmScheduleSlots(s);
+    const actId = SCHEDULE_ACTIVITIES[activityId] ? activityId : slots[slotIndex] || 'rest_walk';
+    if (s.scheduleExecuted) {
+      return { alreadyExecuted: true, slotIndex, activityId: actId };
+    }
+    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio });
+    const appliedStats = this._applyStatDelta(g.statDelta);
+    if (g.coinGain > 0) s.coins = Math.max(0, Number(s.coins || 0) + g.coinGain);
+    let foodGain = 0;
+    if (g.foodGain > 0) {
+      s.inventory.dryFood = (s.inventory.dryFood || 0) + g.foodGain;
+      foodGain = g.foodGain;
+    }
+    const moodBefore = Number(s.mood || 0);
+    for (const [k, v] of Object.entries(g.needsDelta || {})) {
+      if (typeof s.needs[k] === 'number' && v) s.needs[k] = clamp(s.needs[k] + v, 0, 100);
+    }
+    if (g.moodDelta) s.mood = clamp(Number(s.mood || 0) + g.moodDelta, 0, 100);
+    const act = g.activity;
+    const mgId = minigameId || pickPmMinigame(act, s.week, slotIndex);
+    const entry = {
+      slotIndex,
+      week: s.week,
+      activityId: act.id,
+      activityLabel: act.label,
+      activityIcon: act.icon,
+      minigameId: mgId,
+      difficulty: g.difficulty,
+      rewardMultiplier: g.rewardMultiplier,
+      stageLabel: g.stageLabel,
+      skippedWithLightning: !!skippedWithLightning,
+      grade: grade || (skippedWithLightning ? '성공' : null),
+      scoreRatio: Math.round((Number(scoreRatio) || 0.85) * 100) / 100,
+      appliedStats,
+      coinGain: g.coinGain,
+      foodGain,
+      moodDelta: Math.round(Number(s.mood || 0) - moodBefore),
+      needsDelta: { ...(g.needsDelta || {}) },
+    };
+    if (!Array.isArray(s.scheduleLog)) s.scheduleLog = [];
+    s.scheduleLog = s.scheduleLog.filter((l) => l.slotIndex !== slotIndex).concat(entry).sort((a, b) => a.slotIndex - b.slotIndex);
+    s.weekScheduleCount = s.scheduleLog.length;
+    if (s.scheduleLog.length >= SCHEDULE_SLOT_COUNT) s.scheduleExecuted = true;
+    if (Array.isArray(s.quests)) bumpQuestsAmount(s.quests, 'mg.score', Math.round((Number(scoreRatio) || 0.85) * 100));
+    const fresh = evaluateAlbum(s);
+    this.save();
+    return { ...entry, newAlbum: fresh };
+  }
+
+  /** 계절 품평회 결과(결산 때 이미 보상 반영) — 닫기 전까지 보여 주기용 */
+  pendingContestResult() {
+    return this.state.pendingContest || null;
+  }
+
+  /** 계절 품평회 모달 닫기 */
+  dismissPendingContest() {
+    if (!this.state.pendingContest) return false;
+    this.state.pendingContest = null;
+    this.save();
+    return true;
   }
 
   /* ---------------------------------------------------------------- 미니게임 */
@@ -2289,7 +2438,7 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 주간 정산 */
   settleWeek() {
     const s = this.state;
-    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, base: 0, total: 0, end: 0 };
+    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, base: 0, total: 0, end: 0 };
     // 남은 축제가 있으면 기본 선택지로 마무리 (정산이 막히지 않게)
     const coinsBeforeFestival = s.coins || 0;
     this._autoFinishFestival();
@@ -2297,6 +2446,10 @@ export class Engine extends GameLoopStateMachine {
     // 조건형 확장 의뢰는 주간 마감 직전의 상태로 판정한다(체력·방문·지출 등)
     this._refreshSpecialQuests();
     const seasonNow = this.seasonId;
+    // v3.0 — 이번 주 스케줄 실행 결과 스냅숏(주간 결산 카드에 표시) + 다음 주 해금 체크용
+    const scheduleSummary = Array.isArray(s.scheduleLog) ? s.scheduleLog.map((l) => ({ ...l })) : [];
+    const scheduleWasExecuted = !!s.scheduleExecuted;
+    const unlockedBeforeWeek = getPmUnlockedMinigames(s.week).unlocked.length;
     // v2.4 P0-2 — 주간 자연 감소량은 care_rules.js 의 WEEKLY_CARE_DECAY 하나만 본다 (배부름 -8 · 청결 -6 · 기분 -5 · 건강 +4/-6)
     const winter = seasonNow === 'winter';
     const decayed = applyWeeklyCareDecay(
@@ -2359,6 +2512,31 @@ export class Engine extends GameLoopStateMachine {
       if (q.reward?.stat) this._applyStatDelta(q.reward.stat);
       if (q.reward?.npc) s.npcBond[q.reward.npc] = clamp((s.npcBond[q.reward.npc] || 0) + 2, 0, 20);
       rewards.push(q);
+    }
+
+    // v3.0 — 계절 품평회(봄·여름·가을·겨울): 12·24·36·48주 결산 때 점수·등급·보상을 확정한다
+    let contestResult = null;
+    const contestDef = contestForWeek(s.week);
+    if (contestDef) {
+      contestResult = evaluateContest(s, contestDef.season);
+      s.coins += contestResult.rewardCoins;
+      coinLedger.contest = contestResult.rewardCoins;
+      s.contestHistory = Array.isArray(s.contestHistory) ? s.contestHistory : [];
+      s.contestHistory.push({
+        id: contestResult.contestId,
+        season: contestResult.season,
+        week: s.week,
+        rank: contestResult.rank,
+        score: contestResult.score,
+        rewardCoins: contestResult.rewardCoins,
+        title: contestResult.title,
+      });
+      if (contestResult.titleReward) {
+        s.titles = Array.isArray(s.titles) ? s.titles : [];
+        if (!s.titles.some((t) => t.id === contestResult.titleReward.id)) {
+          s.titles.push({ id: contestResult.titleReward.id, name: contestResult.titleReward.name, source: contestResult.title });
+        }
+      }
     }
 
     // 골목의 인심 — 탐험을 적게 해도 최소한의 사료값은 생긴다 (v2.5: 주간 기본 수입은 이 한 곳에서만)
@@ -2442,7 +2620,21 @@ export class Engine extends GameLoopStateMachine {
       }
       const endingAlbum = evaluateAlbum(s);
       this.save();
-      return { ending: s.ending, rewards, newAlbum: fresh.concat(endingAlbum), weeks: s.week, challengeResult: s.challengeResult || null, territory, freeFoodWeeks: s.freeFoodWeeks || 0, settleMessage: settleMsg, coinLedger }; 
+      return {
+        ending: s.ending,
+        rewards,
+        newAlbum: fresh.concat(endingAlbum),
+        weeks: s.week,
+        challengeResult: s.challengeResult || null,
+        territory,
+        freeFoodWeeks: s.freeFoodWeeks || 0,
+        settleMessage: settleMsg,
+        coinLedger,
+        schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
+        contest: contestResult ? { ...contestResult, week: s.week } : null,
+        newlyUnlockedMinigames: [],
+        unlockedCount: unlockedBeforeWeek,
+      };
     }
 
     const finishedWeek = s.week;
@@ -2462,6 +2654,11 @@ export class Engine extends GameLoopStateMachine {
     }
     s.week += 1;
     const started = this.beginWeek();
+    // v3.0 — 다음 주에 새로 열리는 미니게임(4주 간격 순차 해금) + 계절 품평회 모달 대기
+    const nextUnlockInfo = getPmUnlockedMinigames(s.week);
+    if (contestResult) {
+      s.pendingContest = { id: contestResult.contestId, season: contestResult.season, week: finishedWeek, result: contestResult };
+    }
     // 7차 — 주간 정산(새 주를 시작하던 밤)에 가끔 꿈이 찾아온다 → 다음 날 아침 스탯 보너스
     const dream = this.rollDream('settle', DREAM_SETTLE_CHANCE);
     this.save();
@@ -2481,6 +2678,11 @@ export class Engine extends GameLoopStateMachine {
       settleMessage: settleMsg,
       coinLedger,
       finishedWeekTouches: s.lastWeekTouchSummary,
+      schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
+      contest: contestResult ? { ...contestResult, week: finishedWeek } : null,
+      newlyUnlockedMinigames: nextUnlockInfo.newlyUnlockedThisWeek,
+      unlockedCount: nextUnlockInfo.unlocked.length,
+      unlockedCountBefore: unlockedBeforeWeek,
     };
   }
 

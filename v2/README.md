@@ -340,3 +340,37 @@ python3 cat-maker/v2_rebuild/tools/qa_v2.py --part 2   # 8~9차 최종 통합 + 
 - 신규 `tools/qa_v2_v26.py` (**exit 0**): 모듈 4종·터치 5경로 DOM 실측 · 사료 0 복구/시트 내 구매/광고 조건부/0ms 동기화 · 52주 곡선(6회) · 반복 소비처 7종 구매→사용 · 품종 고정(모듈 7품종×84 + DOM 앨범 72·도감 10·이벤트·미니게임·스프라이트 요청 감사) · 엔딩 3경로 52주 DOM(따뜻한 이불/편의점 단골 스타/골목의 왕) + 보존 수량 확인창 · 쿨다운 수첩 · 문구 정규화 · 토스트 · 사건 중복.
 - `qa_v2.py --part 1` **exit 0** · `--part 2` **exit 0** · `qa_v2_v24.py` **exit 0** · `qa_v2_v25.py` **exit 0** (v2.6 변경 반영: 버전·상점 31종·메인 광고 제거/이번 주 마감·토스트 12/52px·단일 삽화 합성 검사). 결과 `docs/qa_out/part1_v26.json`·`part2_v26.json`·`v24_v26.log`·`v25_v26.log`·`v26_v26.log`, 스크린샷 `docs/shots/260~264_v26_*.png`.
 - 검증표: `/workspace/deliverables/길냥이메이커_v2_6_뮤즈검증표_2026-12-20.md`
+
+## v3.0 (2026-12-20) — 프린세스 메이커식 주간 3칸 스케줄 육성 복구 + 782장 일러스트·17종 미니게임·피드백 5건 총합 통합
+
+방향을 대선님이 원래 원하신 **프린세스 메이커식 주간 스케줄 육성 시뮬레이션**으로 되돌렸습니다. `APP_VERSION = 'v3.0'`.
+AP 동네 탐험 중심 루프와 0.75초·2.6초 강제 자동 진행(돌봄 시트 자동 닫힘·사건 결과 자동 넘김)은 폐기하고, 한 주 = **스케줄 3칸 편성 → 실행(슬롯 연출 + 17종 미니게임 + ⚡ 번개 건너뛰기) → 성장(상한 500) → 주간 결산 → 계절 품평회 → 52주 엔딩**으로 흐릅니다. 동네 지도 탐험은 「동네로 나가기 (AP N)」 보조 탐험으로 남겨 두었습니다.
+
+### 1) 새 모듈 (`js/core/pm_schedule_loop.js` · `js/core/v3_bridge_and_polish.js` · `js/ui/schedule_ui.js`)
+- **알밤2호(@albam2ho9) 비서 `pm_schedule_loop.js`** → v2_rebuild 실제 키로 적용:
+  - `SCHEDULE_ACTIVITIES` 5대 활동 — 사냥/먹이수급(야생·호기심·사료/배부름) · 영역순찰/다툼(야생·순응) · 동네인사/알바(유대·순응·엽전) · 훈련/그루밍(순응·호기심·청결·기분) · 휴식/산책(유대·기분·체력).
+  - `MINIGAME_UNLOCK_TABLE` 17종 = `difficulty_scaling.js` 의 실제 키(pet·feed·hunt·rest·groom·real_hunt·wall·star_walk·mouse_combo·fishing·memory_snack·yarn_roll·sunbeam_spot·firefly_catch·roof_balance·butt_pat·territory_fight), **4주 간격 해금(1·5·9·13·17·21·25·29·33주)** → 1주 3종 · 12주 9종 · 24주 14종 · 36주 17종. 같은 주 3칸은 서로 다른 미니게임으로 배정.
+  - **성장 단계** `GROWTH_STAGES`(아기 1~16주 → 청소년 17~34주 → 성체 35~52주) + 12주마다 난이도·보상 한 단계 상승(1주 난이도 1·1.0x → 12주 2·1.25x → 24주 3·1.5x → 36주 4·1.75x).
+  - **⚡ 번개 건너뛰기**: 슬롯 인트로에서 바로 건너뛰면 기본 성공 78%(`LIGHTNING_SKIP_RATIO`)로 치환, 미니게임 안 ⚡ 버튼은 최소 등급(아쉬움)으로 마감.
+  - `STAT_CAP = 500` 유지 · 사료 0개일 때 스케줄 시트·돌봄 시트·상점에서 엽전으로 즉시 구매·급여(`quickBuyAndFeed` · `careWithInstantBuy` · `feedCatNow`).
+- **대선(@daeseon9) 비서 `v3_bridge_and_polish.js`** → v2_rebuild 실제 에셋에 맞춰 적용:
+  - `resolveNonRepeatingScene` — 한 회차 고정 품종(`state.breed`)만 사용, 실제 배경(`assets/art/bg/bg_*.webp`)과 6컷 스프라이트 중 **직전 3턴과 같은 배경·포즈 금지**(`recentVisualKeys` 최근 3턴).
+  - `SEASON_CONTESTS` 봄·여름·가을·겨울 품평회(12·24·36·48주 결산) — `evaluateContest()` 점수(체력 ×3 가중)·금상/은상/참가상·엽전 보상(20/12/6)·금상 칭호.
+  - `installUnifiedCloseUI()` — 문서 전체 MutationObserver 로 **모든 모달·상점·도감·팝업 닫기(✕)를 우상단 12px·40px 원형 버튼 하나로 통일**(테두리 보정 포함, 중복 ✕ 제거).
+  - `createAudioBridge()`(계절 BGM 장면 6 · 고양이 음성 7종) · `polishText()`(개발용 ID 노출 0) · `unlockAlbumAndOpen()`.
+- **`js/ui/schedule_ui.js`** — 「📅 이번 주 스케줄」 시트(3칸 편성·활동 변경·해금 목록·사료 즉시 구매·실행/바로 주 마감) · 슬롯 인트로(배경+내 고양이+예상 성장) · 슬롯 결과 · 계절 품평회 모달. **자동 진행 타이머 0**(모든 전환은 명시적 터치).
+
+### 2) 엔진·화면 통합
+- `engine.js` — `scheduleInfo()` · `setScheduleSlot()` · `applyScheduleSlot()`(활동 성장은 `_applyStatDelta` → 상한 500·체력 100 자동 클램프, 엽전·사료·기분·생활 수치 반영) · `quickBuyAndFeed()` · `pendingContestResult()`/`dismissPendingContest()`. `settleWeek()` 가 스케줄 3칸 요약·다음 주 새 미니게임 해금·계절 품평회(보상은 결산 `coinLedger.contest` 에 포함)를 돌려준다.
+- `store.js` — `scheduleSlots`(기본 사냥·훈련·휴식) · `scheduleExecuted` · `scheduleLog` · `contestHistory` · `pendingContest` · `recentVisualKeys` (옛 세이브 호환 보정).
+- `home.js` — 메인 1터치 버튼 **📅 이번 주 스케줄 · 🎮 미니게임 · 🥣 돌봄 · 📸 추억 앨범 · ☰ 메뉴 + 동네로 나가기(보조) · ⏭ 이번 주 마감 + HUD 토글 = 8개(≤10)**.
+- `minigame.js` — `openMinigame(shell, game, { difficulty, continueLabel, onFinished, afterMinigame })` Promise 규격. 스케줄 실행 중에는 결과 카드에 미니게임 보상 + **스케줄 보상 칩**을 함께 보여 주고 「다음 일정/주간 결산」 버튼으로 이어진다.
+- `album.js` — 새 앨범 포커스: 「📷 방금 얻은 새 사진」 배너 + 가장 최근 해금 카드로 즉시 스크롤(`data-newest-focus`, `.is-new-focus`, 스크린 #screen scrollTop 실측).
+- `settle.js` — 주간 정산에 「📅 이번 주 스케줄 결산」 3칸 결과 · 새 미니게임 해금 · 계절 품평회 한 줄, `coinLedger.contest` 포함 ledger 표시.
+- `story_flow.js` — 계절 품평회 모달을 결산 후 대기열에 추가. `event_card.js`·`care_sheet_ui.js` 의 2.6초·0.75초 강제 자동 진행 제거.
+- `boot.js` — 부팅 시 `installUnifiedCloseUI()` · `version.js` `APP_VERSION = 'v3.0'` · `difficulty_scaling.js` 난이도 구간 [1,12,24,36]·배율 1.0/1.25/1.5/1.75.
+
+### QA · 검증
+- 신규 `tools/qa_v2_v30.py` (**ALL PASS**, 실패 0): 모듈(17종 키 매핑·4주 간격·난이도/보상·성장 단계·직전 3턴 반복 금지·사료 0 즉시 구매) · 1주차 아지트 풀화면(390×844·클릭 8≤10) · 3칸 편성/변경/해금 목록(3/17→14/17) · 실행(⚡ 건너뛰기 2칸 + 미니게임 1칸 실행 후 내부 ⚡) → 성장(야생 +13·호기심 +11·유대 +16 등) → 주간 결산(스케줄 3칸 행·ledger ok) · 1/12/24주차 해금 3→9→14·난이도 1→2→3·보상 1.0x→1.25x→1.5x · 새 앨범 포커스 배너+스크롤(`bond20` inView·scrollTop 5845) · 계절 품평회(12주 봄꽃 골목 품평회 · 은상 462점 · ledger contest ok) · 닫기 ✕ 5종 패널 전부 12px/40px 단일 버튼 · 삼색이 시작 → 방석(65엽전) 구매 후 품종 고정(새로고침 후에도 calico) → 52주 3경로 엔딩(따뜻한 이불·편의점 단골 스타·골목의 왕) · 콘솔 0·예외 0·4xx 0.
+- 결과 `deliverables/길냥이메이커_v3_검증_2026-12-20/qa_v30_result.json`, 핵심 스크린샷 같은 폴더 `01_아지트_스케줄버튼` ~ `10_엔딩_골목의왕`.
+- `verify_live_v2.py` 라이브 검증 통과(§배포 로그) · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).

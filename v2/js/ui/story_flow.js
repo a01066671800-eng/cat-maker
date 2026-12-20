@@ -165,6 +165,13 @@ export async function runPending(shell) {
       if (openFestivalSheet(shell)) return;
     }
 
+    // 2c) v3.0 계절 품평회 (12·24·36·48주 결산 후 — 봄/여름/가을/겨울)
+    if (e.state.pendingContest && !shell.overlayOpen && !document.querySelector('.v3-contest-sheet')) {
+      const sched = await import('./schedule_ui.js');
+      if (sched.openSeasonalContestModal(shell)) return;
+      e.state.pendingContest = null;
+    }
+
     // 3) 주간 정산 (행동력을 다 썼거나 화면이 정산 상태일 때)
     if (e.state.fsmState === 'WEEK_SETTLE' && !shell.overlayOpen) {
       openSettle(shell);

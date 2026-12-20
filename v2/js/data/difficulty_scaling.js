@@ -7,17 +7,17 @@ export const DIFFICULTY_TIERS = {
     difficulty: 1,
     stage: 'kitten',
     label: '아기 길냥이 (입문)',
-    weekRange: [1, 13],
+    weekRange: [1, 11],
     rewardMultiplier: 1.0,
     speedMultiplier: 1.0,
     trapMultiplier: 0.8,
   },
   2: {
     difficulty: 2,
-    stage: 'juvenile',
+    stage: 'adolescent',
     label: '개구쟁이 냥이 (숙련)',
-    weekRange: [14, 26],
-    rewardMultiplier: 1.3,
+    weekRange: [12, 23],
+    rewardMultiplier: 1.25,
     speedMultiplier: 1.2,
     trapMultiplier: 1.0,
   },
@@ -25,21 +25,30 @@ export const DIFFICULTY_TIERS = {
     difficulty: 3,
     stage: 'adult',
     label: '날렵한 성묘 (고급)',
-    weekRange: [27, 39],
-    rewardMultiplier: 1.6,
+    weekRange: [24, 35],
+    rewardMultiplier: 1.5,
     speedMultiplier: 1.45,
     trapMultiplier: 1.25,
   },
   4: {
     difficulty: 4,
-    stage: 'master',
+    stage: 'elder',
     label: '골목의 달인 (극한)',
-    weekRange: [40, 52],
-    rewardMultiplier: 2.0,
+    weekRange: [36, 52],
+    rewardMultiplier: 1.75,
     speedMultiplier: 1.75,
     trapMultiplier: 1.5,
   },
 };
+
+/** v3.0 — 성장 단계 구간(아기 1~16주 · 청소년 17~34주 · 성체 35~52주)과 12주마다 오르는 난이도·보상 배율 */
+//   1주 난이도 1(1.0x) → 12주 2(1.25x) → 24주 3(1.5x) → 36주 4(1.75x)
+export const DIFFICULTY_STEPS = [
+  { week: 1, difficulty: 1, rewardMultiplier: 1.0 },
+  { week: 12, difficulty: 2, rewardMultiplier: 1.25 },
+  { week: 24, difficulty: 3, rewardMultiplier: 1.5 },
+  { week: 36, difficulty: 4, rewardMultiplier: 1.75 },
+];
 
 // v2 미니게임 17종 — 4주 간격 순차 해금 (대선님 실플레이 피드백 1 + 9차 17번째 영역 다툼)
 //   1주(3종) → 5주(+3종: 휴식·빗질·실전 야생 사냥) → 9주(+3종: 담벼락·별 모으기·영역 다툼) → 13주(+2종)
@@ -82,9 +91,9 @@ const STAGE_TO_DIFFICULTY = {
 export function getDifficultyByWeek(week = 1, stage) {
   const w = Math.max(1, Math.min(52, Number(week) || 1));
   let byWeek = 1;
-  if (w >= 40) byWeek = 4;
-  else if (w >= 27) byWeek = 3;
-  else if (w >= 14) byWeek = 2;
+  if (w >= 36) byWeek = 4;
+  else if (w >= 24) byWeek = 3;
+  else if (w >= 12) byWeek = 2;
 
   if (stage && STAGE_TO_DIFFICULTY[stage]) {
     return Math.max(byWeek, STAGE_TO_DIFFICULTY[stage]);

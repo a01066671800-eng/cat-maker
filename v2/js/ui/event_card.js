@@ -10,7 +10,8 @@ import { polishGameText } from '../core/polish_and_unique_events.js';
 
 const TYPE_LABEL = { encounter: '돌발 인연', hidden_item: '숨은 보물', npc_quest: '단골 의뢰', breed: '품종 에피소드' };
 // v2.5 P0 — 결과 카드의 '계속'을 자동으로 진행해 결과 닫기 터치를 없앤다 (원하면 누르면 즉시 진행)
-const RESULT_AUTO_ADVANCE_MS = 2600;
+// v3.0 — 2.6초 강제 자동 진행 폐기(모든 전환은 플레이어의 '계속' 터치로)
+const RESULT_AUTO_ADVANCE_MS = 0;
 
 /** 9차 — 희귀 순간 해금 카드: 전용 폴라로이드 그림(assets/art/rare/) 1:1 표시
  *  v2.2 — 내 품종으로 그려진 판이 없으면(다른 품종 고양이가 그려진 그림) '내 고양이' 스프라이트 배지를 함께 단다. */
@@ -224,10 +225,12 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
         onclick: proceed,
       })
     );
-    // 결과를 읽을 시간을 준 뒤 자동으로 진행(터치 0) — 탭하면 바로 진행
-    setTimeout(() => {
-      if (sheet.isConnected) proceed();
-    }, RESULT_AUTO_ADVANCE_MS);
+    // v3.0 — 강제 자동 진행 폐기: '계속' 버튼을 눌러야 다음으로 간다
+    if (RESULT_AUTO_ADVANCE_MS > 0) {
+      setTimeout(() => {
+        if (sheet.isConnected) proceed();
+      }, RESULT_AUTO_ADVANCE_MS);
+    }
   }
 
   drawIntro();
@@ -350,9 +353,11 @@ export function openChainSheet(shell, chain, step) {
         onclick: proceed,
       })
     );
-    setTimeout(() => {
-      if (sheet.isConnected) proceed();
-    }, RESULT_AUTO_ADVANCE_MS);
+    if (RESULT_AUTO_ADVANCE_MS > 0) {
+      setTimeout(() => {
+        if (sheet.isConnected) proceed();
+      }, RESULT_AUTO_ADVANCE_MS);
+    }
   }
 
   drawIntro();

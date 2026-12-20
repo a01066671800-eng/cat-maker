@@ -292,7 +292,8 @@ export function openCareSheet(options = {}) {
           functionalRemaining: sheetState.functionalRemaining,
           continuousMode,
         });
-        if (decision.autoClose && res && res.ok !== false) {
+        // v3.0 — 0.75초 강제 자동 닫힘 폐기: 시트는 플레이어가 닫거나 원터치 연속 돌봄 버튼으로 직접 닫는다
+        if (false && decision.autoClose && res && res.ok !== false) {
           clearTimeout(autoCloseTimer);
           autoCloseTimer = setTimeout(() => {
             if (!closed && backdrop.isConnected) close();

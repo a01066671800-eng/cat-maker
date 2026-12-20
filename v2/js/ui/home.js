@@ -5,6 +5,7 @@ import { SeasonWeatherFX } from '../stage/season_weather_fx.js';
 import { pickAzitLine } from '../data/azit_lines.js';
 import { STAT_LABEL } from '../core/store.js';
 import { openMinigamePicker } from './minigame.js';
+import { openScheduleModal } from './schedule_ui.js';
 import { openCareSheet } from './care_sheet_ui.js';
 import { openMenuDrawer } from './menu_drawer_ui.js';
 import { CARE_ACTIONS, getCareSheetState } from '../core/care_rules.js';
@@ -133,15 +134,19 @@ export function mountHome(shell, root) {
   hudToggle.addEventListener('click', () => setHudExpanded(!hudExpanded));
 
   const bubble = el('div', { class: 'bubble' });
+  // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성: 1터치 진입 버튼(스케줄·미니게임·돌봄·앨범·메뉴 + 이번 주 마감)
+  const scheduleBtn = el('button', { class: 'btn primary home-schedule-btn', 'data-tutorial': 'schedule' });
+  const minigameBtn = el('button', { class: 'btn home-minigame-btn' });
   const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
   const albumBtn = el('button', { class: 'btn home-album-btn' });
   const menuBtn = el('button', { class: 'btn home-menu-btn' });
-  const goBtn = el('button', { class: 'btn primary home-go-town grow', 'data-tutorial': 'explore' });
-  // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼 (메인 버튼: 동네·마감·돌봄·앨범·메뉴 = 5 + HUD 토글 = 6 ≤ 7)
+  const goBtn = el('button', { class: 'btn home-go-town grow', 'data-tutorial': 'explore' });
+  // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼 (메인 버튼: 스케줄·미니게임·돌봄·앨범·메뉴 + 동네(보조 탐험)·마감 + HUD 토글 = 8 ≤ 10)
   const endWeekBtn = el('button', { class: 'btn ghost home-endweek-btn', 'data-action': 'end-week-now' });
+  const schedRow = el('div', { class: 'home-schedule-row' }, [scheduleBtn, minigameBtn]);
   const menuRow = el('div', { class: 'home-main-row' }, [careBtn, albumBtn, menuBtn]);
   const actions = el('div', { class: 'home-actions' }, [goBtn, endWeekBtn]);
-  const dock = el('div', { class: 'azit-bottom' }, [bubble, actions, menuRow]);
+  const dock = el('div', { class: 'azit-bottom' }, [bubble, schedRow, menuRow, actions]);
 
   const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
     el('canvas', { id: 'stageCanvas' }),
@@ -348,8 +353,37 @@ export function mountHome(shell, root) {
     clear(needsHost);
     needsHost.appendChild(shell.needChips());
 
-    // v2.6 — 메인 버튼: 동네로 나가기 (AP N) · ⏭ 이번 주 마감 · 돌봄 · 추억 앨범 · 메뉴 ☰ (+ HUD 토글 1) = 6개
-    //   보상형 광고 버튼은 메인에서 빼고, 엽전이 모자랄 때만 돌봄/상점 시트 안에 조건부로 띄운다.
+    // v3.0 — 메인 버튼: 📅 이번 주 스케줄 · 🎮 미니게임 (주간 루프의 핵심, 1터치 진입)
+    //   + 🥣 돌봄 · 📸 추억 앨범 · ☰ 메뉴 + 🗺 동네로 나가기(보조 탐험) · ⏭ 이번 주 마감 (+ HUD 토글 1) = 8개 (≤ 10)
+    const schedInfo = typeof e.scheduleInfo === 'function' ? e.scheduleInfo() : null;
+    scheduleBtn.innerHTML = '';
+    scheduleBtn.dataset.executed = st.scheduleExecuted ? '1' : '0';
+    scheduleBtn.append(
+      el('span', { class: 'lb', text: '📅 이번 주 스케줄' }),
+      el('span', {
+        class: 'sub',
+        text: st.scheduleExecuted
+          ? '✅ 3칸 실행 완료 · 주간 결산'
+          : schedInfo
+            ? `${schedInfo.stageLabel} · ${schedInfo.slots.map((id) => ({ hunt_forage: '사냥', patrol_clash: '순찰', social_parttime: '인사', train_groom: '훈련', rest_walk: '휴식' }[id] || '일정')).join('·')}`
+            : '3칸 편성',
+      })
+    );
+    scheduleBtn.onclick = () => {
+      if (typeof e.recordActualTouch === 'function') e.recordActualTouch('schedule_open', '이번 주 스케줄');
+      openScheduleModal(shell);
+    };
+
+    minigameBtn.innerHTML = '';
+    minigameBtn.append(
+      el('span', { class: 'lb', text: '🎮 미니게임' }),
+      el('span', { class: 'sub', text: schedInfo ? `해금 ${schedInfo.unlockedCount}/${schedInfo.totalMinigames}종 · 난이도 ${schedInfo.difficulty}` : '17종 손맛 놀이' })
+    );
+    minigameBtn.onclick = () => {
+      if (typeof e.recordActualTouch === 'function') e.recordActualTouch('minigame_open', '미니게임');
+      openMinigamePicker(shell);
+    };
+
     goBtn.textContent = `동네로 나가기 (AP ${st.ap})`;
     goBtn.disabled = st.ap <= 0;
     goBtn.classList.toggle('is-disabled', st.ap <= 0);
@@ -368,7 +402,7 @@ export function mountHome(shell, root) {
     const wcState = getCareSheetState(e.state.weeklyCare || {}, st.inventory || {});
     careBtn.innerHTML = '';
     careBtn.append(
-      el('span', { class: 'lb', text: '🖐️ 돌봄' }),
+      el('span', { class: 'lb', text: '🥣 돌봄' }),
       el('span', { class: 'sub', text: wcState.functionalExhausted ? '이번 주 완료' : `이번 주 ${wcState.functionalRemaining}/${wcState.functionalLimit}회 남음` })
     );
     careBtn.onclick = () => openCareSheetNow();
@@ -376,8 +410,11 @@ export function mountHome(shell, root) {
     const newAlbums = Array.isArray(st.recentAlbumIds) ? st.recentAlbumIds.length : 0;
     const dailyReady = e.dailyBonusClaimable();
     albumBtn.innerHTML = '';
-    albumBtn.append(el('span', { class: 'lb', text: '📷 추억 앨범' }), el('span', { class: 'sub', text: `${(st.albumUnlocked || []).length}장 수집` }));
-    albumBtn.onclick = () => shell.mount('album');
+    albumBtn.append(el('span', { class: 'lb', text: '📸 추억 앨범' }), el('span', { class: 'sub', text: `${(st.albumUnlocked || []).length}장 수집${newAlbums ? ` · 새 사진 ${newAlbums}` : ''}` }));
+    albumBtn.onclick = () => {
+      // v3.0 피드백 3 — 새 앨범이 있으면 첫 카드가 아니라 방금 얻은 새 사진으로 즉시 포커스
+      shell.mount('album', { focusIds: Array.isArray(st.recentAlbumIds) ? st.recentAlbumIds.slice() : [], focusNewest: true });
+    };
 
     menuBtn.innerHTML = '';
     menuBtn.append(el('span', { class: 'lb', text: '☰ 메뉴' }));

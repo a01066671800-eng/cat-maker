@@ -1,0 +1,610 @@
+// 〈길냥이 메이커 2.0〉 v3.0 — 프린세스 메이커식 주간 3칸 스케줄 UI
+//  · 아지트 1터치 「📅 이번 주 스케줄」 → 3칸 편성(5대 활동) → 실행(슬롯별 연출 + 17종 미니게임 + ⚡ 번개 건너뛰기)
+//    → 활동 성장(상한 500) → 주간 결산 → 계절 품평회 → 52주 엔딩
+//  · 자동 진행(0.75초·2.6초 강제 넘김) 없음 — 모든 전환은 명시적 터치
+import { el } from './dom.js';
+import { STAT_LABEL } from '../core/store.js';
+import { STAT_GAIN_SCALE } from '../core/engine.js';
+import { MINIGAMES, openMinigame } from './minigame.js';
+import { endWeekNow } from '../core/touch_budget_v26.js';
+import { catSpriteEl } from './cat_sprite.js';
+import { assetUrl } from './dom.js';
+import { seasonBadge } from '../core/display.js';
+import {
+  SCHEDULE_ACTIVITIES,
+  ACTIVITY_IDS,
+  SCHEDULE_SLOT_COUNT,
+  ensureScheduleSlots,
+  getStageDifficultyAndReward,
+  computeActivityGrowth,
+  scoreRatioOfGrade,
+  skipMinigameWithLightning,
+  minigameInfo,
+  getUnlockedMinigames,
+  LIGHTNING_SKIP_RATIO,
+} from '../core/pm_schedule_loop.js';
+import { resolveNonRepeatingScene } from '../core/v3_bridge_and_polish.js';
+import { seasonName } from '../core/store.js';
+
+const STYLE_ID = 'v3-schedule-style';
+
+function injectScheduleStyles() {
+  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = `
+    /* ---------- 스케줄 시트 ---------- */
+    .v3-schedule-sheet { max-height: 92dvh; display: flex; flex-direction: column; }
+    .v3-sched-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .v3-sched-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+    .v3-meta-chip { font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: #f6efe1; color: #5b4630; border: 1px solid #e6d8bf; }
+    .v3-meta-chip.diff { background: #fff1df; color: #8a4a12; border-color: #e6b06a; }
+    .v3-meta-chip.stage { background: #eef5ef; color: #2a6a43; border-color: #bcd9c4; }
+    .v3-next-unlock { font-size: 11.5px; color: #6d5a47; font-weight: 700; }
+    .v3-slot-list { display: flex; flex-direction: column; gap: 8px; }
+    .v3-slot { width: 100%; text-align: left; border: 1.5px solid #e6d8bf; border-radius: 16px; background: #fffdf8; padding: 10px 12px; display: flex; gap: 10px; align-items: center; font-family: inherit; cursor: pointer; color: #33281f; box-shadow: 0 2px 6px rgba(90, 65, 35, 0.06); }
+    .v3-slot:active { transform: scale(0.99); }
+    .v3-slot.is-editing { border-color: #d98e55; background: #fff7ec; }
+    .v3-slot-num { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; background: #f0e2c9; color: #7a4d1e; font-weight: 900; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+    .v3-slot-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .v3-slot-act { font-size: 14px; font-weight: 900; display: flex; align-items: center; gap: 4px; }
+    .v3-slot-desc { font-size: 10.5px; color: #7a6653; line-height: 1.35; }
+    .v3-slot-game { font-size: 11.5px; font-weight: 800; color: #7a4d1e; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .v3-slot-game .v3-slot-diff { font-size: 10px; font-weight: 700; color: #8a6a48; background: #f6efe1; border-radius: 999px; padding: 1px 6px; }
+    .v3-slot-statline { font-size: 10px; color: #6b5a48; font-weight: 700; }
+    .v3-slot-edit { font-size: 10.5px; font-weight: 800; color: #b06a2c; flex: 0 0 auto; }
+    .v3-activity-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 14px; background: #faf4e8; border: 1px dashed #d9c3a0; }
+    .v3-activity-opt { text-align: left; border: 1.5px solid #e6d8bf; border-radius: 12px; background: #fffdf8; padding: 7px 8px; font-family: inherit; cursor: pointer; color: #33281f; display: flex; flex-direction: column; gap: 1px; }
+    .v3-activity-opt.on { border-color: #d98e55; background: #fff3e2; }
+    .v3-activity-opt .lb { font-size: 12px; font-weight: 900; }
+    .v3-activity-opt .sub { font-size: 9.5px; color: #7a6653; line-height: 1.3; }
+    .v3-sched-supply { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #fff4e2; border: 1px solid #e8c38f; font-size: 11.5px; font-weight: 800; color: #7a4a1a; }
+    .v3-quick-feed { border: 0; border-radius: 10px; background: #d98e55; color: #fff8ef; font-family: inherit; font-size: 11.5px; font-weight: 800; padding: 7px 10px; cursor: pointer; flex: 0 0 auto; }
+    .v3-sched-done { padding: 9px 11px; border-radius: 12px; background: #eef5ef; border: 1px solid #bcd9c4; font-size: 12px; font-weight: 800; color: #2a6a43; }
+    .v3-sched-unlocks { border: 1px solid #ece0cc; border-radius: 12px; background: #fbf6ec; padding: 8px 10px; }
+    .v3-sched-unlocks summary { font-size: 11.5px; font-weight: 800; color: #6d5a47; cursor: pointer; }
+    .v3-unlock-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .v3-unlock-chip { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: #fffdf8; border: 1px solid #e3d6bf; color: #4a3b30; }
+    .v3-unlock-chip.locked { opacity: 0.55; color: #8a7a68; background: #f4eee2; }
+    .v3-unlock-chip.new { background: #fff1df; border-color: #e6b06a; color: #8a4a12; }
+    .v3-sched-foot { display: flex; gap: 8px; }
+    .v3-sched-foot .btn { min-height: 46px; font-weight: 900; }
+    .v3-sched-foot .v3-end-week { flex: 0 0 36%; font-size: 12px; }
+
+    /* ---------- 슬롯 인트로/결과 오버레이 ---------- */
+    .v3-slot-intro-backdrop, .v3-slot-result-backdrop { position: fixed; inset: 0; z-index: 9720; background: rgba(18, 14, 10, 0.72); display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; }
+    .v3-slot-intro-card, .v3-slot-result-card { width: 100%; max-width: 420px; max-height: 92dvh; overflow-y: auto; background: #fffaf0; color: #33281f; border-radius: 22px; border: 2px solid #e2be84; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); overflow-x: hidden; }
+    .v3-intro-art { position: relative; height: 168px; background-size: cover; background-position: center; display: flex; align-items: flex-end; justify-content: center; }
+    .v3-intro-art img.v3-intro-cat { height: 82%; width: auto; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(30, 20, 10, 0.4)); margin-bottom: 4px; }
+    .v3-intro-art .v3-intro-slot-badge { position: absolute; left: 10px; top: 10px; background: rgba(255, 250, 240, 0.94); border: 1px solid #e2be84; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 900; color: #7a4d1e; }
+    .v3-intro-body { padding: 12px 14px 4px; display: flex; flex-direction: column; gap: 5px; }
+    .v3-intro-kicker { font-size: 10.5px; font-weight: 800; color: #8a6a48; }
+    .v3-intro-title { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -0.3px; }
+    .v3-intro-desc { margin: 0; font-size: 11.5px; color: #6b5a48; line-height: 1.45; }
+    .v3-intro-game { margin-top: 2px; font-size: 13px; font-weight: 900; color: #7a4d1e; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .v3-intro-game .unlock { font-size: 10px; font-weight: 700; color: #6d5a47; background: #f4ead8; border-radius: 999px; padding: 2px 7px; }
+    .v3-intro-preview { font-size: 10.5px; font-weight: 700; color: #5b4630; }
+    .v3-intro-actions { display: flex; gap: 8px; padding: 10px 14px 4px; }
+    .v3-intro-actions .btn { min-height: 46px; font-weight: 900; }
+    .v3-slot-skip { flex: 0 0 42%; font-size: 12.5px; }
+    .v3-intro-cancel { display: block; width: 100%; border: 0; background: transparent; color: #8a745c; font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 8px 0 12px; cursor: pointer; }
+    .v3-result-head { padding: 16px 16px 6px; display: flex; flex-direction: column; gap: 4px; }
+    .v3-result-head .kicker { font-size: 10.5px; font-weight: 800; color: #2a6a43; }
+    .v3-result-head h3 { margin: 0; font-size: 18px; font-weight: 900; }
+    .v3-result-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 16px 12px; }
+    .v3-result-chips .chip { font-size: 11.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: #f6efe1; border: 1px solid #e3d3b6; color: #4a3b30; }
+    .v3-result-chips .chip.up { background: #eef7ec; border-color: #bcd9b4; color: #2a6a43; }
+    .v3-result-chips .chip.coin { background: #fff5df; border-color: #e8c98c; color: #7a5216; }
+    .v3-result-foot { padding: 0 14px 14px; display: flex; }
+    .v3-result-foot .btn { min-height: 46px; font-weight: 900; }
+    .mg-result-sheet .reward-chips .chip.sched-reward-chip { background: #eef7ec; border-color: #9cc79a; color: #245e36; }
+
+    /* ---------- 계절 품평회 ---------- */
+    .v3-contest-sheet { max-height: 92dvh; display: flex; flex-direction: column; }
+    .v3-contest-art { position: relative; height: 150px; border-radius: 14px; background-size: cover; background-position: center; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; margin-bottom: 8px; }
+    .v3-contest-art .v3-contest-emoji { position: absolute; top: 8px; left: 10px; font-size: 24px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); }
+    .v3-contest-art img { height: 84%; width: auto; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(20, 14, 8, 0.4)); }
+    .v3-contest-sub { font-size: 11.5px; color: #6d5a47; font-weight: 700; margin-bottom: 6px; }
+    .v3-contest-rows { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .v3-contest-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 10px; background: #faf4e8; border: 1px solid #ecdfc9; font-size: 12px; font-weight: 800; color: #4a3b30; }
+    .v3-contest-row .v { color: #7a4d1e; }
+    .v3-contest-score { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #fff3e0; border: 1px solid #e6b06a; font-size: 13px; font-weight: 900; color: #7a4d1e; }
+    .v3-contest-rank { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 900; padding: 4px 12px; border-radius: 999px; background: #e8efdd; color: #2f5a2a; }
+    .v3-contest-rank[data-rank="금상"] { background: #fff0c9; color: #8a5a00; }
+    .v3-contest-rank[data-rank="은상"] { background: #eef1f7; color: #3d4f74; }
+    .v3-contest-reward { margin-top: 8px; font-size: 11.5px; font-weight: 800; color: #5b4630; }
+  `;
+  document.head.appendChild(style);
+}
+
+const KIND_TO_GAME = Object.fromEntries(MINIGAMES.map((g) => [g.kind, g]));
+
+/** 보상 배율 표기 — 1.0x · 1.25x · 1.5x · 1.75x */
+function fmtMult(v) {
+  const n = Number(v) || 1;
+  return `${Number.isInteger(n * 10) ? n.toFixed(1) : n}x`;
+}
+
+function statPreviewLine(activity, slotIndex, state) {
+  const g = computeActivityGrowth({ state, activityId: activity.id, slotIndex, scoreRatio: 1.0 });
+  const parts = Object.entries(g.statDelta).map(([k, v]) => `${STAT_LABEL[k] || k} +${Math.max(1, Math.round(v * STAT_GAIN_SCALE))}`);
+  if (g.coinGain) parts.push(`엽전 +${g.coinGain}`);
+  if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
+  if (g.moodDelta) parts.push(`기분 +${g.moodDelta}`);
+  return parts.join(' · ');
+}
+
+/* =========================================================================
+ * 1) 스케줄 편성 모달
+ * ========================================================================= */
+
+export function openScheduleModal(shell) {
+  injectScheduleStyles();
+  const e = shell.engine;
+  const st = e.state;
+  ensureScheduleSlots(st);
+  if (typeof e.recordActualTouch === 'function') e.recordActualTouch('schedule_open', '이번 주 스케줄');
+
+  let editingSlot = null;
+  const body = el('div', { class: 'sheet-body v3-sched-body' });
+  const sheet = el('div', { class: 'sheet v3-schedule-sheet' }, [
+    el('div', { class: 'sheet-head' }, [el('h3', { text: '📅 이번 주 스케줄' })]),
+    body,
+  ]);
+
+  function render() {
+    const info = e.scheduleInfo();
+    const s = e.state;
+    body.innerHTML = '';
+    body.dataset.week = String(info.week);
+    body.dataset.stage = info.stageLabel;
+    body.dataset.difficulty = String(info.difficulty);
+    body.dataset.reward = String(info.rewardMultiplier);
+    body.dataset.unlocked = String(info.unlockedCount);
+
+    // 메타 줄 — 주차·계절·성장 단계·난이도/보상·해금 수
+    body.appendChild(
+      el('div', { class: 'v3-sched-meta' }, [
+        el('span', { class: 'v3-meta-chip', text: `${info.week}주차 · ${seasonBadge(e.seasonId)}` }),
+        el('span', { class: 'v3-meta-chip stage', 'data-stage-chip': '1', text: `성장 단계 ${info.stageLabel}` }),
+        el('span', { class: 'v3-meta-chip diff', 'data-difficulty-chip': '1', text: `난이도 ${info.difficulty} · 보상 ${fmtMult(info.rewardMultiplier)}` }),
+        el('span', { class: 'v3-meta-chip', 'data-unlock-chip': '1', text: `🎮 해금 ${info.unlockedCount}/${info.totalMinigames}종` }),
+      ])
+    );
+
+    const upcoming = info.upcoming && info.upcoming[0];
+    body.appendChild(
+      el('div', {
+        class: 'v3-next-unlock',
+        text: upcoming
+          ? `다음 해금: ${upcoming.unlockWeek}주차 ${upcoming.emoji} ${upcoming.title} (4주 간격 순차 해금)`
+          : '17종 미니게임 전부 해금 완료!',
+      })
+    );
+
+    if (info.executed) {
+      body.appendChild(el('div', { class: 'v3-sched-done', 'data-sched-done': '1', text: '✅ 이번 주 스케줄 3칸을 모두 실행했어요. 주간 결산으로 넘어가요.' }));
+    } else if (info.log.length > 0) {
+      body.appendChild(el('div', { class: 'v3-sched-done', 'data-sched-resume': '1', text: `⏳ ${info.log.length}/3칸 실행 완료 — 이어서 남은 일정을 진행해요.` }));
+    }
+
+    // 3칸 슬롯
+    const list = el('div', { class: 'v3-slot-list' });
+    info.plan.forEach((p) => {
+      const a = p.activity;
+      const mg = minigameInfo(p.minigameId) || { title: p.minigameId, emoji: '🎮' };
+      const slotBtn = el(
+        'button',
+        {
+          type: 'button',
+          class: `v3-slot${editingSlot === p.slotIndex ? ' is-editing' : ''}`,
+          'data-slot': String(p.slotIndex),
+          'data-activity-id': a.id,
+          'data-minigame-id': p.minigameId,
+          'data-unlocked': '1',
+          onclick: () => {
+            editingSlot = editingSlot === p.slotIndex ? null : p.slotIndex;
+            render();
+          },
+        },
+        [
+          el('span', { class: 'v3-slot-num', text: String(p.slotIndex + 1) }),
+          el('span', { class: 'v3-slot-main' }, [
+            el('span', { class: 'v3-slot-act', text: `${a.icon} ${a.label}` }),
+            el('span', { class: 'v3-slot-desc', text: a.desc }),
+            el('span', { class: 'v3-slot-game', 'data-minigame-id': p.minigameId }, [
+              `🎮 ${mg.emoji} ${mg.title}`,
+              el('span', { class: 'v3-slot-diff', text: `난이도 ${p.difficulty} · ${fmtMult(p.rewardMultiplier)}` }),
+            ]),
+            el('span', { class: 'v3-slot-statline', text: statPreviewLine(a, p.slotIndex, s) }),
+          ]),
+          el('span', { class: 'v3-slot-edit', text: editingSlot === p.slotIndex ? '접기 ▴' : '변경 ▾' }),
+        ]
+      );
+      list.appendChild(slotBtn);
+      if (editingSlot === p.slotIndex) {
+        const picker = el('div', { class: 'v3-activity-picker', 'data-slot-picker': String(p.slotIndex) });
+        ACTIVITY_IDS.forEach((id) => {
+          const act = SCHEDULE_ACTIVITIES[id];
+          const mgId = id === a.id ? p.minigameId : undefined;
+          picker.appendChild(
+            el(
+              'button',
+              {
+                type: 'button',
+                class: `v3-activity-opt${id === a.id ? ' on' : ''}`,
+                'data-activity-id': id,
+                'data-slot-picker-for': String(p.slotIndex),
+                onclick: () => {
+                  e.setScheduleSlot(p.slotIndex, id);
+                  editingSlot = null;
+                  shell.refresh();
+                  render();
+                },
+              },
+              [
+                el('span', { class: 'lb', text: `${act.icon} ${act.label}` }),
+                el('span', { class: 'sub', text: act.desc }),
+              ]
+            )
+          );
+        });
+        list.appendChild(picker);
+      }
+    });
+    body.appendChild(list);
+
+    // 사료 0개일 때 엽전 즉시 구매·급여
+    if ((s.inventory?.dryFood || 0) <= 0) {
+      body.appendChild(
+        el('div', { class: 'v3-sched-supply', 'data-quick-feed-row': '1' }, [
+          el('span', { text: `🍚 사료가 0개예요 — 엽전으로 바로 사서 급여해요 (${s.coins}🪙)` }),
+          el('button', {
+            type: 'button',
+            class: 'v3-quick-feed',
+            'data-quick-feed': '1',
+            text: '즉시 구매·급여',
+            onclick: () => {
+              const res = e.quickBuyAndFeed();
+              if (res && res.ok) {
+                shell.toast(`🍚 사료를 사서 바로 급여했어요! (배부름 ${res.fullness} · 엽전 ${res.coins})`, 1800);
+                shell.refresh();
+                render();
+              } else {
+                shell.toast('엽전이 모자라 사료를 바로 살 수 없어요.', 1800);
+              }
+            },
+          }),
+        ])
+      );
+    }
+
+    // 미니게임 해금 목록
+    const unlockInfo = getUnlockedMinigames(info.week);
+    const unlockedIds = new Set(unlockInfo.unlocked.map((m) => m.id));
+    const unlockDetails = el('details', { class: 'v3-sched-unlocks', 'data-unlock-list': '1' }, [
+      el('summary', { text: `🎮 미니게임 해금 목록 ${unlockInfo.unlocked.length}/${unlockInfo.total}종 (탭해서 펼치기)` }),
+      el(
+        'div',
+        { class: 'v3-unlock-grid' },
+        unlockInfo.unlocked
+          .concat(unlockInfo.upcoming)
+          .sort((a, b) => a.unlockWeek - b.unlockWeek || a.slot - b.slot)
+          .map((m) =>
+            el('span', {
+              class: `v3-unlock-chip${unlockedIds.has(m.id) ? '' : ' locked'}${m.unlockWeek === info.week ? ' new' : ''}`,
+              'data-unlock-minigame': m.id,
+              'data-unlock-week': String(m.unlockWeek),
+              'data-locked': unlockedIds.has(m.id) ? '0' : '1',
+              text: unlockedIds.has(m.id) ? `${m.emoji} ${m.title}` : `🔒 ${m.unlockWeek}주차 ${m.title}`,
+            })
+          )
+      ),
+    ]);
+    body.appendChild(unlockDetails);
+
+    // 하단 버튼 — 실행 / 주 마감
+    const resumeCount = Array.isArray(s.scheduleLog) ? s.scheduleLog.length : 0;
+    const runBtn = el('button', {
+      type: 'button',
+      class: 'btn primary grow v3-run-week',
+      'data-run-week': '1',
+      text: info.executed ? '📊 주간 결산 보기' : resumeCount > 0 ? `▶ 이어서 ${SCHEDULE_SLOT_COUNT - resumeCount}칸 실행` : '▶ 이번 주 스케줄 실행',
+      onclick: () => {
+        shell.close();
+        if (info.executed) {
+          const engine = shell.engine;
+          engine.state.fsmState = 'WEEK_SETTLE';
+          engine.save();
+          shell.refresh();
+          import('./story_flow.js').then((m) => m.runPending(shell));
+        } else {
+          startScheduleExecution(shell, { startIndex: resumeCount });
+        }
+      },
+    });
+    const endBtn = el('button', {
+      type: 'button',
+      class: 'btn ghost v3-end-week',
+      'data-end-week': '1',
+      text: '⏭ 바로 주 마감',
+      onclick: () => {
+        shell.close();
+        endWeekNow({ shell, engine: e });
+      },
+    });
+    body.appendChild(el('div', { class: 'sheet-foot v3-sched-foot' }, [runBtn, endBtn]));
+  }
+
+  render();
+  shell.open(sheet, { dismissible: true, onClose: () => shell.refresh() });
+  return sheet;
+}
+
+/* =========================================================================
+ * 2) 슬롯 인트로 / 결과 카드
+ * ========================================================================= */
+
+function showSlotIntro(shell, info) {
+  return new Promise((resolve) => {
+    const { slotIndex, activity, minigame, difficulty, rewardMultiplier, stageLabel, scene, totalUnlocked } = info;
+    let settled = false;
+    const backdrop = el('div', { class: 'v3-slot-intro-backdrop', 'data-slot-intro': String(slotIndex) });
+    const finish = (action) => {
+      if (settled) return;
+      settled = true;
+      backdrop.remove();
+      resolve({ action });
+    };
+    const card = el('div', { class: 'v3-slot-intro-card', 'data-activity-id': activity.id, 'data-minigame-id': minigame.id }, [
+      el('div', { class: 'v3-intro-art', 'data-bg-key': scene.bgKey, style: { backgroundImage: `url("${assetUrl(scene.bgSrc)}")` } }, [
+        el('span', { class: 'v3-intro-slot-badge', text: `${slotIndex + 1}번째 일정 · 요일 ${['월', '수', '토'][slotIndex] || ''}` }),
+        el('img', { class: 'v3-intro-cat', src: assetUrl(scene.spriteSrc), alt: '', 'data-breed': scene.breed, 'data-cut': scene.cut }),
+      ]),
+      el('div', { class: 'v3-intro-body' }, [
+        el('div', { class: 'v3-intro-kicker', text: `${stageLabel} 단계 · 난이도 ${difficulty} · 보상 ${fmtMult(rewardMultiplier)}` }),
+        el('h3', { class: 'v3-intro-title', text: `${activity.icon} ${activity.label}` }),
+        el('p', { class: 'v3-intro-desc', text: activity.desc }),
+        el('div', { class: 'v3-intro-game' }, [
+          `🎮 ${minigame.emoji} ${minigame.title}`,
+          el('span', { class: 'unlock', text: `해금 ${totalUnlocked}/17종` }),
+        ]),
+        el('div', { class: 'v3-intro-preview', text: `예상 성장: ${statPreviewLine(activity, slotIndex, shell.engine.state)}` }),
+      ]),
+      el('div', { class: 'v3-intro-actions' }, [
+        el('button', { type: 'button', class: 'btn primary grow v3-slot-play', 'data-slot-play': '1', text: '▶ 미니게임 시작', onclick: () => finish('play') }),
+        el('button', { type: 'button', class: 'btn ghost v3-slot-skip', 'data-slot-skip': '1', text: '⚡ 번개 건너뛰기', onclick: () => finish('skip') }),
+      ]),
+      el('button', { type: 'button', class: 'v3-intro-cancel v3-slot-cancel', text: '나중에 하기 (아지트로)', onclick: () => finish('cancel') }),
+    ]);
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+  });
+}
+
+function chipNodesFromEntry(entry) {
+  const chips = [];
+  for (const [k, v] of Object.entries(entry.appliedStats || {})) {
+    if (v) chips.push({ text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`, cls: v > 0 ? 'up' : '' });
+  }
+  if (entry.coinGain) chips.push({ text: `엽전 +${entry.coinGain}`, cls: 'coin' });
+  if (entry.foodGain) chips.push({ text: `사료 +${entry.foodGain}`, cls: 'up' });
+  if (entry.moodDelta) chips.push({ text: `기분 ${entry.moodDelta > 0 ? '+' : ''}${entry.moodDelta}`, cls: entry.moodDelta > 0 ? 'up' : '' });
+  for (const [k, v] of Object.entries(entry.needsDelta || {})) {
+    if (!v) continue;
+    const label = { full: '배부름', clean: '청결', health: '건강' }[k] || k;
+    chips.push({ text: `${label} ${v > 0 ? '+' : ''}${v}`, cls: v > 0 ? 'up' : '' });
+  }
+  return chips;
+}
+
+function showSlotResult(shell, { slotIndex, activity, minigame, entry, minigameOut, skipped }) {
+  return new Promise((resolve) => {
+    const nextLabel = slotIndex < SCHEDULE_SLOT_COUNT - 1 ? `${slotIndex + 2}번째 일정으로 ▶` : '📊 주간 결산으로 ▶';
+    const chips = [];
+    for (const c of chipNodesFromEntry(entry)) chips.push(el('span', { class: `chip ${c.cls || ''}`.trim(), text: c.text }));
+    for (const [k, v] of Object.entries((minigameOut && minigameOut.delta) || {})) {
+      if (v) chips.push(el('span', { class: `chip ${v > 0 ? 'up' : ''}`.trim(), text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}` }));
+    }
+    if (minigameOut && minigameOut.coinsGained) chips.push(el('span', { class: 'chip coin', text: `미니게임 엽전 +${minigameOut.coinsGained}` }));
+    const backdrop = el('div', { class: 'v3-slot-result-backdrop', 'data-slot-result': String(slotIndex) }, [
+      el('div', { class: 'v3-slot-result-card' }, [
+        el('div', { class: 'v3-result-head' }, [
+          el('span', { class: 'kicker', text: skipped ? `⚡ 번개 건너뛰기 완료 (보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%)` : `${slotIndex + 1}번째 일정 완료 ✨` }),
+          el('h3', { text: `${activity.icon} ${activity.label} · ${minigame.emoji} ${minigame.title}` }),
+        ]),
+        el('div', { class: 'v3-result-chips', 'data-slot-result-chips': '1' }, chips),
+        el('div', { class: 'v3-result-foot' }, [
+          el('button', {
+            type: 'button',
+            class: 'btn primary grow v3-slot-next',
+            'data-slot-next': '1',
+            text: nextLabel,
+            onclick: () => {
+              backdrop.remove();
+              resolve({ ok: true });
+            },
+          }),
+        ]),
+      ]),
+    ]);
+    document.body.appendChild(backdrop);
+  });
+}
+
+/* =========================================================================
+ * 3) 주간 스케줄 실행 — 3칸 순차 실행 → 주간 결산
+ * ========================================================================= */
+
+export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
+  injectScheduleStyles();
+  const e = shell.engine;
+  const st = e.state;
+  ensureScheduleSlots(st);
+  if (typeof e.recordActualTouch === 'function') e.recordActualTouch('schedule_run', '이번 주 스케줄 실행');
+  const total = SCHEDULE_SLOT_COUNT;
+
+  for (let i = startIndex; i < total; i += 1) {
+    const info = e.scheduleInfo();
+    const plan = info.plan[i];
+    const activity = plan.activity;
+    const minigame = minigameInfo(plan.minigameId) || { id: plan.minigameId, emoji: '🎮', title: plan.minigameId, category: 'train' };
+    const stage = getStageDifficultyAndReward(st, i);
+    const scene = resolveNonRepeatingScene(st, { context: activity.category, slotIndex: i });
+
+    const choice = await showSlotIntro(shell, {
+      slotIndex: i,
+      activity,
+      minigame,
+      difficulty: stage.difficulty,
+      rewardMultiplier: stage.rewardMultiplier,
+      stageLabel: stage.stageLabel,
+      scene,
+      totalUnlocked: info.unlockedCount,
+    });
+    if (choice.action === 'cancel') {
+      e.save();
+      shell.refresh();
+      return { cancelled: true, stoppedAt: i };
+    }
+
+    if (choice.action === 'skip') {
+      // ⚡ 번개 건너뛰기 — 미니게임 대신 기본 성공(78%)으로 치환
+      const skip = skipMinigameWithLightning({ state: st, activityId: activity.id, minigameId: minigame.id, slotIndex: i });
+      const out = e.finishMinigame(minigame.id, '아쉬움', { difficulty: skip.difficulty });
+      const entry = e.applyScheduleSlot({
+        activityId: activity.id,
+        minigameId: minigame.id,
+        slotIndex: i,
+        scoreRatio: skip.scoreRatio,
+        grade: '성공',
+        skippedWithLightning: true,
+      });
+      shell.announceAlbum([...(out.newAlbum || []), ...((entry && entry.newAlbum) || [])]);
+      await showSlotResult(shell, { slotIndex: i, activity, minigame, entry, minigameOut: out, skipped: true });
+      shell.refresh();
+      continue;
+    }
+
+    // ▶ 미니게임 시작 → 결과 카드에 스케줄 보상을 함께 표시하고 '다음 일정' 버튼으로 이어진다
+    const game = KIND_TO_GAME[minigame.id] || { kind: minigame.id, icon: minigame.emoji, label: minigame.title, hint: '', cut: 'happy', bg: 'bg_alley', v2: true };
+    let scheduleEntry = null;
+    const payload = await openMinigame(shell, game, {
+      difficulty: stage.difficulty,
+      onFinished: () => {},
+      continueLabel: i < total - 1 ? `${i + 2}번째 일정으로 ▶` : '📊 주간 결산으로 ▶',
+      afterMinigame: (out, mgMeta) => {
+        const gradeNorm = mgMeta.grade || '성공';
+        const ratio = mgMeta.skipped ? LIGHTNING_SKIP_RATIO : scoreRatioOfGrade(gradeNorm);
+        scheduleEntry = e.applyScheduleSlot({
+          activityId: activity.id,
+          minigameId: minigame.id,
+          slotIndex: i,
+          scoreRatio: ratio,
+          grade: gradeNorm,
+          skippedWithLightning: !!mgMeta.skipped,
+        });
+        const chips = chipNodesFromEntry(scheduleEntry).map((c) => `스케줄 ${c.text}`);
+        return chips;
+      },
+    });
+    if (!payload || payload.cancelled) {
+      e.save();
+      shell.refresh();
+      return { cancelled: true, stoppedAt: i };
+    }
+    if (!scheduleEntry) {
+      const gradeNorm = String(payload.grade || '').split(' ')[0] || '성공';
+      scheduleEntry = e.applyScheduleSlot({
+        activityId: activity.id,
+        minigameId: minigame.id,
+        slotIndex: i,
+        scoreRatio: payload.skipped ? LIGHTNING_SKIP_RATIO : scoreRatioOfGrade(gradeNorm),
+        grade: gradeNorm,
+        skippedWithLightning: !!payload.skipped,
+      });
+    }
+    shell.announceAlbum((scheduleEntry && scheduleEntry.newAlbum) || []);
+    shell.refresh();
+  }
+
+  // 3칸 완료 → 주간 결산 (WEEK_SETTLE → story_flow.runPending → openSettle)
+  st.fsmState = 'WEEK_SETTLE';
+  e.save();
+  shell.refresh();
+  const m = await import('./story_flow.js');
+  m.runPending(shell);
+  return { finished: true, week: st.week };
+}
+
+/* =========================================================================
+ * 4) 계절 품평회 결과 모달 (12·24·36·48주 결산 후)
+ * ========================================================================= */
+
+export function openSeasonalContestModal(shell) {
+  injectScheduleStyles();
+  const e = shell.engine;
+  const pending = e.pendingContestResult && e.pendingContestResult();
+  if (!pending || !pending.result) return false;
+  const res = pending.result;
+  const st = e.state;
+
+  const art = el('div', { class: 'v3-contest-art', 'data-contest-bg': res.bgKey, style: { backgroundImage: `url("${assetUrl(`assets/art/bg/${res.bgKey}.webp`)}")` } }, [
+    el('span', { class: 'v3-contest-emoji', text: res.emoji }),
+  ]);
+  try {
+    art.appendChild(catSpriteEl(e, { cut: 'happy', className: 'v3-contest-cat', role: 'contest-cat' }));
+  } catch (err) {
+    /* 스프라이트 미지원 무시 */
+  }
+
+  const rows = el(
+    'div',
+    { class: 'v3-contest-rows' },
+    res.parts.map((p) =>
+      el('div', { class: 'v3-contest-row', 'data-contest-stat': p.key }, [
+        el('span', { text: `${p.label}${p.key === 'stamina' ? ' (×3)' : ''}` }),
+        el('span', { class: 'v', text: `${p.raw} → ${p.weighted}점` }),
+      ])
+    )
+  );
+
+  const sheet = el('div', { class: 'sheet v3-contest-sheet', 'data-contest-id': res.contestId }, [
+    el('div', { class: 'sheet-head' }, [el('h3', { text: `${res.emoji} ${res.title}` })]),
+    el('div', { class: 'sheet-body' }, [
+      art,
+      el('div', { class: 'v3-contest-sub', text: `${pending.week}주차 결산 · ${seasonName(pending.week)} 계절 품평회 — 성장한 모습을 골목 이웃에게 선보였어요.` }),
+      rows,
+      el('div', { class: 'v3-contest-score' }, [
+        el('span', { text: `품평회 점수 ${res.score}점` }),
+        el('span', { class: 'v3-contest-rank', 'data-contest-rank': res.rank, text: `🏆 ${res.rank}` }),
+      ]),
+      el('div', {
+        class: 'v3-contest-reward',
+        'data-contest-reward': String(res.rewardCoins),
+        text: `보상: 엽전 +${res.rewardCoins}${res.titleReward ? ` · 칭호 「${res.titleReward.name}」` : ''} — 엽전은 이번 결산에 이미 반영됐어요.`,
+      }),
+    ]),
+    el('div', { class: 'sheet-foot' }, [
+      el('button', {
+        type: 'button',
+        class: 'btn primary grow v3-contest-ok',
+        'data-contest-ok': '1',
+        text: '품평회 마치기',
+        onclick: () => shell.close(),
+      }),
+    ]),
+  ]);
+
+  shell.open(sheet, {
+    dismissible: false,
+    onClose: () => {
+      if (e.pendingContestResult && e.pendingContestResult()) e.dismissPendingContest();
+      shell.refresh();
+      import('./story_flow.js').then((m) => m.runPending(shell));
+    },
+  });
+  return true;
+}
+
+export default { openScheduleModal, startScheduleExecution, openSeasonalContestModal };

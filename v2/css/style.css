@@ -1481,3 +1481,33 @@ body { display: flex; justify-content: center; }
 /* 미니게임 '⚡ 번개 건너뛰기' 버튼 */
 .game-top .g-skip-fast { margin-left: 6px; border: 1px solid rgba(255, 226, 160, 0.55); background: rgba(70, 46, 18, 0.55); color: #ffe9bf; border-radius: 999px; padding: 5px 12px; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
 .game-top .g-skip-fast:disabled { opacity: 0.5; }
+
+/* ============================================================================
+   v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성 (홈 진입 버튼 · 결산 요약 · 새 앨범 포커스 배너)
+   ============================================================================ */
+.azit-bottom .home-schedule-row { display: flex; gap: 7px; position: static; }
+.azit-bottom .home-schedule-row .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 9px 8px; position: relative; }
+.azit-bottom .home-schedule-row .home-schedule-btn { flex: 1 1 auto; }
+.azit-bottom .home-schedule-row .home-schedule-btn .lb { font-size: 14px; font-weight: 900; letter-spacing: -0.2px; }
+.azit-bottom .home-schedule-row .home-schedule-btn .sub { font-size: 10px; font-weight: 700; opacity: 0.95; }
+.azit-bottom .home-schedule-row .home-schedule-btn[data-executed="1"] { background: linear-gradient(180deg, rgba(143, 178, 124, 0.98), rgba(96, 143, 88, 0.98)); }
+.azit-bottom .home-schedule-row .home-minigame-btn { flex: 1 1 auto; }
+.azit-bottom .home-schedule-row .home-minigame-btn .lb { font-size: 13px; font-weight: 900; }
+.azit-bottom .home-schedule-row .home-minigame-btn .sub { font-size: 9.5px; color: #7a6653; font-weight: 700; }
+/* 보조 탐험(동네로 나가기) + 이번 주 마감 줄은 조금 더 낮게 */
+.azit-bottom .home-actions .home-go-town { padding: 9px 10px; font-size: 13.5px; }
+.azit-bottom .home-actions .home-endweek-btn { padding: 9px 8px; font-size: 12.5px; }
+.azit-bottom .home-main-row .btn { padding: 7px 4px; }
+.azit-bottom .home-main-row .btn .lb { font-size: 12px; }
+
+/* 주간 결산 — 스케줄 3칸 결과 요약 */
+.v3-settle-schedule { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: #f7f2e8; border: 1px solid #e9dfce; display: flex; flex-direction: column; gap: 3px; }
+.v3-settle-schedule-title { font-size: 11.5px; font-weight: 900; color: #6d5a47; margin-bottom: 2px; }
+.v3-settle-slot .v { text-align: right; }
+
+/* 새 앨범 포커스 배너 */
+.album-focus-banner { margin: 0 0 8px; }
+.album-focus-banner-inner { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #fff1df; border: 1.5px solid #e6b06a; color: #7a4d1e; }
+.album-focus-kicker { font-size: 11px; font-weight: 900; white-space: nowrap; }
+.album-focus-title { flex: 1 1 auto; font-size: 12px; font-weight: 800; color: #4a3b30; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-focus-jump { border: 0; border-radius: 999px; background: #e08a34; color: #fff; font-family: inherit; font-size: 11px; font-weight: 800; padding: 5px 10px; cursor: pointer; flex: 0 0 auto; }
