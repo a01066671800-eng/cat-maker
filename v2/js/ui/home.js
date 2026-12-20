@@ -73,17 +73,38 @@ export function mountHome(shell, root) {
   const e = shell.engine;
   const s = e.state;
 
+  /* ---------------------------------------------------------------- v2.4.1 풀화면 아지트
+   *  · 골목 배경 · 고양이 · 소품 · 계절/날씨 파티클 캔버스가 100dvh 전체를 꽉 채운다.
+   *  · 상단: 반투명 유리 헤더(주차·계절·시간대·기상·엽전) + 얇은 핵심 스탯 요약 카드
+   *    (순응·야생·호기심·유대감·체력 + 배부름·청결·건강·기분을 작게 한눈에)
+   *  · 하단: 플로팅 반투명 버튼(동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 조건부 광고)
+   *  · 메인 클릭 요소는 v2.4 와 같이 기본 5개(조건부 배지 포함 최대 10개 이하)를 유지한다.
+   */
   const chipSeason = el('span', { text: seasonBadge(e.seasonId) });
   const chipPhase = el('span', { text: `🕒 ${e.phaseName}` });
   const chipWeather = el('span', { text: '' });
-  const bubble = el('div', { class: 'bubble' });
-  const stageWrap = el('div', { class: 'stage-wrap' }, [
-    el('canvas', { id: 'stageCanvas' }),
-    el('canvas', { id: 'fxCanvas' }),
-    el('div', { class: 'stage-chip' }, [chipSeason, chipPhase, chipWeather]),
-    bubble,
+  const chipHost = el('div', { class: 'stage-chip azit-chips' }, [chipSeason, chipPhase, chipWeather]);
+
+  const weekEl = el('div', { class: 'azit-week' });
+  const apDots = el('span', { class: 'ap-dots azit-ap-dots' });
+  const coinsEl = el('div', { class: 'hud-coins azit-coins' });
+
+  const headEl = el('div', { class: 'cat-head azit-cat-head' });
+  const barsHost = el('div', { class: 'azit-bars' });
+  const needsHost = el('div', { class: 'azit-needs' });
+
+  // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지 호스트
+  const postEndingHost = el('div', { class: 'post-ending-host azit-cond' });
+  const weatherHost = el('div', { class: 'weather-banner-host azit-cond' });
+  const conditionHost = el('div', { class: 'condition-badge-host azit-cond' });
+  const condRow = el('div', { class: 'azit-cond-row' }, [postEndingHost, weatherHost, conditionHost]);
+
+  const topBar = el('header', { class: 'azit-top' }, [
+    el('div', { class: 'azit-glass azit-headbar' }, [weekEl, chipHost, apDots, el('div', { class: 'azit-spacer' }), coinsEl]),
+    el('div', { class: 'azit-glass azit-statcard' }, [headEl, condRow, barsHost, needsHost]),
   ]);
 
+  const bubble = el('div', { class: 'bubble' });
   const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
   const albumBtn = el('button', { class: 'btn home-album-btn' });
   const menuBtn = el('button', { class: 'btn home-menu-btn' });
@@ -91,25 +112,16 @@ export function mountHome(shell, root) {
   const menuRow = el('div', { class: 'home-main-row' }, [careBtn, albumBtn, menuBtn]);
   const actions = el('div', { class: 'home-actions' }, [goBtn]);
   const adRow = el('div', { class: 'home-ad-row' });
-  const headEl = el('div', { class: 'cat-head' });
-  const barsHost = el('div');
-  const needsHost = el('div');
-  // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지 호스트
-  const postEndingHost = el('div', { class: 'post-ending-host' });
-  const weatherHost = el('div', { class: 'weather-banner-host' });
-  const conditionHost = el('div', { class: 'condition-badge-host' });
+  const dock = el('div', { class: 'azit-bottom' }, [bubble, actions, menuRow, adRow]);
 
-  const body = el('div', { class: 'home-body' }, [
-    postEndingHost,
-    weatherHost,
-    conditionHost,
-    headEl,
-    barsHost,
-    needsHost,
-    actions,
-    menuRow,
-    adRow,
+  const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
+    el('canvas', { id: 'stageCanvas' }),
+    el('canvas', { id: 'fxCanvas' }),
+    topBar,
+    dock,
   ]);
+
+  root.appendChild(el('div', { class: 'home home-full' }, [stageWrap]));
 
   /** 고양이 상황별 음성 재생 (7종: meow·purr·chatter·growl·grumble·kitten_mew·hiss) */
   function voice(key) {
@@ -122,8 +134,6 @@ export function mountHome(shell, root) {
       /* 음성 미지원 환경 무시 */
     }
   }
-
-  root.appendChild(el('div', { class: 'home' }, [stageWrap, body]));
 
   /* ---------------------------------------------------------------- 무대 */
   const weather = new SeasonWeatherFX({ season: e.seasonId }).init(root.querySelector('#fxCanvas'));
@@ -160,13 +170,16 @@ export function mountHome(shell, root) {
       const cat = stage.cat;
       if (cat) {
         const sleeping = cat.state === 'interact' && cat.interactType === 'sleep';
+        const worldH = stage.worldH || 480;
+        const es = stage.entityScale || 1;
         items.forEach((node, i) => {
           const acc = getAccessoryById(ids[i]);
           if (!acc) return;
           let dy = acc.slot === 'head' ? 72 : acc.slot === 'neck' ? 46 : 34;
+          dy *= es;
           if (sleeping) dy -= 8;
           node.style.left = `${((cat.x / 390) * 100).toFixed(2)}%`;
-          node.style.top = `${(((cat.y - dy) / 480) * 100).toFixed(2)}%`;
+          node.style.top = `${(((cat.y - dy) / worldH) * 100).toFixed(2)}%`;
         });
         accFollowRaf = requestAnimationFrame(followAccessories);
       }
@@ -244,6 +257,18 @@ export function mountHome(shell, root) {
     const wxNow = weatherDisplay(st);
     chipWeather.textContent = `${wxNow.icon} ${wxNow.label}`;
     chipWeather.dataset.special = wxNow.special ? '1' : '0';
+    // v2.4.1 — 풀화면 유리 헤더: 주차 · 행동력 점 · 엽전
+    clear(weekEl);
+    weekEl.appendChild(el('b', { class: 'wk', text: `${st.week}주` }));
+    clear(apDots);
+    apDots.dataset.ap = String(st.ap);
+    apDots.title = `행동력 ${st.ap}/${st.maxAp}`;
+    apDots.appendChild(el('span', { class: 'ap-lb', text: 'AP' }));
+    for (let i = 0; i < st.maxAp; i += 1) apDots.appendChild(el('i', { class: `ap-dot${i < st.ap ? ' on' : ''}` }));
+    coinsEl.dataset.coins = String(st.coins);
+    coinsEl.title = '엽전';
+    clear(coinsEl);
+    coinsEl.append(el('span', { class: 'coin', text: '🪙' }), String(st.coins));
     // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지
     postEndingHost.innerHTML = '';
     if (st.ending) {
@@ -280,6 +305,9 @@ export function mountHome(shell, root) {
         el('div', { class: 'territory-badge free-food', text: `🥣 벨라의 최고급 사료 · ${st.freeFoodWeeks}주간 사료비 0엽전` })
       );
     }
+    // 조건부 배지(엔딩 배너·특보·상태이상·점유)가 하나라도 있을 때만 줄을 보인다
+    const hasCond = !!(postEndingHost.childElementCount || weatherHost.childElementCount || conditionHost.childElementCount);
+    condRow.classList.toggle('on', hasCond);
     headEl.innerHTML = '';
     headEl.appendChild(el('span', { class: 'name', text: st.catName }));
     headEl.appendChild(el('span', { class: 'meta', text: `${e.breed.label} · ${e.stage.label}` }));
@@ -346,6 +374,8 @@ export function mountHome(shell, root) {
     stage.setMood(moodFor(e));
     // 6차 배치 — 착용 중인 액세서리를 무대 위 고양이 좌표에 겹쳐 표시
     renderAccessoryOverlay(stageWrap, e.state.equippedAccessories || []);
+    const accBadge = stageWrap.querySelector('.azit-acc-badge');
+    if (accBadge) accBadge.style.top = `${topBar.offsetHeight + 8}px`;
     startFollowAccessories();
   }
 

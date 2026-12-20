@@ -137,17 +137,28 @@ const SEASON_SCENE = {
 };
 
 /**
- * v2.2 — 소품을 모두 바닥(골목 길바닥, y 392~436)에 딱 붙는 자리로 내렸다.
- *  · 예전엔 전망대·방석·스크래처가 y 314~316(먼 끝)에 커다랗게 그려져 벽 앞에 떠 보였다.
+ * v2.4.1 — 아지트 풀화면(100dvh) 개편.
+ *  · 월드 좌표계는 390 × worldH (가로 390 고정, 세로는 화면 높이에 맞춘 균일 스케일).
+ *  · 배경(390×480 수채화 씬)은 cover 로 확대해 화면 전체를 채우고,
+ *    고양이·소품은 화면 중앙~중하단(세로 63%~74% 바닥 밴드)에 서서 하단 버튼에 가리지 않는다.
+ *  · 소품 y 는 worldH 대비 비율(yFrac)로 두어 어떤 화면 높이에서도 같은 자리에 선다.
  *  · prop.y < anchorY 로 두어 고양이가 그 소품 앞(아래)에 섰을 때 스프라이트가 위에 그려지게 한다.
  */
 const DEFAULT_PROPS = [
-  { id: 'cattower', label: '나무 전망대', actionType: 'climb', x: 66, y: 392, anchorX: 104, anchorY: 398, radius: 42 },
-  { id: 'cushion', label: '방석', actionType: 'sleep', x: 196, y: 366, anchorX: 196, anchorY: 370, radius: 34 },
-  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 318, y: 404, anchorX: 302, anchorY: 410, radius: 32 },
-  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 120, y: 430, anchorX: 132, anchorY: 434, radius: 28 },
-  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 262, y: 436, anchorX: 250, anchorY: 440, radius: 30 },
+  { id: 'cattower', label: '나무 전망대', actionType: 'climb', x: 66, yFrac: 0.698, anchorDX: 38, anchorDY: 6, radius: 42 },
+  { id: 'cushion', label: '방석', actionType: 'sleep', x: 196, yFrac: 0.675, anchorDX: 0, anchorDY: 4, radius: 34 },
+  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 318, yFrac: 0.710, anchorDX: -16, anchorDY: 6, radius: 32 },
+  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 120, yFrac: 0.722, anchorDX: 12, anchorDY: 4, radius: 28 },
+  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 262, yFrac: 0.728, anchorDX: -12, anchorDY: 4, radius: 30 },
 ];
+
+/** v2.4.1 — 풀화면에서 고양이·소품을 살짝 키워 화면 비율에 맞춘다 */
+const ENTITY_SCALE = 1.22;
+/** 기본 월드 높이(390×844 기준). _handleResize 에서 실제 화면 높이로 갱신된다 */
+const DEFAULT_WORLD_H = 844;
+/** 고양이·소품이 서는 바닥 밴드(화면 높이 대비 비율) — 하단 버튼 영역(~78%) 위 */
+const FLOOR_BAND_TOP = 0.63;
+const FLOOR_BAND_BOTTOM = 0.74;
 
 /* ---------------------------------------------------------------- 작은 도우미 */
 
@@ -237,6 +248,12 @@ export class AzitStage {
     this.height = LOGICAL_H;
     this.dpr = 1;
     this.scale = 1;
+    // v2.4.1 — 풀화면 월드(390 × worldH) · 배경 cover 뷰 · 엔티티 스케일
+    this.worldH = DEFAULT_WORLD_H;
+    this.floorTop = Math.round(DEFAULT_WORLD_H * FLOOR_BAND_TOP);
+    this.floorBottom = Math.round(DEFAULT_WORLD_H * FLOOR_BAND_BOTTOM);
+    this.entityScale = ENTITY_SCALE;
+    this.view = { scale: 1, dx: 0, dy: 0 };
 
     this.stage = {
       season: options.season || 'spring',
@@ -254,12 +271,13 @@ export class AzitStage {
     if (typeof options.onAction === 'function') this._actionListeners.add(options.onAction);
     if (typeof options.onTapCat === 'function') this._tapCatListeners.add(options.onTapCat);
 
-    // 고양이 상태
+    // 고양이 상태 — 화면 중앙~중하단(바닥 밴드 70%)에서 시작
+    const startY = Math.round(DEFAULT_WORLD_H * 0.70);
     this.cat = {
       x: 195,
-      y: 365,
+      y: startY,
       targetX: 195,
-      targetY: 365,
+      targetY: startY,
       facing: 1, // 1: 우, -1: 좌
       state: 'idle', // idle | walk | interact | approach
       stateTimer: 1.8,
@@ -279,12 +297,12 @@ export class AzitStage {
     this._fx = [];
     this._rainLines = Array.from({ length: 24 }, (_, i) => ({
       x: ((i * 53) % 430) - 16,
-      y: (i * 41) % LOGICAL_H,
+      y: (i * 41) % this.worldH,
       speed: 190 + (i % 4) * 34,
     }));
     this._snowFlakes = Array.from({ length: 24 }, (_, i) => ({
       x: (i * 47) % LOGICAL_W,
-      y: (i * 59) % LOGICAL_H,
+      y: (i * 59) % this.worldH,
       r: 1 + (i % 3) * 0.6,
       speed: 12 + (i % 5) * 7,
       sway: (i % 7) * 0.9,
@@ -293,7 +311,7 @@ export class AzitStage {
     // 공기 중 꽃가루·먼지(빛줄기 속 부유물) — 골목 공기를 살아 있게
     this._motes = Array.from({ length: 18 }, (_, i) => ({
       x: 16 + ((i * 53) % (LOGICAL_W - 32)),
-      y: 80 + ((i * 71) % 330),
+      y: 80 + ((i * 71) % (this.worldH - 120)),
       r: 0.7 + (i % 3) * 0.45,
       a: 0.05 + (i % 4) * 0.03,
       vx: 2 + (i % 5),
@@ -590,7 +608,56 @@ export class AzitStage {
   _aboveHead(extra = 0) {
     const cut = this._cutFor(this.cat);
     const frame = CUT_FRAME[cut] || CUT_FRAME.happy;
-    return this.cat.y - frame.h - 8 - extra;
+    return this.cat.y - frame.h * (this.entityScale || 1) - 8 - extra;
+  }
+
+  /** QA·검증용 — 월드 좌표를 화면(client) 픽셀로 변환 */
+  worldToClient(x, y) {
+    if (!this.canvas) return null;
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + (x / LOGICAL_W) * r.width, y: r.top + (y / this.worldH) * r.height };
+  }
+
+  /** v2.4.1 — 소품 위치를 화면 높이(worldH) 기준 비율로 배치 */
+  _layoutProps() {
+    const H = this.worldH;
+    for (const prop of this.stage.props) {
+      if (!prop || prop.yFrac == null) continue;
+      prop.y = Math.round(H * prop.yFrac);
+      prop.anchorX = prop.x + (prop.anchorDX || 0);
+      prop.anchorY = prop.y + (prop.anchorDY || 4);
+    }
+  }
+
+  /** v2.4.1 — 리사이즈 후 고양이·목표 지점을 바닥 밴드 안으로 보정 */
+  _clampCatToFloor() {
+    const c = this.cat;
+    if (!c) return;
+    const minY = this.floorTop + 12;
+    const maxY = this.floorBottom;
+    c.y = Math.max(minY, Math.min(maxY, c.y));
+    c.targetY = Math.max(minY, Math.min(maxY, c.targetY));
+    c.x = Math.max(40, Math.min(LOGICAL_W - 40, c.x));
+    c.targetX = Math.max(40, Math.min(LOGICAL_W - 40, c.targetX));
+  }
+
+  /** v2.4.1 — 화면 높이가 바뀌면 부유·빗줄기·눈 입자를 새 월드 높이에 다시 흩뿌린다 */
+  _scatterParticles() {
+    const H = this.worldH;
+    for (let i = 0; i < this._rainLines.length; i++) {
+      const r = this._rainLines[i];
+      r.y = (i * 41) % H;
+      r.x = ((i * 53) % 430) - 16;
+    }
+    for (let i = 0; i < this._snowFlakes.length; i++) {
+      const f = this._snowFlakes[i];
+      f.y = (i * 59) % H;
+      f.x = (i * 47) % LOGICAL_W;
+    }
+    for (let i = 0; i < this._motes.length; i++) {
+      const m = this._motes[i];
+      m.y = 80 + ((i * 71) % Math.max(1, H - 120));
+    }
   }
 
   // --- 내부 이벤트 & 리사이즈 ---
@@ -649,24 +716,38 @@ export class AzitStage {
     this.height = cssH;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.scale = cssW / LOGICAL_W;
+    // v2.4.1 — 풀화면(100dvh) 월드는 390 × worldH, 가로·세로 같은 균일 스케일로 그린다
+    const prevWorldH = this.worldH;
+    this.worldH = cssH / this.scale;
+    // 390×480 수채화 씬을 풀화면에 cover 로 확대(가운데 정렬)해 채운다
+    const bs = Math.max(1, this.worldH / LOGICAL_H);
+    this.view = { scale: bs, dx: (LOGICAL_W - LOGICAL_W * bs) / 2, dy: (this.worldH - LOGICAL_H * bs) / 2 };
+    // 고양이·소품이 서는 바닥 밴드(화면 63%~74%) — 하단 플로팅 버튼에 가리지 않는다
+    this.floorTop = Math.round(this.worldH * FLOOR_BAND_TOP);
+    this.floorBottom = Math.round(this.worldH * FLOOR_BAND_BOTTOM);
 
     this.canvas.width = Math.round(cssW * this.dpr);
     this.canvas.height = Math.round(cssH * this.dpr);
     if (this.ctx) {
-      this.ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * (cssH / LOGICAL_H), 0, 0);
+      this.ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
     }
+    this._layoutProps();
+    this._clampCatToFloor();
+    if (Math.abs(prevWorldH - this.worldH) > 0.5) this._scatterParticles();
   }
 
   _handlePointerDown(e) {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
-    const ly = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+    const ly = ((e.clientY - rect.top) / rect.height) * this.worldH;
+    const es = this.entityScale || 1;
 
     // 1) 고양이 터치 판정
     const dxCat = lx - this.cat.x;
-    const dyCat = ly - (this.cat.y - 30);
-    if (dxCat * dxCat + dyCat * dyCat <= 44 * 44) {
+    const dyCat = ly - (this.cat.y - 30 * es);
+    const catR = 44 * es;
+    if (dxCat * dxCat + dyCat * dyCat <= catR * catR) {
       this.cat.tapBounce = 1;
       this.cat.facing = dxCat >= 0 ? 1 : -1;
       const grumpy = this.mood === 'sleepy' || this.mood === 'hungry' || (this.cat.state === 'interact' && this.cat.interactType === 'sleep');
@@ -686,7 +767,8 @@ export class AzitStage {
       if (prop.enabled === false) continue;
       const dx = lx - prop.x;
       const dy = ly - prop.y;
-      if (dx * dx + dy * dy <= prop.radius * prop.radius) {
+      const pr = prop.radius * es;
+      if (dx * dx + dy * dy <= pr * pr) {
         this._spawnTapRing(prop.x, prop.y);
         this._moveToProp(prop, 'user_tap');
         return;
@@ -695,7 +777,7 @@ export class AzitStage {
 
     // 3) 바닥/화면 터치 -> 고개 돌리고 다가오기
     const clampedX = Math.max(36, Math.min(LOGICAL_W - 36, lx));
-    const clampedY = Math.max(FLOOR_TOP_Y + 12, Math.min(FLOOR_BOTTOM_Y, ly));
+    const clampedY = Math.max(this.floorTop + 12, Math.min(this.floorBottom, ly));
     this._spawnTapRing(clampedX, clampedY);
 
     this.cat.activeProp = null;
@@ -841,7 +923,7 @@ export class AzitStage {
       for (const r of this._rainLines) {
         r.y += r.speed * dt;
         r.x -= r.speed * 0.22 * dt;
-        if (r.y > LOGICAL_H) {
+        if (r.y > this.worldH) {
           r.y = -12;
           r.x = Math.random() * (LOGICAL_W + 40);
         }
@@ -852,7 +934,7 @@ export class AzitStage {
       for (const f of this._snowFlakes) {
         f.y += f.speed * dt;
         f.x += Math.sin(this._elapsed * 0.8 + f.sway) * dt * 6;
-        if (f.y > LOGICAL_H) {
+        if (f.y > this.worldH) {
           f.y = -4;
           f.x = Math.random() * LOGICAL_W;
         }
@@ -864,7 +946,7 @@ export class AzitStage {
       m.x += m.vx * dt;
       m.y += m.vy * dt;
       if (m.x > LOGICAL_W - 16) m.x = 16;
-      if (m.y < 70) m.y = LOGICAL_H - 40;
+      if (m.y < 70) m.y = this.worldH - 40;
     }
   }
 
@@ -891,7 +973,7 @@ export class AzitStage {
     this.cat.activeProp = null;
     this.cat.interactType = null;
     this.cat.targetX = 52 + Math.random() * (LOGICAL_W - 104);
-    this.cat.targetY = FLOOR_TOP_Y + 22 + Math.random() * (FLOOR_BOTTOM_Y - FLOOR_TOP_Y - 40);
+    this.cat.targetY = this.floorTop + 22 + Math.random() * Math.max(8, this.floorBottom - this.floorTop - 36);
     this.cat.state = 'walk';
     this.cat.stateTimer = 5.0;
   }
@@ -1584,7 +1666,11 @@ export class AzitStage {
   _render(ctx) {
     const theme = TIME_THEMES[this.stage.timeOfDay] || TIME_THEMES.morning;
     const bg = this._ensureBackdrop(theme);
-    ctx.drawImage(bg, 0, 0, LOGICAL_W, LOGICAL_H);
+    // v2.4.1 — 풀화면(100dvh): 390×480 수채화 골목 씬을 cover 로 확대해 화면 전체를 꽉 채운다
+    const v = this.view;
+    ctx.fillStyle = '#e9dcc4';
+    ctx.fillRect(0, 0, LOGICAL_W, this.worldH);
+    ctx.drawImage(bg, v.dx, v.dy, LOGICAL_W * v.scale, LOGICAL_H * v.scale);
 
     // 야외 날씨 오버레이 (빗줄기·처마 물방울·눈 폴백)
     this._drawAlleyWeather(ctx, theme);
@@ -1605,7 +1691,7 @@ export class AzitStage {
 
     // 시간대 분위기 오버레이
     ctx.fillStyle = theme.ambientOverlay;
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.fillRect(0, 0, LOGICAL_W, this.worldH);
   }
 
   _drawAlleyWeather(ctx, theme) {
@@ -1620,12 +1706,16 @@ export class AzitStage {
         ctx.stroke();
       }
       ctx.restore();
-      // 처마 끝에서 떨어지는 물방울
+      // 처마 끝에서 떨어지는 물방울 — 처마·바닥은 배경 씬(390×480) 좌표를 cover 뷰로 변환한다
+      const v = this.view;
       const xs = [30, 84, 140, 198, 252, 304, 360];
+      const yTop = 44 * v.scale + v.dy;
+      const yBot = FLOOR_TOP_Y * v.scale + v.dy;
       for (let i = 0; i < xs.length; i++) {
+        const x = xs[i] * v.scale + v.dx;
+        if (x < -8 || x > LOGICAL_W + 8) continue;
         const p = (this._elapsed * 0.8 + i * 0.17) % 1;
-        const x = xs[i];
-        const y = 44 + p * (FLOOR_TOP_Y - 40);
+        const y = yTop + p * Math.max(12, yBot - yTop - 8);
         const a = 0.62 * (1 - p * 0.45);
         ctx.strokeStyle = `rgba(226, 240, 252, ${a.toFixed(3)})`;
         ctx.lineWidth = 1.7;
@@ -1638,7 +1728,7 @@ export class AzitStage {
           ctx.strokeStyle = `rgba(232, 244, 252, ${(0.55 * (1 - t)).toFixed(3)})`;
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.ellipse(x, FLOOR_TOP_Y + (i % 3) * 16 + 8, 4 + t * 9, 1.6 + t * 3, 0, 0, Math.PI * 2);
+          ctx.ellipse(x, yBot + (i % 3) * 16 + 8, 4 + t * 9, 1.6 + t * 3, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
@@ -1670,6 +1760,7 @@ export class AzitStage {
 
     ctx.save();
     ctx.translate(prop.x, prop.y);
+    ctx.scale(this.entityScale || 1, this.entityScale || 1);
 
     // 그림자
     ctx.fillStyle = 'rgba(44, 32, 24, 0.20)';
@@ -1937,9 +2028,10 @@ export class AzitStage {
     const squashX = 1 + Math.sin(Math.min(1, this._squash) * Math.PI) * 0.08;
 
     // 바닥 그림자
+    const es = this.entityScale || 1;
     ctx.fillStyle = 'rgba(42, 32, 24, 0.20)';
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y + 3, 30 - walkBounce * 0.6 - playHop * 0.4, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x, c.y + 3, (30 - walkBounce * 0.6 - playHop * 0.4) * es, 8 * es, 0, 0, Math.PI * 2);
     ctx.fill();
 
     const breed = this.stage.breed;
@@ -1955,9 +2047,9 @@ export class AzitStage {
       const img = this._tintedSprite(prefix, cut, entry);
 
       ctx.save();
-      ctx.translate(c.x, c.y - walkBounce - playHop - tapHop);
-      // 좌우 반전 + 호흡/스쿼시 스케일 (발끝 기준)
-      ctx.scale(c.facing * breathScale * squashX, breathScale * squashY);
+      ctx.translate(c.x, c.y - (walkBounce + playHop + tapHop) * es);
+      // 좌우 반전 + 호흡/스쿼시 스케일 (발끝 기준) — 풀화면 엔티티 배율 포함
+      ctx.scale(c.facing * breathScale * squashX * es, breathScale * squashY * es);
       ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
       ctx.restore();
       return;
@@ -1981,8 +2073,9 @@ export class AzitStage {
     const breathScale = 1 + Math.sin(c.breathPhase) * 0.025;
 
     ctx.save();
-    ctx.translate(c.x, c.y - walkBounce - playHop - tapHop);
-    ctx.scale(c.facing, breathScale);
+    const esv = this.entityScale || 1;
+    ctx.translate(c.x, c.y - (walkBounce + playHop + tapHop) * esv);
+    ctx.scale(c.facing * breathScale * esv, breathScale * esv);
 
     // 꼬리
     const tailWag = Math.sin(c.tailPhase) * (isSleeping ? 2 : 8);
@@ -2088,7 +2181,8 @@ export class AzitStage {
         ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        const s = 7 * (fx.scale || 1);
+        const es = this.entityScale || 1;
+        const s = 7 * es * (fx.scale || 1);
         const pop = 1 + Math.max(0, 1 - t / 0.18) * 0.5;
         if (fx.kind === 'heart') {
           ctx.fillStyle = '#e56b6f';
@@ -2103,25 +2197,25 @@ export class AzitStage {
           starPath(ctx, fx.x, fx.y, s * 0.85 * pop, 4);
           ctx.fill();
         } else if (fx.kind === 'note') {
-          ctx.font = `700 ${Math.round(17 * (fx.scale || 1) * pop)}px "Apple SD Gothic Neo", sans-serif`;
+          ctx.font = `700 ${Math.round(17 * es * (fx.scale || 1) * pop)}px "Apple SD Gothic Neo", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#c9713f';
           ctx.fillText('♪', fx.x, fx.y);
         } else if (fx.kind === 'zzz') {
-          ctx.font = `700 ${Math.round(14 * (fx.scale || 1) * pop)}px "Apple SD Gothic Neo", sans-serif`;
+          ctx.font = `700 ${Math.round(14 * es * (fx.scale || 1) * pop)}px "Apple SD Gothic Neo", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#6d8299';
           ctx.fillText('Zzz', fx.x, fx.y);
         } else if (fx.kind === 'curious') {
-          ctx.font = `700 ${Math.round(17 * (fx.scale || 1) * pop)}px "Apple SD Gothic Neo", sans-serif`;
+          ctx.font = `700 ${Math.round(17 * es * (fx.scale || 1) * pop)}px "Apple SD Gothic Neo", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#d98c3a';
           ctx.fillText('?', fx.x, fx.y);
         } else {
-          ctx.font = `700 ${Math.round(16 * (fx.scale || 1))}px "Apple SD Gothic Neo", sans-serif`;
+          ctx.font = `700 ${Math.round(16 * es * (fx.scale || 1))}px "Apple SD Gothic Neo", sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillStyle = '#d98c3a';
           ctx.fillText('?', fx.x, fx.y);

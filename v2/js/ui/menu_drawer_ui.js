@@ -60,19 +60,22 @@ function ensureStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    .sc-drawer-backdrop { position: fixed; inset: 0; z-index: 9500; background: rgba(20, 18, 16, 0.5); display: flex; justify-content: flex-end; }
-    .sc-drawer-panel { width: min(340px, 88vw); height: 100%; background: #fffdf9; color: #262320; padding: 18px 16px 28px; box-sizing: border-box; overflow-y: auto; box-shadow: -8px 0 28px rgba(0, 0, 0, 0.18); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
-    .sc-drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .sc-drawer-title { margin: 0; font-size: 18px; font-weight: 800; }
-    .sc-drawer-close { border: 0; background: #efeae2; color: #3d3833; width: 34px; height: 34px; border-radius: 10px; font-size: 16px; cursor: pointer; }
+    /* v2.4.1 — 반쪽 패널 대신 꽉 찬 풀화면(100%) 메뉴 모달 */
+    .sc-drawer-backdrop { position: fixed; inset: 0; z-index: 9500; background: rgba(20, 18, 16, 0.5); display: flex; }
+    .sc-drawer-panel { width: 100%; max-width: none; height: 100%; height: 100dvh; background: #fffdf9; color: #262320; padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; box-shadow: none; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; animation: scDrawerIn 0.22s ease-out; }
+    @keyframes scDrawerIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .sc-drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .sc-drawer-title { margin: 0; font-size: 20px; font-weight: 800; }
+    .sc-drawer-close { border: 0; background: #efeae2; color: #3d3833; width: 38px; height: 38px; border-radius: 12px; font-size: 17px; cursor: pointer; }
     .sc-drawer-group { margin-bottom: 16px; }
     .sc-drawer-group-title { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #7d746b; letter-spacing: 0.04em; }
     .sc-drawer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .sc-drawer-item { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 11px; border-radius: 12px; border: 1px solid #ece5da; background: #faf7f1; color: #2c2824; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; }
+    .sc-drawer-item { position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 12px; border-radius: 14px; border: 1px solid #ece5da; background: #faf7f1; color: #2c2824; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+    .sc-drawer-item:active { background: #f3ead9; }
     .sc-drawer-item.is-disabled { opacity: 0.65; }
     .sc-drawer-badge { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: #e9e2d6; color: #635b52; }
     .sc-drawer-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #d9483b; }
-    .sc-drawer-sub { margin: 0 0 10px; font-size: 11.5px; color: #8a7c6c; }
+    .sc-drawer-sub { margin: 0 0 14px; font-size: 12.5px; color: #8a7c6c; }
   `;
   document.head.appendChild(style);
 }

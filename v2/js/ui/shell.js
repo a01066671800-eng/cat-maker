@@ -91,6 +91,8 @@ export class Shell {
     }
     clear(this.screenEl);
     this.screen = name;
+    // v2.4.1 — 아지트(홈)는 100dvh 풀화면: 상단 HUD·하단 탭을 숨기고 홈 자체 유리 헤더를 쓴다
+    if (this.root && this.root.classList) this.root.classList.toggle('is-home', name === 'home');
     this.screenEl.scrollTop = 0;
     const factory = this.screens[name];
     this.current = factory(this, this.screenEl, opts) || null;
