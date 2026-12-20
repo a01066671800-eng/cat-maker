@@ -48,9 +48,12 @@ function pickWithCooldown(pool, week, seen = [], recent = {}, cooldown = EVENT_C
   return oldest[Math.floor(Math.random() * oldest.length)];
 }
 
-/** 지금 주차·계절에 맞는 돌발 사건 하나 (주차 조건이 없는 추가 20종 포함) — v2.3: 쿨다운·반복 상한을 우선 지킨다 */
-export function pickRandomEvent(week, seen = [], recent = {}, cooldown = EVENT_COOLDOWN_WEEKS, counts = {}) {
-  const seasonPool = RANDOM_EVENTS.filter((e) => weeksMatchSeason(e, week));
+/** 지금 주차·계절에 맞는 돌발 사건 하나 (주차 조건이 없는 추가 20종 포함) — v2.3: 쿨다운·반복 상한을 우선 지킨다
+ *  v2.6: usedIds(회차 내 이미 본 사건)를 주면 아직 안 본 사건만 고르고, 전부 소진했으면 null(변형 모드로) */
+export function pickRandomEvent(week, seen = [], recent = {}, cooldown = EVENT_COOLDOWN_WEEKS, counts = {}, usedIds = []) {
+  const usePool = usedIds && usedIds.length ? RANDOM_EVENTS.filter((e) => !usedIds.includes(e.id)) : RANDOM_EVENTS;
+  if (!usePool.length) return null;
+  const seasonPool = usePool.filter((e) => weeksMatchSeason(e, week));
   const lastOf = (e) => (recent && typeof recent[e.id] === 'number' ? recent[e.id] : -999);
   const countOf = (e) => Number((counts && counts[e.id]) || 0);
   const choose = (pool) => {
@@ -62,15 +65,17 @@ export function pickRandomEvent(week, seen = [], recent = {}, cooldown = EVENT_C
   const okSeason = seasonPool.filter((e) => countOf(e) < EVENT_MAX_REPEAT && week - lastOf(e) >= cooldown);
   if (okSeason.length) return choose(okSeason);
   // ② 계절 풀이 마르면 계절 조건을 잠시 넓혀 전체 풀에서 쿨다운·상한을 지키는 사건
-  const okAll = RANDOM_EVENTS.filter((e) => countOf(e) < EVENT_MAX_REPEAT && week - lastOf(e) >= cooldown);
+  const okAll = usePool.filter((e) => countOf(e) < EVENT_MAX_REPEAT && week - lastOf(e) >= cooldown);
   if (okAll.length) return choose(okAll);
   // ③ 그래도 없으면 가장 오래 전에 본 사건
-  return pickWithCooldown(seasonPool.length ? seasonPool : RANDOM_EVENTS, week, seen, recent, cooldown, counts) || RANDOM_EVENTS[0];
+  return pickWithCooldown(seasonPool.length ? seasonPool : usePool, week, seen, recent, cooldown, counts) || usePool[0];
 }
 
-/** 추가 20종에서만 하나 (비중 확보용) — 같은 쿨다운·상한 적용 */
-export function pickExtraRandomEvent(seen = [], recent = {}, week = 1, cooldown = EVENT_COOLDOWN_WEEKS, counts = {}) {
-  return pickWithCooldown(EXTRA_RANDOM_EVENTS, week, seen, recent, cooldown, counts) || EXTRA_RANDOM_EVENTS[0];
+/** 추가 20종에서만 하나 (비중 확보용) — 같은 쿨다운·상한·회차 내 미사용 적용 */
+export function pickExtraRandomEvent(seen = [], recent = {}, week = 1, cooldown = EVENT_COOLDOWN_WEEKS, counts = {}, usedIds = []) {
+  const pool = usedIds && usedIds.length ? EXTRA_RANDOM_EVENTS.filter((e) => !usedIds.includes(e.id)) : EXTRA_RANDOM_EVENTS;
+  if (!pool.length) return null;
+  return pickWithCooldown(pool, week, seen, recent, cooldown, counts) || pool[0];
 }
 
 export default RANDOM_EVENTS;

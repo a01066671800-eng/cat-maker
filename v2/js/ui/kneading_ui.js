@@ -1,7 +1,7 @@
 // kneading_ui.js — 꾹꾹이(2종) · 눈키스(Slow Blink) 특별 이벤트 모달
 //   이벤트 데이터(kneading_events_data.js)의 선택지 2개를 보여 주고, 선택 결과·효과·칭호·일기를 보여 준다.
 // 8차 — 꾹꾹이(album_kneading) · 눈키스(album_slow_blink) 전용 수채화 일러스트를 모달에 표시.
-import { kneadingArt } from '../data/art_map.js';
+import { kneadingArt, kneadingArtInfo } from '../data/art_map.js';
 import { assetUrl } from './dom.js';
 const STYLE_ID = 'v2-kneading-ui-style';
 
@@ -63,16 +63,35 @@ export function openKneadingModal({ container = document.body, event, onChoose, 
     card.append(kicker, emoji, title);
 
     // 8차 — 이벤트 전용 일러스트 (꾹꾹이 → album_kneading · 눈키스 → album_slow_blink)
-    const art = kneadingArt(event.id, artSuffix);
-    if (art) {
+    // v2.6 P1 — 전용 단일 삽화(특정 품종 고양이)를 그대로 보여 주지 않고 [소프트 배경 + 내 품종 스프라이트] 합성
+    const artInfo = kneadingArtInfo(event.id, artSuffix);
+    if (artInfo.kind !== 'none') {
       const artBox = document.createElement('div');
       artBox.className = 'kd-art';
-      artBox.dataset.art = art;
-      const img = document.createElement('img');
-      img.src = assetUrl(art);
-      img.alt = event.title;
-      img.loading = 'lazy';
-      artBox.appendChild(img);
+      if (artInfo.kind === 'illustration') {
+        artBox.dataset.art = artInfo.src;
+        const img = document.createElement('img');
+        img.src = assetUrl(artInfo.src);
+        img.alt = event.title;
+        img.loading = 'lazy';
+        artBox.appendChild(img);
+      } else {
+        artBox.dataset.soft = artInfo.softSrc;
+        const comp = document.createElement('div');
+        comp.className = 'own-composite';
+        comp.style.backgroundImage = `url("${assetUrl(artInfo.softSrc)}")`;
+        const cap = document.createElement('span');
+        cap.className = 'own-breed-caption';
+        cap.textContent = '내 고양이와 함께';
+        const img = document.createElement('img');
+        img.className = 'own-breed-sprite';
+        img.dataset.ownSprite = '1';
+        img.src = assetUrl(artInfo.spriteSrc);
+        img.alt = event.title;
+        img.loading = 'lazy';
+        comp.append(cap, img);
+        artBox.appendChild(comp);
+      }
       card.appendChild(artBox);
     }
 

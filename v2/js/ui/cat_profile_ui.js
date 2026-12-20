@@ -109,6 +109,31 @@ function calcProgress(unlocked, total) {
   return { unlocked: u, total: t, pct };
 }
 
+const COOLDOWN_CAT_LABEL = { event: '사건', dream: '꿈', festival: '축제', encounter: '조우' };
+
+/** v2.6 — 이야기 쿨다운(8주 · 회차 최대 3회)을 수첩에서 바로 확인하는 블록 */
+function renderCooldownSection(summary) {
+  if (!summary) return '';
+  const rows = Array.isArray(summary.entries) ? summary.entries.slice(0, 8) : [];
+  const items = rows.length
+    ? rows
+        .map(
+          (en) => `<div class="cpn-cd-row" data-cd-key="${escapeHtml(en.key)}" data-cd-count="${en.count}" data-cd-last="${en.lastWeek}" style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed #e6d8bf;font-size:11.5px;">
+            <span style="font-weight:700;color:#4a3828;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(COOLDOWN_CAT_LABEL[en.cat] || en.cat)} · ${escapeHtml(en.id)}</span>
+            <span style="flex-shrink:0;color:#8a6b47;">${en.count}/${summary.maxTriggers}회 · ${escapeHtml(en.status)}</span>
+          </div>`
+        )
+        .join('')
+    : `<div class="cpn-cd-row" style="font-size:11.5px;color:#8a6b47;padding:6px 0;">아직 기록된 이야기가 없어요. 탐험을 나가면 여기에 쿨다운이 쌓여요.</div>`;
+  return `<div data-cd-summary="1" data-cd-weeks="${summary.cooldownWeeks}" data-cd-max="${summary.maxTriggers}">
+      <h3 class="cpn-sec-title">⏳ 이야기 쿨다운 (${summary.cooldownWeeks}주 · 최대 ${summary.maxTriggers}회)</h3>
+      <div class="cpn-prog-card" style="gap:2px;">
+        <div style="font-size:11px;color:#93795e;margin-bottom:4px;">${summary.week}주차 · 추적 중인 이야기 ${summary.totalTracked}개 — 같은 사건·꿈·축제·조우는 ${summary.cooldownWeeks}주 동안 다시 나오지 않고, 한 회차에 ${summary.maxTriggers}회까지만 열려요.</div>
+        ${items}
+      </div>
+    </div>`;
+}
+
 /**
  * 내 고양이 프로필 & 누적 통계 수첩 모달 시트 열기
  * @param {HTMLElement|string|null} root - 마운트할 루트 요소 (생략/null 시 document.body)
@@ -223,6 +248,7 @@ export function openCatProfileSheet(root, stats = {}) {
         </div>
       </div>
     </div>
+    ${renderCooldownSection(stats.cooldownSummary)}
   `;
 
   sheet.append(head, body);

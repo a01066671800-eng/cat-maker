@@ -8,6 +8,7 @@ import { openMinigamePicker } from './minigame.js';
 import { openCareSheet } from './care_sheet_ui.js';
 import { openMenuDrawer } from './menu_drawer_ui.js';
 import { CARE_ACTIONS, getCareSheetState } from '../core/care_rules.js';
+import { PACING_RULES } from '../core/pacing_and_gates.js';
 import { getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
 import { openShop } from './shop.js';
 import { openAchievementsSheet } from './achievements.js';
@@ -53,6 +54,8 @@ import { seasonBadge, weatherDisplay } from '../core/display.js';
 import { confirmNewCatFlow, confirmWipeFlow, resetCountsFor } from './reset_flows.js';
 // v2.5 — 보상형 광고는 SDK 연동 전까지 정직하게 '준비 중'으로만 표시
 import { getRewardedAdButtonState } from '../core/coin_economy_rebalance.js';
+// v2.6 P0 — 이번 주 마감 버튼 · 원터치 연속 돌봄 · 시트 자동 닫기 · HUD 엽전 0ms 동기화
+import { endWeekNow, runOneTouchChainCare, buildCarePlan } from '../core/touch_budget_v26.js';
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -134,10 +137,11 @@ export function mountHome(shell, root) {
   const albumBtn = el('button', { class: 'btn home-album-btn' });
   const menuBtn = el('button', { class: 'btn home-menu-btn' });
   const goBtn = el('button', { class: 'btn primary home-go-town grow', 'data-tutorial': 'explore' });
+  // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼 (메인 버튼: 동네·마감·돌봄·앨범·메뉴 = 5 + HUD 토글 = 6 ≤ 7)
+  const endWeekBtn = el('button', { class: 'btn ghost home-endweek-btn', 'data-action': 'end-week-now' });
   const menuRow = el('div', { class: 'home-main-row' }, [careBtn, albumBtn, menuBtn]);
-  const actions = el('div', { class: 'home-actions' }, [goBtn]);
-  const adRow = el('div', { class: 'home-ad-row' });
-  const dock = el('div', { class: 'azit-bottom' }, [bubble, actions, menuRow, adRow]);
+  const actions = el('div', { class: 'home-actions' }, [goBtn, endWeekBtn]);
+  const dock = el('div', { class: 'azit-bottom' }, [bubble, actions, menuRow]);
 
   const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
     el('canvas', { id: 'stageCanvas' }),
@@ -344,17 +348,21 @@ export function mountHome(shell, root) {
     clear(needsHost);
     needsHost.appendChild(shell.needChips());
 
-    // v2.5 — 메인 화면 버튼 유지: 동네로 나가기 · 돌봄 · 추억 앨범 · 메뉴 ☰ · 광고(준비 중) + 상단 토글
-    goBtn.textContent = st.ap <= 0 ? '이번 주 마감하기' : `동네로 나가기 (AP ${st.ap})`;
+    // v2.6 — 메인 버튼: 동네로 나가기 (AP N) · ⏭ 이번 주 마감 · 돌봄 · 추억 앨범 · 메뉴 ☰ (+ HUD 토글 1) = 6개
+    //   보상형 광고 버튼은 메인에서 빼고, 엽전이 모자랄 때만 돌봄/상점 시트 안에 조건부로 띄운다.
+    goBtn.textContent = `동네로 나가기 (AP ${st.ap})`;
+    goBtn.disabled = st.ap <= 0;
+    goBtn.classList.toggle('is-disabled', st.ap <= 0);
     goBtn.onclick = () => {
-      if (st.ap <= 0) {
-        e.recordActualTouch('settle_request', '이번 주 마감하기');
-        st.fsmState = 'WEEK_SETTLE';
-        import('./story_flow.js').then((m) => m.runPending(shell));
-      } else {
-        e.recordActualTouch('town_open', '동네로 나가기');
-        shell.mount('town');
-      }
+      if (st.ap <= 0) return;
+      e.recordActualTouch('town_open', '동네로 나가기');
+      shell.mount('town');
+    };
+    endWeekBtn.innerHTML = '';
+    endWeekBtn.classList.toggle('is-ready', st.ap <= 0);
+    endWeekBtn.append(el('span', { class: 'lb', text: '⏭ 이번 주 마감' }), el('span', { class: 'sub', text: st.ap > 0 ? `AP ${st.ap} 남아도 바로 마감` : '정산하러 가기' }));
+    endWeekBtn.onclick = () => {
+      endWeekNow({ shell, engine: e });
     };
 
     const wcState = getCareSheetState(e.state.weeklyCare || {}, st.inventory || {});
@@ -377,22 +385,6 @@ export function mountHome(shell, root) {
     if (hasNews) menuBtn.appendChild(el('span', { class: 'home-news-dot', 'data-news-dot': '1', 'aria-label': '새 소식' }));
     menuBtn.onclick = () => openMenuDrawerNow();
 
-    // v2.5 — 보상형 광고는 SDK 연동 전까지 정직하게 '준비 중' 버튼으로만 표시한다 (가짜 지급 없음)
-    clear(adRow);
-    const adState = getRewardedAdButtonState(st);
-    adRow.appendChild(
-      el('button', {
-        type: 'button',
-        class: 'hud-ad-coin-btn home-ad-btn is-preparing',
-        'data-ad-ready': adState.ready ? '1' : '0',
-        'data-ad-emphasis': 'none',
-        'aria-disabled': adState.disabled ? 'true' : 'false',
-        title: adState.notice || adState.label,
-        text: `📺 ${adState.label}`,
-        onclick: () => shell.openCoinAd(),
-      })
-    );
-
     stage.setStage({
       season: e.seasonId,
       timeOfDay: e.stageTimeOfDay(),
@@ -406,16 +398,22 @@ export function mountHome(shell, root) {
     startFollowAccessories();
   }
 
-  /** v2.4 P0-2 — 돌봄 실행 + 돌봄 시트에 돌려줄 결과 */
-  function performCare(careId) {
-    e.recordActualTouch('care', careId);
-    const res = e.care(careId);
+  /** v2.4 P0-2 — 돌봄 실행 + 돌봄 시트에 돌려줄 결과
+   *  v2.6 — 사료/간식 0개여도 엽전이 있으면 즉시 구매 후 급여(careWithInstantBuy) · 원터치 연속 돌봄은 터치 1회만 센다 */
+  function performCare(careId, { recordTouch = true } = {}) {
+    if (recordTouch) e.recordActualTouch('care', careId);
+    const needBuy = (careId === 'feed' || careId === 'churu') && (e.state.inventory[careId === 'feed' ? 'dryFood' : 'churu'] || 0) <= 0;
+    const res = needBuy ? e.careWithInstantBuy(careId) : e.care(careId);
     const wc = e.state.weeklyCare || {};
     if (!res.ok) {
       if (res.reason === 'WEEKLY_CARE_LIMIT') {
         return { ok: false, reason: res.reason, message: res.message || '이번 주 돌봄을 마쳤어요. 다음 주에 또 만나요', weeklyState: wc, inventory: e.state.inventory };
       }
-      if (res.reason === 'NO_FOOD') shell.toast('밥이 떨어졌어요. 동네 탐험에서 얻어 오세요.');
+      if (res.reason === 'need_coins_for_food') {
+        shell.toast('엽전이 모자라요 — 보상형 광고는 준비 중이에요.', 1800);
+        return { ok: false, reason: res.reason, showRewardedAdInSheet: true, message: '엽전이 모자라요', weeklyState: wc, inventory: e.state.inventory };
+      }
+      if (res.reason === 'NO_FOOD') shell.toast('밥이 떨어졌어요. 돌봄 시트에서 엽전으로 바로 살 수 있어요.');
       else if (res.reason === 'NO_CHURU') shell.toast('간식이 없어요.');
       else if (res.reason === 'NO_AP') shell.toast('행동력이 부족해요.');
       const msg = res.reason === 'NO_FOOD' ? '밥이 떨어졌어요' : res.reason === 'NO_CHURU' ? '간식이 없어요' : res.reason === 'NO_AP' ? '행동력이 부족해요' : '지금은 할 수 없어요';
@@ -464,18 +462,61 @@ export function mountHome(shell, root) {
     };
   }
 
-  /** v2.5 — 메인 「돌봄」 버튼 → 돌봄 6종 바텀시트 (열기 1터치 · 연속 클릭 · 3회 소진 시 자동 닫힘) */
+  /** v2.5 — 메인 「돌봄」 버튼 → 돌봄 6종 바텀시트 (열기 1터치 · 연속 클릭 · 3회 소진 시 자동 닫힘)
+   *  v2.6 — 원터치 연속 돌봄(1탭 · 자동 닫힘) · 시트 내 엽전 즉시 구매 · 엽전 부족 시에만 광고 노출 */
   function openCareSheetNow() {
     e.recordActualTouch('care_open', '돌봄');
-    return openCareSheet({
+    let ctrl = null;
+    ctrl = openCareSheet({
       container: document.body,
       weeklyCareState: e.state.weeklyCare || {},
       inventory: e.state.inventory || {},
       continuousMode: true,
       autoCloseDelay: 750,
       onAction: (careId) => performCare(careId),
+      getSupply: () => (typeof e.careSupplyStatus === 'function' ? e.careSupplyStatus() : null),
+      onBuySupply: (itemId) => {
+        const label = itemId === 'dryFood' ? '사료' : '츄르';
+        const res = e.buy(itemId);
+        if (!res || !res.ok) return { ok: false, message: `엽전이 모자라요 (${res && res.price ? res.price : ''}🪙 필요)` };
+        shell.refresh();
+        return { ok: true, message: `🍚 ${label} 1개 구매! (남은 엽전 ${res.coins})` };
+      },
+      onClickAd: () => shell.openCoinAd(),
+      onOneTouchChain: () => {
+        // 터치 1회 · 남은 기능성 돌봄을 한 번에 적용 · 실행 즉시 시트 자동 닫힘
+        e.recordActualTouch('care_chain', '원터치 연속 돌봄');
+        const priceDry = getItemPrice('dryFood', e.state);
+        const priceChuru = getItemPrice('churu', e.state);
+        const planState = { ...e.state, __dryFoodPrice: priceDry, __churuPrice: priceChuru };
+        const remaining = Math.max(0, Number(e.state.weeklyCare?.functionalLimit ?? 3) - Number(e.state.weeklyCare?.functionalCount ?? 0));
+        const plan = buildCarePlan(planState, remaining);
+        const results = [];
+        let pendingKnead = false;
+        let pendingDream = false;
+        const albums = [];
+        const out = runOneTouchChainCare({
+          state: e.state,
+          plan: plan.length ? plan : null,
+          applyCareAction: (careId) => {
+            const r = performCare(careId, { recordTouch: false });
+            results.push(r);
+            if (r && r.kneading) pendingKnead = true;
+            if (r && r.dream) pendingDream = true;
+            if (r && Array.isArray(r.newAlbum)) albums.push(...r.newAlbum);
+            return r;
+          },
+          closeCareSheet: () => (ctrl ? ctrl.close() : null),
+        });
+        const done = out.executed;
+        shell.toast(done > 0 ? `✨ 원터치 연속 돌봄 ${done}회 완료!` : '이번 주 돌봄을 마쳤어요.', 1700);
+        shell.announceAlbum(albums);
+        shell.refresh();
+        if (pendingKnead || pendingDream) import('./story_flow.js').then((m) => m.runPending(shell));
+      },
       onClose: () => shell.refresh(),
     });
+    return ctrl;
   }
 
   /** v2.4 P0-1 — 메인 「메뉴 ☰」 버튼 → 20개 메뉴 4그룹 드로어 */
@@ -749,7 +790,33 @@ function openProfile(shell) {
   const e = shell.engine;
   const ps = e.profileStats();
   ps.avatarImg = ps.avatarImg ? assetUrl(ps.avatarImg) : null;
+  // v2.6 — 이야기 쿨다운(8주 · 회차 최대 3회) 확인 위치: 메뉴 ☰ → 수첩(내 고양이 수첩)의 '⏳ 이야기 쿨다운' 블록
+  ps.cooldownSummary = buildCooldownSummary(e);
   return openCatProfileSheet(document.body, ps);
+}
+
+/** v2.6 — state.cooldownTracker 를 화면용으로 요약 (사건·꿈·축제·조우 공통 8주 · 3회) */
+function buildCooldownSummary(e) {
+  const s = e.state || {};
+  const tracker = s.cooldownTracker || {};
+  const week = s.week || 1;
+  const cdWeeks = PACING_RULES.DEFAULT_COOLDOWN_WEEKS;
+  const maxTrig = PACING_RULES.DEFAULT_MAX_TRIGGERS;
+  const entries = Object.entries(tracker)
+    .map(([key, rec]) => {
+      const [cat, ...rest] = key.split(':');
+      const id = rest.join(':');
+      const lastWeek = Number(rec?.lastWeek ?? -999);
+      const count = Number(rec?.count ?? 0);
+      const since = week - lastWeek;
+      const remaining = Math.max(0, cdWeeks - since);
+      const left = Math.max(0, maxTrig - count);
+      const status = left <= 0 ? `최대 ${maxTrig}회 도달` : remaining > 0 ? `쿨다운 ${remaining}주 남음` : '다음 탐험부터 가능';
+      return { key, cat, id, count, lastWeek, since, remaining, left, status };
+    })
+    .sort((a, b) => (b.lastWeek || 0) - (a.lastWeek || 0))
+    .slice(0, 10);
+  return { week, cooldownWeeks: cdWeeks, maxTriggers: maxTrig, totalTracked: Object.keys(tracker).length, entries };
 }
 
 function openFriends(shell) {

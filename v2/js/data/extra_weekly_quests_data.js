@@ -36,7 +36,7 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_04',
     title: '겨울철 보온 수호',
-    desc: '겨울에 체력(stamina)을 60 이상으로 유지한 채 주간을 마치세요.',
+    desc: '겨울에 체력을 60 이상으로 유지한 채 주간을 마치세요.',
     targetType: 'keep_stamina',
     targetValue: 60,
     rewardCoin: 25,
@@ -66,7 +66,7 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_07',
     title: '삼색 여왕님 모시기',
-    desc: '삼색 고양이의 기분(mood)을 즐겁게 만들고 아지트 터치 15회를 달성하세요.',
+    desc: '삼색 고양이의 기분을 즐겁게 만들고 아지트 터치 15회를 달성하세요.',
     targetType: 'azit_tap_count',
     targetValue: 15,
     rewardCoin: 19,
@@ -76,7 +76,7 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_08',
     title: '턱시도 신사의 품격',
-    desc: '턱시도 고양이의 순종도(obedience)를 한 주에 +30 이상 올리세요.',
+    desc: '턱시도 고양이의 순응을 한 주에 +30 이상 올리세요.',
     targetType: 'stat_gain_obedience',
     targetValue: 30,
     rewardCoin: 20,
@@ -86,7 +86,7 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_09',
     title: '갈색태비의 야생 훈련',
-    desc: '갈색 태비의 야생성(wild)을 한 주에 +30 이상 올리세요.',
+    desc: '갈색 태비의 야생을 한 주에 +30 이상 올리세요.',
     targetType: 'stat_gain_wild',
     targetValue: 30,
     rewardCoin: 20,
@@ -134,7 +134,7 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_14',
     title: '호기심 탐구 주간',
-    desc: '한 주 동안 호기심(curiosity) 스탯을 +40 이상 성장시키세요.',
+    desc: '한 주 동안 호기심 스탯을 +40 이상 성장시키세요.',
     targetType: 'stat_gain_curiosity',
     targetValue: 40,
     rewardCoin: 21,
@@ -143,9 +143,9 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_15',
     title: '알뜰살뜰 간식 저축',
-    desc: '한 주 동안 상점에서 골드를 쓰지 않고 300G 이상 모아보세요.',
+    desc: '한 주 동안 상점에서 엽전을 쓰지 않고 10엽전 이상 모아보세요.',
     targetType: 'earn_coin',
-    targetValue: 300,
+    targetValue: 10,
     rewardCoin: 15,
     rewardBond: 5,
   },
@@ -170,7 +170,7 @@ export const EXTRA_WEEKLY_QUESTS = [
   {
     id: 'wq_extra_18',
     title: '완벽한 컨디션 관리',
-    desc: '일주일 내내 체력(stamina) 30 미만으로 떨어지지 않고 완주하세요.',
+    desc: '일주일 내내 체력 30 미만으로 떨어지지 않고 완주하세요.',
     targetType: 'min_stamina_maintained',
     targetValue: 30,
     rewardCoin: 22,

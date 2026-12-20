@@ -837,6 +837,97 @@ export function eventBgFit(event = {}, ctx = {}, artSuffix = null) {
   return fallback;
 }
 
+/* ------------------------------------------------ v2.6 P1 — 품종 100% 고정: 단일 품종 삽화 합성 대체 */
+
+/**
+ * 품종별 변형이 없는 '단일 삽화'에 그려진 고양이의 품종 (접미사 기준).
+ *  · 이 삽화를 다른 품종으로 플레이할 때는 그대로 보여 주지 않고 → 블러 소프트 배경 + 내 품종 스프라이트 합성
+ */
+export const SINGLE_ART_BREED = Object.freeze({
+  'album_u/album_kneading': 'cheese',
+  'album_u/album_slow_blink': 'mackerel',
+  'album_u/album_u12_window_sparrow_chatter': 'black',
+  'album_u/album_u13_cherry_blossom_nose': 'white',
+  'album_u/album_u14_bell_collar_mirror': 'mackerel',
+  'album_u/album_u15_paper_boat_basin': 'cheese',
+  'album_u/album_u16_lighthouse_boots': 'mackerel',
+  'album_u/album_u17_turntable_lp_spin': 'calico',
+  'album_u/album_u18_puddle_sky_step': 'tuxedo',
+  'album_u/album_u19_curtain_sunbeam_peek': 'black',
+  'album_u/album_u20_telescope_stargazing': 'white',
+  'rare/rare_09_fan_breeze_ribbon': 'calico',
+  'rare/rare_10_persimmon_basket_peek': 'cheese',
+  'rare/rare_11_morning_dew_clover': 'mackerel',
+  'rare/rare_12_paper_pinwheel_hill': 'calico',
+  'festival/fest_winter_snowman': 'calico',
+});
+
+const SPRITE_PREFIX_BY_SUFFIX = { cheese: 'cheese', mackerel: 'tabby', calico: 'calico', tuxedo: 'tuxedo', brown: 'brown', brown_tabby: 'brown', black: 'black', white: 'white' };
+
+/** artSuffix('cheese' · 'mackerel' · 'brown' …) → 내 품종 스프라이트 경로 */
+export function ownBreedSprite(suffix, cut = 'happy') {
+  const prefix = SPRITE_PREFIX_BY_SUFFIX[String(suffix || '')] || 'cheese';
+  return `assets/sprites/${prefix}_${cut}.webp`;
+}
+
+/** 앨범 카드 — 내 품종 전용 그림이면 illustration, 단일 삽화(타 품종 그림)면 soft+내 스프라이트 composite */
+export function albumArtInfo(albumId, artSuffix) {
+  const own = albumArt(albumId, artSuffix);
+  const ownBreed = albumArtOwnBreed(albumId, artSuffix);
+  if (own && ownBreed) return { kind: 'illustration', src: own, own: true };
+  if (own) {
+    const base = own.replace(/^assets\/art\//, '').replace(/\.webp$/, '');
+    return {
+      kind: 'composite',
+      src: own,
+      softSrc: `assets/art/${base}__soft.webp`,
+      spriteSrc: ownBreedSprite(artSuffix),
+      singleBreed: SINGLE_ART_BREED[base] || null,
+      own: false,
+    };
+  }
+  return { kind: 'none' };
+}
+
+/** 희귀 스냅 — 내 품종 변형이 없으면 단일 삽화(타 품종) 대신 soft+내 스프라이트 composite */
+export function rareArtInfo(momentId, artSuffix) {
+  const own = rareArt(momentId, artSuffix);
+  if (own) return { kind: 'illustration', src: own, own: true };
+  const base = RARE_ART[momentId];
+  if (!base || !rareSet.has(base)) return { kind: 'none' };
+  return {
+    kind: 'composite',
+    src: `assets/art/rare/${base}.webp`,
+    softSrc: `assets/art/rare/${base}__soft.webp`,
+    spriteSrc: ownBreedSprite(artSuffix),
+    singleBreed: SINGLE_ART_BREED[`rare/${base}`] || null,
+    own: false,
+  };
+}
+
+/** 꾹꾹이·눈키스 — 전용 단일 삽화라 항상 soft+내 스프라이트 composite (타 품종 그림 그대로 노출 금지) */
+export function kneadingArtInfo(eventId, artSuffix) {
+  const base = KNEADING_ART[eventId];
+  if (!base || !ALBUM_U_SET.has(base)) return { kind: 'none' };
+  const list = ALBUM_U_VARIANTS[base];
+  if (list && artSuffix && list.includes(artSuffix)) return { kind: 'illustration', src: `assets/art/album_u/${base}__${artSuffix}.webp`, own: true };
+  return {
+    kind: 'composite',
+    src: `assets/art/album_u/${base}.webp`,
+    softSrc: `assets/art/album_u/${base}__soft.webp`,
+    spriteSrc: ownBreedSprite(artSuffix),
+    singleBreed: SINGLE_ART_BREED[`album_u/${base}`] || null,
+    own: false,
+  };
+}
+
+/** 아지트 소품 도감 — v2.6에서 고양이를 지운 품종 무관 일러스트로 교체 (내 품종 스프라이트 배지를 함께 붙인다) */
+export function propArtInfo(key, artSuffix) {
+  const art = propArt(key);
+  if (!art) return { kind: 'none' };
+  return { kind: 'neutral', src: art, spriteSrc: ownBreedSprite(artSuffix), own: false };
+}
+
 /** 아직 그림이 없는 앨범/엔딩 (다음 배치 대상 목록) */
 export function pendingArt(artSuffix = null) {
   return {

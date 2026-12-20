@@ -6,6 +6,8 @@
 //    35~180엽전의 선택적 지출처로 다시 매겨 24주·52주 엽전 적체를 해소하고 보상형 광고를 선택적으로 보고 싶게 한다.
 import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 import { ACCESSORIES_DATA } from '../data/accessories_data.js';
+// v2.6 P0 — 엽전 반복 소비처(영양 사료·수제 간식·계절 소모품·이웃 선물 키트)를 같은 단일 가격 소스에 넣는다
+import { REPEAT_CONSUMABLES, seasonLabelOf } from './food_and_sink_economy.js';
 
 export const SHOP_CATEGORIES = Object.freeze({
   ESSENTIAL: 'essential', // 생존 필수재 — 저가 유지, 광고 강제 없음
@@ -21,6 +23,7 @@ export const SHOP_TABS = Object.freeze([
   { id: 'consumable', label: '🍥 간식' },
   { id: 'toy', label: '🧶 장난감' },
   { id: 'goods', label: '🍚 기본' },
+  { id: 'repeat', label: '🍲 상비' },
   { id: 'cosmetic', label: '🎀 꾸미기' },
   { id: 'frame', label: '🖼️ 앨범 프레임' },
 ]);
@@ -29,6 +32,8 @@ export const SHOP_TABS = Object.freeze([
 export const SHOP_PRICE_TABLE = Object.freeze({
   // 생존 필수재
   dryFood: 4,
+  // v2.6 — 엽전 반복 소비처 7종 (상점 '🍲 상비' 탭)
+  ...Object.fromEntries(Object.values(REPEAT_CONSUMABLES).map((it) => [it.id, it.price])),
   // 간식 · 장난감 (선택적 지출처 — 반복 구매)
   churu: 12,
   item_goat_milk: 35,
@@ -154,6 +159,19 @@ function buildCatalog() {
   // 4) 앨범 프레임 2종
   for (const fr of FRAME_ITEMS) cat[fr.id] = fr;
 
+  // 5) v2.6 — 엽전 반복 소비처 7종 (반복 구매 · 재고는 inventory, 사용은 가방/상점에서)
+  for (const it of Object.values(REPEAT_CONSUMABLES)) {
+    cat[it.id] = {
+      ...it,
+      category: it.id === 'nutritious_food' ? SHOP_CATEGORIES.ESSENTIAL : SHOP_CATEGORIES.TREAT,
+      shopTab: 'repeat',
+      source: 'repeat',
+      oneTime: false,
+      rawCategory: it.category,
+      seasonLabel: seasonLabelOf(it),
+    };
+  }
+
   return Object.freeze(cat);
 }
 
@@ -189,6 +207,7 @@ export function getItemPrice(itemId, state = {}) {
     const discount = state?.modifiers?.shopDiscountRate || 0;
     return Math.max(0, Math.round(base * (1 - discount)));
   }
+  // v2.6 반복 소비처는 정가 (영양 사료 22 · 수제 츄르 16 · 황태 트릿 26 · 계절 소모품 36~42 · 선물 키트 30)
   return base;
 }
 

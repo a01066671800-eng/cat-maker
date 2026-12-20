@@ -4,9 +4,14 @@ import { NEED_LABEL } from '../core/store.js';
 import { catSpriteEl } from './cat_sprite.js';
 // v2.5 P1 — 정산 문구와 실제 반영 수치 100% 일치 검증 (표시 불일치 전수 제거)
 import { verifyWeeklySettleConsistency } from '../core/display_consistency_fix.js';
+// v2.6 P0 — 정산 진입 시 열린 시트 일괄 자동 닫기 · 정산 잔액과 HUD 0ms 동기화
+import { closeAllOverlaySheets, syncCoinsImmediate } from '../core/touch_budget_v26.js';
+import { polishGameText } from '../core/polish_and_unique_events.js';
 
 export function openSettle(shell) {
   const engine = shell.engine;
+  // v2.6 P0 — 돌봄 시트·상점 등 열려 있는 시트를 모두 닫고 정산으로 들어간다 (시트가 정산 위에 겹쳐 남지 않게)
+  closeAllOverlaySheets([], shell);
   const before = {
     needs: { ...engine.state.needs },
     mood: engine.state.mood,
@@ -14,6 +19,8 @@ export function openSettle(shell) {
     coins: engine.state.coins,
   };
   const res = engine.settleWeek();
+  // v2.6 P0 — 정산 합계(266 vs 268 같은) 지연 불일치 0: 같은 호출 스택에서 HUD 잔액을 즉시 같은 값으로 맞춘다
+  syncCoinsImmediate(engine.state, 0);
   if (res.ending) {
     import('./ending.js').then((m) => m.openEnding(shell, res.ending));
     return;
@@ -51,7 +58,7 @@ export function openSettle(shell) {
   const rewardList = (res.rewards || []).map((q) =>
     el('div', { class: 'settle-row' }, [
       el('span', { class: 'k', text: '의뢰' }),
-      el('span', { class: 'v', text: q.text, style: { fontWeight: '500', fontSize: '11.5px' } }),
+      el('span', { class: 'v', text: polishGameText(q.text), style: { fontWeight: '500', fontSize: '11.5px' } }),
       el('span', { class: 'd up', text: `+${q.creditedCoins ?? q.reward?.coins ?? 0}🪙 (엽전 변동에 포함)` }),
     ])
   );
@@ -84,7 +91,7 @@ export function openSettle(shell) {
             text: settleVerify.text,
           })
         : null,
-      el('div', { class: 'settle-rows', 'data-settle-actual': JSON.stringify(actualDelta) }, [...rows, ...rewardList]),
+      el('div', { class: 'settle-rows', 'data-settle-actual': JSON.stringify(actualDelta), 'data-hud-coins-sync': String(s.coins) }, [...rows, ...rewardList]),
       ledgerText ? el('div', { class: 'town-tip settle-ledger', 'data-ledger-ok': ledgerSumOk ? '1' : '0', text: ledgerText }) : null,
       res.interstitial
         ? el('div', { class: 'ad-slot' }, [

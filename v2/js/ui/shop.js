@@ -103,6 +103,8 @@ export function openShop(shell) {
     } else {
       shell.toast(`${def.name} 구입! (보유 ${res.left}개)`);
     }
+    // v2.6 P0 — 구매 직후 HUD 엽전을 0ms 로 맞춘다 (상점·정산·HUD 지연 불일치 0)
+    if (window.__V2__ && window.__V2__.shell) window.__V2__.shell.refresh();
     refreshAll();
   }
 
@@ -119,6 +121,30 @@ export function openShop(shell) {
           (discount ? ` · 새 고양이로 이어하기 상점 ${Math.round(discount * 100)}% 할인 적용 중` : ''),
       })
     );
+    // v2.6 P0 — 엽전이 모자랄 때만(상점 시트 내부에서만) 보상형 광고(+25엽전) 조건부 노출
+    const supply = typeof e.careSupplyStatus === 'function' ? e.careSupplyStatus() : null;
+    if (supply && (supply.showRewardedAdInSheet || tab === 'repeat')) {
+      body.appendChild(
+        el('div', { class: 'shop-supply-banner', 'data-shop-supply': '1' }, [
+          el('span', {
+            class: 'shop-supply-text',
+            text: (supply.dryStock ?? 0) <= 0
+              ? `🍚 사료가 떨어졌어요 — 4엽전으로 바로 살 수 있어요 (사료 ${supply.dryStock ?? 0} · 츄르 ${supply.churuStock ?? 0})`
+              : `🍲 상비 소비처 — 영양 사료·수제 간식·계절 소모품·이웃 선물 키트를 반복 구매해 엽전을 순환시켜요.`,
+          }),
+          supply.showRewardedAdInSheet
+            ? el('button', {
+                type: 'button',
+                class: 'shop-ad-btn',
+                'data-ad-ready': '0',
+                'aria-disabled': 'true',
+                text: `📺 보상형 광고 +${supply.rewardedAdCoins ?? 25} 엽전 (준비 중)`,
+                onclick: () => shell.openCoinAd(),
+              })
+            : null,
+        ])
+      );
+    }
 
     const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
     for (const item of getShopDisplayList(s, tab)) {
@@ -154,9 +180,9 @@ export function openShop(shell) {
     }
     body.appendChild(grid);
 
-    // 보유한 특별 간식·장난감 — 바로 사용
+    // 보유한 특별 간식·장난감·v2.6 반복 소비처 — 바로 사용
     const ownedExtra = Object.values(getShopDisplayList(s))
-      .filter((i) => i.source === 'extra' && i.rawCategory !== 'decor' && (s.inventory[i.id] || 0) > 0);
+      .filter((i) => (i.source === 'extra' || i.source === 'repeat') && i.rawCategory !== 'decor' && (s.inventory[i.id] || 0) > 0);
     if (ownedExtra.length) {
       body.appendChild(el('div', { class: 'section-title' }, ['가방 · 보유 아이템', el('span', { text: '눌러서 바로 써요' })]));
       const bag = el('div', { class: 'bag-list' });

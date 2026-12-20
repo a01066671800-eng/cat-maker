@@ -831,8 +831,8 @@ body { display: flex; justify-content: center; }
 .toast {
   position: fixed;
   left: 50%;
-  /* v2.3 — 하단 버튼·내레이션·탭을 가리지 않도록 상단 안전 여백(HUD 아래)으로 올린다 */
-  top: calc(env(safe-area-inset-top, 0px) + 58px);
+  /* v2.6 P1 — 상단 안전 영역 + pointer-events: none: 사건 시트의 건너뛰기·선택지 버튼을 가리지 않는다 */
+  top: max(12px, env(safe-area-inset-top, 12px));
   bottom: auto;
   transform: translate(-50%, -8px);
   background: rgba(46, 34, 24, 0.92);
@@ -841,13 +841,17 @@ body { display: flex; justify-content: center; }
   padding: 9px 15px;
   border-radius: 999px;
   opacity: 0;
-  pointer-events: none;
+  pointer-events: none !important;
+  user-select: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 120;
-  max-width: 88%;
+  z-index: 900;
+  width: fit-content;
+  max-width: min(92vw, 360px);
   text-align: center;
   line-height: 1.4;
 }
+/* 아지트 메인에서는 1줄 컴팩트 헤더(46px) 바로 아래에 띄운다 */
+#app.is-home ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 52px); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ================================================================ v2.3 — P0·P1 표기·연출 보강 */
@@ -1426,3 +1430,54 @@ body { display: flex; justify-content: center; }
 
 /* 풀화면 아지트에서 액세서리 배지가 상단 헤더 바로 아래에 오도록 */
 .home-full .azit-acc-badge { bottom: auto; }
+
+/* ================================================================ v2.6 P1 — 품종 100% 고정: 합성 비주얼 · 번개 건너뛰기 · 상비 탭 */
+/* 단일 품종 삽화 대신 [품종 무관 블러 배경 + 내 품종 스프라이트] 합성 */
+.own-composite {
+  position: relative; width: 100%; height: 100%;
+  background-size: cover; background-position: center;
+  display: flex; align-items: flex-end; justify-content: center;
+  overflow: hidden; box-sizing: border-box;
+}
+.own-composite img.own-breed-sprite {
+  width: auto; height: 78%; max-width: 82%; object-fit: contain;
+  filter: drop-shadow(0 4px 5px rgba(40, 28, 16, 0.30));
+  pointer-events: none;
+}
+.own-composite .own-breed-caption {
+  position: absolute; left: 6px; top: 6px;
+  font-size: 9.5px; font-weight: 800; color: #5b4630;
+  background: rgba(255, 251, 241, 0.92); border: 1px solid rgba(143, 108, 70, 0.3);
+  border-radius: 99px; padding: 2px 7px;
+}
+.rm-composite { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 4px; overflow: hidden; background-size: cover; background-position: center; display: flex; align-items: flex-end; justify-content: center; }
+.rm-composite img { width: auto; height: 82%; max-width: 86%; object-fit: contain; display: block; filter: drop-shadow(0 3px 4px rgba(40, 28, 16, 0.3)); }
+.ev-rare-art .own-composite { aspect-ratio: 4 / 3; border-radius: 10px; }
+.kd-art .own-composite { height: 158px; }
+
+/* 메인 '이번 주 마감' 버튼 (v2.6 P0) */
+.azit-bottom .home-actions .home-endweek-btn {
+  padding: 13px 10px; font-size: 13.5px; font-weight: 800; letter-spacing: -0.2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  flex: 0 0 38%;
+}
+.azit-bottom .home-actions .home-endweek-btn .sub { font-size: 9.5px; font-weight: 600; color: #7a6653; }
+.azit-bottom .home-actions .home-endweek-btn.is-ready { background: #fff3df; border-color: #e6b06a; color: #8a4a12; animation: endWeekPulse 1.6s ease-in-out infinite; }
+@keyframes endWeekPulse { 0%, 100% { box-shadow: 0 4px 12px rgba(44, 30, 16, 0.2); } 50% { box-shadow: 0 0 0 4px rgba(230, 176, 106, 0.35); } }
+.azit-bottom .home-actions .home-go-town.is-disabled, .azit-bottom .home-actions .home-go-town:disabled { opacity: 0.55; }
+
+/* 상점 '🍲 상비' 탭 */
+.shop-supply-banner { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; padding: 9px 10px; border-radius: 12px; background: #f7f2e8; border: 1px solid #e9dfce; }
+.shop-supply-text { font-size: 11.5px; font-weight: 700; color: #5b4630; line-height: 1.4; }
+.shop-ad-btn { width: 100%; border: 1px dashed #d8b98a; border-radius: 10px; background: #fff6e6; color: #7a5a2c; font-size: 11.5px; font-weight: 700; padding: 8px; font-family: inherit; }
+.shop-ad-btn[aria-disabled="true"] { opacity: 0.75; }
+.shop-tab-repeat .shop-item .si-desc { color: #6d5a47; }
+
+/* 소품 도감 — 품종 무관 일러스트 + 내 고양이 스프라이트 배지 */
+.prop-own-sprite { position: absolute; right: 4px; bottom: 4px; width: 30%; max-width: 46px; height: auto; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(40, 28, 16, 0.3)); pointer-events: none; }
+.decor-card .dc-art, .prop-card .prop-art { position: relative; }
+.dc-own-sprite { position: absolute; right: 4px; bottom: 4px; width: 30%; max-width: 44px; height: auto; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(40, 28, 16, 0.3)); pointer-events: none; }
+
+/* 미니게임 '⚡ 번개 건너뛰기' 버튼 */
+.game-top .g-skip-fast { margin-left: 6px; border: 1px solid rgba(255, 226, 160, 0.55); background: rgba(70, 46, 18, 0.55); color: #ffe9bf; border-radius: 999px; padding: 5px 12px; font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.game-top .g-skip-fast:disabled { opacity: 0.5; }

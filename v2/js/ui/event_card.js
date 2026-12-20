@@ -1,10 +1,12 @@
 // 동네 탐험 이벤트 · 연속 서사 시트
 import { el } from './dom.js';
-import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, eventBgFit, rareArt, rareArtOwnBreed, bgHasCat } from '../data/art_map.js';
+import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, eventBgFit, rareArt, rareArtInfo, rareArtOwnBreed, bgHasCat } from '../data/art_map.js';
 import { catSpriteEl, catCutForResult, catCutForEvent } from './cat_sprite.js';
 import { STAT_LABEL, fillWeekTokens } from '../core/store.js';
 import { NODE_META, TOWN_NODES } from '../data/town_map.js';
 import { assetUrl } from './dom.js';
+// v2.6 P1 — 문구·오타 정규화 가드 (영문 스탯 키·건너뛰여요·띄어쓰기 깨짐)
+import { polishGameText } from '../core/polish_and_unique_events.js';
 
 const TYPE_LABEL = { encounter: '돌발 인연', hidden_item: '숨은 보물', npc_quest: '단골 의뢰', breed: '품종 에피소드' };
 // v2.5 P0 — 결과 카드의 '계속'을 자동으로 진행해 결과 닫기 터치를 없앤다 (원하면 누르면 즉시 진행)
@@ -14,11 +16,17 @@ const RESULT_AUTO_ADVANCE_MS = 2600;
  *  v2.2 — 내 품종으로 그려진 판이 없으면(다른 품종 고양이가 그려진 그림) '내 고양이' 스프라이트 배지를 함께 단다. */
 function rareArtCard(m, engine = null) {
   const suffix = engine?.breed?.artSuffix || null;
-  const art = rareArt(m.id, suffix);
-  if (!art) return null;
-  const own = engine ? rareArtOwnBreed(m.id, suffix) : false;
-  const node = el('div', { class: 'ev-rare-art', 'data-art': art, 'data-own-breed': own ? '1' : '0' }, [
-    el('img', { src: assetUrl(art), alt: m.title, loading: 'lazy' }),
+  // v2.6 P1 — 내 품종 변형이 없는 희귀 스냅은 타 품종 단일 그림 대신 소프트 배경 + 내 품종 스프라이트 합성
+  const info = engine ? rareArtInfo(m.id, suffix) : { kind: 'none' };
+  if (info.kind === 'none') return null;
+  const own = info.kind === 'illustration' ? !!info.own : false;
+  const node = el('div', { class: 'ev-rare-art', 'data-art': info.kind === 'illustration' ? info.src : info.softSrc, 'data-own-breed': own ? '1' : '0', 'data-kind': info.kind }, [
+    info.kind === 'illustration'
+      ? el('img', { src: assetUrl(info.src), alt: m.title, loading: 'lazy' })
+      : el('div', { class: 'own-composite', 'data-soft': info.softSrc, 'data-single-breed': info.singleBreed || '', style: { backgroundImage: `url("${assetUrl(info.softSrc)}")` } }, [
+          el('span', { class: 'own-breed-caption', text: '내 고양이와 함께' }),
+          el('img', { class: 'own-breed-sprite', src: assetUrl(info.spriteSrc), alt: m.title, loading: 'lazy', 'data-own-sprite': '1' }),
+        ]),
     el('div', { class: 'ev-rare-cap', text: `📸 ${m.title}` }),
   ]);
   if (engine && !own) node.appendChild(ownBreedBadge(engine));
@@ -104,7 +112,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
       el('button', {
         class: 'ev-skip-btn',
         text: '건너뛰기 ⏭',
-        title: '이 사건을 건너뛰여요',
+        title: '이 사건을 건너뛰어요',
         onclick: () => {
           shell.engine.recordActualTouch('skip_event', event.id || 'event');
           const res = shell.engine.skipEvent();
@@ -122,7 +130,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
   function drawIntro() {
     body.innerHTML = '';
     body.appendChild(artBlock(catCutForEvent(event)));
-    body.appendChild(el('div', { class: 'ev-desc', text: event.description || event.text || '' }));
+    body.appendChild(el('div', { class: 'ev-desc', text: polishGameText(event.description || event.text || '') }));
     if (npc) {
       body.appendChild(
         el('div', { class: 'ev-npc' }, [
@@ -165,7 +173,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
         list.appendChild(
           el('button', {
             class: 'choice',
-            text: c.label,
+            text: polishGameText(c.label),
             onclick: () => choose(i),
           })
         );
@@ -184,7 +192,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     const replyText = res.choice
       ? flavorFor(res.choice, event)
       : res.reply || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.');
-    body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: replyText })]));
+    body.appendChild(el('div', { class: 'result-box' }, [el('p', { class: 'reply', text: polishGameText(replyText) })]));
     if (gift) {
       body.appendChild(el('div', { class: 'ev-gift', text: `🎁 선물을 주웠어요: ${gift.emoji} ${gift.name} — 동네 이웃에게 전하면 답례 편지를 받을 수 있어요.` }));
     }
@@ -260,7 +268,7 @@ export function openChainSheet(shell, chain, step) {
       el('button', {
         class: 'ev-skip-btn',
         text: '건너뛰기 ⏭',
-        title: '이번 연속 서사 단계를 건너뛰여요',
+        title: '이번 연속 서사 단계를 건너뛰어요',
         onclick: () => {
           // v2.5 P0 — 건너뛰기 1번으로 이번 주 강제 화면·연쇄를 한 번에 건너뛴다
           shell.engine.skipAllWeeklyInterrupts();

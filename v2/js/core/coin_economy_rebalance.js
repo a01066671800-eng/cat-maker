@@ -87,19 +87,20 @@ export function rollExploreCoins(rng = Math.random) {
   return exploreCoinMin + Math.floor(rng() * (exploreCoinMax - exploreCoinMin + 1));
 }
 
-/** 24주 경제 모델 검증 헬퍼 (밸런스 문서·QA 표용) */
-export function simulate24WeekEconomy({ optionalSpent = 291, adViews = 0 } = {}) {
+/** 24주 경제 모델 검증 헬퍼 (밸런스 문서·QA 표용) — v2.6: 상점 '🍲 상비' 반복 소비처 지출 포함 */
+export function simulate24WeekEconomy({ optionalSpent = 291, repeatSpent = 72, adViews = 0 } = {}) {
   // 평균 주간 유입: 기본 2 + 의뢰 약 2 + 탐험 약 3.5 + 축제·미니게임 평균 약 1.5 ≈ 9엽전/주 (생존 필수 지출 0~8엽전)
   const weeklyGross = 18; // v2.5 실측 보수치(주간 총수입)
   const weeklyEssential = 8; // 사료 4엽전 × 주 1~2회
   const grossIncome = 24 * weeklyGross + adViews * COIN_INCOME_TABLE.rewardedAdAmount;
   const essentialSpent = 24 * weeklyEssential;
   const netBeforeOptional = Math.max(0, grossIncome - essentialSpent);
-  const finalCoins = Math.max(0, netBeforeOptional - optionalSpent);
+  const finalCoins = Math.max(0, netBeforeOptional - repeatSpent - optionalSpent);
   return {
     weeks: 24,
     grossIncome,
     essentialSpent,
+    repeatSpent,
     netBeforeOptional,
     optionalSpent,
     finalCoins,

@@ -5,7 +5,8 @@ import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 import { decorKeyOf } from '../core/engine.js';
 import { playBrassWindchime, playWaterDrop, playPurr } from '../minigames/sfx_extra.js';
 // 9차 — 아지트 소품 도감 10종 일러스트(assets/art/props/)를 반응 카드·도감에 1:1로 붙인다
-import { propArt, PROP_DEX } from '../data/art_map.js';
+// v2.6 P1 — 소품 일러스트에서 타 품종 고양이를 지운 품종 무관 일러스트로 교체 + 내 품종 스프라이트 배지
+import { propArt, PROP_DEX, ownBreedSprite } from '../data/art_map.js';
 
 /** 상점 소품 id → PROP_REACTIONS_EXTRA 의 소품 키 */
 export const DECOR_REACTION_KEY = {
@@ -36,6 +37,7 @@ export function openDecorReactionsSheet(shell) {
   const ownedDecor = SHOP_ITEMS_EXTRA.filter(
     (item) => item.category === 'decor' && (s.decor || []).includes(decorKeyOf(item.id))
   );
+  const ownSprite = ownBreedSprite(e.breed?.artSuffix || 'cheese');
   const cycles = {};
 
   const body = el('div', { class: 'sheet-body decor-sheet-body' });
@@ -63,7 +65,10 @@ export function openDecorReactionsSheet(shell) {
     const cardArt = propArt(key);
     const card = el('div', { class: 'decor-card' }, [
       cardArt
-        ? el('div', { class: 'dc-art', 'data-art': cardArt }, [el('img', { src: assetUrl(cardArt), alt: item.name, loading: 'lazy' })])
+        ? el('div', { class: 'dc-art', 'data-art': cardArt }, [
+            el('img', { src: assetUrl(cardArt), alt: item.name, loading: 'lazy' }),
+            el('img', { class: 'dc-own-sprite', 'data-own-sprite': '1', src: assetUrl(ownSprite), alt: '', 'aria-hidden': 'true', loading: 'lazy' }),
+          ])
         : null,
       el('div', { class: 'dc-top' }, [
         el('span', { class: 'dc-ico', text: DECOR_ICON[item.id] || '🪴' }),
@@ -108,7 +113,10 @@ export function openDecorReactionsSheet(shell) {
     if (!art) continue;
     dexGrid.appendChild(
       el('div', { class: 'prop-card', 'data-prop': p.key, 'data-art': art }, [
-        el('div', { class: 'prop-art' }, [el('img', { src: assetUrl(art), alt: p.title, loading: 'lazy' })]),
+        el('div', { class: 'prop-art' }, [
+          el('img', { src: assetUrl(art), alt: p.title, loading: 'lazy' }),
+          el('img', { class: 'prop-own-sprite', 'data-own-sprite': '1', src: assetUrl(ownSprite), alt: '', 'aria-hidden': 'true', loading: 'lazy' }),
+        ]),
         el('div', { class: 'prop-name', text: p.title }),
         el('div', { class: 'prop-desc', text: p.desc }),
       ])

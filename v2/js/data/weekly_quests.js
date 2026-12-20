@@ -4,6 +4,8 @@ import { TOWN_NODES } from './town_map.js';
 import { EXTRA_WEEKLY_QUESTS } from './extra_weekly_quests_data.js';
 // v2.5 — 주간 의뢰 엽전 보상 하향 (생성 시점에 한 번만 적용해 표시=실제 지급이 같도록)
 import { COIN_INCOME_TABLE } from '../core/coin_economy_rebalance.js';
+// v2.6 P1 — 의뢰 문구 문구·오타·영문 스탯 키(stamina 등) 정규화
+import { polishGameText } from '../core/polish_and_unique_events.js';
 
 export const TRACK_LABEL = {
   'care.pet': '쓰다듬기',
@@ -71,7 +73,7 @@ export function adaptExtraQuest(q) {
   const map = EXTRA_TRACK[q.targetType] || { special: q.targetType };
   return {
     id: q.id,
-    text: `${q.title} — ${q.desc}`,
+    text: polishGameText(`${q.title} — ${q.desc}`),
     title: q.title,
     desc: q.desc,
     track: map.track || null,
@@ -124,7 +126,7 @@ export function generateWeeklyQuests(week, season, flags = {}, breed = null) {
     }
     quests.push({
       id: `q${week}_${seq}`,
-      text: q.text,
+      text: polishGameText(q.text),
       track: q.track,
       need: q.need,
       reward,

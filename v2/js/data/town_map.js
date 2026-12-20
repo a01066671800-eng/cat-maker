@@ -3,10 +3,12 @@
 // 품종별 고유 성격 이벤트 14종(7품종×2)은 해당 품종으로 탐험할 때 가끔 열린다.
 import { TOWN_NODES as BASE_NODES, TOWN_EVENTS as BASE_EVENTS } from './town_map_data.js';
 import { TOWN_NODES_EXTRA, TOWN_EVENTS_EXTRA } from './town_extra_data.js';
-import { pickRandomEvent, pickExtraRandomEvent, EVENT_COOLDOWN_WEEKS, EVENT_MAX_REPEAT } from './random_events.js';
+import { pickRandomEvent, pickExtraRandomEvent, EVENT_COOLDOWN_WEEKS, EVENT_MAX_REPEAT, RANDOM_EVENTS, weeksMatchSeason } from './random_events.js';
 import { NPC_LINES } from './npc_lines.js';
 import { NPC_DIALOGUES_EXTRA } from './shop_npc_extra_data.js';
 import { BREED_EVENTS } from './breed_events_data.js';
+// v2.6 P1 — 회차 내 사건 중복 금지(usedEventIds) · 모든 사건 소진 시에만 변형 선택지 · 문구 정규화
+import { buildVariantScene, polishSceneTexts } from '../core/polish_and_unique_events.js';
 
 /** 7개 지역: 골목길·편의점 앞·공터·기와지붕·뒷산 정자·한옥 찻집 앞·바닷가 방파제 */
 export const TOWN_NODES = [...BASE_NODES, ...TOWN_NODES_EXTRA];
@@ -188,25 +190,26 @@ export function rollNodeEvent(nodeId, ctx = {}) {
   const seen = ctx.seen || [];
   const recent = ctx.recent || {};
   const counts = ctx.counts || {};
+  const usedIds = ctx.usedIds || [];
   const week = ctx.week || 1;
+  const used = (id) => usedIds.includes(id);
+  // v2.6 — 회차 내 사용(usedEventIds) + 지금까지 본 사건(seenEvents)은 다시 띄우지 않는다
+  const seenBefore = (id) => used(id) || seen.includes(id);
   const inCooldown = (id) => week - (typeof recent[id] === 'number' ? recent[id] : -999) < EVENT_COOLDOWN_WEEKS;
   const capped = (id) => (Number(counts[id]) || 0) >= EVENT_MAX_REPEAT;
 
+  // 0) 한 회차에 이미 본 사건은 다시 띄우지 않는다 (v2.6 P1)
   // 1) 품종 고유 성격 이벤트 (아직 안 본 것 중, 최근 본 것·반복 상한은 건너뜀)
   if (ctx.breed) {
-    const bCands = unseenBreedEvents(ctx.breed, seen).filter((e) => !inCooldown(e.id) && !capped(e.id));
+    const bCands = breedEventsFor(ctx.breed).filter((e) => !seenBefore(e.id) && !inCooldown(e.id) && !capped(e.id));
     if (bCands.length && Math.random() < 0.3) {
       return convertBreedEvent(bCands[Math.floor(Math.random() * bCands.length)], nodeId);
     }
   }
 
-  const cands = candidatesForNode(nodeId, ctx);
+  const allNode = eventsForNode(nodeId).filter((e) => conditionsMet(e, ctx));
+  const cands = allNode.filter((e) => !seenBefore(e.id));
   if (cands.length) {
-    // 추가 돌발 사건 20종도 후보가 여럿일 때 가끔(12%) 끼어든다 (후보가 하나뿐이면 그 지역 이벤트를 확실히 보여 준다)
-    if (cands.length > 1 && Math.random() < 0.12) {
-      const extra = pickExtraRandomEvent(seen, recent, week, EVENT_COOLDOWN_WEEKS, counts);
-      if (extra && !inCooldown(extra.id) && !capped(extra.id)) return convertRandomEvent(extra, nodeId);
-    }
     // NPC 의뢰·숨은 아이템이 있으면 조금 더 자주 열리게
     const weighted = [];
     for (const e of cands) {
@@ -216,8 +219,24 @@ export function rollNodeEvent(nodeId, ctx = {}) {
     }
     return weighted[Math.floor(Math.random() * weighted.length)];
   }
-  // 이 지역 이벤트를 전부 봤고 쿨다운·상한 중이면, 돌발 사건 60종 풀에서 (같은 쿨다운·상한·계절 조건으로) 고른다
-  return convertRandomEvent(pickRandomEvent(week, seen, recent, EVENT_COOLDOWN_WEEKS, counts), nodeId);
+  // 이 지역 이벤트를 이번 회차에 전부 소진 → 돌발 사건 60종 중 아직 안 본 것에서 (쿨다운·상한·계절 조건으로) 고른다
+  const extraEvent = pickRandomEvent(week, seen, recent, EVENT_COOLDOWN_WEEKS, counts, usedIds);
+  if (extraEvent) return convertRandomEvent(extraEvent, nodeId);
+
+  // 모든 사건을 1회씩 다 본 경우에만 변형 선택지(variantMode)로 다시 보여 준다 (제목·선택지가 달라진다)
+  //  · 전체 풀 = 조건을 만족하는 모든 지역 이벤트 + 돌발 사건 60종 · 그래도 8주 쿨다운·회차 3회 상한은 지킨다
+  const allPool = [
+    ...TOWN_EVENTS.filter((e) => conditionsMet(e, ctx)),
+    ...RANDOM_EVENTS.map((e) => convertRandomEvent(e, nodeId)),
+  ];
+  const gapOf = (e) => week - (typeof recent[e.id] === 'number' ? recent[e.id] : -999);
+  const underCap = allPool.filter((e) => (Number(counts[e.id]) || 0) < EVENT_MAX_REPEAT);
+  const basePool = underCap.length ? underCap : allPool;
+  const coolPool = basePool.filter((e) => gapOf(e) >= EVENT_COOLDOWN_WEEKS);
+  const pool = coolPool.length ? coolPool : basePool;
+  const variantBase = pool[Math.floor(Math.random() * pool.length)] || convertRandomEvent(RANDOM_EVENTS[0], nodeId);
+  const baseEvent = variantBase.nodeId ? variantBase : convertRandomEvent(variantBase, nodeId);
+  return polishSceneTexts(buildVariantScene(baseEvent));
 }
 
 /** NPC 인연 대사 (장소별) — 기존 5곳 + 찻집 주인·등대지기 */

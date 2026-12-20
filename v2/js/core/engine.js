@@ -99,6 +99,15 @@ import {
 import { COIN_INCOME_TABLE, getRewardedAdButtonState } from './coin_economy_rebalance.js';
 // v2.5 — 한 주 실제 터치 8회 이하 페이싱 (건너뛰기 1회로 연쇄 전체 스킵)
 import { skipAllWeeklyInterrupts as buildSkippedPacing } from './touch_budget_pacing.js';
+// v2.6 — 사료 0개 즉시 구매·엽전 반복 소비처 · 품종 100% 고정 · 회차 내 사건 중복 금지 · 문구 정규화
+import {
+  REPEAT_CONSUMABLES,
+  getCareSupplyStatus,
+  applyConsumableEffects,
+  feedOrBuyInCareSheet,
+} from './food_and_sink_economy.js';
+import { initRunBreedLock, guardBreedOnPatch, purchasePropSafely, getLockedBreed } from './breed_lock_guard.js';
+import { ensureRunEventTracker, markEventUsed, polishGameText, polishSceneTexts, buildVariantScene } from './polish_and_unique_events.js';
 
 const CARE_AP = { nap: 1 };
 const chainCooldownCategory = 'event';
@@ -217,6 +226,9 @@ export class Engine extends GameLoopStateMachine {
     this.state = s;
     clampStaminaState(this.state);
     ensureWeeklyCare(this.state);
+    // v2.6 — 회차 시작 품종 100% 고정(state.breed = state.lockedBreed) · 회차 내 사건 중복 추적
+    initRunBreedLock(this.state, state?.lockedBreed ?? state?.breed);
+    ensureRunEventTracker(this.state);
     if (!this.state.cooldownTracker || typeof this.state.cooldownTracker !== 'object') this.state.cooldownTracker = {};
     if (!Array.isArray(this.state.ownedShopItems)) this.state.ownedShopItems = [];
     this.meta = loadMeta();
@@ -386,18 +398,28 @@ export class Engine extends GameLoopStateMachine {
 
     if (def.source === 'extra' && def.rawCategory === 'decor') {
       const key = decorKeyOf(itemId);
-      s.decor = Array.isArray(s.decor) ? s.decor : [];
-      if (!s.decor.includes(key)) s.decor.push(key);
-      if (def.statDelta) this._applyDirectStatDelta(def.statDelta);
-      if (def.moodDelta) s.mood = clamp(s.mood + def.moodDelta);
-      const fresh = evaluateAlbum(s);
-      this.save();
-      return { ok: true, item: def, price, decor: s.decor.slice(), coins: s.coins, newAlbum: fresh };
+      // v2.6 P1 — 소품 구매(방석 65엽전 등)가 메인 고양이 품종을 바꾸지 못하게 구매 래퍼로 감싼다
+      return purchasePropSafely(s, def, () => {
+        s.decor = Array.isArray(s.decor) ? s.decor : [];
+        if (!s.decor.includes(key)) s.decor.push(key);
+        guardBreedOnPatch(s, { decor: s.decor });
+        if (def.statDelta) this._applyDirectStatDelta(def.statDelta);
+        if (def.moodDelta) s.mood = clamp(s.mood + def.moodDelta);
+        const fresh = evaluateAlbum(s);
+        this.save();
+        return { ok: true, item: def, price, decor: s.decor.slice(), coins: s.coins, newAlbum: fresh, breed: s.breed };
+      });
     }
     if (def.source === 'extra') {
       s.inventory[itemId] = (s.inventory[itemId] || 0) + 1;
       this.save();
       return { ok: true, item: def, price, left: s.inventory[itemId], coins: s.coins };
+    }
+    // v2.6 — 엽전 반복 소비처 7종(영양 사료·수제 간식·계절 소모품·이웃 선물 키트) 구매 → 재고에 쌓인다
+    if (def.source === 'repeat') {
+      s.inventory[itemId] = (s.inventory[itemId] || 0) + 1;
+      this.save();
+      return { ok: true, item: def, price, left: s.inventory[itemId], coins: s.coins, repeat: true };
     }
     if (def.source === 'accessory') {
       s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
@@ -425,9 +447,21 @@ export class Engine extends GameLoopStateMachine {
     return { ok: false, reason: 'NO_ITEM' };
   }
 
-  /** 보유한 특별 간식·장난감 사용 (간식은 1개 소모, 장난감은 재사용) */
+  /** 보유한 특별 간식·장난감·반복 소비처 사용 (간식은 1개 소모, 장난감은 재사용) */
   useItem(itemId) {
     const s = this.state;
+    // v2.6 — 반복 소비처(영양 사료·수제 간식·계절 소모품·이웃 선물 키트) 사용
+    const repeatItem = REPEAT_CONSUMABLES[itemId];
+    if (repeatItem) {
+      const ownedRepeat = s.inventory[itemId] || 0;
+      if (ownedRepeat <= 0) return { ok: false, reason: 'NO_ITEM' };
+      s.inventory[itemId] = ownedRepeat - 1;
+      applyConsumableEffects(s, repeatItem);
+      if (repeatItem.category === 'food' || repeatItem.category === 'snack') bumpQuests(s.quests, 'care.feed');
+      const freshRepeat = evaluateAlbum(s);
+      this.save();
+      return { ok: true, item: repeatItem, category: repeatItem.category, left: s.inventory[itemId], newAlbum: freshRepeat };
+    }
     const item = shopItemById(itemId);
     if (!item || item.category === 'decor') return { ok: false, reason: 'NOT_USABLE' };
     const owned = s.inventory[item.id] || 0;
@@ -443,6 +477,36 @@ export class Engine extends GameLoopStateMachine {
     const fresh = evaluateAlbum(s);
     this.save();
     return { ok: true, item, category: item.category, left: s.inventory[item.id] || 0, newAlbum: fresh };
+  }
+
+  /** v2.6 — 돌봄 시트·상점 공용 사료/간식 공급 현황 (엽전 부족 시에만 시트 내부 광고 노출) */
+  careSupplyStatus() {
+    return getCareSupplyStatus(this.state, {
+      dryFood: shopPriceOf('dryFood', this.state),
+      churu: shopPriceOf('churu', this.state),
+    });
+  }
+
+  /** v2.6 — 사료·간식이 0개여도 엽전이 있으면 즉시 구매 후 급여 (단일 가격 소스 buy 경유) */
+  careWithInstantBuy(action) {
+    const s = this.state;
+    const itemId = action === 'churu' ? 'churu' : 'dryFood';
+    if ((s.inventory[itemId] || 0) <= 0) {
+      const price = shopPriceOf(itemId, s);
+      if (Number(s.coins ?? 0) < price) {
+        return { ok: false, reason: 'need_coins_for_food', showRewardedAdInSheet: true, price, coins: s.coins };
+      }
+      const bought = this.buy(itemId);
+      if (!bought.ok) return { ok: false, reason: bought.reason || 'NO_COINS', showRewardedAdInSheet: true };
+    }
+    const res = this.care(action);
+    if (res && res.ok) res.autoBought = true;
+    return res;
+  }
+
+  /** v2.6 — 회차 내 사용 사건 id 목록 (중복 금지 추적) */
+  usedEventIdsView() {
+    return ensureRunEventTracker(this.state).slice();
   }
 
   /** 아지트에서 고양이를 쓰다듬었을 때(홈 화면 터치) → 확장 의뢰·업적 카운트 */
@@ -637,6 +701,8 @@ export class Engine extends GameLoopStateMachine {
 
   save() {
     const s = this.state;
+    // v2.6 P1 — 저장 직전에도 고정 품종을 강제 복원한다 (소품 구매·이벤트 보상이 품종을 덮어쓰지 못함)
+    s.lockedBreed = getLockedBreed(s);
     // v2.3 — 체력은 저장 시점에도 0~100 으로 고정
     clampStaminaState(s);
     // 이번 주 최저 체력 갱신 (확장 의뢰: 체력 유지)
@@ -839,9 +905,12 @@ export class Engine extends GameLoopStateMachine {
       recent: s.eventLastSeen || {},
       counts: s.eventCounts || {},
       breed: s.breed,
+      // v2.6 P1 — 회차 내 이미 본 사건 id (같은 사건 재등장 금지)
+      usedIds: ensureRunEventTracker(s),
     };
     const event = rollNodeEvent(nodeId, ctx);
-    s.activeEvent = { ...event, nodeId, timeOfDay: this.phase };
+    // v2.6 P1 — 화면에 바로 띄우기 전에 문구·오타 정규화(영문 스탯 키·건너뛰여요 등)
+    s.activeEvent = { ...polishSceneTexts(event), nodeId, timeOfDay: this.phase };
     s.fsmState = LOOP_STATES.EXPLORE_EVENT;
     bumpQuests(s.quests, `explore.${nodeId}`);
     bumpQuests(s.quests, 'npc.talk');
@@ -945,6 +1014,8 @@ export class Engine extends GameLoopStateMachine {
     }
 
     if (!s.seenEvents.includes(event.id)) s.seenEvents.push(event.id);
+    // v2.6 P1 — 회차 내 사용 사건으로 기록 (같은 사건은 이 회차에 다시 뜨지 않는다)
+    markEventUsed(s, event.id);
     // v2.2 — 중복 쿨다운: 어떤 주에 이 사건을 봤는지 기록한다(최근 6주 안에 본 사건은 다시 뽑지 않음)
     s.eventLastSeen = s.eventLastSeen || {};
     s.eventLastSeen[event.id] = s.week || 1;
@@ -970,7 +1041,7 @@ export class Engine extends GameLoopStateMachine {
     return {
       ok: true,
       choice,
-      reply: (choice && choice.reply) || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.'),
+      reply: polishGameText((choice && choice.reply) || (event.type === 'hidden_item' ? `${event.title} — 작은 보물을 챙겨 아지트로 돌아왔다.` : '조용히 골목을 한 바퀴 돌았다.')),
       applied,
       gained: Object.keys(s.stats).filter((k) => s.stats[k] !== before[k]),
       capNotes: this._capNotes.slice(),
@@ -1068,6 +1139,7 @@ export class Engine extends GameLoopStateMachine {
     const event = s.activeEvent;
     if (!event) return { ok: false, reason: 'NO_EVENT' };
     if (!s.seenEvents.includes(event.id)) s.seenEvents.push(event.id);
+    markEventUsed(s, event.id);
     s.eventLastSeen = s.eventLastSeen || {};
     s.eventLastSeen[event.id] = s.week || 1;
     recordCooldownTrigger(s, { id: event.id, category: 'event' }, s.week || 1, 'event');
@@ -2469,6 +2541,51 @@ export class Engine extends GameLoopStateMachine {
     };
   }
 
+  /**
+   * v2.6 P0 — 시뮬레이션용 반복 소비처 지출 (일반 플레이: 매주 사료·수제 간식 1개, 4주마다 계절 소모품, 격주 선물 키트)
+   *      실제 유저가 상점 '🍲 상비' 탭에서 사서 바로 쓰는 흐름을 그대로 흔내 낸다.
+   */
+  simSpendRepeatConsumables() {
+    const s = this.state;
+    if (!s || s.ending) return 0;
+    // "일반 플레이": 생활비 완충 70엽전을 남기고, 그 위로 쌓이는 여유분을 상점 '🍲 상비'에서 반복 소비한다
+    const BUFFER = 62;
+    let bought = 0;
+    const price = (id) => shopPriceOf(id, s);
+    const afford = (id, buffer = 0) => (s.coins || 0) >= price(id) + buffer;
+    const buyUse = (id) => {
+      if (!afford(id, BUFFER)) return false;
+      const r = this.buyShopItem(id);
+      if (!r.ok) return false;
+      const u = this.useItem(id);
+      bought += 1;
+      return !!(u && u.ok);
+    };
+    const w = s.week || 1;
+    const season = this.seasonId;
+    // 0) 넉넉한 플레이어는 사료를 4개까지 상비한다 (반복 소비에 밀려 굶지 않게)
+    let stocked = 0;
+    while ((s.inventory.dryFood || 0) < 4 && (s.coins || 0) >= price('dryFood') && stocked < 4) {
+      if (!this.buy('dryFood').ok) break;
+      stocked += 1;
+    }
+    // 1) 4주마다 그 계절의 계절 소모품 (여름 38 · 겨울 42 · 봄·가을 36) — 완충 44엽전을 남길 때만
+    if (w % 4 === 0) {
+      const sid = season === 'summer' ? 'season_cool_pack' : season === 'winter' ? 'season_hot_pack' : 'season_shed_care';
+      if (afford(sid, 40)) buyUse(sid);
+    }
+    // 2) 4주마다 이웃 선물 키트 (인연 +12 · 30엽전) — 완충 44엽전
+    if (w % 4 === 2 && afford('neighbor_gift_kit', 44)) buyUse('neighbor_gift_kit');
+    // 3) 6주마다 황태 수제 트릿(26) — 완충 46엽전
+    if (w % 6 === 0 && afford('pollack_treat', 46)) buyUse('pollack_treat');
+    // 4) 여유가 생길 때마다 상비 간식 (영양 사료 22 ↔ 수제 참치 츄르 16) 최대 2개
+    for (let i = 0; i < 2; i += 1) {
+      const id = (w + i) % 2 === 0 ? 'nutritious_food' : 'handmade_churu';
+      if (!buyUse(id)) break;
+    }
+    return bought;
+  }
+
   /** v2.4 P1-1 — 시뮬레이션용: 여유가 있으면 선택적 지출처(프레임·소품·꾸미기·특별 간식)를 사 모은다 */
   simSpendOptionalSinks() {
     const s = this.state;
@@ -2644,6 +2761,8 @@ export class Engine extends GameLoopStateMachine {
         if (settled.ending) break;
         // v2.4 P1-1 — 선택적 지출처(꾸미기·프레임·소품·특별 간식)를 사 모으는 스타일
         if (style.shopSink) this.simSpendOptionalSinks();
+        // v2.6 — 엽전 반복 소비처(영양 사료·수제 간식·계절 소모품·선물 키트)를 사서 바로 쓰는 스타일
+        if (style.repeatSink) this.simSpendRepeatConsumables();
       }
       // 체력이 바닥나면 낮잠
       const napAt = SIM_CARE[style.care] ? SIM_CARE[style.care].nap : 0;
@@ -2676,6 +2795,8 @@ export const SIM_STYLES = {
   reckless: { care: 'nonap', explore: 'rotate', choice: 'wildest', minigame: false },
   collector: { care: 'active', explore: 'rotate', choice: 'safe', chainChoice: 'flag:FATHER_CLUE_DISMISSED', minigame: true },
   shopper: { care: 'active', explore: 'rotate', choice: 'safe', chainChoice: 'wildest', minigame: true, shopSink: true },
+  // v2.6 — 일반 플레이(반복 소비처 지출 포함): 균형 루프 + 상점 '🍲 상비' 반복 구매
+  repeat: { care: 'full', explore: 'rotate', choice: 'safe', chainChoice: 'wildest', minigame: false, repeatSink: true },
   sickly: { care: 'feed', explore: 'none', choice: 'safe', minigame: false },
   neglect: { care: 'none', explore: 'none', choice: 'safe', minigame: false },
 };

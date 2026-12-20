@@ -1,7 +1,7 @@
 // 추억 앨범 — 72장 폴라로이드(기본 50 + 고유 스토리 22) + 아깝게 놓친 앨범 TOP3 · 다음 회차 추천 + 업적/도감 입구
 import { el, clear, assetUrl } from './dom.js';
 import { ALBUM_CATALOG } from '../data/album_catalog.js';
-import { albumArt, albumArtOwnBreed, specialScenes } from '../data/art_map.js';
+import { albumArt, albumArtOwnBreed, albumArtInfo, specialScenes } from '../data/art_map.js';
 import { scaledStat } from '../core/store.js';
 import { analyzeAlbumAndNextRun, renderAlbumHintCardHTML } from '../util/album_hint_guide.js';
 import { openAchievementsSheet } from './achievements.js';
@@ -40,20 +40,26 @@ export function mountAlbum(shell, root, opts = {}) {
     clear(grid);
     for (const card of ALBUM_CATALOG) {
       const owned = got.has(card.id);
-      const art = owned ? albumArt(card.id, e.breed.artSuffix) : null;
-      const ownBreedArt = owned && art ? albumArtOwnBreed(card.id, e.breed.artSuffix) : false;
+      // v2.6 P1 — 내 품종 전용 컷이 없으면 타 품종 단일 삽화 대신 [소프트 배경 + 내 품종 스프라이트] 합성
+      const artInfo = owned ? albumArtInfo(card.id, e.breed.artSuffix) : { kind: 'none' };
+      const ownBreedArt = artInfo.kind === 'illustration' && !!artInfo.own;
       const ph = el('div', { class: 'ph' });
-      if (art) {
-        ph.appendChild(el('img', { src: assetUrl(art), alt: card.title, loading: 'lazy' }));
-        // v2.2 — 내 품종 변형이 아직 없는 단일 그림(다른 품종이 그려진 삽화)에는 내 고양이 스프라이트 배지를 얹어 내 품종과 잇는다
-        if (owned && !ownBreedArt) {
-          ph.appendChild(
-            el('span', { class: 'own-breed-badge album-own-badge', 'data-own-badge': '1' }, [
-              el('img', { src: assetUrl(`assets/sprites/${e.breed.sprite}_happy.webp`), alt: '', 'aria-hidden': 'true' }),
-              el('span', { text: '내 고양이' }),
-            ])
-          );
-        }
+      if (artInfo.kind === 'illustration') {
+        ph.appendChild(el('img', { src: assetUrl(artInfo.src), alt: card.title, loading: 'lazy' }));
+      } else if (artInfo.kind === 'composite') {
+        // 단일 삽화(타 품종 고양이) → 블러 배경 + 내 고양이 스프라이트 합성 + '내 고양이' 배지
+        ph.appendChild(
+          el('div', { class: 'own-composite', 'data-soft': artInfo.softSrc, 'data-single-breed': artInfo.singleBreed || '', style: { backgroundImage: `url("${assetUrl(artInfo.softSrc)}")` } }, [
+            el('span', { class: 'own-breed-caption', text: '내 고양이와 함께' }),
+            el('img', { class: 'own-breed-sprite', src: assetUrl(artInfo.spriteSrc), alt: card.title, loading: 'lazy', 'data-own-sprite': '1' }),
+          ])
+        );
+        ph.appendChild(
+          el('span', { class: 'own-breed-badge album-own-badge', 'data-own-badge': '1' }, [
+            el('img', { src: assetUrl(`assets/sprites/${e.breed.sprite}_happy.webp`), alt: '', 'aria-hidden': 'true' }),
+            el('span', { text: '내 고양이' }),
+          ])
+        );
       } else {
         ph.appendChild(el('span', { class: 'wash', text: owned ? '🐾' : '🔒' }));
       }

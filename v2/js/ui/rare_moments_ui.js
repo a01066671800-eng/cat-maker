@@ -6,7 +6,8 @@ import { decorateSheet } from './sheet_kit.js';
 import { NPC_REPLY_LETTERS } from '../data/npc_gifts_data.js';
 import { RARE_MOMENTS } from '../data/rare_moments_data.js';
 // 9차 — 희귀 스냅 12종 전용 폴라로이드 그림(assets/art/rare/)을 카드·상세에 1:1로 붙인다
-import { rareArt } from '../data/art_map.js';
+// v2.6 P1 — 내 품종 변형이 없는 스냅은 타 품종 단일 그림 대신 [소프트 배경 + 내 품종 스프라이트] 합성
+import { rareArt, rareArtInfo } from '../data/art_map.js';
 import { assetUrl } from './dom.js';
 
 /**
@@ -100,11 +101,18 @@ export function openRareMomentsSheet(root = document.body, options = {}) {
 
     if (selectedItem.type === 'moment') {
       const m = selectedItem.data;
-      const art = rareArt(m.id, artSuffix);
+      const info = rareArtInfo(m.id, artSuffix);
+      const art = info.kind === 'illustration' ? info.src : null;
+      const compositeHtml =
+        info.kind === 'composite'
+          ? `<div class="rm-composite" data-soft="${info.softSrc}" style="background-image:url('${assetUrl(info.softSrc)}')"><img class="own-breed-sprite" data-own-sprite="1" src="${assetUrl(info.spriteSrc)}" alt="${m.title}"></div>`
+          : null;
       detail.innerHTML = `
         <div style="background:#fff;border:1px solid #e5dccb;padding:10px 10px 14px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,0.08);margin-bottom:10px;">
           ${
-            art
+            compositeHtml
+              ? compositeHtml
+              : art
               ? `<div class="rm-polaroid-art" data-art="${art}" style="border-radius:4px;overflow:hidden;background:#efe3cd;"><img src="${assetUrl(art)}" alt="${m.title}" style="display:block;width:100%;aspect-ratio:1/1;object-fit:cover;"></div>`
               : `<div style="height:120px;border-radius:4px;background:linear-gradient(135deg,#efe3cd,#d8e4e8);display:flex;align-items:center;justify-content:center;font-size:36px;">📷</div>`
           }
@@ -155,11 +163,13 @@ export function openRareMomentsSheet(root = document.body, options = {}) {
           unlocked ? '#d2be9e' : '#e5dccd'
         };background:${unlocked ? '#fffaf2' : '#f3ece0'};cursor:${unlocked ? 'pointer' : 'default'};`;
 
-        const art = rareArt(m.id, artSuffix);
+        const info = rareArtInfo(m.id, artSuffix);
+        const thumbSrc = info.kind === 'illustration' ? info.src : info.kind === 'composite' ? info.spriteSrc : null;
+        const art = thumbSrc;
         card.innerHTML = unlocked
           ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                 ${art ? `<img class="rm-thumb" src="${assetUrl(art)}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;box-shadow:0 1px 4px rgba(74,59,44,0.18);">` : ''}
+                 ${art ? `<img class="rm-thumb" data-thumb-kind="${info.kind}" src="${assetUrl(art)}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;box-shadow:0 1px 4px rgba(74,59,44,0.18);${info.kind === 'composite' ? 'background:#f3ead9' : ''}">` : ''}
                  <strong style="font-size:14px;">📸 ${m.title}</strong>
                </div>
                <span style="font-size:11px;padding:2px 7px;border-radius:99px;background:#e4f0e8;color:#2b6f4b;font-weight:700;flex-shrink:0;">해금됨</span>

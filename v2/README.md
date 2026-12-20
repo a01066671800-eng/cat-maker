@@ -1,0 +1,342 @@
+# 길냥이 메이커 2.0 (v2_rebuild)
+
+기존 v12(`cat-maker/app/`, `cat-maker/github-pages/`, 피클 미니앱 `2817c550`)는 **손대지 않고 그대로** 두고,
+9점대 리빌드를 별도 폴더에서 새로 세운 트리입니다. 정적 파일만으로 동작합니다(빌드 없음).
+
+```
+cat-maker/v2_rebuild/
+├─ index.html               # 진입점 (클래식 스크립트로 v12 미니게임 엔진 → 모듈 부트)
+├─ css/style.css            # 390×844 세로 기준 한지 크림 톤 UI
+├─ js/
+│  ├─ boot.js               # 세이브 확인 → 시작 화면 또는 이어하기
+│  ├─ core/
+│  │  ├─ engine.js          # GameLoopStateMachine 상속 · 52주 진행·돌봄·탐험·정산·엔딩
+│  │  ├─ game_loop_fsm.js   # (수령 모듈) 9점대 코어 루프 상태머신
+│  │  ├─ store.js           # 상태·저장소·스탯 다리(순응/야생/호기심/유대/체력 ↔ 기분/배부름/청결/건강/엽전)
+│  │  ├─ album_rules.js     # 앨범 50종 해금 판정
+│  │  ├─ endings_rule.js    # 엔딩 12종 판정
+│  │  ├─ town_board_rules.js # (7차) 동네 소문판 20종 조건 어댑터
+│  │  ├─ npc_gifts_rules.js  # (7차) NPC 선물 7종·답례 편지 7종 NPC/지역 매핑
+│  │  └─ rare_moments_rules.js # (7차) 희귀 순간 12종 계절·날씨·시간·지역·액세서리 매핑
+│  ├─ audio/ambient_sfx.js  # (7차) WebAudio 환경음 rain/waves/night 생성기
+│  ├─ data/                 # 게임 데이터 (대부분 자동 생성)
+│  │  ├─ breeds.js          # 7품종
+│  │  ├─ azit_lines.js      # 아지트 대사 30종 (v12)
+│  │  ├─ npc_lines.js       # 단골 NPC 심화 대사 20종 (v12)
+│  │  ├─ season_events.js   # 돌발 사건 40종 (v12 events.json)
+│  │  ├─ album_catalog.js   # 앨범 50종 (v12 album.json)
+│  │  ├─ endings_data.js    # 엔딩 12종 (v12 balance.json)
+│  │  ├─ town_map_data.js   # (수령 모듈) 5지역 25종 탐험 이벤트
+│  │  ├─ town_map.js        # 조건 판정·뱃지·이벤트 선택·NPC 대사 연결
+│  │  ├─ story_chains_data.js # (수령 모듈) 연속 서사 5세트
+│  │  ├─ story_chains.js    # 주차·플래그로 단계 꺼내기
+│  │  ├─ cutscene_data.js   # (수령 모듈) 컷신 6종
+│  │  ├─ cutscenes.js       # 컷신 트리거·표정 스프라이트 매핑
+│  │  ├─ weekly_quests.js   # 주간 의뢰 생성·진행
+│  │  ├─ art_map.js         # 앨범/엔딩/배경 그림 매핑 (2차 배치 대비 분리)
+│  │  └─ art_manifest.js    # assets/art 실제 파일 목록 (자동 생성)
+│  ├─ stage/
+│  │  ├─ azit_stage.js      # 실시간 아지트 무대 — 야외 골목 비밀 아지트(수채화 골목·처마·등불·계절/시간대/비) + 수채화 스프라이트·파티클·진동
+│  │  └─ season_weather_fx.js # 계절 파티클(야외 무대 전체에 내림)
+│  ├─ ui/                   # shell·home·town·quests·album·cutscene·event_card·settle·ending·minigame·story_flow
+│  ├─ share/ending_share_card.js # (수령 모듈) 720×960 폴라로이드 공유 카드
+│  ├─ util/album_hint_guide.js   # (수령 모듈) 놓친 앨범 TOP3 · 다음 회차 추천
+│  └─ legacy/               # v12 그대로 복사: core.js · audio.js · minigames/*.js
+├─ assets/
+│  ├─ bgm/                  # v12 BGM 6곡
+│  ├─ voices/               # 고양이 상황별 음성 7종 mp3 (meow·purr·chatter·growl·grumble·kitten_mew·hiss)
+│  ├─ sprites/              # 품종별 6컷 webp 42장 (미니게임·시작화면·컷신 표정)
+│  └─ art/
+│     ├─ album/             # 수채화 통일일러스트 앨범컷 154장 (22장면 × 7품종 · 긴 변 768px webp)
+│     ├─ ending/            # 엔딩컷 98장 (14장면 × 7품종 — 엔딩 12종 + 앨범 2종)
+│     ├─ special/           # 특별/평가전 컷 56장 (8장면 × 7품종 · 앨범 '특별 장면' · 돌발 사건 그림)
+│     ├─ album_u/           # 고유 스토리 앨범 22장 (album_u01~u20 + 꾹꾹이 + 눈키스 · 품종 무관 단일 컷)
+│     ├─ dream/             # 꿈 이벤트 전용 일러스트 10장 (dream_01~dream_10)
+│     └─ bg/                # 배경 62장 = 기존 24 + 동네 20(5지역×아침/낮/밤/비) + 컷신 18(CS_01~06 × 3컷)
+├─ tools/                   # 데이터·아트 생성기와 브라우저 QA
+└─ docs/                    # 설계·아트맵·QA 기록, shots/(스크린샷)
+```
+
+> **8차 아트 통합(2026-12-18)**: `raw_art_v12` 378장 전부를 변환·매핑해 `assets/art` 총 **402 webp(약 41MB)** 로 연결했습니다.
+> 앨범 카탈로그는 72종(기본 50 + 고유 스토리 22)이며, 상세 매핑은 `docs/ASSET_MAP.md` 참고.
+
+## 실행
+
+```bash
+cd cat-maker/v2_rebuild
+python3 -m http.server 8099
+# 브라우저에서 http://127.0.0.1:8099/  (모바일 390×844 기준)
+```
+
+ES Module + `fetch` 없이 상대 경로만 쓰므로 어떤 정적 서버/Pages 에도 그대로 올릴 수 있습니다.
+
+## 무엇이 들어 있나
+
+- **아지트 홈**: 화면 상단 56%가 Canvas 2D 무대. 고양이는 **수채화 품종 스프라이트**(`assets/sprites/`, 7품종×6컷)로
+  그려지고 스스로 걷고(idle↔walk↔interact↔approach) 소품 5종(밥그릇·방석·스크래처·캣타워·낚싯대)과 상호작용합니다.
+  걷기 바운스·숨쉬기·착지 스쿼시·좌우 반전·상태별 표정 전환(eat/sleep/play/idle)에, 쓰다듬으면 하트·별·골골송 음표가
+  터지고 진동이 옵니다. 계절×시간대(아침/노을/밤/비)로 창밖 풍경·조명·한지 톤이 바뀌고, 계절 파티클은 창밖에만 보입니다.
+- **동네 지도 탐험**: 골목길·편의점 앞·공터·기와지붕·뒷산 정자 5개 노드, 아침/낮/밤 3페이즈에 행동력 3.
+  시간·계절·날씨·유대감 조건으로 25종 이벤트가 열리고(뱃지 `!` 의뢰 · `?` 돌발 · `✨` 숨은 보물),
+  25종을 다 본 뒤에는 v12 돌발 사건 40종이 같은 지역에서 이어집니다.
+- **컷신 재생기**: 6종(첫 만남·첫 골골송·장마 위기·평가전·아빠냥이의 비밀·마지막 밤)을 타이핑 대사,
+  표정 스프라이트, 화면 흔들림, 페이드/플래시, BGM 전환과 함께 재생.
+- **주간 의뢰·성장·앨범·엔딩**: 매주 2~3개 의뢰(돌봄/탐험/미니게임/인연), 52주 4계절·4단계 성장,
+  앨범 50종, 엔딩 12종 — 플레이 스타일(집돌봄·균형·탐험·야생·특정 인연 집중…)에 따라 12종이 고르게 갈립니다
+  (`docs/QA_REPORT.md` 의 스타일별 측정표). 4주마다 전면 광고 **자리표시자**, 보상형 광고 훅(AP+1/체력 회복), IAP 훅(`adFree`) 유지.
+- **미니게임 10종**: v12 `minigames/*.js` 6종(쓰다듬기/사냥/밥/빗질/담벼락/낮잠)을 그대로 복사해 손맛·효과음 그대로 연결하고, 확장 ES 모듈 4종(밤 산책 별 모으기 · 쥐잡기 콤보 · 방파제 낚시 · 간식 순서 기억)을 더했습니다.
+- **엔딩 공유 카드**: 720×960 폴라로이드 카드 생성 → `navigator.share` 또는 다운로드.
+- **9점대 확장 배치 (2026-12-18 5차)**: 알밤2호·대선 비서에게 받은 확장 콘텐츠 12종을 통합했습니다.
+  - **동네 지도 7개 지역 · 35종 이벤트**: 기존 5곳 + `teahouse`(한옥 찻집 앞, 10주) · `seaside`(바닷가 방파제, 14주) + 이벤트 10종. 단골 NPC 2명 추가(찻집 주인·등대지기, 4단계 대사).
+  - **돌발 사건 60종**(기존 40 + 추가 20) · **품종 고유 성격 이벤트 14종**(7품종×2, 탐험 중 발화)
+  - **아지트 대사 70종**(기존 30 + 확장 40, 성장단계·기질별) · **연속 서사 8세트**(기존 5 + 겨울 쉼터·버스킹 청년·화분 텃밭 3세트)
+  - **미니게임 8종**: 기존 6종 + `밤 산책 별 모으기`(Canvas) · `쥐잡기 콤보`(DOM 3×3). 결과는 스탯·엽전·의뢰에 반영
+  - **아지트 상점 확장 12종**: 소품 6종(캣타워 → 앨범 `decor_tower`, 소품 4개 → `decor_full`) + 특별 간식·장난감 6종(구매·사용)
+  - **업적 & 칭호 24종**(아지트/앨범 메뉴, 달성률 표시 · `allLocationsCount: 7`) · **길냥이 도감/상식 30종**(아지트 책장 시트, 카테고리별 · 방문 조건을 7개 지역 키로 매핑)
+  - **엔딩 에필로그 편지 13종**(엔딩 화면에서 열람) · **주간 의뢰 추가 20종**(계절·품종·탐험·돌봄) · **뉴게임+ 특전 6종**(누적 기록으로 2회차 시작 시 자동 적용·안내, 누적 기록은 `catmaker.v2.meta`에 별도 보관)
+- **9점대 확장 배치 2탄 (2026-12-18 6차)**: 알밤2호·대선 비서에게 받은 확장 콘텐츠 10종을 통합했습니다.
+  - **컷신 10종**: 기존 6종 + `CS_07_TEAHOUSE_RAIN`(한옥 찻집 처마 밑 비) · `CS_08_SEASIDE_SUNSET`(바닷가 방파제 노을) · `CS_09_SPRING_NIGHT`(봄밤 벚꽃 산책) · `CS_10_HIDDEN_LETTER`(2회차 이상 히든 — 아빠냥이의 낡은 목걸이/편지). `teahouse_owner`→`tea_master` 등 NPC 키를 기존 스토어 키에 맞춰 매핑
+  - **고양이 주간 일기장**: 한지 노트 모달 시트(`ui/diary_ui.js`) — 주간 정산 때 `CAT_DIARY_TEMPLATES` 30종에서 계절에 맞는 한 줄을 자동 기록(`state.diaryEntries`, 실패 시 52줄)
+  - **아지트 주크박스**: BGM 6곡 감상실(`ui/jukebox_ui.js`) — 방문 계절·미니게임 1회·엔딩 1회로 해금, 재생 시 기존 `CM.audio.setScene()` 으로 실제 BGM 전환
+  - **첫 1주차 인터랙티브 튜토리얼 3단계**(`ui/tutorial_overlay.js`) — 아지트 돌봄 → 동네 탐험 → 주간 의뢰 버튼을 실제로 스포트라이트, 아지트 메뉴 `❓ 튜토리얼`로 다시 보기
+  - **고양이 액세서리 8종**: 방울 리본·빨간 목도리·벚꽃 핀·밀짚모자·단풍 브로치·털방울 모자·별빛 스카프·황금 왕관 — 구매·착용 시트(`ui/accessory_ui.js`), 같은 슬롯 교체, 무대 위 고양이를 따라다니는 오버레이 배지
+  - **4계절 특별 축제 4종**: 11주 벚꽃 야시장 · 23주 바닷가 불꽃놀이 · 35주 한옥 달맞이 · 47주 첫눈 붕어빵 축제 (2~3단계 선택지 · 축제 앨범 · 칭호 보상, `ui/festival.js`)
+  - **상점 소품 반응 18종**(소품 6종×3) — 보유 소품을 터치해 반응을 보고(`ui/decor_reactions.js`) 소품별 효과음 재생 · **주간 일기 템플릿 30종**
+  - **WebAudio 효과음 6종**(`minigames/sfx_extra.js`): 골골송·물방울·놋쇠 풍경·폴라로이드 셔터·축제 불꽃·업적 종소리 — 업적·새 앨범·축제·소품·캣터치에 연결
+  - **미니게임 10종**: 기존 8종 + `방파제 낚시`(Canvas 15초) · `간식 순서 기억`(DOM 2×2 15초) · 주간 의뢰 2종 추가
+  - **계절 평가전 라이벌 4마리**: 봄 꽃님 · 여름 태풍 · 가을 단풍 신사 · 겨울 백설 대장 (`ui/rival.js`, 동네 지도 카드 → VS 연출 → 승리 시 칭호·평가전 S등급)
+  - **제미나이 수채화 프롬프트 28종**은 `js/data/extra_art_prompts.js` 로 보관(teahouse 4 · seaside 4 · festival 6 · hideout_props 10 · cutscene_special 4, `{breed}` 치환형 · 1:1/4:3)
+- **9점대 확장 배치 3~4탄 (2026-12-18 7차)**: 알밤2호·대선 비서에게 받은 3~4탄 모듈 9종을 통합했습니다.
+  - **고양이의 꿈 12종** (`data/dream_events_data.js` · `ui/dream_ui.js`): 아지트 낮잠(방석 휴식) 버튼·주간 정산 때 확률 발동(주 1회). 밤하늘·수채화 구름 몽환 모달에서 2개 선택지 → 다음 날 아침 스탯 보너스 적용(다른 이벤트와 같은 0.15× 배율, 모달 알약에도 실제 적용값 표시)·`dream_*` 플래그
+  - **동네 소문 게시판 20종** (`data/town_board_data.js` · `ui/town_board_ui.js`): 7개 지역 방문·스탯·주차·계절·액세서리 착용 조건으로 해금. 동네 지도·아지트 메뉴의 `📌 소문판` → 코르크 보드 시트에서 읽고 하트(좋아요) 토글(세이브 저장)
+  - **환경 앰비언트 사운드** (`audio/ambient_sfx.js`): 오디오 파일 0용량. 비 오는 날 아지트 `rain`, 밤 아지트 `night`, 14주차~ 동네 지도(바닷가) `waves` 자동 재생 + HUD `🎧` 버튼 토글 + 전체 음소거(🔊) 연동
+  - **고양이 추천 이름 20종** (`data/cat_names_data.js`): 온보딩 이름 입력의 `🎲 추천 이름` 버튼. 품종 키 매핑 `cheese_tabby`→cheese · `mackerel_tabby`→mackerel · `calico`/`tortoiseshell`→calico · `all_black`→black · `cream_white`→white · `tuxedo`→tuxedo · `brown_tabby`→치즈·카오스
+  - **NPC 선물 교환 14종** (`data/npc_gifts_data.js`): 탐험 중 지역별 선물 7종(솔방울·조개껍질·네잎클로버·들꽃·유리구슬·단풍잎·바다유리) 줍기 → 동네 지도 단골 카드의 `🎁 선물 전달` → 답례 편지 + 유대·엽전·칭호·소품·`npc_gift_*` 플래그. NPC 매핑 `grandma`→기와지붕(골목 할머니) · `kids`→공터(동네 아이들)
+  - **희귀 순간(히든 스냅) 12종** (`data/rare_moments_data.js` · `ui/rare_moments_ui.js`): 계절·날씨·시간대·지역·착용 액세서리 조합을 만족하며 탐험하면 자동 해금(+유대). 액세서리 8종 키로 어댑터 매핑(8종 모두 사용) · 지역 키 매핑(`hanok_teahouse`→teahouse, `breakwater`→seaside, `back_alley`→tiled_roof 등) · 날씨 `clear/rain/cloudy/snow`→`sunny/rainy/cloudy/snowy` · 저녁 `evening`→낮(`afternoon`)
+  - **추억함 시트** (`ui/rare_moments_ui.js`): 아지트 메뉴 `💌 추억함` → `📸 희귀 스냅 (n/12)` · `✉️ 답례 편지 (n/7)` 탭. 잠긴 항목은 힌트, 해금 항목은 폴라로이드 스냅/편지 감상
+
+- **9점대 확장 배치 5탄 = 8차 최종 완전체 통합 (2026-12-18 8차 · 5~13탄 나머지 전부)**: 알밤2호·대선 비서에게서 받은 5~13탄 나머지 모듈과 대선님 실플레이 피드백 5건, 추가 피드백(실전 야생 사냥·하악질)을 모두 합쳤습니다.
+  - **미니게임 16종 · 4주 간격 순차 해금 · 난이도/보상 스케일링**: 기존 10종 + `털실 점프 러너`(`minigame_yarn_roll.js`) · `햇살 명당 차지하기`(`minigame_sunbeam_spot.js`) · `반딧불이 리듬 터치`(`minigame_firefly_catch.js`) · `기와지붕 바람 균형`(`minigame_roof_balance.js`) · `궁디팡팡`(`minigame_butt_pat.js`, 기분 75%+ 시 꼬리 물음표 `?` 연출) · `실전 야생 사냥`(`real_hunt.js`, 갈색태비 발바닥 색 추가).
+    - 해금: 1주(3종) → 5주(+3: 낮잠·빗질·실전 야생 사냥) → 9주(+2) → 13주(+2) → 17주(+2) → 21주(+1) → 25주(+1) → 29주(+1) → 33주(+1). 잠긴 게임은 선택창에 `🔒 N주차 해금` 배지로 표시.
+    - 난이도 `ctx.difficulty` 1~4(1~13주·14~26주·27~39주·40~52주)와 보상 배수 `1.0x→1.3x→1.6x→2.0x`를 16종 선택창·실행·`finishMinigame`(기존 10종 포함)에 적용.
+    - `real_hunt` 반환 `bonus.foodGain`(배부름 회복)과 `bonus.ingredientsGain`(`ing_anchovy`·`ing_salmon`·`ing_chicken`·`ing_catnip`)을 `state.snackIngredients` 에 실제 반영.
+  - **상태이상 6종 & 돌봄 처치** (`data/care_plus_data.js` · `ui/care_plus_ui.js`): 감기·배탈·발바닥 까짐·춘곤증·털 뭉침·더위 먹음. 아지트 상단 배지 → 3단계(휴식/상비약/동물병원) 처치 모달, 효과는 0.15× 스케일.
+  - **수제 간식 공방 8종** (`data/snack_recipes_data.js` · `ui/snack_craft_ui.js`): 탐험 재료 8종(7개 지역 `findSpot` 매핑) → 2재료 레시피 8종(`recipe_anchovy_latte` 이름/재료 정합성 정리) → 스탯 보너스 0.15× 반영.
+  - **인앱 상점 미리보기 5종** (`data/iap_shop_data.js` · `ui/iap_shop_ui.js`): 모의 구매(결제 없음)로 엽전·간식·액세서리·광고 제거 훅 반영.
+  - **엔딩 후 자유 아지트 & 에필로그 16종** (`data/post_ending_data.js` · `ui/post_ending_ui.js`): 52주 엔딩 후 아지트 상단 배너 · 추억 회상 대화 · NG+ 시작 · 쓰다듬기 시 에필로그 대사(`getEpilogueDialogue`) · 엔딩 화면 `🎬 추억 크레딧 보기`(`ui/credits_ui.js`).
+  - **단골 NPC 인연 수첩 7명** (`ui/npc_relation_ui.js`), **내 고양이 수첩** (`ui/cat_profile_ui.js`, 업적 24종·앨범 50종·희귀스냅 12종 달성률).
+  - **동네 고양이 친구 6종** (`data/stray_friends_data.js` · `ui/stray_friends_ui.js`): 품종 키를 v2 7품종에 매핑, 탐험 중 조우·친밀도 1~3, 친밀도 3이면 동반 산책(엽전 1.25배 등) 선택.
+  - **환경설정 · 세이브 백업/복원 · FAQ 8종 · 한/영 i18n** (`ui/settings_ui.js` · `ui/save_backup_ui.js` — 실제 키 `catmaker.v2.save` · `ui/help_faq_ui.js` · `data/i18n_ui_data.js`): 설정에서 한/영 전환 시 탭 이름이 함께 바뀜.
+  - **특수 기상 6종** (`data/weather_events_data.js` · `ui/weather_banner_ui.js`): 주간 특보 칩(아지트·동네 지도) → 상세 모달, 돌봄 보정(주 1회)·탐험 엽전 보너스·상태이상 위험 키 매핑.
+  - **7일 출석 스탬프** (`data/daily_bonus_data.js` · `ui/daily_bonus_ui.js`): 1일 1회 보상, 7일차 `무지개 방울` → 액세서리 매핑.
+  - **다회차 챌린지 모드 6종** (`data/challenge_modes_data.js`): 1회차 클리어 후 온보딩에서 선택 가능(제한 없음 + 해금 모드), 시작 보정·상점 금지 등 규칙·클리어 판정·황금 칭호.
+  - **꾹꾹이 2종 · 눈키스(Slow Blink)** (`data/kneading_events_data.js` · `core/kneading_rules.js` · `ui/kneading_ui.js`): 쓰다듬기 순간 조건 발동, 선택지·0.15× 효과·칭호·일기장 기록, 한지 수채화 프롬프트 2종을 `extra_art_prompts.js`(30종)에 추가.
+  - **고양이 음성 7종** (`minigames/cat_voices.js`): `meow·purr·chatter·growl·grumble·kitten_mew·hiss(하악질 — 고주파 화이트/핑크노이즈 밴드패스 합성)`. `assets/voices/*.mp3` 우선 재생, 없으면 WebAudio 합성 폴백. 아지트 터치·돌봄·상태이상 나쁜 기분 터치에 연결.
+  - **닫기 버튼 통일** (`ui/sheet_kit.js`): 모든 모달/시트(18종 메뉴 시트 + 신규 모듈 시트)에 상단 우측 고정 40×40 `✕` + 하단 `닫기` + 바깥 어두운 영역 클릭 닫기.
+  - **새 앨범 자동 포커스**: 새 앨범 해금 시 HUD `📷 N` 버튼/앨범 탭으로 열면 방금 해금된 컷으로 자동 스크롤 + `✨ NEW` 반짝임 하이라이트.
+  - **엔딩 밸런스 유지**: 꿈·특수기상·상태이상·수제간식·꾹꾹이 효과에 0.15× 스케일 적용, 13스타일×3회 엔딩 분화 12/12 유지.
+
+## 검증
+
+`tools/qa_v2.py` 하나로 재현됩니다(정적 서버를 스스로 띄우고 Playwright 390×844로 실제 플레이).
+
+```bash
+python3 cat-maker/v2_rebuild/tools/qa_v2.py
+```
+
+최근 결과(2026-12-18 8차 최종 통합 적용): **콘솔 에러 0 · 페이지 예외 0 · 4xx/5xx 0**, ES 모듈 **123개 전부 로드**, `expansion`~`expansion4` 전부 통과, 스크린샷 **125장**(`docs/shots/`, `A1~A37` 신규), 고양이 자율 이동 확인(x 6회 이상 변화, `walk`/`interact`/`idle` 전이),
+1주차 컷신 → 연속 서사 → 튜토리얼 3단계 → 아지트 → 동네 탐험 → 의뢰 → 앨범 → 미니게임 → 주간 정산 → 엔딩·공유 카드까지 스크린샷 88장
+(`docs/shots/`). 7차 확장 검증(`expansion3` 항목)으로 온보딩 `🎲 추천 이름`(품종 매핑 7종·20이름) · 꿈 모달 발동·선택·보너스·주 1회 제한 · 동네 소문 게시판 열람·좋아요 저장/재열람 · NPC 선물 전달(답례 편지·칭호·소품·유대/엽전) · 희귀 순간 자동 해금(기와지붕·가을·맑음·낮·단풍 브로치) · 추억함 두 탭 열람 · 환경음 `rain/night/waves` 자동 재생·HUD 토글·음소거 연동 · 52주 시뮬레이션(꿈·선물 포함)을 확인합니다.
+6차 확장 검증(`expansion2` 항목)으로 추가 컷신 4종(CS_07 실제 재생 포함)·축제 4종 UI 진행·일기장 열람·주크박스(실제 BGM 장면 전환)·액세서리 구매/착용/슬롯 교체/오버레이 추적·소품 반응 18종·평가전 라이벌 패배→승리·칭호 보상·신규 미니게임 2종 실제 15초 플레이(총 10종)·52주 시뮬레이션(축제 4·라이벌·일기 52줄·추가 컷신)을 확인합니다. 5차 확장 검증(`expansion` 항목)으로 신규 지역 2곳 진입(한옥 찻집 앞 `TEA_02` · 바닷가 방파제 `SEA_03`),
+신규 미니게임 2종 실제 15초 플레이 완료, 상점 소품 구매 → `decor_tower`·`decor_full` 해금, 업적 24종·도감 30종 열람(카테고리 10/10/10),
+에필로그 편지 표시, 52주 시뮬레이션 완주(신규 연속 서사 3세트 9단계 완결 · 돌발 사건 16종 경험 · 확장 의뢰 1개/주), 뉴게임+ 6종 특전 자동 적용을 확인합니다.
+52주 시뮬레이션은 `Engine.simulate()`로 52주 완주 후 엔딩 판정까지 확인합니다.
+수채화 통일일러스트는 `art_audit` 로 **70장 전부 매핑·로드 확인**(매핑 밖 파일 0 · 없는 파일 참조 0)하고,
+품종별 앨범·새 엔딩 7종·사건 그림까지 화면에서 직접 확인합니다.
+무대는 4품종×계절/시간대에서 스프라이트 6컷 로드·실제 렌더를 확인하고(`stage_sprites`),
+엔딩은 스타일 13종×3회 시뮬레이션으로 12종 전부 출현 + `judgeEnding` 12/12 도달 검증(`ending_reachability`)을 봅니다.
+
+## 데이터·아트 다시 만들기
+
+```bash
+python3 cat-maker/v2_rebuild/tools/stage_preview.py      # 무대 28장(품종×계절×시간대) 개발 프리뷰
+python3 cat-maker/v2_rebuild/tools/balance_v2.py --runs 8 # 엔딩 밸런스 측정
+python3 cat-maker/v2_rebuild/tools/gen_data.py          # v12 데이터 → js/data (대사·사건·앨범·엔딩)
+python3 cat-maker/v2_rebuild/tools/convert_art.py       # raw_art_v12 → assets/art (768px webp)
+python3 cat-maker/v2_rebuild/tools/gen_art_manifest.py  # 변환된 그림 목록 → js/data/art_manifest.js
+python3 cat-maker/v2_rebuild/tools/extract_modules.py   # 수령 모듈 원문 → js/... (원문 재추출용)
+```
+
+## 아직 남은 것
+
+- 앨범 카탈로그 72종 중 58종에 수채화 일러스트가 붙어 있습니다(기본 24종 × 7품종 · 엔딩 카드 12종 · 고유 스토리 22종).
+  원본 그림이 없는 기본 앨범 14종(`vet`·`friend`·`clean92`·`decor_box`·`decor_bed`·`decor_tower`·`bond_*` 5종·`dad_clue1/2`·`umbrella_reunion`)은
+  폴라로이드 폴백 카드로 표시됩니다. 그림 원본을 `raw_art_v12/` 규칙대로 넣고 변환 스크립트만 다시 돌리면 자동으로 붙습니다.
+- 꿈 이벤트 `DREAM_11`·`DREAM_12` 는 아직 전용 일러스트가 없어 모달이 그림 없이 정상 표시됩니다.
+- 전면 광고·IAP 는 자리표시자입니다(실제 SDK 연동 없음).
+- 피클 미니앱/GitHub Pages 배포는 이번 범위 밖입니다(기존 v12 그대로 유지).
+
+## 9차 최종 완성 (2026-12-18) — 미니게임 17종 · fx 키트 · 전설 고양이 조우
+
+- **17번째 미니게임 `영역 다툼 · 사료 자리`** (`js/minigames/territory_fight.js`, 9주차 해금): 승리하면 `territoryBuff`(S 3주 · A/B 2주, 매주 배부름 +15 · 사료비 30~50% 할인)가 저장되어 `settleWeek()`마다 자동 적용·차감되고 아지트 홈 배지·주간 정산 시트에 표시됩니다.
+- **전 미니게임 fx 키트** (`js/minigames/minigame_fx_kit.js`): 수채화 한지 배경 · 실제 품종 스프라이트(`assets/sprites/{sprite}_{cut}.webp`) · 파티클/플로팅 텍스트 · 화면 흔들림/플래시 · 3-2-1-GO! 카운트다운 · `cat_voices`(meow·purr·hiss·growl)를 기존 v2 10종 + 신규 territory_fight + DOM 미니게임 2종에 적용.
+- **전설 고양이 조우** (`js/data/legendary_encounter_data.js` · `js/ui/legendary_encounter_ui.js`): 은빛 갈기 / 벨라가 주간 전환·탐험에서 11%(4주 쿨다운 · 회차 2회)로 나타나 야생+45·순응+45·유대+40·체력 최대치+20·성향 반전·4주 사료비 0엽전 보상을 주고 `story_flow.js`가 모달로 띄웁니다.
+- **검증**: `qa_v2.py`를 `--part 1`(243초) / `--part 2`(101초)로 분할 — 둘 다 exit 0 · 콘솔/페이지 에러 0 · 4xx/5xx 0 · 모듈 127종 로드. `docs/QA_REPORT.md` 9차 절 참고.
+
+```bash
+python3 cat-maker/v2_rebuild/tools/qa_v2.py --part 1   # 온보딩~7차 확장 (약 245초)
+python3 cat-maker/v2_rebuild/tools/qa_v2.py --part 2   # 8~9차 최종 통합 + 아트 378장 검증 (약 125초)
+```
+
+## 8차 아트 통합 (2026-12-18) — 수채화 통일일러스트 378장 전량 적용
+
+- **변환**: `raw_art_v12/` 378장(album 154 · ending 98 · special 56 · album_u 22 · bg 38 · dream 10) → `assets/art/` webp **402장**
+  (긴 변 768px · quality 82 · 총 41MB). 기존 bg 24장은 레거시로 유지.
+- **기본 앨범·엔딩·특별**: 기본 앨범 24종(22 장면 + 엔딩컷 2종 재사용) · 엔딩 12종(새로 `bad_sick`·`bad_cold` 7품종 추가) · 특별 장면 8종
+  모두 **7품종 전부** 연결 → 어느 품종으로 플레이해도 폴백 없이 보입니다. 앨범의 엔딩 카드 12종도 엔딩컷을 그대로 표시합니다.
+- **고유 스토리 앨범 22종**: `album_u01`~`album_u20` 을 **연속 서사 8세트**(u01·u02·u03·u05·u11·u12·u14·u04)와 **돌발 사건 12종**
+  (u06~u10·u13·u15~u20)에 1:1 매핑, `album_kneading`·`album_slow_blink` 는 꾹꾹이/눈키스 이벤트에 연결. 앨범 카탈로그 **72종**으로 확장
+  (`core/album_rules.js` 에 `chain`·`event`·`flagAny` cond 추가). 그림 22장은 서로 겹치지 않는 1:1 고유 컷.
+- **컷신**: `CS_01`~`CS_06` 을 3프레임씩으로 정리하고 전용 3컷 삽화 `bg_cs01_cut1`~`bg_cs06_cut3` **18장을 1:1 연결**.
+- **동네 배경**: `bg_*` 20종(5지역×아침/낮/밤/비)을 **동네 지도판**(노드 핀 7개 포함)·**탐험 이벤트 시트**에 시간대/날씨 자동 적용
+  (`art_map.townBgUrl`, `weather === 'rainy'` 우선).
+- **꿈 일러스트**: `dream_01`~`dream_10` 을 `DREAM_01`~`DREAM_10` 몽환 모달 상단에 표시(`dream_ui.js` `.drm-art`).
+- **꾹꾹이·눈키스**: 두 모달 상단에 전용 일러스트 표시(`kneading_ui.js` `.kd-art`) + 앨범 카드 해금.
+- **검증**: `qa_v2.py --part 1` / `--part 2` 둘 다 **exit 0** — 콘솔 0 · 예외 0 · 4xx/5xx 0 · `art378` 전 항목 통과
+  (컷신 18컷 1:1 · 꿈 10 · 동네 20 · 고유 앨범 22장 로드 · 매핑 누락 0 · HEAD 402/402 200). 스크린샷 `100`~`108` · `docs/QA_REPORT.md` 8차 아트 절.
+
+## v2.1 (2026-12-19) — 성장 능력치 500 상한 복구 · 화면 속 내 고양이 스프라이트 전수 보강
+
+- **능력치 500 스케일 복구** (`core/store.js` `STAT_MAX`·`STAT_SCALE`·`statCap`·`migrateStatScale`, `core/engine.js` `STAT_GAIN_SCALE=0.5`, `core/game_loop_fsm.js`):
+  - `obedience`·`wild`·`curiosity`·`bond` 4종 상한 **500** (컨디션 `full/clean/health/mood`·`stamina` 는 0~100 유지). 옛 100 스케일 세이브는 `loadState` 에서 ×5 로 자동 이전(`statScale`).
+  - 0.15× 축소를 걷어내고 원본 보상값의 **0.5배**로 500 스케일 정상화 — 52주 시뮬레이션에서 주력 스탯이 250~450대(집중 루트 500 도달)로 자라고, 13스타일×3회에서 **엔딩 12/12 출현**.
+  - `endings_rule.js`·`album_catalog.js`(이미 500 기준)·`album_rules.js`(`scaledStat` 항등)·`rival_cats_data.js`·`challenge_modes_data.js`·`town_map_data.js`/`town_extra_data.js`(minBond)·`town_board_data.js`·`cat_encyclopedia_data.js`·`achievements_data.js`·`accessories_data.js`·`kneading_events_data.js`·`care_plus_data.js`·`cutscenes.js`·`ng_plus.js`·`legendary_encounter_data.js`·`npc_gifts_data.js`·`rare_moments_data.js` 등 평가전·결산·도감·칭호·해금 조건 전부 500 기준으로 동기화.
+  - 아지트 홈 스탯 게이지(`ui/shell.js` `statBars`)는 `값 / 상한(500) × 100%` 로 표시하고 4종은 `250/500` 형식, 체력은 `50` 형식.
+  - 이벤트·결과·주간 결산에 보이는 스탯 칩은 실제 반영값(0.5배 반영 후)을 보여 준다.
+- **내 고양이 스프라이트 전수 보강** (`ui/cat_sprite.js` 신규 · `data/art_map.js` `BG_WITH_CAT`/`bgHasCat`):
+  - **동네 탐험 이벤트 카드**(`ui/event_card.js`): 고양이가 없는 배경(골목·편의점·공터·기와지붕·뒷산·컷신 배경 등) 위 바닥 중앙에 **현재 품종 스프라이트 + 그림자 + 성장단계 배율**을 표시. 인트로(이벤트 종류별 표정) → 선택지 결과(실제 스탯 변화에 맞춘 표정: 야생↑ hunt · 부정 angry · 체력 소모 sleepy · 그 외 happy).
+  - **연속 서사 시트**: 그림에 고양이가 이미 있는 삽화(`ev_rain_umbrella`·`ev_night_food`·`ev_grandma_snack`)는 숨김, 나머지 배경은 내 고양이 표시.
+  - **컷신**(`ui/cutscene.js` · `data/cutscenes.js`): `CS_07~CS_10` 전용 삽화(`bg_cs07_towel`~`bg_cs10_locket`)는 그림 안에 고양이가 이미 그려져 있어 `hideCatSprite` 로 스프라이트를 덮지 않음(이중 겹침 제거). `CS_01~CS_06` 은 배경에 고양이가 없으므로 기존처럼 표정 스프라이트 표시(단 `expression: hidden` 컷 제외).
+  - **한옥 찻집·바닷가 전용 동네 배경 8장**(`bg_teahouse_*`·`bg_seaside_*`)과 고양이가 나오는 `ev_*` 배경은 `BG_WITH_CAT` 으로 분류 → 이벤트 카드에서 스프라이트를 겹치지 않는다. 전용 사건 일러스트(`sp_*__{품종}`)·희귀 스냅·꿈·축제·전설·엔딩 컷은 이미 고양이가 그려진 그림이라 그대로 사용.
+  - **주간 결산 시트**(`ui/settle.js`): 내 고양이 스프라이트 + 이름 표시(밤 마감은 sleepy). **미니게임 결과 카드**(`ui/minigame.js`): 결과 등급·종목에 맞는 표정 스프라이트. **축제**(`ui/festival.js`): 결과 화면에도 축제 그림 유지, 그림이 없는 단계는 계절 배경+내 고양이. **내 고양이 수첩**(`ui/cat_profile_ui.js`): 아바타를 품종 스프라이트로 표시.
+- **QA**: `tools/qa_v2.py` 에 `v21` 검증 블록 추가(스탯 500 상한·마이그레이션·게이지 `/500` %·이벤트 카드 스프라이트 표시/숨김·CS_07~10 숨김·CS_01 표시·결산 스프라이트·52주 시뮬 스탯 분포). `--part 1` / `--part 2` 모두 **exit 0**.
+
+## v2.2 (2026-12-19) — 뮤즈 37주차 중간 피드백 4대 약점 수정
+
+대선님이 전달해 주신 **뮤즈 37주차 중간 피드백(7.6점)의 4가지 약점**을 `v2_rebuild`에서 고치고 `/v2/`에 재배포했습니다.
+
+### 1) 집고양이 잔재 제거 — 세계관 100% 길냥이
+- `js/**` 143개 파일에서 소파·무릎·현관·부엌·찬장·세탁기·거실·창턱·창문·창가·창밖·침대·이불·캣타워·거울·서랍·로봇청소기·난로·실내 등 **집고양이 전제 어휘 0건**(`qa_v2.py v22.banned_scan`, 인앱 응원 「집사 응원」만 예외). 꿈·꾹꾹이·일기·엔딩 에필로그·도감·업적·칭호·챌린지·시즌 축제·NPC 편지·소문판·이벤트 60종까지 전수 교체.
+- 쓰다듬기 미니게임 배경: `bg_room_warm`(집 안 창가) → **계절별 골목 아지트 배경**(`bg_alley_{spring|summer|autumn|winter}`, 사냥 연습은 `bg_lot_morning`/`bg_lot_hunt`/`bg_alley_winter`) — `ui/minigame.js` `minigameBgKey()`.
+- 상점 소품 설명·이름을 골목 처마·쉼터 기준으로 수정(원목 2단 나무 전망대·처마 해먹·캣그라스 처마 양지 등).
+- 아지트 무대 소품 배치: 전망대·방석·스크래처가 먼 쪽(y 314~316)에 커다랗게 떠 보이던 것을 **바닥 길가(y 366~436)로 내려** 놓고, 방석은 고양이 뒤로 날개처럼 보이던 두 겹 타원 → **납작한 타원 깔개**로 다시 그림(`stage/azit_stage.js` `DEFAULT_PROPS`·`_drawProp`).
+
+### 2) 사건 반복 방지 · 선택지별 결과 문장
+- **중복 쿨다운**: `eventLastSeen[id] = 주차` 기록(주간 정산 시 초기화되지 않는 누적 기록) + `random_events.js` `EVENT_COOLDOWN_WEEKS = 6` · `pickRandomEvent(week, seen, recent)` → **최근 6주 안에 본 사건은 다시 뽑지 않음**. 동네 지역 이벤트 5종을 다 보고 쿨다운 중이면 돌발 사건 60종 풀로 넘어간다. 52주 시뮬 2,700여 이벤트에서 같은 사건 재등장 간격 최소 6주(위반 0).
+- **계절 경계 누수 수정**: `weeksMatchSeason()` — 주차 조건이 지금 계절 안일 때만 뽑는다(여름 첫 주에 봄 벚꽃이 뜨던 `Math.abs(w-week)<=1` 문제) + `eventSpecialArt(…, season)` 계절 가드(여름에 `sp_cherry_walk`, 여름에 `sp_first_snow` → null).
+- **선택지별 결과 문장**: 탐험 이벤트 35종 55개 선택지에 `reply` 신규 작성 + 품종 성격 이벤트 14종 28개 선택지에 `result` 신규(`convertBreedEvent` → `reply: c.result`). `event_card.js` `flavorFor()` 는 선택지의 `reply` 가 있으면 그것을 그대로 출력(지배 스탯별 범용 문장은 reply 없는 옛 데이터용 폴백). QA: 결과 문장 누락 0 · 중복 0 · 화면 결과 문장이 선택지 `reply` 와 일치.
+
+### 3) 품종·계절 이미지 불일치 · 앨범 '준비 중' 제거
+- **품종별 변형 그림 도입**: 품종 무관 단일컷이던 `album_u`(스토리 앨범 22장) 중 **12종(u01~u12)·7품종 = 84장**을 `images --edit` 로 다시 그려 `album_u/{id}__{품종}.webp` 로 저장(치즈태비 플레이 중 삼색이·까망 고양이가 나오지 않음 — `albumArtOwnBreed()`). 남은 단일 그림(엔딩·전설·희귀·꿈·축제 등 61~62장)은 **「내 고양이」 스프라이트 배지**(`own-breed-badge`)를 카드 모서리에 얹어 내 품종과 잇는다(앨범 10장·희귀 순간 카드).
+- **찻집·바닷가 동네 배경 8장 · 컷신 CS_07~10 삽화 4장**: 그림 속에 다른 품종 고양이가 그려져 있던 원본 대신 **블러 수채화(소프트) 판**(`bg_*/__soft.webp`) + **내 품종 스프라이트**로 재생(`townBgFit`, `sceneBgFit`, `bgSoftUrl`). 컷신 CS_07~10 은 `hideCatSprite` 대신 소프트 배경 + 내 고양이 표정 스프라이트.
+- **연속 서사 시트 배경**: 고양이가 그려진 `ev_*`(우산·야식·할머니 간식) 대신 **고양이 없는 동네 배경 + 내 품종 스프라이트**(사슬별 장소 배경 · 계절은 현재 계절의 `bg_alley_{season}`).
+- **앨범 '수채화 일러스트 준비 중' 0건**: 비어 있던 14장(vet·friend·clean92·decor_box·decor_bed·decor_tower·bond_fish·bond_conv·bond_lot·bond_roof·bond_vet·dad_clue1·dad_clue2·umbrella_reunion)을 기존 7품종 수채화로 채우고 placeholder 코드·문구를 제거 — 앨범 72장 전부 그림 표시.
+- **감정 유지 보완**: `album_u09~u19` 중 집 안 장면 6장(u09 벤치 식빵·u10 골목 배달 로봇·u12 처마 끝 참새·u14 돌확 물에 비친 모습·u17 찻집 축음기·u19 골목 빨래 줄 커튼)은 `images --edit` 로 야외 장면으로 재테마하고 카탈로그 문구를 새 장면에 맞췄다.
+
+### 4) 엽전 수급 밸런스 — 보상형 광고 엽전 +25
+- **수입 축소**: 확장 주간 의뢰 `rewardCoin` 140~260 → **14~26**(×0.1), 미니게임 엽전 `MINIGAME_COIN_SCALE = 0.35`, 특수 기상·동반 산책 보너스 엽전 축소, 정산 「골목의 인심」 3 → **2**.
+- **지출 확대**: 사료 `dryFood` 2 → **7엽전**, 츄르 `churu` 4 → **12엽전** (영역 다툼 사료 자리 할인 50% → 4엽전·절약 3엽전).
+- **보상형 광고 (+25엽전, 주 3회)**: `game_loop_fsm.js` `grantRewardedAd('coin')` · `engine.adCoinInfo()` · HUD 「📺+25」 버튼(`ui/shell.js` `openCoinAd()` 모의 광고 자리 → 「보상 받기 +25」). 이번 주 한도가 남아 있을 때만 버튼이 뜬다.
+- **검증(52주 시뮬 13스타일×2회)**: 엔딩 **12/12 출현** · 종료 엽전 평균 **301**(최소 142 ~ 최대 527) · 37주차 엽전 평균 **222**(최대 370 — 피드백 당시 1,679개) · 파산(사료 구매 실패) 0 · 엔딩 도달 막힘 0.
+
+### QA · 검증
+- `tools/qa_v2.py` 에 **`v22` 검증 블록** 추가: 결과 문장 전수·중복 0, 계절 불일치 0(52주×120회), 앨범 72장 그림·내 품종 비율, 미니게임 배경 계절, 변형 그림 HEAD 200, **집고양이 금칙어 0건(143파일)**, 52주 시뮬 엔딩 12/12·평균 종료 엽전 60~480·37주차 엽전≤700·6주 쿨다운 위반 0, 보상형 광고 +25·주 3회 한도, 아지트 소품 바닥 좌표, 앨범 빈칸·준비중 0, 찻집 이벤트 소프트 배경+내 품종, 선택지 결과 문장 화면 일치.
+- `--part 1` **exit 0**(268초) · `--part 2` **exit 0**(174초) · `verify_live_v2.py` **17/17 ALL PASS**.
+
+## v2.4.1 (2026-12-20) — 아지트 100dvh 풀화면 개편 · 풀화면 메뉴 모달
+
+메인 아지트가 상단 56%(반토막)만 차지하고 아래 절반을 베이지색 스탯·버튼 박스가 덮던 구조를 걷어내고, 골목 배경·고양이·소품·계절/날씨 파티클 캔버스가 **화면 전체(100dvh × 100% 폭)**를 채우는 풀화면 아지트로 개편했다.
+
+### 1) 아지트 풀화면 (`stage/azit_stage.js` · `ui/home.js` · `ui/shell.js` · `css/style.css`)
+- **월드 = 390 × worldH 균일 스케일**: `_handleResize` 가 화면 높이를 그대로 월드 높이로 잡고 `ctx` 를 가로·세로 같은 배율로 변환한다(늘리기 없음). 390×480 수채화 골목 씬(배경 캐시)은 `cover` 로 확대(중앙 정렬)해 화면 전체를 채운다 — 세로 844 기준 빚꽃 수관·골목·돌바닥이 화면 끝까지 이어진다.
+- **바닥 밴드(화면 63%~74%)**: 고양이·소품이 서는 띠를 화면 높이 비율로 잡아 하단 버튼(78%~)에 가리지 않는다. 소품 5종은 `yFrac`(0.675~0.728) 비율 배치, 고양이·소품·이펙트는 `entityScale 1.22` 로 살짝 키워 풀화면 비율에 맞춤. 터치 판정(고양이 r=44×es, 소품 radius×es)과 빗줄기·눈·먼지·처마 물방울도 월드 높이 기준으로 갱신.
+- **QA 헬퍼**: `stage.worldToClient(x, y)` (월드→화면 픽셀), `stage.worldH / floorTop / floorBottom / entityScale` 노출.
+- **상단 유리 헤더(`.azit-top`)**: 주차(1주)·계절·시간대·기상 칩(`.stage-chip` 유지)·AP 점·엽전(`.hud-coins`) 을 한 줄 유리 바에, 그 아래 얇은 스탯 요약 카드(이름·품종·단계·기질 / 순응·야생·호기심·유대감·체력 + 배부름·청결·건강·기분 4칩). 특보·상태이상·엔딩 배너는 조건부 줄(`.azit-cond-row.on`)에만 나온다. 홈에서는 상단 `#hud` 를 숨기고(`#app.is-home #hud{display:none}`) 홈 헤더가 그 역할을 한다(다른 화면은 기존 HUD·하단 「← 아지트」 그대로).
+- **하단 플로팅 버튼(`.azit-bottom`)**: 반투명 유리 버튼으로 `동네로 나가기 (AP N)` · `돌봄` · `추억 앨범` · `메뉴 ☰` · 조건부 `광고` 5개만 유지(조건부 배지 포함 ≤10). 말풍선(`.bubble`)은 도크 바로 위에 뜬다. 액세서리 오버레이 좌표는 `worldH`·`entityScale` 기준으로 추적하고, 배지(`.azit-acc-badge`)는 상단 헤더 아래로 이동.
+
+### 2) 메뉴 드로어 풀화면 모달 (`ui/menu_drawer_ui.js`)
+- 왼쪽 15%가 비치던 `min(340px, 88vw)` 반쪽 패널 → **`width:100%; height:100dvh`** 풀화면 모달(안전영역 패딩, 열림 페이드-슬라이드, 닫기 버튼·Esc·배경 클릭). 20개 메뉴 4그룹 구성은 그대로.
+
+### 3) 검증 (`tools/qa_v2_v24.py` §9 신규 · `qa_v2.py` · `verify_live_v2.py`)
+- `qa_v2_v24.py` 9)에 풀화면 실측 추가: `stage-wrap`·`#stageCanvas`·`#app` = 390×844(=뷰포트), `#hud` 숨김, `worldH=844`, 상단 오버레이 143px·하단 도크 159px, 고양이 상단 58.5%~발끝 70.0%, 소품 67.5~72.7%, 클릭 요소 5개, 스탯 5·니즈 4, 유리 배경 `rgba(...,0.6)`/`blur(14px)`, 드로어 390×844(0,0)·20개·4그룹·닫힘.
+- 캔버스 터치 좌표를 `worldToClient` 로 바꿈(`qa_v2.py` 04_home_tap · `qa_v2_expansion4.py` 하악질 · `verify_live_v2.py` 라이브 터치).
+- 결과: `qa_v2.py --part 1` **exit 0**(console·page·4xx 0, expansion~v24 전부 ok) · `--part 2` **exit 0** · `qa_v2_v24.py` **exit 0** (`docs/qa_out/part1_v241.json`·`part2_v241.json`·`v24_v241.json`), 스크린샷 `docs/shots/164_v241_fullscreen_home.png`·`165_v241_fullscreen_drawer.png`.
+
+## v2.5 (2026-12-20) — 주 8터치 이하 · 메뉴 풀스크린 무겹침 · 표시 일치 · 엽전 밸런스 · 아지트 비주얼
+
+뮤즈 v2.4 검수(7.8점) 지적을 반영해 알밤2호(@albam2ho9)·대선(@daeseon9) 두 비서 모듈을 v2_rebuild 구조에 맞춰 통합했다. `APP_VERSION = 'v2.5'`.
+
+### 1) P0 메뉴 풀스크린 & 닫기 고정 (`js/ui/menu_drawer_ui.js`, `css/style.css`)
+- `.sc-drawer-overlay { position: fixed; inset: 0; z-index: 9999; width: 100%; height: 100dvh; max-height: 100dvh; overflow: hidden; }` + 오픈 시 `html/body` 스크롤 잠금(닫힘 시 복원). 내부 `.sc-drawer-panel`( flex column ) · `.sc-drawer-header` `flex-shrink: 0`(52px, `✕` 닫기) · `.sc-drawer-body` 만 `overflow-y:auto`.
+- 메뉴는 2열 컴팩트 그리드(항목 40px) — 390×844 · 360×780 · 412×915 에서 **20개 항목이 스크롤 없이 한 화면**(body scrollHeight = clientHeight), 360×640 에서는 body 만 스크롤되고 헤더·닫기 고정. 항목 `elementFromPoint` 20/20, 헤더·상태창·하단 버튼과 겹침 0.
+
+### 2) P0 한 주 실제 터치 8회 이하 · P1 강제 연쇄 주 1개 이하 (`js/core/touch_budget_pacing.js`, `js/core/pacing_and_gates.js`, `js/core/engine.js`, `js/ui/*`)
+- `WEEKLY_TOUCH_BUDGET=8` · `MAX_CHOICE_COUNT=2` · `MAX_FORCED_INTERRUPTS_PER_WEEK=1`.
+- 실제 터치 장부(`weeklyPacing.actualTouches/touchLog`, 정산 시 `lastWeekTouchSummary`→`touchHistory` 보관, 정산 카드의 '다음 주' 원탭은 마감한 주의 마지막 1터치) — 평범한 한 주 DOM 실측 **8회**: 돌봄 열기 1 + 기능성 3탭 3 + 자동 닫힘 0 + 동네로 나가기 1 + 지역 선택 1(중간 확인 모달 생략) + 선택 1 + 결과 자동 진행 0 + 정산 자동 표시 0 + `다음 주 시작` 원탭 1.
+- 돌봄 시트는 연속 클릭 + 기능성 3회 소진 시 750ms 뒤 자동 닫힘(`resolveCareSheetAfterAction`), 탐험 결과 카드는 2.6초 뒤 자동 진행(탭하면 즉시).
+- 건너뛰기 1회(`engine.skipAllWeeklyInterrupts`)로 그 주의 컷신·연쇄·축제·꿈·꾹꾹이·전설 대기열을 한 번에 정리하고 `skippedThisWeek=true`(이후 `canTriggerForcedChain` → `SKIPPED_BY_USER`). 선택지는 `clampChoicesToTwo` 로 최대 2개, 52주 감사에서 주당 강제 연쇄 ≤1 · 같은 주 꿈 중복 0.
+- 컷신이 주 중반 조건으로 열릴 때도 `canTriggerForcedChain` 가드 적용.
+
+### 3) P1 표시 불일치 전수 제거 (`js/core/display_consistency_fix.js`, `encyclopedia_rules.js`, `achievements_rules.js`, `reset_flows.js`, `confirm_reset_ui.js`, `settle.js`, `care_rules.js`)
+- 도감·업적 해금 조건 `formatUnlockCondition()` 단일 매핑 — `evt_catgrass_planted` 등 개발용 ID 노출 0(도감 30종 라벨·시트 DOM 검사), `깃발`·`(bond)` 같은 내부 표기 제거. `achievements_rules` 문구는 `sanitizeDisplayText()` 적용.
+- 주간 정산: `verifyWeeklySettleConsistency()` 로 문구=`실제 반영` 검사(`data-settle-verify="ok"`), 엽전 변동 내역(`coinLedger` 의뢰+인심+축제=합계)을 표시하고 합계=실제 엽전 변동(`data-ledger-ok="1"`). 의뢰 보상 표시는 실제 지급액(`creditedCoins`)과 동일, "(엽전 변동에 포함)" 명시.
+- 초기화 확인창 2종('새 고양이 시작'·'전체 초기화')은 `getResetPreservationSummary(counts, mode)` 한 곳에서 보존 수량·문구를 만든다. 낮잠 라벨 `낮잠 (행동력 1 소모)`.
+- 품종 교차 fallback 차단: `resolveCatSceneVisual()` — 다른 품종·다른 계절컷이면 합성(`assets/sprites/{내 품종}_{cut}.webp` + `assets/art/bg/bg_alley_{season}.webp`). 갈색 태비·어린 고양이(20주, `stage=juvenile`, scale 0.94) 이벤트 스프라이트 `brown_happy.webp` 실측, 갈색 태비 앨범 72장 교차 품종 0.
+
+### 4) P1 엽전 적체 해소 (`js/core/coin_economy_rebalance.js`, `core/shop_single_source.js`, `data/weekly_quests.js`, `engine.js`, `ui/home.js`, `ui/shell.js`)
+- `COIN_INCOME_TABLE`: 주간 의뢰 ×0.5 · 확장 의뢰 ×0.4 · 축제 ×0.35 · 탐험/날씨/동반 ×0.5 · 미니게임 ×0.25(1→4 난이도 2배 비율 유지) · '골목의 인심' +2 유지.
+- 선택 지출처 가격 균형: `item_catnip_ball 90 · toy_laser_pointer 110 · acc_starlight_scarf 140 · acc_golden_crown 170 · frame_hanji_gold 75 · frame_polaroid_star 115 · decor_hanji_lamp 130 · decor_ceramic_fountain 165 · decor_cat_tower_mini 210` (`SHOP_PRICE_TABLE`=단일 소스, 표시가=차감액 24/24). 기본 사료 4 · 츄르 12 유지.
+- 보상형 광고는 SDK 연동 전까지 **`📺 보상형 광고 +25 엽전 (준비 중)`** 비활성 표시(`getRewardedAdButtonState` → `disabled:true, ready:false`), `grantAd('coin')` → `{ok:false, reason:'AD_NOT_CONNECTED'}` 엽전 변동 0. 집사 응원 IAP '준비 중' 유지.
+- 24주/52주 실측(평균): 균형 w24 108 → w52 196 · 탐험 w24 172 → w52 354 · 쇼퍼 w52 47(지출 448). (v2.4.1 은 균형 52주 452/441 · 탐험 603/696)
+
+### 5) 아지트 풀화면 비주얼 (`js/ui/home.js`, `css/style.css`, `js/stage/azit_stage.js`)
+- **1줄 컴팩트 HUD 기본**: `1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 | ▾` (`.azit-hud-toggle` 38px, `.azit-top` 46px) — 탭하면 상세 카드(스탯 5·니즈 4) 펼침(146px) → 다시 접힘. 메인 클릭 요소 6개(≤10), 조건부 배너(특보·엔딩·상태이상)는 컴팩트 바 아래에만.
+- **하단 회색 덮개 제거**: `.azit-bottom::before` 그라데이션 `none`, 버튼·말풍선 `backdrop-filter:none`(종이 톤 `rgba(255,251,243,0.94)`), 캔버스 `_paintAlleyGround` 의 58% 하드 경계 그라데이션 제거(양끝 0 소프트), 한지 워시 0.10→0.05, 낮 비네트 0.22→0.09. 캔버스 58% 경계 픽셀 차 0.5.
+- **수채화 지면 그림자·소품 재작도**: `_softEllipse`·`_drawGroundShadow`(넓은 펜움브라→중간→접지 핵 4겹) 고양이·소품 5종에 적용, `_drawProp` 5종(급식소 그릇·방석·스크래처·나무 궤짝 쉼터·낚싯대)을 그라데이션 수채화 음영 + 펜 외곽선 + 하이라이트 + 섬유결/밧줄/기와 묘사로 다시 그림(위치·판정·y정렬 유지).
+
+### QA · 검증
+- 신규 `tools/qa_v2_v25.py`: 메뉴 4비율 실측 · 컴팩트 HUD · 8터치 DOM 실측 · 스킵 1회 연쇄 전체 정리 · 선택지 2개/강제 1개 가드 + 52주 감사 · 돌봄 30회 0/100 경계 · 상점 24종 표시가=차감액 · 엔딩 3경로 52주 + 쿨다운 6범주 8주/3회 · 표시 일치(도감·업적 ID 0, 정산 ledger, 초기화 단일 계산, 낮잠 라벨, 갈색 태비 합성) · 엽전 24/52주 · 아지트 비주얼.
+- `qa_v2_v24.py` 의 v2.5 변경 반영(광고 준비 중·상점 상한 210·하단 blur none), `verify_live_v2.py` 에 컴팩트 HUD·드로어 풀스크린 실측 추가. 스크린샷 `docs/shots/170~172_v25_*.png`, 결과 `docs/qa_out/part1_v25.json`·`part2_v25.json`·`v24_v25.json`·`v25.json`.
+
+## v2.6 (2026-12-20) — 일반 8터치 · 사료 구매 · 품종 고정 · 엽전 순환 · 3경로 52주 완주 검증
+
+뮤즈 v2.5 검수(7.8점)의 P0/P1·미확인 항목을 해소하도록 알밤2호(@albam2ho9) `touch_budget_v26.js`·`food_and_sink_economy.js`, 대선(@daeseon9) `breed_lock_guard.js`·`polish_and_unique_events.js` 4모듈을 v2_rebuild 구조에 통합했다. `APP_VERSION = 'v2.6'`.
+
+### 1) P0 터치 예산 (`js/core/touch_budget_v26.js`, `js/ui/home.js`, `js/ui/care_sheet_ui.js`, `js/ui/settle.js`)
+- **`⏭ 이번 주 마감` 버튼**(`.home-endweek-btn`, `endWeekNow`) — AP 가 남아 있어도 즉시 주 마감·정산. 메인 버튼: 동네로 나가기 · 이번 주 마감 · 돌봄 · 추억 앨범 · 메뉴 ☰ (+HUD 토글) = 6개(특보 배너 포함 최대 7개 ≤ 7). 보상형 광고 버튼은 메인에서 제거.
+- **원터치 연속 돌봄**(`.sc-care-oneshot`) — 돌봄 시트에서 1탭으로 남은 기능성 돌봄(최대 3회)을 부족 수치 순으로 일괄 적용하고 실행 즉시 시트 자동 닫힘(닫기 터치 0). 개별 돌봄 3탭 → 750ms 자동 닫힘 유지.
+- **시트 일괄 닫기** `closeAllOverlaySheets` — 주 마감/정산 진입 시 열린 돌봄 시트·상점·드로어를 모두 닫는다. **HUD 0ms 동기화** `syncCoinsImmediate` — `openSettle` 이 `settleWeek()` 직후 같은 호출 스택에서 `[data-hud-coins]`·`.hud-coins`·`.azit-coins` 를 정산 잔액과 같은 값으로 칠한다(지연 불일치 0).
+- DOM 클릭 실측(검증표 §1): 최소 경로 A(탐험 1회+마감+다음 주) **6** · 최소 경로 B(탐험 0) **2** · 일반 C(원터치 돌봄+탐험+마감+다음 주, AP 3) **8** · 일반 C2(같은 흐름, AP 1 자동 정산) **6** · 일반 D(개별 돌봄 3탭+탐험+자동 정산+다음 주) **8** — 모두 ≤ 8.
+
+### 2) P0 사료 0개 복구 · 엽전 반복 소비처 (`js/core/food_and_sink_economy.js`, `js/core/shop_single_source.js`, `js/core/engine.js`, `js/ui/care_sheet_ui.js`, `js/ui/shop.js`)
+- 돌봄 시트에 **공급 줄**(`🍚 사료 1개 구매 · 4🪙`, `🍥 츄르 1개 구매 · 12🪙`) — 사료 0개여도 엽전으로 즉시 구매. 밥 버튼은 재고 0이면 `careWithInstantBuy` 로 사서 바로 급여(배부름 0 진행 불능 차단).
+- **보상형 광고(+25엽전, 준비 중)** 는 엽전이 사료값(4엽전)보다 부족할 때만 돌봄/상점 시트 내부에 조건부 노출(메인 버튼 없음, `aria-disabled`, SDK 미연동 → 지급 0).
+- 상점 **`🍲 상비` 탭 7종**(`source:'repeat'`, 단일 가격 소스): 영양 사료 22 · 수제 참치 츄르 16 · 황태 수제 트릿 26 · 여름 쿨매트 젤팩 38 · 겨울 아지트 핫팩 42 · 환절기 털갈이 티슈 36 · 동네 이웃 선물 키트 30. 상점 24종 → **31종**(표시가=차감액 전수). 24주 모델 `repeatSpent 72` 추가.
+- 52주 '일반 플레이'(균형 루프 + 상비 반복 소비, 6회 평균) 잔액 **78.7엽전**(73~88), 1·12·24·37·52주차 잔액 18.3 / 79.7 / 77.0 / 74.2 / 78.7 — 목표 40~90 달성. 비사용자(쇼퍼·탐험) 적체는 v2.5 수준 유지.
+
+### 3) P1 품종 100% 고정 (`js/core/breed_lock_guard.js`, `js/core/engine.js`, `js/data/art_map.js`, `js/ui/album.js`·`rare_moments_ui.js`·`event_card.js`·`kneading_ui.js`·`decor_reactions.js`, `assets/art/props/*`, 신규 `__soft.webp` 16장)
+- `state.breed = state.lockedBreed` 를 회차 시작·저장·불러오기·소품 구매 래퍼(`purchasePropSafely`)·상태 패치(`guardBreedOnPatch`)에서 강제. 삼색이 시작 → **방석(decor_knitted_rug, 65엽전)** 구매 → 아지트·상점·사건·앨범·도감·미니게임 전 구간 품종 변경 **0건**.
+- 단일 품종 삽화(앨범 고유 11장 · 희귀 스냅 4장 · 겨울 눈사람 1장 · 꾹꾹이/눈키스)는 그대로 보여 주지 않고 **품종 무관 블러 배경(`__soft.webp`) + 내 품종 스프라이트** 합성(`albumArtInfo`·`rareArtInfo`·`kneadingArtInfo`). 소품 일러스트 10장은 고양이를 지운 품종 무관 일러스트로 교체(원본 백업 `docs/art_orig_props_v25/`) + 카드에 내 고양이 스프라이트 배지.
+- 덕분에 7품종 × 앨범 72장 · 희귀 12종 교차 품종 fallback **0**(합성 34/일러스트 554).
+
+### 4) P1 문구 정리 · 토스트 위치 · 회차 내 사건 중복 금지 (`js/core/polish_and_unique_events.js`, `js/data/town_map.js`, `random_events.js`, `weekly_quests.js`, `extra_weekly_quests_data.js`, `js/ui/event_card.js`, `css/style.css`, `js/ui/cat_profile_ui.js`)
+- `체력(stamina)`·`순종도(obedience)`·`야생성(wild)`·`(curiosity)`·`(mood)`·`건너뛰여요`·`수의사 선생님네가/할머니네가`·`G→엽전` 전수 치환 — 52주 주간 의뢰 문구 검사 0건.
+- 토스트를 상단 안전 영역(`top: max(12px, env(safe-area-inset-top))`, 아지트 홈 52px) + `pointer-events: none` 으로 고정 → 건너뛰기/선택지 버튼을 가리지 않음(`elementFromPoint` 로 버튼 히트 확인).
+- `state.usedEventIds` 로 같은 사건 재등장 차단 — 미사용 사건이 1개라도 남으면 반드시 미사용만 추출, 전체 풀(지역 이벤트 + 돌발 60종)을 1회씩 다 본 뒤에만 변형 선택지(`variantMode`, 제목 "(새로운 시선)")로 순환하며 8주 쿨다운·회차 3회 상한 유지. 52주 감사에서 비변형 중복 0 · 최소 간격 8주 · 유리구슬 사건 1회.
+- **이야기 쿨다운 확인 화면**: 아지트 ☰ 메뉴 → **수첩(내 고양이 수첩)** 하단 `⏳ 이야기 쿨다운 (8주 · 최대 3회)` 블록 — `state.cooldownTracker` 의 사건·꿈·축제·조우별 `n/3회 · 남은 주/최대 도달` 표시.
+- 미니게임 **`⚡ 번개 건너뛰기`**(`.g-skip-fast`) 버튼 추가 — 바로 최소 등급(아쉬움) 결과로 마감.
+
+### QA · 검증
+- 신규 `tools/qa_v2_v26.py` (**exit 0**): 모듈 4종·터치 5경로 DOM 실측 · 사료 0 복구/시트 내 구매/광고 조건부/0ms 동기화 · 52주 곡선(6회) · 반복 소비처 7종 구매→사용 · 품종 고정(모듈 7품종×84 + DOM 앨범 72·도감 10·이벤트·미니게임·스프라이트 요청 감사) · 엔딩 3경로 52주 DOM(따뜻한 이불/편의점 단골 스타/골목의 왕) + 보존 수량 확인창 · 쿨다운 수첩 · 문구 정규화 · 토스트 · 사건 중복.
+- `qa_v2.py --part 1` **exit 0** · `--part 2` **exit 0** · `qa_v2_v24.py` **exit 0** · `qa_v2_v25.py` **exit 0** (v2.6 변경 반영: 버전·상점 31종·메인 광고 제거/이번 주 마감·토스트 12/52px·단일 삽화 합성 검사). 결과 `docs/qa_out/part1_v26.json`·`part2_v26.json`·`v24_v26.log`·`v25_v26.log`·`v26_v26.log`, 스크린샷 `docs/shots/260~264_v26_*.png`.
+- 검증표: `/workspace/deliverables/길냥이메이커_v2_6_뮤즈검증표_2026-12-20.md`

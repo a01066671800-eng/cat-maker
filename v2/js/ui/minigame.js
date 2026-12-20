@@ -97,6 +97,28 @@ export function openMinigame(shell, game) {
     el('div', { class: 'game-top' }, [
       el('span', { class: 'g-name', text: game.label }),
       el('span', { class: 'g-step', text: `${e.state.week}주 · ${sceneLabel}` }),
+      // v2.6 — 번개 건너뛰기: 바로 끝내고 최소 등급(아쉬움) 보상으로 결과를 받는다
+      el('button', {
+        class: 'g-skip-fast',
+        'data-minigame-skip': '1',
+        text: '⚡ 번개 건너뛰기',
+        title: '바로 끝내고 최소 보상만 받아요',
+        onclick: () => {
+          if (cancelled) return;
+          cancelled = true;
+          if (host) {
+            try {
+              host.destroy();
+            } catch (err) {
+              /* 무시 */
+            }
+            host = null;
+          }
+          const out = e.finishMinigame(game.kind, '아쉬움');
+          shell.toast('⚡ 번개 건너뛰기 — 최소 보상으로 마쳤어요.', 1500);
+          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, '번개 건너뛰기');
+        },
+      }),
       el('button', {
         class: 'g-quit',
         text: '그만두기',
@@ -168,6 +190,27 @@ function openV2Minigame(shell, game) {
     el('div', { class: 'game-top' }, [
       el('span', { class: 'g-name', text: game.label }),
       el('span', { class: 'g-step', text: `${e.state.week}주 · ${minigameSceneLabel(game, e.seasonId || 'spring')}` }),
+      // v2.6 — 번개 건너뛰기: 바로 끝내고 최소 등급(아쉬움) 보상으로 결과를 받는다
+      el('button', {
+        class: 'g-skip-fast',
+        'data-minigame-skip': '1',
+        text: '⚡ 번개 건너뛰기',
+        title: '바로 끝내고 최소 보상만 받아요',
+        onclick: () => {
+          if (finished) return;
+          finished = true;
+          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty });
+          try {
+            if (typeof unmount === 'function') unmount();
+            else if (unmount && typeof unmount.unmount === 'function') unmount.unmount();
+          } catch (err) {
+            /* 무시 */
+          }
+          unmount = null;
+          shell.toast('⚡ 번개 건너뛰기 — 최소 보상으로 마쳤어요.', 1500);
+          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, '번개 건너뛰기 · 최소 보상');
+        },
+      }),
       el('button', {
         class: 'g-quit',
         text: '그만두기',
