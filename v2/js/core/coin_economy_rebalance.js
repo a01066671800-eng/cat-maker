@@ -8,14 +8,14 @@
 //  · 웹 테스트 단계에는 광고 SDK 가 없으므로 보상형 광고는 정직하게 '준비 중' 비활성으로만 표시한다.
 
 export const COIN_INCOME_TABLE = Object.freeze({
-  weeklyBaseAllowance: 2, // 정산 '골목의 인심' (기존 유지 — 사료 4엽전의 절반을 방어)
+  weeklyBaseAllowance: 0, // v3.1 — '골목의 인심' 고정 수입 폐지: 수입은 스케줄(동네인사/알바 +6~8) 중심으로 단일화
   questCoinScale: 0.5, // v2.5 — 기본 주간 의뢰 엽전 보상 배율
   extraQuestCoinScale: 0.4, // v2.5 — 확장 주간 의뢰 엽전 보상 배율 (14~26 → 6~10)
   festivalCoinScale: 0.35, // v2.5 — 계절 축제 효과 엽전 배율
   exploreCoinScale: 0.5, // v2.5 — 탐험 이벤트·날씨·동반 산책 엽전 배율
   exploreCoinMin: 2,
   exploreCoinMax: 4,
-  minigameCoinScale: 0.25, // v2.5 — 미니게임 엽전 보상 배율 (기존 0.35 → 0.25; 난이도 1→4 보상 2배 비율 유지)
+  minigameCoinScale: 0.06, // v3.1 — 미니게임 엽전 보상 대폭 축소(엽전 수입은 동네인사/알바 중심, 미니게임은 스탯 보상 중심)
   rewardedAdAmount: 25, // 선택적 보상형 광고 1회 보상 (SDK 연동 후)
   rewardedAdWeeklyCap: 3, // 주당 최대 3회
 });

@@ -4,7 +4,6 @@
 //  · 자동 진행(0.75초·2.6초 강제 넘김) 없음 — 모든 전환은 명시적 터치
 import { el } from './dom.js';
 import { STAT_LABEL } from '../core/store.js';
-import { STAT_GAIN_SCALE } from '../core/engine.js';
 import { MINIGAMES, openMinigame } from './minigame.js';
 import { endWeekNow } from '../core/touch_budget_v26.js';
 import { catSpriteEl } from './cat_sprite.js';
@@ -14,6 +13,7 @@ import {
   SCHEDULE_ACTIVITIES,
   ACTIVITY_IDS,
   SCHEDULE_SLOT_COUNT,
+  SCHEDULE_PRESETS_V31,
   ensureScheduleSlots,
   getStageDifficultyAndReward,
   computeActivityGrowth,
@@ -22,6 +22,9 @@ import {
   minigameInfo,
   getUnlockedMinigames,
   LIGHTNING_SKIP_RATIO,
+  applySchedulePreset,
+  restoreLastWeekSchedule,
+  getLastWeekSchedule,
 } from '../core/pm_schedule_loop.js';
 import { resolveNonRepeatingScene } from '../core/v3_bridge_and_polish.js';
 import { seasonName } from '../core/store.js';
@@ -52,6 +55,14 @@ function injectScheduleStyles() {
     .v3-slot-game { font-size: 11.5px; font-weight: 800; color: #7a4d1e; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .v3-slot-game .v3-slot-diff { font-size: 10px; font-weight: 700; color: #8a6a48; background: #f6efe1; border-radius: 999px; padding: 1px 6px; }
     .v3-slot-statline { font-size: 10px; color: #6b5a48; font-weight: 700; }
+    .v3-preset-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+    .v3-preset-btn { border: 1.5px solid #e2c79c; border-radius: 999px; background: #fff8ec; color: #5b4630; font-family: inherit; font-size: 11px; font-weight: 800; padding: 7px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
+    .v3-preset-btn.on { border-color: #d98e55; background: #ffe9cc; color: #7a3f12; box-shadow: 0 0 0 2px rgba(217, 142, 85, 0.18); }
+    .v3-preset-btn:active { transform: scale(0.97); }
+    .v3-preset-restore { border-style: dashed; }
+    .v3-preset-btn.disabled, .v3-preset-btn:disabled { opacity: 0.45; }
+    .v3-last-week { font-size: 10.5px; font-weight: 700; color: #6d5a47; padding: 2px 2px 0; }
+    .v3-result-chips .chip.down { background: #fdeeea; border-color: #e5b3a6; color: #8a3b2a; }
     .v3-slot-edit { font-size: 10.5px; font-weight: 800; color: #b06a2c; flex: 0 0 auto; }
     .v3-activity-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 14px; background: #faf4e8; border: 1px dashed #d9c3a0; }
     .v3-activity-opt { text-align: left; border: 1.5px solid #e6d8bf; border-radius: 12px; background: #fffdf8; padding: 7px 8px; font-family: inherit; cursor: pointer; color: #33281f; display: flex; flex-direction: column; gap: 1px; }
@@ -126,8 +137,8 @@ function fmtMult(v) {
 }
 
 function statPreviewLine(activity, slotIndex, state) {
-  const g = computeActivityGrowth({ state, activityId: activity.id, slotIndex, scoreRatio: 1.0 });
-  const parts = Object.entries(g.statDelta).map(([k, v]) => `${STAT_LABEL[k] || k} +${Math.max(1, Math.round(v * STAT_GAIN_SCALE))}`);
+  const g = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공' });
+  const parts = Object.entries(g.statDelta).map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`);
   if (g.coinGain) parts.push(`엽전 +${g.coinGain}`);
   if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
   if (g.moodDelta) parts.push(`기분 +${g.moodDelta}`);
@@ -179,6 +190,74 @@ export function openScheduleModal(shell) {
         text: upcoming
           ? `다음 해금: ${upcoming.unlockWeek}주차 ${upcoming.emoji} ${upcoming.title} (4주 간격 순차 해금)`
           : '17종 미니게임 전부 해금 완료!',
+      })
+    );
+
+    // v3.1 — 원탭 프리셋 3종(야생 사냥형 · 순응 집냥이형 · 균형형) & 지난주 3칸 편성 기억
+    const lastSlots = getLastWeekSchedule(s);
+    const currentKey = JSON.stringify(info.slots);
+    const presetBar = el('div', { class: 'v3-preset-bar', 'data-preset-bar': '1', 'data-current-slots': info.slots.join(',') }, [
+      ...Object.values(SCHEDULE_PRESETS_V31).map((preset) => {
+        const on = JSON.stringify(preset.slots) === currentKey;
+        return el(
+          'button',
+          {
+            type: 'button',
+            class: `v3-preset-btn${on ? ' on' : ''}`,
+            'data-preset': preset.id,
+            'data-preset-on': on ? '1' : '0',
+            title: preset.description,
+            onclick: () => {
+              if (info.executed) {
+                shell.toast('이번 주 스케줄은 이미 실행했어요. 다음 주에 적용해요.', 1600);
+                return;
+              }
+              const res = applySchedulePreset(e.state, preset.id);
+              if (res.ok) {
+                e.save();
+                editingSlot = null;
+                shell.refresh();
+                render();
+                shell.toast(`${preset.icon} ${preset.label} 편성을 적용했어요.`, 1500);
+              }
+            },
+          },
+          [el('span', { class: 'v3-preset-ico', text: preset.icon }), el('span', { text: preset.label })]
+        );
+      }),
+      el('button', {
+        type: 'button',
+        class: `v3-preset-btn v3-preset-restore${lastSlots ? '' : ' disabled'}`,
+        'data-preset': 'restore_last',
+        'data-restore-last': '1',
+        disabled: !lastSlots ? true : undefined,
+        text: '↩ 직전 주 유지',
+        onclick: () => {
+          if (info.executed) {
+            shell.toast('이번 주 스케줄은 이미 실행했어요. 다음 주에 적용해요.', 1600);
+            return;
+          }
+          const slots = restoreLastWeekSchedule(e.state);
+          if (!slots) {
+            shell.toast('기억해 둔 지난주 편성이 아직 없어요.', 1500);
+            return;
+          }
+          e.save();
+          editingSlot = null;
+          shell.refresh();
+          render();
+          shell.toast('지난주 3칸 편성을 그대로 불러왔어요.', 1500);
+        },
+      }),
+    ]);
+    body.appendChild(presetBar);
+    body.appendChild(
+      el('div', {
+        class: 'v3-last-week',
+        'data-last-week': lastSlots ? lastSlots.join(',') : '',
+        text: lastSlots
+          ? `🕮 지난주 편성: ${lastSlots.map((id) => `${SCHEDULE_ACTIVITIES[id]?.icon || ''} ${SCHEDULE_ACTIVITIES[id]?.label || id}`.trim()).join(' → ')}`
+          : '🕮 지난주 편성: 아직 없음 (첫 주 결산 후 기억돼요)',
       })
     );
 
@@ -385,7 +464,7 @@ function showSlotIntro(shell, info) {
 function chipNodesFromEntry(entry) {
   const chips = [];
   for (const [k, v] of Object.entries(entry.appliedStats || {})) {
-    if (v) chips.push({ text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`, cls: v > 0 ? 'up' : '' });
+    if (v) chips.push({ text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`, cls: v > 0 ? 'up' : 'down' });
   }
   if (entry.coinGain) chips.push({ text: `엽전 +${entry.coinGain}`, cls: 'coin' });
   if (entry.foodGain) chips.push({ text: `사료 +${entry.foodGain}`, cls: 'up' });
@@ -404,7 +483,7 @@ function showSlotResult(shell, { slotIndex, activity, minigame, entry, minigameO
     const chips = [];
     for (const c of chipNodesFromEntry(entry)) chips.push(el('span', { class: `chip ${c.cls || ''}`.trim(), text: c.text }));
     for (const [k, v] of Object.entries((minigameOut && minigameOut.delta) || {})) {
-      if (v) chips.push(el('span', { class: `chip ${v > 0 ? 'up' : ''}`.trim(), text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}` }));
+      if (v) chips.push(el('span', { class: `chip ${v > 0 ? 'up' : 'down'}`.trim(), text: `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}` }));
     }
     if (minigameOut && minigameOut.coinsGained) chips.push(el('span', { class: 'chip coin', text: `미니게임 엽전 +${minigameOut.coinsGained}` }));
     const backdrop = el('div', { class: 'v3-slot-result-backdrop', 'data-slot-result': String(slotIndex) }, [
@@ -469,9 +548,9 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     }
 
     if (choice.action === 'skip') {
-      // ⚡ 번개 건너뛰기 — 미니게임 대신 기본 성공(78%)으로 치환
+      // ⚡ 번개 건너뛰기 — 미니게임 대신 보상 35%로 치환 (미니게임 자체 보상도 35%)
       const skip = skipMinigameWithLightning({ state: st, activityId: activity.id, minigameId: minigame.id, slotIndex: i });
-      const out = e.finishMinigame(minigame.id, '아쉬움', { difficulty: skip.difficulty });
+      const out = e.finishMinigame(minigame.id, '아쉬움', { difficulty: skip.difficulty, skippedWithLightning: true });
       const entry = e.applyScheduleSlot({
         activityId: activity.id,
         minigameId: minigame.id,

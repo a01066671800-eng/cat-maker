@@ -224,6 +224,10 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     contestHistory: [], // 계절 품평회(12·24·36·48주) 기록
     pendingContest: null, // 계절 품평회 결과 모달 대기
     recentVisualKeys: [], // 직전 3턴 배경·고양이 포즈 키(반복 방지)
+    /* --- v3.1 육성 밸런스·경제·페이싱 --- */
+    lastScheduleSlots: null, // 지난주 3칸 편성 자동 기억(결산 때 저장 · "직전 주 유지" 원탭 복원)
+    activePreset: null, // 마지막으로 적용한 스케줄 프리셋 id
+    pacing: null, // 강제 서사 3주 간격 가드 상태 { lastForcedStoryWeek, forcedStoryHistory, usedStoryIds }
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
   };
 }

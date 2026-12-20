@@ -133,9 +133,9 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
             }
             host = null;
           }
-          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty });
-          shell.toast('⚡ 번개 건너뛰기 — 최소 보상으로 마쳤어요.', 1500);
-          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, '번개 건너뛰기 · 최소 보상', { skipped: true, difficulty, gradeNorm: '아쉬움' });
+          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty, skippedWithLightning: true });
+          shell.toast('⚡ 번개 건너뛰기 — 보상 35%로 마쳤어요.', 1500);
+          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, '번개 건너뛰기 · 보상 35%', { skipped: true, difficulty, gradeNorm: '아쉬움' });
         },
       }),
       el('button', {
@@ -220,7 +220,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
         onclick: () => {
           if (finished) return;
           finished = true;
-          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty });
+          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty, skippedWithLightning: true });
           try {
             if (typeof unmount === 'function') unmount();
             else if (unmount && typeof unmount.unmount === 'function') unmount.unmount();
@@ -228,8 +228,8 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
             /* 무시 */
           }
           unmount = null;
-          shell.toast('⚡ 번개 건너뛰기 — 최소 보상으로 마쳤어요.', 1500);
-          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, '번개 건너뛰기 · 최소 보상', opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: true, difficulty, rawGrade: 'skip', gradeNorm: '아쉬움' });
+          shell.toast('⚡ 번개 건너뛰기 — 보상 35%로 마쳤어요.', 1500);
+          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, '번개 건너뛰기 · 보상 35%', opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: true, difficulty, rawGrade: 'skip', gradeNorm: '아쉬움' });
         },
       }),
       el('button', {

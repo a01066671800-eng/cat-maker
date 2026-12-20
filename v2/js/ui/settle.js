@@ -65,10 +65,12 @@ export function openSettle(shell) {
   // v2.5 — 엽전 변동 내역 합계 = 실제 엽전 변동 (문구·수치 100% 일치)
   const ledger = res.coinLedger || null;
   const contestPart = ledger && ledger.contest ? ` · 품평회 +${ledger.contest}` : '';
+  const upkeepPart = ledger && ledger.upkeep ? ` · 주간 유지비 ${ledger.upkeep}` : '';
   const ledgerText = ledger
-    ? `엽전 내역 · 의뢰 +${ledger.quests} · 골목의 인심 +${ledger.base}${ledger.festival ? ` · 축제 +${ledger.festival}` : ''}${contestPart} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
+    ? `엽전 내역 · 의뢰 +${ledger.quests}${ledger.base ? ` · 골목의 인심 +${ledger.base}` : ''}${ledger.festival ? ` · 축제 +${ledger.festival}` : ''}${contestPart}${upkeepPart} = ${actualDelta.coins >= 0 ? '+' : ''}${actualDelta.coins}🪙`
     : null;
-  const ledgerSumOk = ledger ? ledger.quests + ledger.base + ledger.festival + (ledger.contest || 0) === actualDelta.coins : null;
+  const ledgerSumOk = ledger ? ledger.quests + ledger.base + ledger.festival + (ledger.contest || 0) + (ledger.upkeep || 0) + (ledger.capCut || 0) === actualDelta.coins : null;
+  const upkeepDetail = ledger && ledger.upkeepDetail ? ledger.upkeepDetail : null;
 
   // 주간 결산 — 내 고양이 스프라이트를 함께 보여 준다(늦은 밤 마감이면 졸린 표정)
   const settleCut = engine.phase === 'night' ? 'sleepy' : 'happy';
@@ -94,6 +96,13 @@ export function openSettle(shell) {
         : null,
       el('div', { class: 'settle-rows', 'data-settle-actual': JSON.stringify(actualDelta), 'data-hud-coins-sync': String(s.coins) }, [...rows, ...rewardList]),
       ledgerText ? el('div', { class: 'town-tip settle-ledger', 'data-ledger-ok': ledgerSumOk ? '1' : '0', text: ledgerText }) : null,
+      upkeepDetail
+        ? el('div', {
+            class: 'town-tip v3-settle-upkeep',
+            'data-settle-upkeep': String(upkeepDetail.totalCost),
+            text: `🏠 ${upkeepDetail.breakdownText} — 주간 사료 급여로 배부름 +${ledger.feedRecover || 0}`,
+          })
+        : null,
       res.interstitial
         ? el('div', { class: 'ad-slot' }, [
             el('b', { text: '잠깐 쉬어가는 시간' }),

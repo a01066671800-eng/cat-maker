@@ -118,8 +118,24 @@ import {
   getStageDifficultyAndReward as stageDifficultyAndReward,
   getUnlockedMinigames as getPmUnlockedMinigames,
   computeActivityGrowth as computePmActivityGrowth,
+  LIGHTNING_SKIP_RATIO,
+  getStagePaceScale,
+  rememberLastWeekSchedule,
 } from './pm_schedule_loop.js';
+import { clearLastWeekScheduleMemory } from './pm_balance_v31.js';
 import { evaluateContest, contestForWeek } from './v3_bridge_and_polish.js';
+// v3.1 — 엽전 폭증 억제(주간 유지비·소모품 순환) · 강제 서사 3주 간격 가드
+import {
+  ECONOMY_CONFIG as ECONOMY_CONFIG_V31,
+  applyWeeklyEconomySettlement,
+  calcWeeklyUpkeep,
+  canTriggerForcedStory,
+  recordForcedStoryWeek,
+  pickV31ForcedStory,
+  ensurePacingState as ensureForcedStoryPacing,
+} from './economy_and_pacing_v31.js';
+/** v3.1 — 미니게임 스탯 보상에도 52주 성장 페이스를 적용하는 배율(스케줄 성장과 같은 곡선) */
+const V31_MINIGAME_PACE_FACTOR = 0.28;
 
 const CARE_AP = { nap: 1 };
 const chainCooldownCategory = 'event';
@@ -330,6 +346,28 @@ export class Engine extends GameLoopStateMachine {
     if (this.phase === 'morning') return 'morning';
     if (this.phase === 'afternoon') return 'sunset';
     return 'night';
+  }
+
+  /** v3.1 스케줄 성장 적용 — pm_balance_v31 이 이미 52주 페이스·보상 배율로 계산한 최종 델타를 상한(500·체력 100)과 함께 그대로 더한다 */
+  _applyV31StatDelta(delta = {}) {
+    const s = this.state;
+    const actual = {};
+    for (const [k, v] of Object.entries(delta)) {
+      const n = Number(v) || 0;
+      if (!n || typeof s.stats[k] !== 'number') continue;
+      const before = s.stats[k];
+      s.stats[k] = clamp(before + n, 0, statCap(k));
+      const got = s.stats[k] - before;
+      if (got) actual[k] = got;
+      if (got !== n) {
+        const cap = statCap(k);
+        const label = STAT_LABEL_KO[k] || k;
+        if (n > 0) this._capNotes.push({ key: k, label, cap, requested: n, applied: got, reason: `${label} 상한 ${cap} 도달로 +${got}만 반영` });
+        else this._capNotes.push({ key: k, label, cap, requested: n, applied: got, reason: `${label} 하한 0 도달로 ${got}만 반영` });
+      }
+      if (got > 0 && STAT_KEYS.includes(k) && Array.isArray(s.quests)) bumpQuestsAmount(s.quests, `gain.${k}`, got);
+    }
+    return actual;
   }
 
   /** 스탯 변화 적용 — 성장 능력치 4종은 500 상한 스케일(STAT_GAIN_SCALE), 체력은 100 상한. 실제 반영한 변화량을 돌려준다. */
@@ -669,15 +707,18 @@ export class Engine extends GameLoopStateMachine {
     }
 
     // 연속 서사 — 한 주에는 최대 1단계만 연다 (강제 스토리 연쇄 주당 1개)
+    // v3.1 — 최소 3주 간격 가드(minGapWeeks: 3, 12주 창 최대 4회)로 12주 중 3~4회 이하만 강제 서사가 뜬다
     let chain = null;
     const chainList = dueChainSteps(s);
-    if (chainList.length && !cutscene && !s.pendingFestival && canTriggerForcedChain(s, s.week).allowed) {
-      const first = chainList[0];
+    const storyGate = canTriggerForcedStory(s, s.week);
+    if (chainList.length && !cutscene && !s.pendingFestival && canTriggerForcedChain(s, s.week).allowed && storyGate.allowed) {
+      const first = this._pickV31ChainStep(chainList);
       const entry = { chainId: first.chain.chainId, stepId: first.step.id };
       s.chainQueue = [entry];
       s.pendingChain = entry;
       chain = first;
       recordForcedChain(s, `chain:${first.chain.chainId}:${first.step.id}`);
+      recordForcedStoryWeek(s, s.week, first.step.id);
     }
     // 9차 — 새 주를 여는 밤에 11% 확률로 전설의 고양이가 골목에 나타난다 (v2.4: 통합 쿨다운 8주·최대 2회·주 1연쇄)
     const legendary = this._rollLegendary('week');
@@ -696,9 +737,35 @@ export class Engine extends GameLoopStateMachine {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  /** v3.1 — 강제 서사 주에 고를 연속 서사 단계: 이미 시작한(이어 가는) 연속 서사를 먼저 잇는다 */
+  _pickV31ChainStep(chainList = []) {
+    const s = this.state;
+    const done = Array.isArray(s.doneSteps) ? s.doneSteps : [];
+    const inProgress = (c) => c.chain.steps.some((st) => done.includes(st.id)) || Number(c.step.step) > 1;
+    return chainList
+      .slice()
+      .sort((a, b) => {
+        const pa = inProgress(a) ? 0 : 1;
+        const pb = inProgress(b) ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        // 이어 가는 연속 서사는 더 깊이 진행된 단계(높은 장)를 먼저 마무리한다
+        if (pa === 0) {
+          const stepDiff = Number(b.step.step) - Number(a.step.step);
+          if (stepDiff) return stepDiff;
+        }
+        return Number(a.step.step) - Number(b.step.step) || (a.step.triggerWeekRange?.[0] ?? 1) - (b.step.triggerWeekRange?.[0] ?? 1);
+      })[0];
+  }
+
   /** 새 게임 */
   static startNew({ catName, breed, useNgPlus = true, challengeMode = null } = {}) {
     clearState();
+    // v3.1 — 새 회차를 시작하면 지난 회차의 '직전 주 기억'(localStorage)을 비운다
+    try {
+      clearLastWeekScheduleMemory();
+    } catch (e) {
+      /* 무시 */
+    }
     const engine = new Engine(newState({ catName, breed }));
     engine.meta = loadMeta();
     let ng = { applied: [], locked: [] };
@@ -1257,16 +1324,18 @@ export class Engine extends GameLoopStateMachine {
    * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
    *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
    */
-  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = 0.85, grade = null, skippedWithLightning = false } = {}) {
+  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false } = {}) {
     const s = this.state;
     const slots = ensurePmScheduleSlots(s);
     const actId = SCHEDULE_ACTIVITIES[activityId] ? activityId : slots[slotIndex] || 'rest_walk';
     if (s.scheduleExecuted) {
       return { alreadyExecuted: true, slotIndex, activityId: actId };
     }
-    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio });
-    const appliedStats = this._applyStatDelta(g.statDelta);
+    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio, grade, skippedWithLightning });
+    this._capNotes = [];
+    const appliedStats = this._applyV31StatDelta(g.statDelta);
     if (g.coinGain > 0) s.coins = Math.max(0, Number(s.coins || 0) + g.coinGain);
+    if (g.territoryWeeks > 0) s.territoryWeeks = Math.max(Number(s.territoryWeeks) || 0, g.territoryWeeks);
     let foodGain = 0;
     if (g.foodGain > 0) {
       s.inventory.dryFood = (s.inventory.dryFood || 0) + g.foodGain;
@@ -1289,12 +1358,15 @@ export class Engine extends GameLoopStateMachine {
       difficulty: g.difficulty,
       rewardMultiplier: g.rewardMultiplier,
       stageLabel: g.stageLabel,
-      skippedWithLightning: !!skippedWithLightning,
+      skippedWithLightning: !!skippedWithLightning || !!g.skippedWithLightning,
       grade: grade || (skippedWithLightning ? '성공' : null),
-      scoreRatio: Math.round((Number(scoreRatio) || 0.85) * 100) / 100,
+      rewardRatio: g.rewardRatio,
+      paceScale: g.paceScale,
+      scoreRatio: Math.round((Number(g.rewardRatio) || 1) * 100) / 100,
       appliedStats,
       coinGain: g.coinGain,
       foodGain,
+      territoryWeeks: g.territoryWeeks || 0,
       moodDelta: Math.round(Number(s.mood || 0) - moodBefore),
       needsDelta: { ...(g.needsDelta || {}) },
     };
@@ -1330,9 +1402,14 @@ export class Engine extends GameLoopStateMachine {
     const difficulty = Math.max(1, Math.min(4, Number(extra.difficulty) || this.difficulty));
     const tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS[1];
     const mult = tier.rewardMultiplier;
+    // v3.1 — 52주 성장 페이스(단계별 0.40→0.48)와 번개 건너뛰기 35%를 미니게임 스탯 보상에도 적용
+    const skippedWithLightning = Boolean(extra.skippedWithLightning);
+    const pace = getStagePaceScale(s.week);
+    const skipRatio = skippedWithLightning ? LIGHTNING_SKIP_RATIO : 1;
     const delta = {};
     for (const [k, v] of Object.entries(table[kind] || { bond: 2 })) {
-      delta[k] = Math.round(v * gradeBonus * mult);
+      const raw = v * gradeBonus * mult * pace * V31_MINIGAME_PACE_FACTOR * skipRatio;
+      delta[k] = v < 0 ? Math.min(-1, Math.round(raw)) : Math.max(1, Math.round(raw));
     }
     // 실제 반영된 변화량(500 스케일 보정 후)을 결과 칩에 보여 준다
     const appliedDelta = this._applyStatDelta(delta);
@@ -1359,7 +1436,8 @@ export class Engine extends GameLoopStateMachine {
       coinBase = LEGACY_MINIGAME_COINS[grade] || 2;
     }
     // v2.2 — 미니게임 엽전 보상도 축소(수입의 대부분을 차지하던 보상 밸런스 조정)
-    const coinBonus = Math.max(0, Math.round(coinBase * mult * MINIGAME_COIN_SCALE));
+    // v3.1 — 번개 건너뛰기(35%)에는 엽전도 35%만, 일반 스케줄 수입은 동네인사/알바 중심으로 재편
+    const coinBonus = skippedWithLightning ? Math.max(0, Math.round(coinBase * mult * MINIGAME_COIN_SCALE * LIGHTNING_SKIP_RATIO)) : Math.max(0, Math.round(coinBase * mult * MINIGAME_COIN_SCALE));
     if (coinBonus > 0) s.coins += coinBonus;
 
     // 8차 — 실전 야생 사냥: 잡은 먹이만큼 배부름 회복 + 수제 간식 재료 지급
@@ -1423,6 +1501,8 @@ export class Engine extends GameLoopStateMachine {
       rawGrade: extra.rawGrade || null,
       difficulty,
       rewardMultiplier: mult,
+      paceScale: pace,
+      skippedWithLightning,
       foodGained,
       ingredientsGained,
       territory,
@@ -2438,7 +2518,7 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 주간 정산 */
   settleWeek() {
     const s = this.state;
-    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, base: 0, total: 0, end: 0 };
+    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, base: 0, upkeep: 0, capCut: 0, feedRecover: 0, total: 0, end: 0 };
     // 남은 축제가 있으면 기본 선택지로 마무리 (정산이 막히지 않게)
     const coinsBeforeFestival = s.coins || 0;
     this._autoFinishFestival();
@@ -2448,6 +2528,10 @@ export class Engine extends GameLoopStateMachine {
     const seasonNow = this.seasonId;
     // v3.0 — 이번 주 스케줄 실행 결과 스냅숏(주간 결산 카드에 표시) + 다음 주 해금 체크용
     const scheduleSummary = Array.isArray(s.scheduleLog) ? s.scheduleLog.map((l) => ({ ...l })) : [];
+    // v3.1 — 지난주 3칸 편성을 자동 기억(다음 주 "직전 주 유지" 원탭 복원용)
+    if (Array.isArray(s.scheduleSlots) && s.scheduleSlots.length === SCHEDULE_SLOT_COUNT) {
+      rememberLastWeekSchedule(s, s.scheduleSlots);
+    }
     const scheduleWasExecuted = !!s.scheduleExecuted;
     const unlockedBeforeWeek = getPmUnlockedMinigames(s.week).unlocked.length;
     // v2.4 P0-2 — 주간 자연 감소량은 care_rules.js 의 WEEKLY_CARE_DECAY 하나만 본다 (배부름 -8 · 청결 -6 · 기분 -5 · 건강 +4/-6)
@@ -2543,6 +2627,18 @@ export class Engine extends GameLoopStateMachine {
     const baseAllowance = COIN_INCOME_TABLE.weeklyBaseAllowance;
     s.coins += baseAllowance;
     coinLedger.base = baseAllowance;
+    // v3.1 — 주간 사료·돌봄 유지비 + 4주마다 소모품 순환 정산 (동네인사/알바 중심 수입으로 관리 긴장감)
+    const v31Econ = applyWeeklyEconomySettlement(
+      s,
+      scheduleSummary.map((l) => ({ coinsEarned: l.coinGain || 0 })),
+      0,
+      { deductOnly: true, applyFeed: true }
+    );
+    coinLedger.upkeep = -v31Econ.upkeepCost;
+    coinLedger.capCut = v31Econ.capCut || 0;
+    coinLedger.feedRecover = v31Econ.feedRecover;
+    coinLedger.cleanRecover = v31Econ.cleanRecover;
+    coinLedger.upkeepDetail = v31Econ.upkeep;
     coinLedger.end = s.coins;
     coinLedger.total = coinLedger.end - coinLedger.start;
     // v2.4 P0-4 — 정산 확인 1터치(평범한 한 주 6~8터치의 마지막 1개)

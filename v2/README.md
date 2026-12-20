@@ -374,3 +374,38 @@ AP 동네 탐험 중심 루프와 0.75초·2.6초 강제 자동 진행(돌봄 �
 - 신규 `tools/qa_v2_v30.py` (**ALL PASS**, 실패 0): 모듈(17종 키 매핑·4주 간격·난이도/보상·성장 단계·직전 3턴 반복 금지·사료 0 즉시 구매) · 1주차 아지트 풀화면(390×844·클릭 8≤10) · 3칸 편성/변경/해금 목록(3/17→14/17) · 실행(⚡ 건너뛰기 2칸 + 미니게임 1칸 실행 후 내부 ⚡) → 성장(야생 +13·호기심 +11·유대 +16 등) → 주간 결산(스케줄 3칸 행·ledger ok) · 1/12/24주차 해금 3→9→14·난이도 1→2→3·보상 1.0x→1.25x→1.5x · 새 앨범 포커스 배너+스크롤(`bond20` inView·scrollTop 5845) · 계절 품평회(12주 봄꽃 골목 품평회 · 은상 462점 · ledger contest ok) · 닫기 ✕ 5종 패널 전부 12px/40px 단일 버튼 · 삼색이 시작 → 방석(65엽전) 구매 후 품종 고정(새로고침 후에도 calico) → 52주 3경로 엔딩(따뜻한 이불·편의점 단골 스타·골목의 왕) · 콘솔 0·예외 0·4xx 0.
 - 결과 `deliverables/길냥이메이커_v3_검증_2026-12-20/qa_v30_result.json`, 핵심 스크린샷 같은 폴더 `01_아지트_스케줄버튼` ~ `10_엔딩_골목의왕`.
 - `verify_live_v2.py` 라이브 검증 통과(§배포 로그) · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).
+
+## v3.1 (2026-12-20) — 번개 35% · 순응↔야생 시소 · 52주 성장 페이스 · 엽전 60~100 · 강제 서사 3주 간격 가드 · 프리셋/직전 주 기억
+
+v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION = 'v3.1'`.
+두 피클 비서의 v3.1 모듈 원문(알밤2호 `pm_balance_v31.js` · 대선 `economy_and_pacing_v31.js`)을 v2_rebuild 실제 스탯 키(`wild`·`obedience`·`curiosity`·`bond`·`stamina`·`mood`)와 스케줄 키 5종에 맞춰 통합했습니다.
+
+### 1) 새 모듈
+- **`js/core/pm_balance_v31.js`** (알밤2호 비서 `pm_balance_v31.js` → v2 키 매핑)
+  - **⚡ 번개 건너뛰기 35%**: `LIGHTNING_SKIP_RATIO = 0.35` · 직접 플레이 `DIRECT_PLAY_MIN/MAX = 1.0/1.3` — `resolvePlayRewardRatio({ grade })` 대성공 1.30 · 성공 1.15 · 아쉬움 1.00 · 건너뛰기 0.35.
+  - **순응 ↔ 야생 시소**: `BALANCE_ACTIVITIES_V31` — 사냥/먹이수급(야생↑·순응↓·호기심 소폭·사료+1) · 영역순찰/다툼(야생↑↑·순응↓·영역 1주) · 훈련/그루밍(순응↑·야생↓) · 동네인사/알바(순응↑·유대↑·엽전 6~8) · 휴식/산책(체력·기분 회복 · 유대 소폭). **음수 트레이드오프는 보상 배율을 곱하지 않아 건너뛰기로 페널티를 피할 수 없습니다.**
+  - **52주 성장 페이스**: `PACE_SCALE_BY_STAGE` 아기 0.40(1~16주) → 청소년 0.44(17~34주) → 성체 0.48(35~52주). 미니게임 스탯 보상에도 같은 페이스(`V31_MINIGAME_PACE_FACTOR = 0.28` × 단계 페이스, 건너뛰기 35%)를 적용해 12주차 특화 스탯 120~170 · 52주차 350~450에 맞췄습니다.
+  - **프리셋 3종 & 직전 주 기억**: `SCHEDULE_PRESETS_V31`(`야생 사냥형`·`순응 집냥이형`·`균형형`) · `rememberLastWeekSchedule`(주간 결산 때 저장·localStorage 백업) · `restoreLastWeekSchedule`(직전 주 유지) · `applySchedulePreset` · `matchPresetOf` · `mountPresetAndMemoryBar` · 새 회차 시작 시 `clearLastWeekScheduleMemory`.
+- **`js/core/economy_and_pacing_v31.js`** (대선 비서 `economy_and_pacing_v31.js` → v2 스케줄 키·상태 매핑)
+  - **엽전 수입 테이블** `SCHEDULE_COIN_TABLE`: 동네인사/알바 6~8엽전(핵심 수입원) · 사냥/영역순찰 2 · 훈련/그루밍 0~1 · 휴식 0. 직접 플레이는 테이블 값, ⚡ 건너뛰기는 그 35%. `rollScheduleCoins()`.
+  - **주간 유지비** `calcWeeklyUpkeep()`: 주간 사료·돌봄비 5(≤12주)/6(≤30주)/7(>30주) · 겨울 +1 · 영역 확보 −1 · 보유 엽전 60/70/80/90/100/110/120/130/140 이상일 때 소모품 자동 보충 +1~+18 · 4주마다 소모품 순환 −8 · 사료 재고가 있으면 1개를 주간 급여로 쓰고 −4(`foodStockDiscount`). `maxCoinCap = 150`.
+  - **주간 정산** `applyWeeklyEconomySettlement()`: 유지비·소모품 차감 + 유지비에 포함된 주간 사료 급여(배부름 +22)와 돌봄(청결 +18). 엔진은 슬롯 엽전이 이미 들어오므로 `deductOnly` 모드로 차감만 하고 원장(`coinLedger.upkeep`)에 남깁니다.
+  - **강제 서사 3주 간격 가드** `PACING_CONFIG`: `minGapWeeks: 3` · `firstEventMinWeek: 3` · `windowWeeks: 12` · `maxEventsInWindow: 4`. `canTriggerForcedStory()` / `recordForcedStoryWeek()` 로 게임의 강제 서사(연속 서사) 트리거를 제어하고, `MEANINGFUL_FORCED_STORIES` 4종(비 오는 골목의 갈림길·할머니 댁의 작은 보자기·수의사 선생님의 골목 방문·소문난 생선가게의 스카우트) · `rollForcedStory` · `resolveForcedStoryChoice` · `pickV31ForcedStory` · `simulateEconomyCheck` 를 함께 제공합니다.
+- **`js/core/pm_schedule_loop.js`**: `SCHEDULE_ACTIVITIES` 의 수치 원본을 `BALANCE_ACTIVITIES_V31` 로 교체, `scoreRatioOfGrade`·`skipMinigameWithLightning`·`computeActivityGrowth` 가 v3.1 배율/페이스를 사용.
+
+### 2) 엔진·화면 통합
+- `engine.js` — `applyScheduleSlot()`: v3.1 최종 델타를 `_applyV31StatDelta()` 로 상한(500·체력 100)과 함께 직접 반영(퀘스트 `gain.*` 누적 포함), 영역 주수(`territoryWeeks`) 기록. `finishMinigame()`: 미니게임 스탯에도 52주 페이스·번개 35% 적용. `settleWeek()`: 지난주 3칸 자동 기억 + 주간 유지비 정산(`coinLedger.upkeep` · `capCut` · `feedRecover` · `cleanRecover`). `beginWeek()`: 강제 서사 최소 3주 간격 가드 + `_pickV31ChainStep()`(이어 가는 연속 서사·깊은 장 우선으로 52주 안에 4장 연속 서사 완결 — 민지 집 초대 엔딩 유지).
+- `coin_economy_rebalance.js` — v3.1: `weeklyBaseAllowance` 2→0(골목의 인심 고정 수입 폐지, 수입은 스케줄 중심) · `minigameCoinScale` 0.25→0.06.
+- `store.js` — `lastScheduleSlots` · `activePreset` · `pacing`.
+- `schedule_ui.js` — 스케줄 시트 상단 **원탭 프리셋 바**(야생 사냥형/순응 집냥이형/균형형/직전 주 유지) + 「지난주 편성」 표시, 예상 성장 줄에 음수 트레이드오프(순응 -1 등) 표시, 결과 칩 `down` 스타일, 건너뛰기 35% 표기.
+- `minigame.js` — 번개 건너뛰기 시 `skippedWithLightning: true` 전달(미니게임 보상도 35% · 문구 「보상 35%」).
+- `settle.js` — 엽전 원장에 주간 유지비(−) 포함(`ledgerOk` 공식 갱신) + 「🏠 주간 사료·돌봄비 … — 주간 사료 급여로 배부름 +N」 줄.
+- `version.js` — `APP_VERSION = 'v3.1'`.
+
+### 3) QA 실측 (390×844 · 시드 12345 고정)
+- 신규 `tools/qa_v2_v31.py` (**ALL PASS**, 실패 0 · 콘솔 0 · 예외 0 · 4xx/5xx 0): 모듈(번개 35% vs 직접 100~130% · 시소 · 52주 페이스 · 프리셋/직전 주 기억 · 엽전 테이블/유지비 · 3주 간격 가드) · 1주차 아지트(클릭 8≤10) · 스케줄 시트 프리셋 4버튼 원탭 3종 동작 · 실행(⚡ 35% 결과 칩) · 결산(유지비·ledgerOk=1) · 다음 주 「지난주 편성」 표시 + 프리셋→「직전 주 유지」 원탭 복원 · 12/24주차 해금·난이도 · 품평회 · 닫기 버튼 통일 · 품종 고정 · 엔딩 화면(`v3.1`) · **12주·52주 3루트 시뮬레이션**.
+- **12주 3루트**: 야생 사냥형 야생 **145**·순응 41 / 순응 집냥이형 순응 **151**·유대 **129**·야생 60 / 균형형 순응 139·야생 82·유대 117 — 시소 분화 확인(야생 차 84 · 순응 차 110), 유대 500 포화 0. 12주차 엽전 **67 / 72 / 92** (목표 60~100). 강제 서사 **[3,6,9,12] = 4회**.
+- **52주 3루트**: 야생 사냥형 야생 **436** → 엔딩 **골목의 왕** · 엽전 79 / 순응 집냥이형 순응 **439**·유대 **429** → 엔딩 **따뜻한 이불** · 엽전 69 / 균형형 순응 379·유대 377 → 따뜻한 이불 · 엽전 93. 강제 서사 16회(52주, 간격 ≥3주).
+- **번개 35% vs 직접(같은 상태·활동, 1주차)**: 사냥 직접 성공 야생+1·호기심+1 → 건너뛰기 0·0(순응 −1 페널티는 유지), 사료 1→0, 엽전 2→1 / 동네인사 직접 유대+2·엽전 7 → 건너뛰기 유대+1·엽전 2 / 훈련 직접 순응+2 → 1 / 영역순찰 야생+2 → 1 / 휴식 체력+6 → 2.
+- 결과 `deliverables/길냥이메이커_v3_1_검증_2026-12-20/qa_v31_result.json` · 스크린샷 `01`~`12`(프리셋 원탭 · 직전 주 기억 복원 포함).
+- 참고: `qa_v2_v30.py`(v3.0 고정 기대값)는 버전·번개 0.78·구 simulate 기반 엔딩 검사에서 의도적으로 실패하며 `qa_v2_v31.py` 로 대체합니다.

@@ -1,9 +1,10 @@
-// 〈길냥이 메이커 2.0〉 v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성 루프
+// 〈길냥이 메이커 2.0〉 v3.0 → v3.1 — 프린세스 메이커식 주간 3칸 스케줄 육성 루프
 // (알밤2호(@albam2ho9) 님 비서 모듈 pm_schedule_loop.js 원문을 v2_rebuild 실제 17종 미니게임 키·스탯·상점 구조에 맞춰 적용)
+// v3.1 — pm_balance_v31.js(번개 35% · 순응↔야생 시소 · 52주 페이스 · 프리셋/직전 주 기억)를 이 모듈의 단일 계산 경로로 통합
 //
 //  · 한 주 = 3칸 스케줄 편성(사냥/먹이수급 · 영역순찰/다툼 · 동네인사/알바 · 훈련/그루밍 · 휴식/산책)
-//  · 실행 → 슬롯별 연출 + v2_rebuild 17종 미니게임(주간 핵심 콘텐츠) + ⚡ 번개 건너뛰기
-//  · 능력치 성장(성장 4종 상한 500 · 체력 100) → 주간 결산 & 이벤트 → 계절 품평회 → 52주 엔딩
+//  · 실행 → 슬롯별 연출 + v2_rebuild 17종 미니게임(주간 핵심 콘텐츠) + ⚡ 번개 건너뛰기(보상 35%)
+//  · 능력치 성장(성장 4종 상한 500 · 체력 100) → 주간 결산(유지비 정산) & 이벤트 → 계절 품평회 → 52주 엔딩
 //  · 17종 미니게임 4주 간격 순차 해금(v2_rebuild 실제 키: pet·feed·hunt … territory_fight)
 //  · 성장 단계(아기 1~16주 → 청소년 17~34주 → 성체 35~52주)에 맞춰 난이도·보상 배율 동반 상승
 //  · 사료 0개일 때 언제든 엽전으로 즉시 구매·급여(상점 단일 가격 소스 경유)
@@ -11,14 +12,41 @@ import {
   MINIGAME_UNLOCK_SCHEDULE,
   DIFFICULTY_TIERS,
   getDifficultyByWeek,
-  getDifficultyProfile,
 } from '../data/difficulty_scaling.js';
+import {
+  STAT_CAP as V31_STAT_CAP,
+  TOTAL_WEEKS as V31_TOTAL_WEEKS,
+  SCHEDULE_SLOT_COUNT as V31_SLOT_COUNT,
+  LIGHTNING_SKIP_RATIO,
+  BALANCE_ACTIVITIES_V31,
+  SCHEDULE_PRESETS_V31,
+  computeBalancedGrowthV31,
+  getStagePaceScale,
+  resolvePlayRewardRatio,
+  skipMinigameWithLightningV31,
+  applySchedulePreset,
+  rememberLastWeekSchedule,
+  restoreLastWeekSchedule,
+  getLastWeekSchedule,
+  matchPresetOf,
+} from './pm_balance_v31.js';
 
-export const STAT_CAP = 500;
-export const SCHEDULE_SLOT_COUNT = 3;
-export const TOTAL_WEEKS = 52;
-/** ⚡ 번개 건너뛰기 보상 비율(일반 성공의 78%) */
-export const LIGHTNING_SKIP_RATIO = 0.78;
+export {
+  LIGHTNING_SKIP_RATIO,
+  SCHEDULE_PRESETS_V31,
+  getStagePaceScale,
+  resolvePlayRewardRatio,
+  skipMinigameWithLightningV31,
+  applySchedulePreset,
+  rememberLastWeekSchedule,
+  restoreLastWeekSchedule,
+  getLastWeekSchedule,
+  matchPresetOf,
+};
+
+export const STAT_CAP = V31_STAT_CAP;
+export const SCHEDULE_SLOT_COUNT = V31_SLOT_COUNT;
+export const TOTAL_WEEKS = V31_TOTAL_WEEKS;
 
 /** 성장 단계 — 아기 1~16주 → 청소년 17~34주 → 성체 35~52주 */
 export const GROWTH_STAGES = Object.freeze({
@@ -83,79 +111,70 @@ export const MINIGAME_UNLOCK_TABLE = Object.freeze(
   }))
 );
 
-/** 주간 스케줄 5대 활동 — 실제 v2 스탯 키(obedience·wild·curiosity·bond·stamina) + 생활 수치 */
-export const SCHEDULE_ACTIVITIES = Object.freeze({
+/** 5대 활동 표시 메타 — 수치(성장·엽전)는 pm_balance_v31.js 의 BALANCE_ACTIVITIES_V31 이 단일 원본 */
+const ACTIVITY_META = Object.freeze({
   hunt_forage: {
-    id: 'hunt_forage',
-    label: '사냥 / 먹이수급',
     icon: '🌿',
     category: 'hunt',
     color: '#7d9a52',
-    desc: '풀숲과 골목을 뒤져 먹이를 잡고 야생 감각을 키워요',
-    statDeltas: { wild: 24, curiosity: 10, stamina: 3 },
-    coinBase: 10,
-    foodGain: 1,
-    needsDelta: { full: 6 },
-    moodDelta: 0,
+    desc: '풀숲과 골목을 뒤져 먹이를 잡고 야생 감각을 키워요 (야생↑ · 순응↓)',
     minigamePool: ['hunt', 'real_hunt', 'mouse_combo', 'fishing'],
   },
   patrol_clash: {
-    id: 'patrol_clash',
-    label: '영역순찰 / 다툼',
     icon: '⚔️',
     category: 'patrol',
     color: '#b5654a',
-    desc: '골목 영역을 순찰하고 라이벌과 기싸움으로 담력을 길러요',
-    statDeltas: { wild: 18, obedience: 14, stamina: 2 },
-    coinBase: 8,
-    foodGain: 0,
-    needsDelta: { health: 2 },
-    moodDelta: 0,
+    desc: '골목 영역을 순찰하고 라이벌과 기싸움으로 담력을 길러요 (야생↑↑ · 순응↓)',
     minigamePool: ['wall', 'territory_fight', 'roof_balance', 'hunt'],
   },
   social_parttime: {
-    id: 'social_parttime',
-    label: '동네인사 / 알바',
     icon: '🤝',
     category: 'social',
     color: '#c99a3e',
-    desc: '이웃에게 인사하고 심부름을 도우며 인연과 엽전을 쌓아요',
-    statDeltas: { bond: 22, obedience: 12, curiosity: 8 },
-    coinBase: 18,
-    foodGain: 0,
-    needsDelta: {},
-    moodDelta: 2,
+    desc: '이웃에게 인사하고 심부름을 도우며 인연과 엽전을 쌓아요 (순응↑ · 유대↑ · 엽전+6~8)',
     minigamePool: ['pet', 'feed', 'memory_snack', 'fishing'],
   },
   train_groom: {
-    id: 'train_groom',
-    label: '훈련 / 그루밍',
     icon: '🪮',
     category: 'train',
     color: '#8a7ab8',
-    desc: '빗질과 놀이로 단정한 습관과 총명함을 다져요',
-    statDeltas: { obedience: 20, curiosity: 14, bond: 8 },
-    coinBase: 6,
-    foodGain: 0,
-    needsDelta: { clean: 14 },
-    moodDelta: 6,
+    desc: '빗질과 놀이로 단정한 습관과 총명함을 다져요 (순응↑ · 야생↓)',
     minigamePool: ['groom', 'pet', 'butt_pat', 'yarn_roll', 'firefly_catch', 'memory_snack'],
   },
   rest_walk: {
-    id: 'rest_walk',
-    label: '휴식 / 산책',
     icon: '🌙',
     category: 'rest',
     color: '#5f86ad',
-    desc: '처마 그늘에서 낮잠을 자고 밤 골목을 산책하며 쉬어요',
-    statDeltas: { bond: 12, curiosity: 8, stamina: 12 },
-    coinBase: 0,
-    foodGain: 0,
-    needsDelta: { full: -4, clean: -2 },
-    moodDelta: 16,
+    desc: '처마 그늘에서 낮잠을 자고 밤 골목을 산책하며 쉬어요 (체력·기분 회복 · 유대 소폭)',
     minigamePool: ['rest', 'star_walk', 'sunbeam_spot', 'roof_balance'],
   },
 });
+
+/** 주간 스케줄 5대 활동 — v3.1 시소 트레이드오프가 반영된 단일 활동 표 */
+export const SCHEDULE_ACTIVITIES = Object.freeze(
+  Object.fromEntries(
+    Object.keys(BALANCE_ACTIVITIES_V31).map((id) => {
+      const bal = BALANCE_ACTIVITIES_V31[id];
+      const meta = ACTIVITY_META[id] || {};
+      return [
+        id,
+        {
+          id,
+          label: bal.label,
+          icon: meta.icon || '🐾',
+          category: meta.category || 'train',
+          color: meta.color || '#8a7ab8',
+          desc: meta.desc || '',
+          statDeltas: bal.statDeltas,
+          needsDelta: bal.needsDelta,
+          moodDelta: bal.moodDelta,
+          foodGain: bal.foodGain,
+          minigamePool: meta.minigamePool || ['pet'],
+        },
+      ];
+    })
+  )
+);
 
 export const ACTIVITY_IDS = Object.freeze(Object.keys(SCHEDULE_ACTIVITIES));
 export const DEFAULT_SCHEDULE_SLOTS = Object.freeze(['hunt_forage', 'train_groom', 'rest_walk']);
@@ -179,15 +198,14 @@ export function getStageDifficultyAndReward(state, slotIndex = 0) {
   const stage = getGrowthStage(week);
   const difficulty = getDifficultyByWeek(week);
   const tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS[1];
-  // 마지막 슬롯(3번째)은 같은 단계에서도 살짝 더 어렵게 → 보상 배율은 단계 배율을 그대로 쓴다
-  const slotDifficulty = Math.min(4, difficulty + (slotIndex === 2 && difficulty < 4 ? 0 : 0));
   return {
     stageId: stage.id,
     stageLabel: stage.label,
     week,
-    difficulty: slotDifficulty,
+    difficulty,
     tierLabel: tier.label,
     rewardMultiplier: tier.rewardMultiplier,
+    paceScale: getStagePaceScale(week),
     slotIndex,
   };
 }
@@ -224,6 +242,7 @@ export function setScheduleSlot(state, slotIndex, activityId) {
   if (!SCHEDULE_ACTIVITIES[activityId]) return false;
   ensureScheduleSlots(state);
   state.scheduleSlots[slotIndex] = activityId;
+  state.activePreset = matchPresetOf(state.scheduleSlots);
   return true;
 }
 
@@ -245,70 +264,55 @@ export function pickMinigameForActivity(activity, week = 1, slotIndex = 0, exclu
   return 'pet';
 }
 
-/** 등급/점수 비율 → 활동 성장 계수 */
+/** 등급/점수 비율 → 활동 성장 계수 (v3.1: 직접 플레이 100%~130%, ⚡ 건너뛰기 35%) */
 export function scoreRatioOfGrade(grade) {
-  switch (grade) {
-    case '대성공':
-      return 1.25;
-    case '성공':
-      return 1.0;
-    case '아쉬움':
-      return 0.8;
-    case '실패':
-      return 0.65;
-    default:
-      return 0.85;
-  }
+  return resolvePlayRewardRatio({ grade });
 }
 
-/** ⚡ 번개 건너뛰기 — 미니게임을 플레이하지 않고 기본 성공(78%)으로 치환 */
+/** ⚡ 번개 건너뛰기 — 미니게임을 플레이하지 않고 보상 35%로 치환 */
 export function skipMinigameWithLightning({ state, activityId, minigameId, slotIndex = 0 }) {
-  const { difficulty, rewardMultiplier, stageLabel, stageId } = getStageDifficultyAndReward(state, slotIndex);
+  const { difficulty, rewardMultiplier, stageLabel, stageId, paceScale } = getStageDifficultyAndReward(state, slotIndex);
+  const skip = skipMinigameWithLightningV31({ activityId, minigameId, slotIndex });
   return {
-    minigameId,
-    activityId,
-    slotIndex,
-    skippedWithLightning: true,
-    grade: '성공',
-    rawGrade: 'skip',
-    scoreRatio: LIGHTNING_SKIP_RATIO,
+    ...skip,
     difficulty,
     stageLabel,
     stageId,
     rewardMultiplier,
+    paceScale,
   };
 }
 
-/** 활동 1칸의 성장량 계산(실제 반영은 엔진 applyScheduleSlot 이 _applyStatDelta·상한 500 으로 처리) */
-export function computeActivityGrowth({ state, activityId, slotIndex = 0, scoreRatio = 1.0 }) {
+/**
+ * 활동 1칸의 성장량 계산 — v3.1 시소 트레이드오프 + 52주 페이스 + 번개 35% 보상 배율
+ *  · 반환 statDelta 는 v2_rebuild 500 스케일(체력 100)에 바로 더하는 최종 델타
+ */
+export function computeActivityGrowth({ state, activityId, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, performance = null, rng = null } = {}) {
   const activity = SCHEDULE_ACTIVITIES[activityId] || SCHEDULE_ACTIVITIES.rest_walk;
-  const { difficulty, rewardMultiplier, stageLabel, stageId } = getStageDifficultyAndReward(state, slotIndex);
-  const ratio = Math.max(0.65, Math.min(1.4, Number(scoreRatio) || 0.85));
-  const gainScale = rewardMultiplier * ratio;
-  const statDelta = {};
-  for (const [k, v] of Object.entries(activity.statDeltas)) {
-    const raw = Math.round(v * gainScale);
-    if (raw) statDelta[k] = raw;
+  const { difficulty, rewardMultiplier, stageLabel, stageId, paceScale } = getStageDifficultyAndReward(state, slotIndex);
+  const playResult = { skippedWithLightning, grade, performance, rng: rng || undefined };
+  // scoreRatio 가 직접 주어졌고 등급이 없으면: 건너뛰기(<=0.5)면 건너뛰기로, 아니면 성과 비율로 역산
+  if (!grade && !skippedWithLightning && typeof scoreRatio === 'number' && Number.isFinite(scoreRatio)) {
+    if (scoreRatio <= 0.5) playResult.skippedWithLightning = true;
+    else playResult.performance = Math.max(0, Math.min(1, (scoreRatio - 1.0) / 0.3));
   }
-  const coinGain = Math.round(activity.coinBase * gainScale);
-  const foodGain = activity.foodGain > 0 && ratio >= 0.65 ? activity.foodGain : 0;
-  const needsDelta = {};
-  for (const [k, v] of Object.entries(activity.needsDelta || {})) {
-    if (v) needsDelta[k] = v;
-  }
-  const moodDelta = activity.moodDelta || 0;
+  const g = computeBalancedGrowthV31(state, activity.id, playResult);
   return {
     activity,
     difficulty,
     rewardMultiplier,
     stageLabel,
     stageId,
-    gainScale,
-    statDelta,
-    coinGain,
-    foodGain,
-    needsDelta,
-    moodDelta,
+    paceScale,
+    rewardRatio: g.rewardRatio,
+    skippedWithLightning: g.skippedWithLightning,
+    gainScale: g.paceScale * g.rewardRatio,
+    statDelta: g.statDelta,
+    coinGain: g.coinGain,
+    foodGain: g.foodGain,
+    territoryWeeks: g.territoryWeeks || 0,
+    needsDelta: g.needsDelta,
+    moodDelta: g.moodDelta,
   };
 }
 
@@ -356,18 +360,27 @@ export default {
   SCHEDULE_ACTIVITIES,
   ACTIVITY_IDS,
   DEFAULT_SCHEDULE_SLOTS,
+  SCHEDULE_PRESETS_V31,
   clampStat,
   getGrowthStage,
   getStageDifficultyAndReward,
+  getStagePaceScale,
   getUnlockedMinigames,
   minigameInfo,
   ensureScheduleSlots,
   setScheduleSlot,
   pickMinigameForActivity,
   scoreRatioOfGrade,
+  resolvePlayRewardRatio,
   skipMinigameWithLightning,
+  skipMinigameWithLightningV31,
   computeActivityGrowth,
   quickBuyFood,
   feedCatNow,
   summarizeSchedule,
+  applySchedulePreset,
+  rememberLastWeekSchedule,
+  restoreLastWeekSchedule,
+  getLastWeekSchedule,
+  matchPresetOf,
 };
