@@ -134,6 +134,16 @@ import {
   pickV31ForcedStory,
   ensurePacingState as ensureForcedStoryPacing,
 } from './economy_and_pacing_v31.js';
+// v3.2 — 1~4주 무수치 심쿵 아기 시절(주 3회 돌봄 → 2주 첫 개안 → 5주 프메 육성 · 돌봄 성향별 첫 스탯/기질)
+import {
+  BABY_ACTIONS_PER_WEEK,
+  isBabyPrologueWeek,
+  ensureBabyPrologueState,
+  performBabyCareAction as performBabyPrologueCare,
+  graduateBabyToJuvenile,
+  getVisibleUiConfig as getBabyVisibleUiConfig,
+} from './baby_prologue_loop.js';
+import { babyCareQuote } from './baby_milestone_and_ui_v32.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -257,6 +267,8 @@ export class Engine extends GameLoopStateMachine {
     // v2.6 — 회차 시작 품종 100% 고정(state.breed = state.lockedBreed) · 회차 내 사건 중복 추적
     initRunBreedLock(this.state, state?.lockedBreed ?? state?.breed);
     ensureRunEventTracker(this.state);
+    // v3.2 — 1~4주 심쿵 아기 시절 상태(babyCareCounts·eyesClosed·milestones) 보장
+    ensureBabyPrologueState(this.state);
     // v3.0 주간 3칸 스케줄 상태 보장
     ensurePmScheduleSlots(this.state);
     if (!Array.isArray(this.state.scheduleLog)) this.state.scheduleLog = [];
@@ -643,6 +655,8 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 주차 시작 */
   beginWeek() {
     const s = this.state;
+    // v3.2 — 1~4주차는 무수치 심쿵 아기 시절: 특보·축제·연속 서사·전설 조우를 열지 않는다 (5주차부터 본격 프메 루프)
+    const babyWeek = isBabyPrologueWeek(s.week);
     s.phaseIndex = 0;
     s.ap = s.maxAp;
     s.homeCareBonusLeft = 3;
@@ -651,7 +665,7 @@ export class Engine extends GameLoopStateMachine {
     s.weekGroomed = false;
     s.weather = this._rollSeasonWeather(this.getSeason());
     // 8차 — 이번 주 특수 기상(6종) 추첨: 계절별로 어울리는 특보가 확률적으로 뜨고, UI 상단 배너로 보인다
-    const sw = this._rollSpecialWeather();
+    const sw = babyWeek ? null : this._rollSpecialWeather();
     s.specialWeather = sw ? sw.id : null;
     if (sw) {
       s.weatherLog = Array.isArray(s.weatherLog) ? s.weatherLog : [];
@@ -681,7 +695,8 @@ export class Engine extends GameLoopStateMachine {
     ensureWeeklyPacingState(s, s.week);
 
     const fresh = evaluateAlbum(s);
-    const cutscene = cutsceneFor(s, this.meta);
+    // v3.2 — 1주차 첫 만남 컷신만 남기고, 2~4주 아기 시절에는 강제 컷신을 열지 않는다
+    const cutscene = babyWeek && s.week !== 1 ? null : cutsceneFor(s, this.meta);
     s.pendingCutscene = cutscene || null;
     s.pendingChain = null;
     s.chainQueue = [];
@@ -689,39 +704,42 @@ export class Engine extends GameLoopStateMachine {
     s.activeFestival = null;
     if (cutscene) recordForcedChain(s, `cutscene:${cutscene}`);
 
-    // 4계절 특별 축제 (11·23·35·47주) — 같은 주 강제 연쇄 1개 제한: 컷신이 있는 주면 다음 주로 미룬다
-    const festival =
-      (s.deferredFestival && SEASON_FESTIVALS.find((f) => f.id === s.deferredFestival)) || getFestivalByWeek(s.week);
-    const festivalDue = festival && !(s.festivalsDone || []).includes(festival.id);
-    if (festivalDue) {
-      if (!cutscene && canTriggerForcedChain(s, s.week).allowed) {
-        s.pendingFestival = festival.id;
-        s.deferredFestival = null;
-        recordForcedChain(s, `festival:${festival.id}`);
-        recordCooldownTrigger(s, { id: festival.id, category: 'festival' }, s.week, 'festival');
-      } else if (festival.week <= s.week) {
-        s.deferredFestival = festival.id; // 이번 주는 다른 강제 연쇄가 있어 다음 주로 연기
-      }
-    } else if (s.deferredFestival) {
-      s.deferredFestival = null;
-    }
-
-    // 연속 서사 — 한 주에는 최대 1단계만 연다 (강제 스토리 연쇄 주당 1개)
-    // v3.1 — 최소 3주 간격 가드(minGapWeeks: 3, 12주 창 최대 4회)로 12주 중 3~4회 이하만 강제 서사가 뜬다
     let chain = null;
-    const chainList = dueChainSteps(s);
-    const storyGate = canTriggerForcedStory(s, s.week);
-    if (chainList.length && !cutscene && !s.pendingFestival && canTriggerForcedChain(s, s.week).allowed && storyGate.allowed) {
-      const first = this._pickV31ChainStep(chainList);
-      const entry = { chainId: first.chain.chainId, stepId: first.step.id };
-      s.chainQueue = [entry];
-      s.pendingChain = entry;
-      chain = first;
-      recordForcedChain(s, `chain:${first.chain.chainId}:${first.step.id}`);
-      recordForcedStoryWeek(s, s.week, first.step.id);
+    let legendary = null;
+    if (!babyWeek) {
+      // 4계절 특별 축제 (11·23·35·47주) — 같은 주 강제 연쇄 1개 제한: 컷신이 있는 주면 다음 주로 미룬다
+      const festival =
+        (s.deferredFestival && SEASON_FESTIVALS.find((f) => f.id === s.deferredFestival)) || getFestivalByWeek(s.week);
+      const festivalDue = festival && !(s.festivalsDone || []).includes(festival.id);
+      if (festivalDue) {
+        if (!cutscene && canTriggerForcedChain(s, s.week).allowed) {
+          s.pendingFestival = festival.id;
+          s.deferredFestival = null;
+          recordForcedChain(s, `festival:${festival.id}`);
+          recordCooldownTrigger(s, { id: festival.id, category: 'festival' }, s.week, 'festival');
+        } else if (festival.week <= s.week) {
+          s.deferredFestival = festival.id; // 이번 주는 다른 강제 연쇄가 있어 다음 주로 연기
+        }
+      } else if (s.deferredFestival) {
+        s.deferredFestival = null;
+      }
+
+      // 연속 서사 — 한 주에는 최대 1단계만 연다 (강제 스토리 연쇄 주당 1개)
+      // v3.1 — 최소 3주 간격 가드(minGapWeeks: 3, 12주 창 최대 4회)로 12주 중 3~4회 이하만 강제 서사가 뜬다
+      const chainList = dueChainSteps(s);
+      const storyGate = canTriggerForcedStory(s, s.week);
+      if (chainList.length && !cutscene && !s.pendingFestival && canTriggerForcedChain(s, s.week).allowed && storyGate.allowed) {
+        const first = this._pickV31ChainStep(chainList);
+        const entry = { chainId: first.chain.chainId, stepId: first.step.id };
+        s.chainQueue = [entry];
+        s.pendingChain = entry;
+        chain = first;
+        recordForcedChain(s, `chain:${first.chain.chainId}:${first.step.id}`);
+        recordForcedStoryWeek(s, s.week, first.step.id);
+      }
+      // 9차 — 새 주를 여는 밤에 11% 확률로 전설의 고양이가 골목에 나타난다 (v2.4: 통합 쿨다운 8주·최대 2회·주 1연쇄)
+      legendary = this._rollLegendary('week');
     }
-    // 9차 — 새 주를 여는 밤에 11% 확률로 전설의 고양이가 골목에 나타난다 (v2.4: 통합 쿨다운 8주·최대 2회·주 1연쇄)
-    const legendary = this._rollLegendary('week');
     return { cutscene: cutscene || null, chain: chain ? chain.step : null, festival: s.pendingFestival, newAlbum: fresh, legendary };
   }
 
@@ -843,6 +861,96 @@ export class Engine extends GameLoopStateMachine {
     const out = this._newAchievements || [];
     this._newAchievements = [];
     return out;
+  }
+
+  /* ---------------------------------------------------------------- v3.2 심쿵 아기 시절 (1~4주차) */
+  /** 1~4주차 무수치 심쿵 아기 시절인가 */
+  isBabyPrologue() {
+    return isBabyPrologueWeek(this.state.week || 1);
+  }
+
+  /** 1~4주차 / 5주차~ 메인 UI 노출 정책 */
+  babyVisibleUi() {
+    return getBabyVisibleUiConfig(this.state.week || 1);
+  }
+
+  /** 아기 시절 상태 요약 (QA·UI용) */
+  babyInfo() {
+    const s = this.state;
+    ensureBabyPrologueState(s);
+    const total = s.babyCareCounts.feed + s.babyCareCounts.touch + s.babyCareCounts.sleep;
+    return {
+      babyMode: isBabyPrologueWeek(s.week),
+      week: s.week,
+      actionsThisWeek: s.babyActionsThisWeek,
+      actionsPerWeek: BABY_ACTIONS_PER_WEEK,
+      actionsRemaining: Math.max(0, BABY_ACTIONS_PER_WEEK - s.babyActionsThisWeek),
+      careCounts: { ...s.babyCareCounts },
+      careTotal: total,
+      eyesClosed: !!s.eyesClosed,
+      firstEyeOpenDone: !!s.firstEyeOpenDone,
+      graduated: !!s.babyGraduated,
+      temperament: s.temperament || null,
+      temperamentLabel: s.temperamentLabel || null,
+      graduation: s.babyGraduation || null,
+      milestones: Array.isArray(s.milestones) ? s.milestones.slice() : [],
+    };
+  }
+
+  /**
+   * 1~4주차 아기 돌봄 1회 — feed(먹기·우유) | touch(만지기·쓰다듬기) | sleep(자기·낮잠)
+   *  · 주간 3회를 채우면 다음 주로 전환(1→2주 첫 개안 마일스톤 · 4→5주 프메 육성/첫 스탯·기질 결정)
+   *  · 아기 시절에는 숫자·스탯을 올리지 않고, 5주차 전환 시 돌봄 성향 비율로 첫 스탯을 부여한다
+   */
+  babyCare(actionId) {
+    const s = this.state;
+    ensureBabyPrologueState(s);
+    if (!isBabyPrologueWeek(s.week)) return { ok: false, reason: 'not_baby_prologue' };
+    if (!['feed', 'touch', 'sleep'].includes(actionId)) return { ok: false, reason: 'invalid_baby_action' };
+
+    // 무수치 돌봄이지만 생활 게이지는 조용히 돌봐 준다 (1~4주 아기가 지치지 않게)
+    //  · 주간 전환(5주차 졸업)보다 먼저 적용해야 졸업 첫 스탯·기분이 돌봄의 최종값으로 정해진다
+    if (actionId === 'feed') {
+      s.needs.full = clamp(s.needs.full + 18);
+      s.needs.health = clamp(s.needs.health + 2);
+    } else if (actionId === 'touch') {
+      s.mood = clamp(s.mood + 7);
+      s.needs.clean = clamp(s.needs.clean + 2);
+    } else if (actionId === 'sleep') {
+      s.needs.health = clamp(s.needs.health + 8);
+      s.mood = clamp(s.mood + 4);
+    }
+
+    const result = performBabyPrologueCare(s, actionId);
+    if (!result.ok) return result;
+
+    const line = babyCareQuote(actionId);
+    result.quote = line ? line.quote : result.reactionText;
+    result.label = line ? line.label : actionId;
+    result.voiceKey = line ? line.voiceKey : 'kitten_mew';
+    s.weekCareCount = (s.weekCareCount || 0) + 1;
+    s.fsmState = LOOP_STATES.HOME_CARE;
+
+    if (result.weekAdvanced) {
+      const finishedWeek = s.week - 1;
+      s.history = Array.isArray(s.history) ? s.history : [];
+      s.history.push({
+        week: finishedWeek,
+        season: seasonName(finishedWeek),
+        stats: { ...s.stats },
+        mood: s.mood,
+        needs: { ...s.needs },
+        coins: s.coins,
+        babyCare: { ...s.babyCareCounts },
+      });
+      const freshAlbum = evaluateAlbum(s);
+      const started = this.beginWeek();
+      result.newAlbum = (freshAlbum || []).concat((started && started.newAlbum) || []);
+      result.started = started;
+    }
+    this.save();
+    result.baby = this.babyInfo();
+    return result;
   }
 
   /* ---------------------------------------------------------------- 아지트 돌봄 */
@@ -2750,6 +2858,14 @@ export class Engine extends GameLoopStateMachine {
       if (s.touchHistory.length > 60) s.touchHistory = s.touchHistory.slice(-60);
     }
     s.week += 1;
+    // v3.2 — 아기 시절(1~4주)을 정규 정산 경로로 지나 5주차가 되면 돌봄 성향으로 첫 스탯·기질을 부여한다
+    if (s.week === 5 && !s.babyGraduated) {
+      try {
+        graduateBabyToJuvenile(s);
+      } catch (err) {
+        /* 아기 상태가 없는 옛 세이브 무시 */
+      }
+    }
     const started = this.beginWeek();
     // v3.0 — 다음 주에 새로 열리는 미니게임(4주 간격 순차 해금) + 계절 품평회 모달 대기
     const nextUnlockInfo = getPmUnlockedMinigames(s.week);

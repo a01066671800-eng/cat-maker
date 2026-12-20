@@ -12,6 +12,16 @@ export const ALBUM_CATALOG = [
     }
   },
   {
+    "id": "album_first_eye_open",
+    "kind": "시작",
+    "title": "세상에 처음 본 당신",
+    "diary": "감겨 있던 작은 눈꺼풀이 천천히 열렸다. 세상에 태어나 처음 본 것은 다정하게 지켜봐 준 당신이었다.",
+    "hint": "2주차 첫 눈맞춤 순간에 열리는 사진",
+    "cond": {
+      "flag": "babyFirstEyeOpen"
+    }
+  },
+  {
     "id": "week5",
     "kind": "시작",
     "title": "골목의 아침",

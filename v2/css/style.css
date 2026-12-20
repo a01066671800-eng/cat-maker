@@ -1511,3 +1511,52 @@ body { display: flex; justify-content: center; }
 .album-focus-kicker { font-size: 11px; font-weight: 900; white-space: nowrap; }
 .album-focus-title { flex: 1 1 auto; font-size: 12px; font-weight: 800; color: #4a3b30; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .album-focus-jump { border: 0; border-radius: 999px; background: #e08a34; color: #fff; font-family: inherit; font-size: 11px; font-weight: 800; padding: 5px 10px; cursor: pointer; flex: 0 0 auto; }
+
+/* ============================================================================
+   v3.2 — 1~4주 심쿵 아기 시절 (무수치 HUD · 아기 독 4버튼 · 첫 눈뜸 전용 앨범 카드)
+   ============================================================================ */
+.azit-bottom.baby-bottom { gap: 6px; }
+.baby-care-progress {
+  align-self: center;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 12px; border-radius: 999px;
+  background: rgba(255, 249, 238, 0.9);
+  border: 1px solid rgba(226, 200, 164, 0.7);
+  color: #7a5a3c; font-size: 11px; font-weight: 700;
+  pointer-events: none;
+}
+.baby-care-progress-label { margin-right: 2px; color: #8a6a4a; }
+.baby-heart { font-style: normal; font-size: 13px; line-height: 1; color: #d9b8a2; }
+.baby-heart.on { color: #e0707c; }
+.azit-bottom .baby-care-row { display: flex; gap: 7px; position: static; }
+.azit-bottom .baby-care-row .baby-care-btn {
+  flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 12px 4px; min-height: 64px; border-radius: 18px;
+}
+.azit-bottom .baby-care-btn .lb { font-size: 14px; font-weight: 900; letter-spacing: -0.2px; }
+.azit-bottom .baby-care-btn .sub { font-size: 9.5px; font-weight: 700; color: #7a6653; }
+.azit-bottom .baby-care-btn:active { transform: scale(0.97); }
+.azit-bottom .baby-album-btn {
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 12px; border-radius: 16px;
+}
+.azit-bottom .baby-album-btn .lb { font-size: 13px; font-weight: 800; }
+.azit-bottom .baby-album-btn .sub { font-size: 10px; font-weight: 600; color: #7a6653; }
+
+/* 첫 눈맞춤 전용 앨범 카드 (내 품종의 눈 뜬 아기 스프라이트) */
+.baby-eye-album-art {
+  position: relative; width: 100%; height: 100%;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: radial-gradient(circle at 50% 38%, #fff7e6 0%, #ffe6c8 55%, #f6d3ab 100%);
+  overflow: hidden;
+}
+.baby-eye-album-art img,
+.polaroid .ph .baby-eye-album-art img {
+  width: auto; height: 88%; max-width: 92%; object-fit: contain; display: block;
+  filter: drop-shadow(0 4px 5px rgba(40, 28, 16, 0.25));
+}
+.baby-eye-album-art .baby-eye-sparkle { position: absolute; left: 8px; top: 8px; font-size: 16px; }
+
+/* 1~4주차 상단 HUD(아지트 밖 화면 포함)는 한 줄 감성 표기만 */
+#hud[data-baby-phase="true"] { justify-content: center; }
+#hud[data-baby-phase="true"] .baby-hud-line { font-size: 13.5px; font-weight: 700; color: #5c4433; }

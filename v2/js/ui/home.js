@@ -57,6 +57,17 @@ import { confirmNewCatFlow, confirmWipeFlow, resetCountsFor } from './reset_flow
 import { getRewardedAdButtonState } from '../core/coin_economy_rebalance.js';
 // v2.6 P0 — 이번 주 마감 버튼 · 원터치 연속 돌봄 · 시트 자동 닫기 · HUD 엽전 0ms 동기화
 import { endWeekNow, runOneTouchChainCare, buildCarePlan } from '../core/touch_budget_v26.js';
+// v3.2 — 1~4주 무수치 심쿵 아기 시절(버튼 4개 · 주 3회 돌봄) + 2주 첫 개안 · 5주차 성장 리포트/프메 전환
+import {
+  isBabyPrologueWeek,
+  BABY_ACTIONS_PER_WEEK,
+  ensureBabyPrologueState,
+} from '../core/baby_prologue_loop.js';
+import {
+  injectBabyPhaseStyles,
+  applyBabyPhaseUiGuard,
+  babyCareQuote,
+} from '../core/baby_milestone_and_ui_v32.js';
 
 function sfxAllowed() {
   return !(window.CM && window.CM.audio && window.CM.audio.muted);
@@ -117,7 +128,10 @@ export function mountHome(shell, root) {
   const conditionHost = el('div', { class: 'condition-badge-host azit-cond' });
   const condRow = el('div', { class: 'azit-cond-row' }, [postEndingHost, weatherHost, conditionHost]);
 
-  const topBar = el('header', { class: 'azit-top' }, [hudToggle, condRow, detailCard]);
+  // v3.2 — 1~4주차 무수치 HUD: 숫자 없이 `1주 · 봄 · 아기 시절` 감성 한 줄만 보여 준다
+  const babyHudLine = el('div', { class: 'baby-phase-hud-line', 'data-baby-hud-line': '1' });
+
+  const topBar = el('header', { class: 'azit-top' }, [babyHudLine, hudToggle, condRow, detailCard]);
 
   let hudExpanded = false;
   function setHudExpanded(open) {
@@ -134,28 +148,47 @@ export function mountHome(shell, root) {
   hudToggle.addEventListener('click', () => setHudExpanded(!hudExpanded));
 
   const bubble = el('div', { class: 'bubble' });
-  // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성: 1터치 진입 버튼(스케줄·미니게임·돌봄·앨범·메뉴 + 이번 주 마감)
+  // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성: 1터치 진입 버튼(스케줄·돌봄·앨범·메뉴 + 이번 주 마감)
+  // v3.2 — 메인 중복 '🎮 미니게임' 버튼 제거(연습용 미니게임은 ☰ 메뉴 안) · 📅 이번 주 스케줄 중심 통일
   const scheduleBtn = el('button', { class: 'btn primary home-schedule-btn', 'data-tutorial': 'schedule' });
-  const minigameBtn = el('button', { class: 'btn home-minigame-btn' });
   const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
   const albumBtn = el('button', { class: 'btn home-album-btn' });
   const menuBtn = el('button', { class: 'btn home-menu-btn' });
   const goBtn = el('button', { class: 'btn home-go-town grow', 'data-tutorial': 'explore' });
-  // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼 (메인 버튼: 스케줄·미니게임·돌봄·앨범·메뉴 + 동네(보조 탐험)·마감 + HUD 토글 = 8 ≤ 10)
+  // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼
   const endWeekBtn = el('button', { class: 'btn ghost home-endweek-btn', 'data-action': 'end-week-now' });
-  const schedRow = el('div', { class: 'home-schedule-row' }, [scheduleBtn, minigameBtn]);
+  const schedRow = el('div', { class: 'home-schedule-row' }, [scheduleBtn]);
   const menuRow = el('div', { class: 'home-main-row' }, [careBtn, albumBtn, menuBtn]);
   const actions = el('div', { class: 'home-actions' }, [goBtn, endWeekBtn]);
   const dock = el('div', { class: 'azit-bottom' }, [bubble, schedRow, menuRow, actions]);
+
+  // v3.2 — 1~4주차 심쿵 아기 독: 🍼 먹기 · ✋ 만지기 · 😴 자기 · 📸 추억 앨범 4버튼만
+  const babyBubble = el('div', { class: 'bubble baby-bubble' });
+  const babyHearts = el('div', { class: 'baby-care-progress', 'data-baby-progress': '1', 'aria-label': '이번 주 돌봄' });
+  const babyFeedBtn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': 'feed' });
+  const babyTouchBtn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': 'touch' });
+  const babySleepBtn = el('button', { type: 'button', class: 'btn baby-care-btn', 'data-baby-action': 'sleep' });
+  const babyAlbumBtn = el('button', { type: 'button', class: 'btn baby-album-btn', 'data-baby-action': 'album' });
+  const babyCareRow = el('div', { class: 'baby-care-row' }, [babyFeedBtn, babyTouchBtn, babySleepBtn]);
+  const babyDock = el('div', { class: 'azit-bottom baby-bottom' }, [babyBubble, babyHearts, babyCareRow, babyAlbumBtn]);
 
   const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
     el('canvas', { id: 'stageCanvas' }),
     el('canvas', { id: 'fxCanvas' }),
     topBar,
     dock,
+    babyDock,
   ]);
 
-  root.appendChild(el('div', { class: 'home home-full' }, [stageWrap]));
+  const homeRoot = el('div', { class: 'home home-full' }, [stageWrap]);
+  root.appendChild(homeRoot);
+  injectBabyPhaseStyles(document);
+  ensureBabyPrologueState(e.state);
+
+  /** 1~4주차 심쿵 아기 시절인가 */
+  function isBabyNow() {
+    return isBabyPrologueWeek(e.state.week || 1);
+  }
 
   /** 고양이 상황별 음성 재생 (7종: meow·purr·chatter·growl·grumble·kitten_mew·hiss) */
   function voice(key) {
@@ -178,18 +211,22 @@ export function mountHome(shell, root) {
     weatherFX: weather,
   }).init(root.querySelector('#stageCanvas'));
 
+  stage.setBabyPhase({ babyMode: isBabyPrologueWeek(e.state.week || 1), eyesClosed: !!e.state.eyesClosed });
   stage.setMood(moodFor(e));
   shell.lastStage = stage; // QA·검증용 (무대 인스턴스)
   shell.currentStageWrap = stageWrap; // 액세서리 오버레이가 붙는 무대 래퍼
 
   let bubbleTimer = null;
   function say(text, who = null) {
-    bubble.innerHTML = '';
-    if (who) bubble.appendChild(el('span', { class: 'who', text: `${who}` }));
-    bubble.appendChild(document.createTextNode(text));
-    bubble.classList.add('show');
+    const target = isBabyNow() ? babyBubble : bubble;
+    const other = target === babyBubble ? bubble : babyBubble;
+    other.classList.remove('show');
+    target.innerHTML = '';
+    if (who) target.appendChild(el('span', { class: 'who', text: `${who}` }));
+    target.appendChild(document.createTextNode(text));
+    target.classList.add('show');
     clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 4200);
+    bubbleTimer = setTimeout(() => target.classList.remove('show'), 4200);
   }
 
   let lastTap = 0;
@@ -205,7 +242,7 @@ export function mountHome(shell, root) {
       if (cat) {
         const sleeping = cat.state === 'interact' && cat.interactType === 'sleep';
         const worldH = stage.worldH || 480;
-        const es = stage.entityScale || 1;
+        const es = stage.catEntityScale || stage.entityScale || 1;
         items.forEach((node, i) => {
           const acc = getAccessoryById(ids[i]);
           if (!acc) return;
@@ -225,6 +262,14 @@ export function mountHome(shell, root) {
 
   stage.onTapCat(() => {
     const now = Date.now();
+    // v3.2 — 1~4주차 아기 시절: 고양이를 톡 치면 「✋ 만지기」와 같은 아기 돌봄 반응
+    if (isBabyNow()) {
+      if (now - lastTap > 1100) {
+        lastTap = now;
+        onBabyCare('touch');
+      }
+      return;
+    }
     if (now - lastTap > 1200) {
       // v2.4 P0-2 — 직접 쓰다듬기: 반응은 무제한, 수치 효과는 주당 처음 3회까지만 (청결 패널티 없음)
       e.recordCatTap();
@@ -255,7 +300,11 @@ export function mountHome(shell, root) {
     }
   });
 
+  // v3.2 — 아기 돌봄 반응(playFeedback) 중에는 주간이 넘어가도 소품 효과 핸들러가 끼어들지 않게 잠근다
+  let suppressStageActions = false;
   stage.onAction((ev) => {
+    // v3.2 — 1~4주차 아기 시절에는 소품/바닥 반응을 UI에 연결하지 않는다 (수치·일상 대사 비노출)
+    if (suppressStageActions || isBabyNow()) return;
     const stg = e.stage.id === 'baby' ? 'kitten' : e.stage.id;
     if (ev.type === 'prop_interact') {
       const anchor = PROP_ANCHOR[ev.propId] || 'touch';
@@ -282,9 +331,85 @@ export function mountHome(shell, root) {
     }
   });
 
+  /* ---------------------------------------------------------------- v3.2 심쿵 아기 돌봄 (1~4주차) */
+  function renderBabyDock() {
+    const st = e.state;
+    const done = Math.max(0, Math.min(BABY_ACTIONS_PER_WEEK, Number(st.babyActionsThisWeek) || 0));
+    babyHearts.innerHTML = '';
+    babyHearts.appendChild(el('span', { class: 'baby-care-progress-label', text: '이번 주 돌봄' }));
+    for (let i = 0; i < BABY_ACTIONS_PER_WEEK; i += 1) {
+      babyHearts.appendChild(el('i', { class: `baby-heart${i < done ? ' on' : ''}`, text: i < done ? '♥' : '♡' }));
+    }
+    const defs = [
+      [babyFeedBtn, 'feed', '🍼 먹기', '우유'],
+      [babyTouchBtn, 'touch', '✋ 만지기', '쓰다듬기·쭙쭙이'],
+      [babySleepBtn, 'sleep', '😴 자기', '낮잠'],
+    ];
+    for (const [btn, id, label, sub] of defs) {
+      btn.innerHTML = '';
+      btn.append(el('span', { class: 'lb', text: label }), el('span', { class: 'sub', text: sub }));
+      btn.dataset.remaining = String(Math.max(0, BABY_ACTIONS_PER_WEEK - done));
+      btn.onclick = () => onBabyCare(id);
+    }
+    babyAlbumBtn.innerHTML = '';
+    babyAlbumBtn.append(el('span', { class: 'lb', text: '📸 추억 앨범' }), el('span', { class: 'sub', text: '성장 기록' }));
+    babyAlbumBtn.onclick = () => {
+      shell.mount('album', { focusIds: Array.isArray(st.recentAlbumIds) ? st.recentAlbumIds.slice() : [], focusNewest: true });
+    };
+  }
+
+  function onBabyCare(actionId) {
+    const st = e.state;
+    if (!isBabyPrologueWeek(st.week || 1)) return;
+    if (typeof e.recordActualTouch === 'function') e.recordActualTouch('baby_care', actionId);
+    const res = e.babyCare(actionId);
+    if (!res || !res.ok) return;
+    const fallbackQuote = babyCareQuote(actionId);
+    say(res.quote || (fallbackQuote && fallbackQuote.quote) || res.reactionText, st.catName);
+    shell.noteVoice(res.voiceKey || 'kitten_mew');
+    // 고양이는 땅에 가만히 앉아 있고, 소품·파티클만 잔잔히 반응한다
+    suppressStageActions = true;
+    try {
+      if (actionId === 'touch') stage.playFeedback('pet');
+      else if (actionId === 'feed') stage.playFeedback('feed');
+      else if (actionId === 'sleep') stage.playFeedback('nap');
+    } finally {
+      suppressStageActions = false;
+    }
+    voice('kitten_mew');
+    if (window.CM && window.CM.audio) {
+      const sfx = { feed: 'pour', touch: 'sparkle', sleep: 'sleep' }[actionId];
+      if (sfx) window.CM.audio.play(sfx);
+    }
+    if (sfxAllowed()) {
+      try {
+        playPurr(null, 0.5);
+      } catch (err) {
+        /* 무시 */
+      }
+    }
+    shell.refresh();
+    if (res.weekAdvanced) {
+      const nw = res.nextWeek;
+      if (nw === 2) shell.toast('🍼 2주차 — 드디어 눈을 뜨나 봐요!', 1900);
+      else if (nw === 5) shell.toast('🎉 5주차 — 아기 시절 졸업, 본격 육성 시작!', 1900);
+      else shell.toast(`🍼 ${nw}주차 · 아기 시절`, 1600);
+      // 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트는 story_flow 가 모달로 띄운다
+      setTimeout(() => {
+        import('./story_flow.js').then((m) => m.runPending(shell));
+      }, 320);
+    }
+  }
+
   /* ---------------------------------------------------------------- 화면 갱신 */
   function update() {
     const st = e.state;
+    ensureBabyPrologueState(st);
+    const babyMode = isBabyPrologueWeek(st.week || 1);
+    // v3.2 — 1~4주차 무수치 가드(data-baby-phase) + `1주 · 봄 · 아기 시절` 한 줄
+    const phaseGuard = applyBabyPhaseUiGuard(st, homeRoot);
+    homeRoot.classList.toggle('baby-mode', babyMode);
+    if (babyMode) renderBabyDock();
     // v2.3 — 계절 아이콘·특수 기상 우선 날씨 표기를 매 갱신마다 맞춘다 (겨울 🌸·함박눈 특보에 '맑음' 방지)
     chipSeason.textContent = seasonBadge(e.seasonId);
     chipPhase.textContent = `🕒 ${e.phaseName}`;
@@ -374,16 +499,8 @@ export function mountHome(shell, root) {
       openScheduleModal(shell);
     };
 
-    minigameBtn.innerHTML = '';
-    minigameBtn.append(
-      el('span', { class: 'lb', text: '🎮 미니게임' }),
-      el('span', { class: 'sub', text: schedInfo ? `해금 ${schedInfo.unlockedCount}/${schedInfo.totalMinigames}종 · 난이도 ${schedInfo.difficulty}` : '17종 손맛 놀이' })
-    );
-    minigameBtn.onclick = () => {
-      if (typeof e.recordActualTouch === 'function') e.recordActualTouch('minigame_open', '미니게임');
-      openMinigamePicker(shell);
-    };
-
+    // v3.2 — 메인 중복 '🎮 미니게임' 버튼은 제거하고 '📅 이번 주 스케줄' 하나로 통일
+    //        (연습용 미니게임 목록은 ☰ 메뉴 > 연습 미니게임 안에만 있다)
     goBtn.textContent = `동네로 나가기 (AP ${st.ap})`;
     goBtn.disabled = st.ap <= 0;
     goBtn.classList.toggle('is-disabled', st.ap <= 0);
@@ -427,6 +544,8 @@ export function mountHome(shell, root) {
       timeOfDay: e.stageTimeOfDay(),
       breed: e.breed.id,
     });
+    // v3.2 — 1~4주차: 차분히 앉아 눈 감은(1주) / 눈 뜬(2~4주) 아기 · 5주차~: 프메 모드
+    stage.setBabyPhase({ babyMode, eyesClosed: phaseGuard.eyesClosed });
     stage.setMood(moodFor(e));
     // 6차 배치 — 착용 중인 액세서리를 무대 위 고양이 좌표에 겹쳐 표시
     renderAccessoryOverlay(stageWrap, e.state.equippedAccessories || []);
@@ -567,6 +686,7 @@ export function mountHome(shell, root) {
       highlightMenuId,
       onSelect: (id) => {
         switch (id) {
+          case 'practice_minigames': return openMinigamePicker(shell);
           case 'diary': return openDiary(shell);
           case 'notebook': return openProfile(shell);
           case 'rumor_board': return openBoard(shell);

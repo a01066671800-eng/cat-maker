@@ -25,6 +25,7 @@ export const MENU_GROUPS = [
     id: 'collection',
     title: '수집',
     items: [
+      { id: 'practice_minigames', label: '연습 미니게임', icon: '🎮' },
       { id: 'codex', label: '도감', icon: '📖' },
       { id: 'achievements', label: '업적', icon: '🏆' },
       { id: 'titles', label: '칭호', icon: '🏅' },

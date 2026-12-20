@@ -12,6 +12,9 @@ import { evaluateAlbum } from '../core/album_rules.js';
 import { STORY_EVENT_CHAINS } from '../data/story_chains.js';
 import { cutsceneFor } from '../data/cutscenes.js';
 import { canTriggerForcedChain, recordForcedChain } from '../core/pacing_and_gates.js';
+// v3.2 — 1~4주 심쿵 아기 시절: 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트 · 아기 시절 튜토리얼 보류
+import { isBabyPrologueWeek } from '../core/baby_prologue_loop.js';
+import { showOpenEyesCutscene, showWeek5GraduationModal } from './baby_mode_ui.js';
 
 export async function runPending(shell) {
   const e = shell.engine;
@@ -148,6 +151,27 @@ export async function runPending(shell) {
       }
     }
 
+    // 1a) v3.2 — 2주차 첫 개안 심쿵 컷신 (아기 시절 1회)
+    if (
+      Number(e.state.week || 1) >= 2 &&
+      !(e.state.storyFlags && e.state.storyFlags.openedEyesCutsceneShown) &&
+      !document.querySelector('[data-v32-open-eyes]')
+    ) {
+      await showOpenEyesCutscene(shell);
+      if (typeof shell.refresh === 'function') shell.refresh();
+    }
+
+    // 1b) v3.2 — 5주차 성장 전환 축하 리포트 모달 (아기 시절을 보낸 회차 1회)
+    if (
+      Number(e.state.week || 1) >= 5 &&
+      e.state.babyGraduated &&
+      !(e.state.storyFlags && e.state.storyFlags.week5GraduatedShown) &&
+      !document.querySelector('[data-v32-graduation-modal]')
+    ) {
+      await showWeek5GraduationModal(shell);
+      if (typeof shell.refresh === 'function') shell.refresh();
+    }
+
     // 2) 연속 서사 단계
     if (e.state.pendingChain && !shell.overlayOpen) {
       const { chainId, stepId } = e.state.pendingChain;
@@ -179,7 +203,8 @@ export async function runPending(shell) {
     }
 
     // 4) 첫 1주차 인터랙티브 튜토리얼 3단계 (모든 가로막는 화면이 끝난 뒤 한 번만)
-    if (!e.state.tutorialDone && (e.state.week || 1) === 1 && !shell.overlayOpen) {
+    //    v3.2 — 1~4주차는 무수치 심쿵 아기 시절이라 튜토리얼을 미룬다(☰ 메뉴 > 튜토리얼에서 언제든 다시 보기)
+    if (!e.state.tutorialDone && !isBabyPrologueWeek(e.state.week || 1) && (e.state.week || 1) === 1 && !shell.overlayOpen) {
       maybeStartTutorial(shell);
     }
   } finally {

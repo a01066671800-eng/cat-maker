@@ -21,6 +21,9 @@ const FLOOR_BOTTOM_Y = 445;
 const SPRITE_DIR = 'assets/sprites/';
 const ALLEY_BG_DIR = 'assets/art/bg/';
 
+// v3.2 — 1주차 눈 감은 아기 오버레이(대선 피클 모듈 B) · 1~4주 아기 연출
+import { drawBabyEyesClosedOverlay } from '../core/baby_milestone_and_ui_v32.js';
+
 /** 도형 폴백용 팔레트 (스프라이트 로드 전·실패 시에만 사용) */
 const BREED_PALETTES = {
   calico: { body: '#f7f2e9', sub: '#e28a49', dark: '#3d332c', nose: '#e88b92' },
@@ -145,15 +148,21 @@ const SEASON_SCENE = {
  *  · prop.y < anchorY 로 두어 고양이가 그 소품 앞(아래)에 섰을 때 스프라이트가 위에 그려지게 한다.
  */
 const DEFAULT_PROPS = [
-  { id: 'cattower', label: '나무 전망대', actionType: 'climb', x: 66, yFrac: 0.698, anchorDX: 38, anchorDY: 6, radius: 42 },
-  { id: 'cushion', label: '방석', actionType: 'sleep', x: 196, yFrac: 0.675, anchorDX: 0, anchorDY: 4, radius: 34 },
-  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 318, yFrac: 0.710, anchorDX: -16, anchorDY: 6, radius: 32 },
-  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 120, yFrac: 0.722, anchorDX: 12, anchorDY: 4, radius: 28 },
-  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 262, yFrac: 0.728, anchorDX: -12, anchorDY: 4, radius: 30 },
+  // v3.2 — 고양이 크기 축소 + 한 줄 배치: 고양이(중앙) 양옆으로 소품 5종이 서로 겹치지 않게 놓인다
+  //  · 왼쪽 뒤: 나무 전망대 · 강아지풀 낚싯대 / 왼쪽 앞: 밥그릇 / 오른쪽 앞: 방석 / 오른쪽 뒤: 스크래처
+  { id: 'cattower', label: '나무 전망대', actionType: 'climb', x: 44, yFrac: 0.688, anchorDX: 38, anchorDY: 6, radius: 40 },
+  { id: 'fishing_rod', label: '낚싯대', actionType: 'play', x: 138, yFrac: 0.688, anchorDX: -12, anchorDY: 4, radius: 30 },
+  { id: 'bowl', label: '밥그릇', actionType: 'eat', x: 134, yFrac: 0.757, anchorDX: 12, anchorDY: 4, radius: 30 },
+  { id: 'cushion', label: '방석', actionType: 'sleep', x: 226, yFrac: 0.750, anchorDX: 0, anchorDY: 4, radius: 36 },
+  { id: 'scratcher', label: '스크래처', actionType: 'scratch', x: 340, yFrac: 0.700, anchorDX: -16, anchorDY: 6, radius: 30 },
 ];
 
-/** v2.4.1 — 풀화면에서 고양이·소품을 살짝 키워 화면 비율에 맞춘다 */
+/** v3.2 — 소품 배율(기존 1.22 유지) · 고양이 배율은 그 위에 CAT_SCALE 0.80 을 곱해 기존보다 약 20% 작게 */
 const ENTITY_SCALE = 1.22;
+const CAT_SCALE = 0.80;
+/** 고양이가 앉아 있는 자리(월드 높이 대비 발바닥 y 비율) — 화면 중앙 */
+const CAT_HOME_X = 195;
+const CAT_HOME_Y_FRAC = 0.70;
 /** 기본 월드 높이(390×844 기준). _handleResize 에서 실제 화면 높이로 갱신된다 */
 const DEFAULT_WORLD_H = 844;
 /** 고양이·소품이 서는 바닥 밴드(화면 높이 대비 비율) — 하단 버튼 영역(~78%) 위 */
@@ -253,6 +262,13 @@ export class AzitStage {
     this.floorTop = Math.round(DEFAULT_WORLD_H * FLOOR_BAND_TOP);
     this.floorBottom = Math.round(DEFAULT_WORLD_H * FLOOR_BAND_BOTTOM);
     this.entityScale = ENTITY_SCALE;
+    // v3.2 — 고양이 전용 배율(기존 entityScale 의 80% 크기) · 아기 시절 모드 · 차분히 앉아 있기
+    this.catScale = CAT_SCALE;
+    this.catEntityScale = ENTITY_SCALE * CAT_SCALE;
+    this.babyMode = false;
+    this.babyEyesClosed = false;
+    this.stationary = true;
+    this._propWobble = { id: null, t: 0 };
     this.view = { scale: 1, dx: 0, dy: 0 };
 
     this.stage = {
@@ -271,16 +287,16 @@ export class AzitStage {
     if (typeof options.onAction === 'function') this._actionListeners.add(options.onAction);
     if (typeof options.onTapCat === 'function') this._tapCatListeners.add(options.onTapCat);
 
-    // 고양이 상태 — 화면 중앙~중하단(바닥 밴드 70%)에서 시작
-    const startY = Math.round(DEFAULT_WORLD_H * 0.70);
+    // 고양이 상태 — 화면 중앙(바닥 밴드 70%)에 차분히 앉아 있다 (v3.2: 자율 이동·흔들림·둥둥 모션 없음)
+    const startY = Math.round(DEFAULT_WORLD_H * CAT_HOME_Y_FRAC);
     this.cat = {
-      x: 195,
+      x: CAT_HOME_X,
       y: startY,
-      targetX: 195,
+      targetX: CAT_HOME_X,
       targetY: startY,
-      facing: 1, // 1: 우, -1: 좌
-      state: 'idle', // idle | walk | interact | approach
-      stateTimer: 1.8,
+      facing: 1, // 1: 우, -1: 좌 (v3.2 — 고정)
+      state: 'idle', // idle 만 유지
+      stateTimer: 9999,
       walkPhase: 0,
       breathPhase: 0,
       tailPhase: 0,
@@ -450,8 +466,30 @@ export class AzitStage {
     });
   }
 
+  /**
+   * v3.2 — 1~4주 심쿵 아기 시절 모드
+   *  · babyMode: true 면 눈 감은 아기(1주) / 눈 뜬 아기(2~4주) 컷만 사용
+   *  · eyesClosed: 1주차 감은 눈·볼 홍조·숨결 오버레이
+   */
+  setBabyPhase({ babyMode = false, eyesClosed = false } = {}) {
+    this.babyMode = !!babyMode;
+    this.babyEyesClosed = !!babyMode && !!eyesClosed;
+    if (this.cat) {
+      this.cat.x = CAT_HOME_X;
+      this.cat.targetX = CAT_HOME_X;
+      this.cat.y = Math.round(this.worldH * CAT_HOME_Y_FRAC);
+      this.cat.targetY = this.cat.y;
+      this.cat.state = 'idle';
+      this.cat.stateTimer = 9999;
+      this.cat.facing = 1;
+    }
+    return { babyMode: this.babyMode, eyesClosed: this.babyEyesClosed };
+  }
+
   setMood(mood) {
     this.mood = mood || 'calm';
+    // v3.2 — 아기 시절에는 감정 표적 파티클을 띄우지 않는다 (조용히 앉아 있기)
+    if (this.babyMode) return;
     if (mood === 'happy' || mood === 'playful') {
       this._spawnSymbolFx(this.cat.x, this._aboveHead(4), mood === 'happy' ? 'heart' : 'note');
     } else if (mood === 'sleepy') {
@@ -592,6 +630,8 @@ export class AzitStage {
 
   /** 지금 상태에 맞는 스프라이트 컷 */
   _cutFor(c) {
+    // v3.2 — 아기 시절: 1주차는 감은 눈(happy) · 2~4주 첫 개안 후에는 눈 뜬 아기(hungry 컷) 로 고정
+    if (this.babyMode) return this.babyEyesClosed ? 'happy' : 'hungry';
     if (c.state === 'interact') {
       if (c.interactType === 'sleep') return 'sleepy';
       if (c.interactType === 'eat') return 'hungry';
@@ -608,7 +648,7 @@ export class AzitStage {
   _aboveHead(extra = 0) {
     const cut = this._cutFor(this.cat);
     const frame = CUT_FRAME[cut] || CUT_FRAME.happy;
-    return this.cat.y - frame.h * (this.entityScale || 1) - 8 - extra;
+    return this.cat.y - frame.h * (this.catEntityScale || 1) - 8 - extra;
   }
 
   /** QA·검증용 — 월드 좌표를 화면(client) 픽셀로 변환 */
@@ -629,16 +669,19 @@ export class AzitStage {
     }
   }
 
-  /** v2.4.1 — 리사이즈 후 고양이·목표 지점을 바닥 밴드 안으로 보정 */
+  /** v3.2 — 리사이즈 후 고양이를 제자리(화면 중앙 바닥 70%)에 차분히 앉힌다 */
   _clampCatToFloor() {
     const c = this.cat;
     if (!c) return;
-    const minY = this.floorTop + 12;
-    const maxY = this.floorBottom;
-    c.y = Math.max(minY, Math.min(maxY, c.y));
-    c.targetY = Math.max(minY, Math.min(maxY, c.targetY));
-    c.x = Math.max(40, Math.min(LOGICAL_W - 40, c.x));
-    c.targetX = Math.max(40, Math.min(LOGICAL_W - 40, c.targetX));
+    c.x = CAT_HOME_X;
+    c.y = Math.round(this.worldH * CAT_HOME_Y_FRAC);
+    c.targetX = c.x;
+    c.targetY = c.y;
+    if (this.babyMode) {
+      c.state = 'idle';
+      c.stateTimer = 9999;
+      c.facing = 1;
+    }
   }
 
   /** v2.4.1 — 화면 높이가 바뀌면 부유·빗줄기·눈 입자를 새 월드 높이에 다시 흩뿌린다 */
@@ -741,17 +784,17 @@ export class AzitStage {
     const rect = this.canvas.getBoundingClientRect();
     const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
     const ly = ((e.clientY - rect.top) / rect.height) * this.worldH;
-    const es = this.entityScale || 1;
+    const catEs = this.catEntityScale || 1;
+    const propEs = this.entityScale || 1;
 
-    // 1) 고양이 터치 판정
+    // 1) 고양이 터치 판정 — 고양이는 제자리에 앉은 채 좌우 반전·점프 없이 잔잔히 반응한다
     const dxCat = lx - this.cat.x;
-    const dyCat = ly - (this.cat.y - 30 * es);
-    const catR = 44 * es;
+    const dyCat = ly - (this.cat.y - 30 * catEs);
+    const catR = 46 * catEs;
     if (dxCat * dxCat + dyCat * dyCat <= catR * catR) {
       this.cat.tapBounce = 1;
-      this.cat.facing = dxCat >= 0 ? 1 : -1;
-      const grumpy = this.mood === 'sleepy' || this.mood === 'hungry' || (this.cat.state === 'interact' && this.cat.interactType === 'sleep');
-      if (grumpy) {
+      const grumpy = this.mood === 'sleepy' || this.mood === 'hungry';
+      if (grumpy && !this.babyMode) {
         this._shyTimer = 0.7;
         this._spawnSymbolFx(this.cat.x + 14, this._aboveHead(0), 'zzz');
       } else {
@@ -762,43 +805,31 @@ export class AzitStage {
       return;
     }
 
-    // 2) 소품 터치 판정
+    // 2) 소품 터치 판정 — 고양이는 움직이지 않고 제자리에서 소품만 반응한다
     for (const prop of this.stage.props) {
       if (prop.enabled === false) continue;
       const dx = lx - prop.x;
       const dy = ly - prop.y;
-      const pr = prop.radius * es;
+      const pr = prop.radius * propEs;
       if (dx * dx + dy * dy <= pr * pr) {
         this._spawnTapRing(prop.x, prop.y);
-        this._moveToProp(prop, 'user_tap');
+        this._interactWithProp(prop, 'user_tap');
         return;
       }
     }
 
-    // 3) 바닥/화면 터치 -> 고개 돌리고 다가오기
-    const clampedX = Math.max(36, Math.min(LOGICAL_W - 36, lx));
-    const clampedY = Math.max(this.floorTop + 12, Math.min(this.floorBottom, ly));
-    this._spawnTapRing(clampedX, clampedY);
-
-    this.cat.activeProp = null;
-    this.cat.interactType = null;
-    this.cat.targetX = clampedX;
-    this.cat.targetY = clampedY;
-    this.cat.facing = clampedX >= this.cat.x ? 1 : -1;
-    this.cat.state = 'approach';
-    this.cat.stateTimer = 4.0;
+    // 3) 바닥/화면 터치 — 이동하지 않고 잔잔한 반응만
+    this._spawnTapRing(lx, ly);
     this._spawnSymbolFx(this.cat.x, this._aboveHead(4), 'curious');
-    this._emitAction({ type: 'touch_floor', x: clampedX, y: clampedY });
+    this._emitAction({ type: 'touch_floor', x: lx, y: ly });
   }
 
-  _moveToProp(prop, source = 'auto') {
+  /** v3.2 — 소품 반응: 고양이는 제자리에 앉은 채 소품만 잠깐 흔들리고 상호작용 이벤트를 낸다 */
+  _interactWithProp(prop, source = 'auto') {
+    if (!prop) return;
     this.cat.activeProp = prop;
     this.cat.interactType = prop.actionType;
-    this.cat.targetX = prop.anchorX;
-    this.cat.targetY = prop.anchorY;
-    this.cat.facing = prop.anchorX >= this.cat.x ? 1 : -1;
-    this.cat.state = 'walk';
-    this.cat.stateTimer = 6.0;
+    this._propWobble = { id: prop.id, t: 1.1 };
     this._emitAction({
       type: 'move_to_prop',
       propId: prop.id,
@@ -806,6 +837,21 @@ export class AzitStage {
       actionType: prop.actionType,
       source,
     });
+    this._emitAction({
+      type: 'prop_interact',
+      propId: prop.id,
+      propLabel: prop.label,
+      actionType: prop.actionType,
+      source,
+    });
+    this._spawnInteractionFx(prop.actionType, prop);
+    this.cat.activeProp = null;
+    this.cat.interactType = null;
+  }
+
+  /** 하위 호환 — 예전 이름을 그대로 두되 실제로는 제자리 반응 */
+  _moveToProp(prop, source = 'auto') {
+    this._interactWithProp(prop, source);
   }
 
   // --- 메인 루프 & AI ---
@@ -824,11 +870,16 @@ export class AzitStage {
 
   _update(dt) {
     const c = this.cat;
-    c.breathPhase += dt * 2.4;
-    c.tailPhase += dt * (c.state === 'interact' ? 5.2 : 3.0);
+    // v3.2 — 아주 미세한 호흡만 (아기 시절은 조금 더 천천히)
+    c.breathPhase += dt * (this.babyMode ? 1.5 : 1.9);
+    c.tailPhase += dt * 3.0;
     if (c.tapBounce > 0) c.tapBounce = Math.max(0, c.tapBounce - dt * 3.5);
     if (this._shyTimer > 0) this._shyTimer = Math.max(0, this._shyTimer - dt);
     if (this._squash > 0) this._squash = Math.max(0, this._squash - dt * 4.5);
+    if (this._propWobble && this._propWobble.t > 0) {
+      this._propWobble.t = Math.max(0, this._propWobble.t - dt);
+      if (this._propWobble.t <= 0) this._propWobble.id = null;
+    }
 
     // 눈 깜빡임
     c.blinkTimer -= dt;
@@ -837,8 +888,13 @@ export class AzitStage {
       c.blinkTimer = c.isBlinking ? 0.14 : 2.2 + Math.random() * 2.6;
     }
 
-    // 자율 행동 FSM
-    if (c.state === 'idle') {
+    // v3.2 — 고양이는 제자리에 차분히 앉아 있다: 자율 이동/walk/approach/interact 모션을 돌리지 않는다
+    if (this.stationary) {
+      c.state = 'idle';
+      c.x = CAT_HOME_X;
+      c.y = Math.round(this.worldH * CAT_HOME_Y_FRAC);
+      c.facing = 1;
+    } else if (c.state === 'idle') {
       c.stateTimer -= dt;
       if (c.stateTimer <= 0) {
         this._pickNextAutonomousBehavior();
@@ -978,8 +1034,16 @@ export class AzitStage {
     this.cat.stateTimer = 5.0;
   }
 
-  _spawnInteractionFx(actionType) {
+  _spawnInteractionFx(actionType, prop = null) {
     const c = this.cat;
+    if (prop) {
+      const px = prop.x;
+      const py = prop.y - 34 * (this.entityScale || 1) * 0.8;
+      if (actionType === 'sleep') this._spawnSymbolFx(px + 12, py, 'zzz');
+      else if (actionType === 'eat' || actionType === 'climb') this._spawnSymbolFx(px, py, 'heart');
+      else if (actionType === 'play' || actionType === 'scratch') this._spawnSymbolFx(px, py, 'note');
+      return;
+    }
     if (actionType === 'sleep') {
       this._spawnSymbolFx(c.x + 14, this._aboveHead(0), 'zzz');
     } else if (actionType === 'eat' || actionType === 'climb') {
@@ -1786,8 +1850,10 @@ export class AzitStage {
   }
 
   _drawProp(ctx, prop) {
-    const isInteracting = this.cat.state === 'interact' && this.cat.activeProp?.id === prop.id;
-    const wobble = isInteracting ? Math.sin(this._elapsed * 14) * 2.5 : 0;
+    const isInteracting =
+      (this.cat.state === 'interact' && this.cat.activeProp?.id === prop.id) ||
+      (this._propWobble && this._propWobble.id === prop.id && this._propWobble.t > 0);
+    const wobble = isInteracting ? Math.sin(this._elapsed * 18) * 2.2 * Math.min(1, (this._propWobble?.t ?? 1) * 1.4) : 0;
     const night = this.stage.timeOfDay === 'night' || this.stage.timeOfDay === 'rainy';
 
     ctx.save();
@@ -2223,24 +2289,16 @@ export class AzitStage {
 
   _drawCat(ctx) {
     const c = this.cat;
-    const isWalking = c.state === 'walk' || c.state === 'approach';
-    const isSleeping = c.state === 'interact' && c.interactType === 'sleep';
-    const isPlaying = c.state === 'interact' && (c.interactType === 'play' || c.interactType === 'scratch' || c.interactType === 'climb');
+    // v3.2 — 차분히 땅 위에 가만히 앉은 수채화 고양이: 좌우 흔들림·점프·스쿼시·걸음 바운스 없이
+    //        아주 미세한 호흡(±0.9%)과 눈 깜빡임만 남긴다
+    const es = this.catEntityScale || this.entityScale || 1;
+    const breathScale = 1 + Math.sin(c.breathPhase) * 0.009;
 
-    const walkBounce = isWalking ? Math.abs(Math.sin(c.walkPhase)) * 5 : 0;
-    const playHop = isPlaying ? Math.abs(Math.sin(this._elapsed * 9)) * 8 : 0;
-    const tapHop = Math.sin(c.tapBounce * Math.PI) * 10;
-    const breathScale = 1 + Math.sin(c.breathPhase) * 0.025;
-    const squashY = 1 - Math.sin(Math.min(1, this._squash) * Math.PI) * 0.12;
-    const squashX = 1 + Math.sin(Math.min(1, this._squash) * Math.PI) * 0.08;
-
-    // v2.5 — 수채화 지면 그림자: 넓고 연한 반투명 음영 3겹 + 접지점 진한 핵 (땅에 딱 붙어 보이게)
-    const es = this.entityScale || 1;
-    const shadowRx = Math.max(18, 33 - walkBounce * 0.5 - playHop * 0.35) * es;
-    const shadowRy = 9.5 * es;
+    const shadowRx = 24 * es;
+    const shadowRy = 8.6 * es;
     this._drawGroundShadow(ctx, c.x, c.y + 4, shadowRx, shadowRy, {
       night: this.stage.timeOfDay === 'night' || this.stage.timeOfDay === 'rainy',
-      strength: isSleeping ? 1.05 : 1,
+      strength: this.babyMode ? 0.96 : 1,
     });
 
     const breed = this.stage.breed;
@@ -2256,11 +2314,20 @@ export class AzitStage {
       const img = this._tintedSprite(prefix, cut, entry);
 
       ctx.save();
-      ctx.translate(c.x, c.y - (walkBounce + playHop + tapHop) * es);
-      // 좌우 반전 + 호흡/스쿼시 스케일 (발끝 기준) — 풀화면 엔티티 배율 포함
-      ctx.scale(c.facing * breathScale * squashX * es, breathScale * squashY * es);
+      ctx.translate(c.x, c.y);
+      // 좌우 고정(facing=1) · 미세 호흡(발끝 기준) — 이동/바운스/스쿼시 없음
+      ctx.scale(c.facing * breathScale * es, breathScale * es);
       ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
       ctx.restore();
+
+      // v3.2 — 1주차 눈 감은 아기 오버레이 (실제 스프라이트 눈 위치에 정확히 맞춤)
+      const box = { x: c.x, y: c.y, width: drawW * es, height: drawH * es };
+      const timeMs = this._elapsed * 1000;
+      if (this.babyMode) {
+        if (this.babyEyesClosed) drawBabyEyesClosedOverlay(ctx, box, timeMs, { blush: true, label: true, intensity: 1 });
+      } else if (c.isBlinking && cut !== 'happy') {
+        drawBabyEyesClosedOverlay(ctx, box, timeMs, { blush: false, label: false, intensity: 0.5 });
+      }
       return;
     }
 
@@ -2271,19 +2338,13 @@ export class AzitStage {
   _drawCatVector(ctx) {
     const c = this.cat;
     const palette = BREED_PALETTES[this.stage.breed] || BREED_PALETTES.calico;
-    const isWalking = c.state === 'walk' || c.state === 'approach';
     const isSleeping = c.state === 'interact' && c.interactType === 'sleep';
     const isEating = c.state === 'interact' && c.interactType === 'eat';
-    const isPlaying = c.state === 'interact' && (c.interactType === 'play' || c.interactType === 'scratch' || c.interactType === 'climb');
-
-    const walkBounce = isWalking ? Math.abs(Math.sin(c.walkPhase)) * 5 : 0;
-    const playHop = isPlaying ? Math.abs(Math.sin(this._elapsed * 9)) * 8 : 0;
-    const tapHop = Math.sin(c.tapBounce * Math.PI) * 10;
-    const breathScale = 1 + Math.sin(c.breathPhase) * 0.025;
+    const breathScale = 1 + Math.sin(c.breathPhase) * 0.009;
 
     ctx.save();
-    const esv = this.entityScale || 1;
-    ctx.translate(c.x, c.y - (walkBounce + playHop + tapHop) * esv);
+    const esv = this.catEntityScale || this.entityScale || 1;
+    ctx.translate(c.x, c.y);
     ctx.scale(c.facing * breathScale * esv, breathScale * esv);
 
     // 꼬리
@@ -2306,9 +2367,9 @@ export class AzitStage {
     }
     ctx.fill();
 
-    // 다리 (걷기 애니메이션)
+    // 다리 (v3.2 — 걷기 없음: 제자리에 앉은 자세)
     if (!isSleeping) {
-      const step = isWalking ? Math.sin(c.walkPhase) * 4 : 0;
+      const step = 0;
       ctx.fillStyle = palette.body;
       ctx.beginPath();
       ctx.ellipse(-10 + step, -3, 4.5, 6, 0, 0, Math.PI * 2);
@@ -2390,7 +2451,7 @@ export class AzitStage {
         ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        const es = this.entityScale || 1;
+        const es = this.catEntityScale || this.entityScale || 1;
         const s = 7 * es * (fx.scale || 1);
         const pop = 1 + Math.max(0, 1 - t / 0.18) * 0.5;
         if (fx.kind === 'heart') {

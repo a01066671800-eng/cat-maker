@@ -31,7 +31,11 @@ function boot() {
     openEnding(shell, saved.state.ending);
     return;
   }
-  if (saved.state.pendingCutscene || saved.state.pendingChain || saved.state.fsmState === 'WEEK_SETTLE') {
+  // v3.2 — 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트가 아직 남아 있으면 부팅 직후에도 이어서 띄운다
+  const flags = saved.state.storyFlags || {};
+  const pendingBabyEye = Number(saved.state.week || 1) >= 2 && !flags.openedEyesCutsceneShown;
+  const pendingBabyGrad = Number(saved.state.week || 1) >= 5 && saved.state.babyGraduated && !flags.week5GraduatedShown;
+  if (saved.state.pendingCutscene || saved.state.pendingChain || saved.state.fsmState === 'WEEK_SETTLE' || pendingBabyEye || pendingBabyGrad) {
     runPending(shell);
   }
 }

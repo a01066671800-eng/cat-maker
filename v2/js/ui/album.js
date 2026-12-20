@@ -42,11 +42,20 @@ export function mountAlbum(shell, root, opts = {}) {
     clear(grid);
     for (const card of ALBUM_CATALOG) {
       const owned = got.has(card.id);
+      // v3.2 — 첫 눈맞춤 전용 앨범 카드: 내 품종의 눈 뜬 아기 스프라이트로 그린다
+      const isFirstEyeCard = card.id === 'album_first_eye_open';
       // v2.6 P1 — 내 품종 전용 컷이 없으면 타 품종 단일 삽화 대신 [소프트 배경 + 내 품종 스프라이트] 합성
-      const artInfo = owned ? albumArtInfo(card.id, e.breed.artSuffix) : { kind: 'none' };
+      const artInfo = owned && !isFirstEyeCard ? albumArtInfo(card.id, e.breed.artSuffix) : { kind: 'none' };
       const ownBreedArt = artInfo.kind === 'illustration' && !!artInfo.own;
       const ph = el('div', { class: 'ph' });
-      if (artInfo.kind === 'illustration') {
+      if (isFirstEyeCard && owned) {
+        ph.appendChild(
+          el('div', { class: 'baby-eye-album-art', 'data-baby-eye-album': '1' }, [
+            el('span', { class: 'baby-eye-sparkle', text: '✨' }),
+            el('img', { src: assetUrl(`assets/sprites/${e.breed.sprite}_hungry.webp`), alt: card.title, loading: 'lazy' }),
+          ])
+        );
+      } else if (artInfo.kind === 'illustration') {
         ph.appendChild(el('img', { src: assetUrl(artInfo.src), alt: card.title, loading: 'lazy' }));
       } else if (artInfo.kind === 'composite') {
         // 단일 삽화(타 품종 고양이) → 블러 배경 + 내 고양이 스프라이트 합성 + '내 고양이' 배지

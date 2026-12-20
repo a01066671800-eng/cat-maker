@@ -5,6 +5,7 @@ import { playAchievementChime, playPolaroidShutter } from '../minigames/sfx_extr
 import { ambientSFX } from '../audio/ambient_sfx.js';
 import { decorateSheet } from './sheet_kit.js';
 import { t } from '../data/i18n_ui_data.js';
+import { isBabyPrologueWeek } from '../core/baby_prologue_loop.js';
 
 const AMBIENT_ICON = { rain: '🌧️', waves: '🌊', night: '🦗' };
 
@@ -189,6 +190,26 @@ export class Shell {
     this.syncAmbient();
 
     clear(this.hudEl);
+    // v3.2 — 1~4주차 아기 시절: 상단 HUD 에 숫자 없이 `1주 · 봄 · 아기 시절` 한 줄만
+    if (isBabyPrologueWeek(s.week || 1)) {
+      this.hudEl.setAttribute('data-baby-phase', 'true');
+      this.hudEl.appendChild(
+        el('div', { class: 'hud-week baby-hud-line', 'data-baby-hud-line': '1', text: `${s.week}주 · ${seasonName(s.week)} · 아기 시절` })
+      );
+      clear(this.tabsEl);
+      if (this.screen === 'home') {
+        this.tabsEl.style.display = 'none';
+        return;
+      }
+      this.tabsEl.style.display = 'flex';
+      this.tabsEl.appendChild(
+        el('button', { class: 'tab subnav-back', text: '← 아지트', onclick: () => this.mount('home') })
+      );
+      const babyTitles = { album: '추억 앨범' };
+      this.tabsEl.appendChild(el('span', { class: 'subnav-title', text: `🏠 ${babyTitles[this.screen] || ''}` }));
+      return;
+    }
+    this.hudEl.setAttribute('data-baby-phase', 'false');
     this.hudEl.appendChild(
       el('div', { class: 'hud-week' }, [
         el('b', { text: `${s.week}주` }),
