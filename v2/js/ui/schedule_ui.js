@@ -205,6 +205,19 @@ export function openScheduleModal(shell) {
       })
     );
 
+    // v3.5 — 후반(17~52주) 성장 목표 · 특별 주간 의뢰 · 라이벌 평가전 안내 (있을 때만)
+    const late = typeof e.lateGameStatus === 'function' ? e.lateGameStatus() : null;
+    if (late && (late.activeWeeklyQuest || late.pendingRivalTrial || (late.goal && late.goalUnlocked && !late.goalCompleted))) {
+      const lines = [];
+      if (late.goal && late.goalUnlocked && !late.goalCompleted) lines.push(`🌱 성장 목표: ${late.goal.title}`);
+      if (late.activeWeeklyQuest && !late.activeWeeklyQuest.completed) {
+        const q = late.activeWeeklyQuest;
+        lines.push(`✨ 특별 의뢰: ${q.title} (${q.requiredSlotLabel || q.requiredSlot} ${q.progress}/${q.requiredCount})`);
+      }
+      if (late.pendingRivalTrial) lines.push(`⚔️ 라이벌 평가전 대기: ${late.pendingRivalTrial.rivalName} — ${late.pendingRivalTrial.title}`);
+      body.appendChild(el('div', { class: 'v3-last-week v35-late-banner', 'data-v35-late-banner': '1', text: lines.join(' · ') }));
+    }
+
     // v3.1 — 원탭 프리셋 3종(야생 사냥형 · 순응 집냥이형 · 균형형) & 지난주 3칸 편성 기억
     const lastSlots = getLastWeekSchedule(s);
     const currentKey = JSON.stringify(info.slots);
@@ -563,7 +576,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     }
 
     if (choice.action === 'skip') {
-      // ⚡ 번개 건너뛰기 — 미니게임 대신 보상 35%로 치환 (미니게임 자체 보상도 35%)
+      // ⚡ 번개 건너뛰기 — v3.5 미니게임 대신 보상 70%로 치환 (미니게임 자체 보상도 70%)
       const skip = skipMinigameWithLightning({ state: st, activityId: activity.id, minigameId: minigame.id, slotIndex: i });
       const out = e.finishMinigame(minigame.id, '아쉬움', { difficulty: skip.difficulty, skippedWithLightning: true });
       const entry = e.applyScheduleSlot({

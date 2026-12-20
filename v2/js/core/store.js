@@ -238,6 +238,26 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     /* --- v3.4 아지트 4계절 육아 쉼터 · 고양이 2배 · 구매 소품 배치 --- */
     ownedProps: [], // v3.4 — 상점에서 구매한 아지트 소품 id (기본 소품 0개로 시작)
     placedProps: [], // v3.4 — 아지트에 실제로 놓인 소품 id (0개면 빈 쉼터 무대)
+    /* --- v3.5 보상 배율(70/80/100/120) · 후반 목표/평가전/특별 의뢰 · 꿈/서사 완화 --- */
+    unlockedStageGoals: [], // v3.5 — 해금된 성장 단계 목표 id (17주차·35주차)
+    completedStageGoals: [], // v3.5 — 달성한 성장 단계 목표 id
+    completedRivalTrials: [], // v3.5 — 치른 라이벌 평가전 id (20·28·38·48주차)
+    earnedTitles: [], // v3.5 — 평가전·성장 목표로 얻은 칭호 이름
+    titleMilestones: { direct_play: 0, rival_wins: 0, quests_cleared: 0 }, // v3.5 — 직접 플레이·평가전 승리·특별 의뢰 진행도
+    activeWeeklyQuest: null, // v3.5 — 3주 간격 특별 주간 의뢰
+    pendingRivalTrial: null, // v3.5 — 지금 도전할 수 있는 라이벌 평가전
+    lateGameNotices: [], // v3.5 — 17/35주차 목표 해금·평가전 예고·특별 의뢰 배정 안내
+    rivalTrialLog: [], // v3.5 — 평가전 결과 기록
+    lateGameHistory: [], // v3.5 — 목표·특별 의뢰 달성 기록
+    unlockedSnaps: [], // v3.5 — 직접 플레이(good/great)로만 해금되는 스냅
+    v35Narrative: {
+      lastDreamPopupWeek: -99,
+      dreamArchive: [],
+      unreadDreamIds: [],
+      triggeredWeekMap: {},
+      dismissedKeyMap: {},
+      narrativeArchive: [],
+    }, // v3.5 — 꿈 4주 간격·수첩 아카이브 배지·강제 서사 주 1회/닫기 가드
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
   };
 }
@@ -347,6 +367,21 @@ export function loadState() {
     if (typeof merged.babyWeeklyActionTotal !== 'number') merged.babyWeeklyActionTotal = 0;
     if (!merged.v33NarrativeGuard || typeof merged.v33NarrativeGuard !== 'object') {
       merged.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
+    }
+    // v3.5 필드 보정(옛 세이브 호환)
+    for (const k of ['unlockedStageGoals', 'completedStageGoals', 'completedRivalTrials', 'earnedTitles', 'lateGameNotices', 'rivalTrialLog', 'lateGameHistory', 'unlockedSnaps']) {
+      if (!Array.isArray(merged[k])) merged[k] = [];
+    }
+    if (!merged.titleMilestones || typeof merged.titleMilestones !== 'object') {
+      merged.titleMilestones = { direct_play: 0, rival_wins: 0, quests_cleared: 0 };
+    }
+    for (const k of ['direct_play', 'rival_wins', 'quests_cleared']) {
+      merged.titleMilestones[k] = Number(merged.titleMilestones[k] ?? 0);
+    }
+    if (!('activeWeeklyQuest' in merged)) merged.activeWeeklyQuest = null;
+    if (!('pendingRivalTrial' in merged)) merged.pendingRivalTrial = null;
+    if (!merged.v35Narrative || typeof merged.v35Narrative !== 'object') {
+      merged.v35Narrative = { lastDreamPopupWeek: -99, dreamArchive: [], unreadDreamIds: [], triggeredWeekMap: {}, dismissedKeyMap: {}, narrativeArchive: [] };
     }
     // v3.4 아지트 소품 배치 필드 보정 — 옛 세이브에 ownedProps 가 없을 때만 decor 에서 한 번 이전한다
     if (Array.isArray(parsed.ownedProps) && Array.isArray(parsed.placedProps)) {

@@ -83,6 +83,8 @@ import {
   bindAzitShelterBackground,
 } from './azit_decor_ui_v34.js';
 import { ensureAzitPropState } from '../stage/azit_prop_placement_v34.js';
+// v3.5 — 수첩(꿈 아카이브 · 알림 배지 · 서사 다시보기 · 주간 일기)
+import { openV35JournalSheet } from './v35_journal_ui.js';
 
 let babyHideoutPetLineIdx = -1;
 
@@ -618,7 +620,7 @@ export function mountHome(shell, root) {
 
     menuBtn.innerHTML = '';
     menuBtn.append(el('span', { class: 'lb', text: '☰ 메뉴' }));
-    const hasNews = newAlbums > 0 || dailyReady;
+    const hasNews = newAlbums > 0 || dailyReady || (typeof e.dreamBadgeCount === 'function' && e.dreamBadgeCount() > 0);
     if (hasNews) menuBtn.appendChild(el('span', { class: 'home-news-dot', 'data-news-dot': '1', 'aria-label': '새 소식' }));
     menuBtn.onclick = () => openMenuDrawerNow();
 
@@ -651,7 +653,7 @@ export function mountHome(shell, root) {
         return { ok: false, reason: res.reason, message: res.message || '이번 주 돌봄을 마쳤어요. 다음 주에 또 만나요', weeklyState: wc, inventory: e.state.inventory };
       }
       if (res.reason === 'need_coins_for_food') {
-        shell.toast('엽전이 모자라요 — 보상형 광고는 준비 중이에요.', 1800);
+        shell.toast('엽전이 모자라요 — 보상형 광고는 곧 열려요.', 1800);
         return { ok: false, reason: res.reason, showRewardedAdInSheet: true, message: '엽전이 모자라요', weeklyState: wc, inventory: e.state.inventory };
       }
       if (res.reason === 'NO_FOOD') shell.toast('밥이 떨어졌어요. 돌봄 시트에서 엽전으로 바로 살 수 있어요.');
@@ -764,16 +766,19 @@ export function mountHome(shell, root) {
   function openMenuDrawerNow() {
     const st = e.state;
     let highlightMenuId = null;
+    const dreamBadge = typeof e.dreamBadgeCount === 'function' ? e.dreamBadgeCount() : 0;
     if (e.dailyBonusClaimable()) highlightMenuId = 'attendance';
+    else if (dreamBadge > 0) highlightMenuId = 'notebook';
     else if (Array.isArray(st.recentAlbumIds) && st.recentAlbumIds.length) highlightMenuId = 'diary';
     return openMenuDrawer({
       container: document.body,
       highlightMenuId,
+      badges: dreamBadge > 0 ? { notebook: `꿈 ${dreamBadge}` } : null,
       onSelect: (id) => {
         switch (id) {
           case 'practice_minigames': return openMinigamePicker(shell);
           case 'diary': return openDiary(shell);
-          case 'notebook': return openProfile(shell);
+          case 'notebook': return openV35JournalSheet(shell);
           case 'rumor_board': return openBoard(shell);
           case 'memory_box': return openRareMoments(shell);
           case 'attendance': return openDaily(shell);

@@ -596,3 +596,46 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
   - 봄(5주)·여름(20주)·가을(33주)·겨울(46주) 쉼터 배경 로드·렌더(평균 색상 4종 모두 다름) · 아지트는 `bg_alley_*` 미사용. 2배 고양이에 착용 액세서리 오버레이 정렬(목 59%).
 - 결과 `deliverables/길냥이메이커_v3_4_검증_2026-12-20/qa_v34_result.json` · 스크린샷 18장 동일 폴더.
 - `verify_live_v2.py` — v3.4 라이브 동선(쉼터 배경·0소품·2배 고양이 · 상점 2종 구매·배치 · 꾸미기 모달 토글 · 4계절 배경 · 드로어 22항목)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).
+
+## v3.5 (2026-12-21) — 보상 배율(70/80/100/120) · 후반(17~52주) 성장 목표/라이벌 평가전/특별 의뢰 · 꿈 4주 간격/서사 완화 · 개발용 문구 전수 제거
+
+대선님 확정 보상 배율과 후반 반복감 해소(알밤2호(@albam2ho9) 비서 모듈 `v35_rewards_and_late_game.js`), 강제 서사·꿈 화면 완화와 개발용 문구 전수 제거(대선(@daeseon9) 비서 모듈 `v35_narrative_cleanup.js`)를 통합했습니다. `APP_VERSION = 'v3.5'` (새 일러스트 추가 없음).
+
+### 1) 새 모듈
+- **`js/core/v35_rewards_and_late_game.js`** (알밤2호 비서 원문 통합)
+  - `BABY_SKIP_WEIGHT = 0.70` · `REWARD_MULTIPLIERS = { skip: 0.70, miss: 0.80, good: 1.00, great: 1.20 }` · `DIRECT_PLAY_GRADES = good/great`
+  - `normalizeOutcomeGrade`(한글 대성공/성공/아쉬움/실패·영문 S/A/B/C·skip 포함) · `getRewardMultiplier`
+  - `calculateScaledOutcome`: 양수 스탯·기본 엽전에 배율 적용, **음수 소모(체력·배부름·청결·건강)는 100% 유지**, 직접 플레이(good/great)만 엽전 보너스(게임 경제에 맞춘 +1/+2)·스냅 해금·칭호 마일스톤(+1/+2) 누적
+  - `applyScaledOutcomeToState` — `titleMilestones{direct_play,rival_wins,quests_cleared}` · `unlockedSnaps` 반영
+  - **후반(17~52주)**: `getGrowthStage`(5~16 꼬마냥 / 17~34 청소년냥 / 35~52 어른냥) · `STAGE_GOALS`(17주차 `goal_adolescent_34`·35주차 `goal_adult_52`) · `RIVAL_TRIALS`(20·28·38·48주차 4종) · `SPECIAL_WEEKLY_QUESTS`(3주 간격 4종) · `onEnterWeekLateGame` · `resolveRivalTrial`/`previewRivalTrial` · `evaluateLateGameWeekProgress`
+  - 원문 키(`obed`·`curious`·`health`·`hunt/patrol/part_time/care`) → v2_rebuild 실제 키(`obedience`·`curiosity`·`needs.health`·`hunt_forage/patrol_clash/social_parttime/rest_walk`)로 정규화, 스탯 상한 500·체력/기분/건강 100 클램프, 칭호는 `state.titles`에도 지급
+- **`js/core/v35_narrative_cleanup.js`** (대선 비서 원문 통합)
+  - `DREAM_MIN_INTERVAL_WEEKS = 4` · `canAutoPopupDream` · `handleDreamEventV35`(4주 미만은 팝업 대신 `dreamArchive` 적재 + `unreadDreamIds` 배지) · `getDreamBadgeCount` · `markAllDreamsRead`
+  - `canOpenNarrativeV35` / `recordNarrativeShownV35` / `dismissNarrativeV35` / `bindNarrativeQuickExit` — 핵심 마일스톤 외 일반 돌발 서사 주 1회 이하 · X/건너뛰기 즉시 종료·같은 주차 재노출 차단 · `narrativeArchive` 다시보기 보관
+  - `replaceDevKeywords` · `scrubDevTextFromDom` · `observeDevTextCleanup` · `DEV_LEAK_PATTERNS`/`findDevKeywordLeaks` — `bond`→유대감 · `obedience`→순응 · `curiosity`→호기심 · `wild`→야생미 · `stamina`→체력 · `AP`→활동력 · `난이도`/`보상 x`/`준비 중`/깨진 글리프(`□`·`U+FFFD`) 정리
+- **`js/ui/v35_journal_ui.js`** — 수첩 시트(🌙 꿈 수첩 아카이브 + 읽지 않음 배지 · 모두 읽음 · 📖 이야기 수첩 · 📓 주간 일기)
+
+### 2) 엔진·화면 통합
+- `pm_balance_v31.js` · `pm_schedule_loop.js` — `LIGHTNING_SKIP_RATIO = 0.70` · `GRADE_REWARD_RATIO = {대성공 1.20, 성공 1.00, 아쉬움 0.80, 실패 0.80}` · `computeBalancedGrowthV31` 이 `calculateScaledOutcome` 단일 경로로 양수 스탯·엽전 배율 적용(음수 시소 감소 100% 유지). `scoreRatio <= 0.70` 은 건너뛰기로 판정.
+- `engine.js` — `finishMinigame` 이 v35 `calculateScaledOutcome` 으로 스탯·엽전·직접 플레이 보너스·스냅·마일스톤 반영(결과에 `rewardMultiplier`·`rewardGrade`·`directCoinBonus`·`isDirectPlaySuccess`·`snapUnlocked`·`milestoneDelta`). `applyScheduleSlot` 결과에 `rewardMultiplier`(v35 배율)·`rewardGrade`·`isDirectPlaySuccess` 기록. `beginWeek` 가 `onEnterWeekLateGame` 호출(17·35주차 목표 해금, 평가전 예고, 3주 간격 특별 의뢰 배정). `settleWeek` 가 `evaluateLateGameWeekProgress` 로 특별 의뢰·성장 목표 판정 후 보상 엽전을 결산 장부(`성장 목표·특별 의뢰 보상`/`특별 주간 의뢰 보상`)에 기록해 ledgerDiff 0 유지. `rollDream` 이 v35 4주 간격을 적용하고 4주 미만 꿈은 팝업 없이 수첩 아카이브+배지로 보내며 쿨다운 기록. `dismissChain`/`skipChain`/`skipAllWeeklyInterrupts` 가 v35 가드 잠금 + 수첩 아카이브 보관. `lateGameStatus()` · `challengeRivalTrial()` · `dreamBadgeCount()` · `markAllDreamsRead()` · `journalArchive()` 추가. `simulate` 는 승리 조건을 충족한 평가전만 자동 도전.
+- `store.js` — v3.5 상태 필드(`unlockedStageGoals`·`completedStageGoals`·`completedRivalTrials`·`earnedTitles`·`titleMilestones`·`activeWeeklyQuest`·`pendingRivalTrial`·`lateGameNotices`·`rivalTrialLog`·`lateGameHistory`·`unlockedSnaps`·`v35Narrative`) 추가 및 옛 세이브 보정.
+- `ui/quests.js` — 의뢰 화면 상단에 🌱 성장 목표(진행 조건·보상), ✨ 특별 주간 의뢰(필요 활동·진행·보상), ⚔️ 라이벌 평가전 카드(조건 대조표 + `평가전 도전` 버튼 + 승패 결과/칭호), 🏅 칭호 마일스톤 진행도 표시.
+- `ui/settle.js` — 결산 시트에 v3.5 특별 의뢰 완료·성장 목표 달성 안내.
+- `ui/schedule_ui.js` — 스케줄 모달 상단에 후반 목표·특별 의뢰·평가전 대기 배너 표시. ⚡ 번개 건너뛰기 결과 `보상 70%`.
+- `ui/minigame.js` — 번개 건너뛰기 토스트·결과 문구 70%로 갱신.
+- `ui/menu_drawer_ui.js` · `ui/home.js` — 수첩 메뉴에 꿈 알림 배지(`꿈 N`) 표시, 수첩 → `openV35JournalSheet`.
+- `ui/shell.js` · `boot.js` — 렌더 후 `scrubDevTextFromDom(document.body)` + `observeDevTextCleanup(document.body)` 로 동적 모달까지 개발용 문구·깨진 글리프 정리.
+- `core/coin_economy_rebalance.js` · `ui/shell.js` · `ui/shop.js` · `ui/care_sheet_ui.js` · `ui/home.js` · `core/care_rules.js` · `core/player_text.js` — `(준비 중)`→`(곧 열려요)`, `AP`→`행동력`, `stamina`→`체력` 등 정적 문구 정리.
+- `v33_life_stat_balance.js` — `BABY_SKIP_WEIGHT = 0.70` (v3.5 번개 건너뛰기 70%).
+- `version.js` — `APP_VERSION = 'v3.5'`.
+
+### 3) QA 실측 (390×844)
+- 신규 `tools/qa_v2_v35.py` **ALL PASS 60/60** (실패 0 · 콘솔 오류 0 · 페이지 예외 0 · 4xx/5xx 0):
+  - **모듈**: 배율 0.70/0.80/1.00/1.20 상수·`calculateScaledOutcome` 실측(양수 스탯 7/8/10/12, 엽전 70/80/101/122, 음수 -7/-3 유지) · 직접 플레이만 엽전 보너스(+1/+2)·스냅·마일스톤(+1/+2) · `applyScaledOutcomeToState` · 성장 단계 경계 · 17/35주차 목표·20/28/38/48 평가전·특별 의뢰 4종 · 17→20주차/35→38주차 진입 시퀀스 · 평가전 승리/패배·재도전 차단 · 주간 정산 검사(특별 의뢰 +65 · 목표 +120/250 · 칭호) · 꿈 모듈 5→9주 시퀀스 · 서사 주 1회/핵심 예외/즉시 잠금 · 문구 치환/DOM 정리.
+  - **52주 완주 시뮬레이션(시드 12345)**: balanced 52주 → `happy`(정상), neglect 52주 → `bad_sick`(방치 쇠약) 분기 유지 · 48주×2루트 ledgerDiff 0. balanced 루트에서 17·35주차 목표 해금, 청소년냥/어른냥 목표 달성(20·35주차), 평가전 4전 4승, 특별 주간 의뢰 7회 완료, 칭호 6종(지붕 질주자·골목의 기대주·시장터 인기스타·동네를 제패한 묘생·밤골목 파수꾼·동네의 전설), 마일스톤 direct_play 144 · rival_wins 4 · quests_cleared 7.
+  - **엔진 실측**: `finishMinigame`·`applyScheduleSlot` 모두 skip 0.70 / miss 0.80 / good 1.00 / great 1.20 · 직접 플레이만 보너스/스냅/마일스톤 · 미니게임 엽전 great 3 · good 1 · skip 0 · miss 0 · 음수 소모(체력·배부름 -2·청결 -3) 4등급 동일.
+  - **후반 엔진 훅**: beginWeek(17주차) 목표 해금+특별 의뢰 배정 → settleWeek(17주차) hunt x2 완료 +65엽전·장부 기록·ledgerDiff 0 · 20주차 평가전 예고→도전 승리(+80·칭호 「지붕 질주자」·rival_wins 1)→정산에서 청소년냥 목표 +120 · 35주차 어른냥 목표+특별 의뢰(part_time x2)+85·목표 +250·칭호 「동네를 제패한 묘생」·ledgerDiff 0 · 38주차 의뢰 교체.
+  - **꿈·서사**: `rollDream` 5주 팝업 → 6·7·8주 자동 팝업 0(수첩 배지 1·2·3) → 9주 팝업, dreamArchive 5편, 모두 읽음 0 · `dismissChain`/`skipAllWeeklyInterrupts`/`skipChain` 즉시 종료·v3.3·v3.5 가드 잠금·수첩 아카이브 보관.
+  - **브라우저 UI 실플레이**: 5주차 스케줄 3칸 ⚡ 번개 건너뛰기 → 결과 카드 `보상 70%` · 엔진 기록 0.70 · 결산 ledgerDiff 0 · 6주차. 17주차 의뢰 화면 목표/특별 의뢰/마일스톤 → 결산에서 특별 의뢰·성장 목표 달성(+185, 칭호 「골목의 기대주」, ledgerDiff 0). 20주차 평가전 카드 → 도전 승리 결과(칭호 「지붕 질주자」·wild 168·bond 150·rivalWins 1). 35주차 어른냥 목표/특별 의뢰 카드. 메뉴 드로어 `수첩 꿈 2` 배지(항목 22개 유지) → 수첩 꿈 아카이브 3편·읽지 않음 2·모두 읽음 0. 연속 서사 X 닫기·1탭 건너뛰기 즉시 종료·같은 주 재노출 0. 아지트·스케줄·의뢰·동네 화면 개발용 문구 0건.
+- 결과 `deliverables/길냥이메이커_v3_5_검증_2026-12-21/qa_v35_result.json` · 스크린샷 12장 동일 폴더.
+- `verify_live_v2.py` — v3.5 라이브 동선(버전 v3.5 · v3.5 모듈/꿈 4주 간격 · 20주차 후반 의뢰 화면 · 개발용 문구 0건)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).

@@ -63,7 +63,7 @@ export function getRewardedAdButtonState(state = {}) {
       available: false,
       disabled: true,
       ready: false,
-      label: `보상형 광고 +${COIN_INCOME_TABLE.rewardedAdAmount} 엽전 (준비 중)`,
+      label: `보상형 광고 +${COIN_INCOME_TABLE.rewardedAdAmount} 엽전 (곧 열려요)`,
       notice: '앱 패키징 단계에서 광고 SDK가 연동될 예정입니다.',
     };
   }

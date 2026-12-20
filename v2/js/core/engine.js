@@ -170,6 +170,45 @@ import {
   purchaseAzitProp,
   clearAzitPlacements,
 } from '../stage/azit_prop_placement_v34.js';
+// v3.5 — 보상 배율 70/80/100/120 · 후반(17~52주) 성장 목표/라이벌 평가전/특별 주간 의뢰 (알밤2호(@albam2ho9) 비서 모듈)
+import {
+  REWARD_MULTIPLIERS,
+  DIRECT_COIN_BONUS,
+  normalizeOutcomeGrade,
+  getRewardMultiplier,
+  calculateScaledOutcome,
+  applyScaledOutcomeToState,
+  STAT_ALIAS as V35_STAT_ALIAS,
+  ACTIVITY_SLOT_LABEL as V35_SLOT_LABEL,
+  canonicalSlot as v35CanonicalSlot,
+  readStateStat as v35ReadStat,
+  getGrowthStage as getV35GrowthStage,
+  STAGE_GOALS as V35_STAGE_GOALS,
+  RIVAL_TRIALS as V35_RIVAL_TRIALS,
+  SPECIAL_WEEKLY_QUESTS as V35_SPECIAL_QUESTS,
+  ensureLateGameState,
+  getDueRivalTrials,
+  previewRivalTrial,
+  onEnterWeekLateGame,
+  resolveRivalTrial,
+  evaluateLateGameWeekProgress,
+} from './v35_rewards_and_late_game.js';
+// v3.5 — 꿈 4주 간격·수첩 배지 · 강제 서사 주 1회/닫기 가드 · 개발용 문구 제거 (대선(@daeseon9) 비서 모듈)
+import {
+  DREAM_MIN_INTERVAL_WEEKS,
+  ensureCleanupState as ensureV35NarrativeState,
+  canAutoPopupDream,
+  handleDreamEventV35,
+  getDreamBadgeCount,
+  markDreamRead,
+  markAllDreamsRead,
+  canOpenNarrativeV35,
+  recordNarrativeShownV35,
+  dismissNarrativeV35,
+  replaceDevKeywords,
+  scrubDevTextFromDom,
+  findDevKeywordLeaks,
+} from './v35_narrative_cleanup.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -299,6 +338,9 @@ export class Engine extends GameLoopStateMachine {
     ensureV33LifeStats(this.state);
     // v3.4 — 아지트 소품 배치 상태 보장 (기본 소품 0개: ownedProps = [], placedProps = [])
     ensureAzitPropState(this.state);
+    // v3.5 — 후반 목표/평가전/특별 의뢰 상태 · 꿈/서사 정리 상태 보장
+    ensureLateGameState(this.state);
+    ensureV35NarrativeState(this.state);
     if (!this.state.v33NarrativeGuard || typeof this.state.v33NarrativeGuard !== 'object') {
       this.state.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
     }
@@ -666,6 +708,9 @@ export class Engine extends GameLoopStateMachine {
       if (!s.doneSteps.includes(pc.stepId)) s.doneSteps.push(pc.stepId);
       // v3.3 — 건너뛰기 시 같은 주·같은 체인 단계 재노출 가드
       dismissForcedNarrative(s, { week: s.week, chainId: pc.chainId, step: pc.stepId });
+      // v3.5 — 1탭 건너뛰기 즉시 종료 · 수첩 다시보기용 가드에도 잠금
+      dismissNarrativeV35(s, { id: pc.chainId }, { week: s.week, step: pc.stepId });
+      this._archiveChainForJournal(pc, s.week);
     }
     s.pendingChain = null;
     s.chainQueue = [];
@@ -744,6 +789,9 @@ export class Engine extends GameLoopStateMachine {
     resetWeeklyCare(s, s.week);
     ensureWeeklyPacingState(s, s.week);
 
+    // v3.5 — 17주차/35주차 성장 단계 목표 해금 · 20/28/38/48주차 라이벌 평가전 예고 · 3주 간격 특별 주간 의뢰 배정
+    const lateGame = onEnterWeekLateGame(s, s.week);
+
     const fresh = evaluateAlbum(s);
     // v3.2 — 1주차 첫 만남 컷신만 남기고, 2~4주 아기 시절에는 강제 컷신을 열지 않는다
     const cutscene = babyWeek && s.week !== 1 ? null : cutsceneFor(s, this.meta);
@@ -780,13 +828,18 @@ export class Engine extends GameLoopStateMachine {
       const storyGate = canTriggerForcedStory(s, s.week);
       if (chainList.length && !cutscene && !s.pendingFestival && canTriggerForcedChain(s, s.week).allowed && storyGate.allowed) {
         const first = this._pickV31ChainStep(chainList);
-        // v3.3 — 강제 서사 주 1회·닫기 재노출 0 가드
-        if (canOpenForcedNarrative(s, { week: s.week, chainId: first.chain.chainId, step: first.step.id })) {
+        // v3.3 — 강제 서사 주 1회·닫기 재노출 0 가드 + v3.5 — 일반 돌발 서사 주 1회 이하(핵심 마일스톤 예외)
+        const v35Narrative = { id: first.chain.chainId, title: first.chain.chainTitle, body: first.step.title, isMilestone: false };
+        if (
+          canOpenForcedNarrative(s, { week: s.week, chainId: first.chain.chainId, step: first.step.id }) &&
+          canOpenNarrativeV35(s, v35Narrative, { week: s.week, step: first.step.id })
+        ) {
           const entry = { chainId: first.chain.chainId, stepId: first.step.id };
           s.chainQueue = [entry];
           s.pendingChain = entry;
           chain = first;
           markForcedNarrativeTriggered(s, { week: s.week, chainId: first.chain.chainId, step: first.step.id });
+          recordNarrativeShownV35(s, v35Narrative, { week: s.week, step: first.step.id });
           recordForcedChain(s, `chain:${first.chain.chainId}:${first.step.id}`);
           recordForcedStoryWeek(s, s.week, first.step.id);
         }
@@ -794,7 +847,7 @@ export class Engine extends GameLoopStateMachine {
       // 9차 — 새 주를 여는 밤에 11% 확률로 전설의 고양이가 골목에 나타난다 (v2.4: 통합 쿨다운 8주·최대 2회·주 1연쇄)
       legendary = this._rollLegendary('week');
     }
-    return { cutscene: cutscene || null, chain: chain ? chain.step : null, festival: s.pendingFestival, newAlbum: fresh, legendary };
+    return { cutscene: cutscene || null, chain: chain ? chain.step : null, festival: s.pendingFestival, newAlbum: fresh, legendary, lateGame };
   }
 
   /** 8차 — 이번 주 특수 기상 추첨 (챌린지 강제 기상 우선) */
@@ -1423,6 +1476,8 @@ export class Engine extends GameLoopStateMachine {
     if (!s.doneSteps.includes(step.id)) s.doneSteps.push(step.id);
     // v3.3 — 정상 진행한 강제 서사도 주차·체인 단계를 소진 처리
     markForcedNarrativeTriggered(s, { week: s.week, chainId: pending.chainId, step: pending.stepId });
+    // v3.5 — 일반 돌발 서사 주 1회 이하 소진 처리
+    recordNarrativeShownV35(s, { id: pending.chainId, title: chain?.chainTitle || '', body: step.title || '', isMilestone: false }, { week: s.week, step: pending.stepId });
     // v2.4 P0-4 — 같은 주에 다음 연쇄를 이어서 열지 않는다(강제 스토리 연쇄 주당 1개). 남은 단계는 다음 주에 열린다.
     s.chainQueue = [];
     s.pendingChain = null;
@@ -1438,6 +1493,8 @@ export class Engine extends GameLoopStateMachine {
     if (!pending) return { ok: false, reason: 'NO_CHAIN' };
     if (!s.doneSteps.includes(pending.stepId)) s.doneSteps.push(pending.stepId);
     dismissForcedNarrative(s, { week: week ?? s.week, chainId: pending.chainId, step: pending.stepId });
+    dismissNarrativeV35(s, { id: pending.chainId }, { week: week ?? s.week, step: pending.stepId });
+    this._archiveChainForJournal(pending, week ?? s.week);
     s.chainQueue = [];
     s.pendingChain = null;
     recordSkip(s, week ?? s.week);
@@ -1453,11 +1510,30 @@ export class Engine extends GameLoopStateMachine {
     s.doneSteps = Array.isArray(s.doneSteps) ? s.doneSteps : [];
     if (!s.doneSteps.includes(pending.stepId)) s.doneSteps.push(pending.stepId);
     dismissForcedNarrative(s, { week: s.week, chainId: pending.chainId, step: pending.stepId });
+    dismissNarrativeV35(s, { id: pending.chainId }, { week: s.week, step: pending.stepId });
+    this._archiveChainForJournal(pending, s.week);
     s.chainQueue = [];
     s.pendingChain = null;
     recordSkip(s, s.week);
     this.save();
     return { ok: true, dismissed: true, stepId: pending.stepId };
+  }
+
+  /** v3.5 — 닫기/건너뛰기로 지나간 연속 서사도 수첩에서 다시 볼 수 있게 보관 */
+  _archiveChainForJournal(pending, week = this.state.week) {
+    if (!pending) return null;
+    const chain = this.chainOf(pending.chainId);
+    const step = chain && chain.steps ? chain.steps.find((x) => x.id === pending.stepId) : null;
+    return recordNarrativeShownV35(
+      this.state,
+      {
+        id: pending.chainId,
+        title: chain?.chainTitle || pending.chainId,
+        body: step?.title || step?.description || '',
+        isMilestone: false,
+      },
+      { week, step: pending.stepId }
+    );
   }
 
   /** v2.4 P0-4 — 탐험 사건 건너뛰기: 선택 효과 없이 사건을 닫는다 */
@@ -1610,7 +1686,12 @@ export class Engine extends GameLoopStateMachine {
       activityIcon: act.icon,
       minigameId: mgId,
       difficulty: g.difficulty,
-      rewardMultiplier: g.rewardMultiplier,
+      rewardMultiplier: g.rewardRatio,
+      difficultyRewardMultiplier: g.rewardMultiplier,
+      rewardGrade: g.gradeKey || normalizeOutcomeGrade(grade, skippedWithLightning),
+      isDirectPlaySuccess: !!g.isDirectPlaySuccess,
+      directCoinBonus: Number(g.directCoinBonus || 0),
+      milestoneDelta: Number(g.milestoneDelta || 0),
       stageLabel: g.stageLabel,
       skippedWithLightning: !!skippedWithLightning || !!g.skippedWithLightning,
       grade: grade || (skippedWithLightning ? '성공' : null),
@@ -1652,21 +1733,47 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 미니게임 */
   finishMinigame(kind, grade, extra = {}) {
     const s = this.state;
-    const gradeBonus = { 대성공: 1.6, 성공: 1.2, 아쉬움: 0.7, 실패: 0.3 }[grade] || 0.5;
     const table = MINIGAME_REWARD_TABLE;
-    // 8차 — 주차별 난이도(1~4)와 보상 배수(1.0x/1.3x/1.6x/2.0x)를 16종 전부에 적용 (피드백 2)
+    // 8차 — 주차별 난이도(1~4)와 난이도 보상 배수(1.0x/1.3x/1.6x/2.0x)를 16종 전부에 적용
     const difficulty = Math.max(1, Math.min(4, Number(extra.difficulty) || this.difficulty));
     const tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS[1];
-    const mult = tier.rewardMultiplier;
-    // v3.1 — 52주 성장 페이스(단계별 0.40→0.48)와 번개 건너뛰기 35%를 미니게임 스탯 보상에도 적용
-    //  · 직접 플레이(100~130%)는 최소 +1, ⚡ 건너뛰기(35%)는 반올림 결과가 0이면 지급하지 않는다
-    const skippedWithLightning = Boolean(extra.skippedWithLightning);
+    const diffMult = tier.rewardMultiplier;
     const pace = getStagePaceScale(s.week);
-    const skipRatio = skippedWithLightning ? LIGHTNING_SKIP_RATIO : 1;
-    const delta = {};
+    // v3.5 — 보상 배율: ⚡건너뛰기 0.70 · 실패 0.80 · 성공 1.00 · 대성공 1.20 (원문 모듈 calculateScaledOutcome 단일 경로)
+    //  · 음수 소모(체력·배부름·청결 등)는 100% 그대로 유지
+    //  · 직접 플레이(good/great) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
+    const skippedWithLightning = Boolean(extra.skippedWithLightning);
+    const gradeKey = normalizeOutcomeGrade(grade, skippedWithLightning);
+    const rawStats = {};
     for (const [k, v] of Object.entries(table[kind] || { bond: 2 })) {
-      const raw = v * gradeBonus * mult * pace * V31_MINIGAME_PACE_FACTOR * skipRatio;
-      delta[k] = v < 0 ? Math.min(-1, Math.round(raw)) : skippedWithLightning ? Math.max(0, Math.round(raw)) : Math.max(1, Math.round(raw));
+      const base = Number(v) * diffMult * pace * V31_MINIGAME_PACE_FACTOR;
+      if (base) rawStats[k] = base;
+    }
+    const moduleCoins = Math.round(extra.bonus?.coins || 0);
+    let coinBase;
+    if (moduleCoins > 0) {
+      const mm = (MODULE_REWARD_MULT[kind] && MODULE_REWARD_MULT[kind][difficulty - 1]) || 1;
+      coinBase = moduleCoins / mm;
+    } else {
+      coinBase = LEGACY_MINIGAME_COINS[grade] || 2;
+    }
+    const baseCoinRaw = coinBase * diffMult * MINIGAME_COIN_SCALE;
+    const scaled = calculateScaledOutcome(
+      { stats: rawStats, coins: baseCoinRaw, snapId: extra.snapId ?? null, directCoinBonus: extra.directCoinBonus },
+      gradeKey,
+      skippedWithLightning
+    );
+
+    const delta = {};
+    for (const [k, rawBase] of Object.entries(rawStats)) {
+      const val = Number(scaled.stats[k] ?? 0);
+      if (rawBase > 0) {
+        // 직접 플레이(good/great)는 최소 +1 보장, miss/skip 반올림 0이면 미지급
+        delta[k] = scaled.isDirectPlaySuccess ? Math.max(1, val) : Math.max(0, val);
+      } else {
+        // 음수 소모는 보상 배율 미적용(100% 유지)
+        delta[k] = Math.min(-1, val);
+      }
     }
     // v3.1 — 상한(500 · 체력 100)만 클램프하고 계산된 델타를 그대로 반영한다
     const appliedDelta = this._applyV31StatDelta(delta);
@@ -1684,18 +1791,10 @@ export class Engine extends GameLoopStateMachine {
       s.miniGameHighScores[kind] = Math.max(s.miniGameHighScores[kind] || 0, score);
       bumpQuestsAmount(s.quests, 'mg.score', score);
     }
-    const moduleCoins = Math.round(extra.bonus?.coins || 0);
-    let coinBase;
-    if (moduleCoins > 0) {
-      const mm = (MODULE_REWARD_MULT[kind] && MODULE_REWARD_MULT[kind][difficulty - 1]) || 1;
-      coinBase = moduleCoins / mm;
-    } else {
-      coinBase = LEGACY_MINIGAME_COINS[grade] || 2;
-    }
-    // v2.2 — 미니게임 엽전 보상도 축소(수입의 대부분을 차지하던 보상 밸런스 조정)
-    // v3.1 — 번개 건너뛰기(35%)에는 엽전도 35%만, 일반 스케줄 수입은 동네인사/알바 중심으로 재편
-    const coinBonus = skippedWithLightning ? Math.max(0, Math.round(coinBase * mult * MINIGAME_COIN_SCALE * LIGHTNING_SKIP_RATIO)) : Math.max(0, Math.round(coinBase * mult * MINIGAME_COIN_SCALE));
+    // v3.5 — 엽전(기본×배율 + 직접 플레이 보너스) 반영 · 스냅/칭호 마일스톤은 직접 플레이(good/great)에만 누적
+    const coinBonus = Math.max(0, Math.round(Number(scaled.coins || 0)));
     if (coinBonus > 0) s.coins += coinBonus;
+    const scaledExtras = applyScaledOutcomeToState(s, { ...scaled, coins: 0 }, 'direct_play');
 
     // 8차 — 실전 야생 사냥: 잡은 먹이만큼 배부름 회복 + 수제 간식 재료 지급
     let foodGained = 0;
@@ -1754,10 +1853,20 @@ export class Engine extends GameLoopStateMachine {
       questsDone: quests,
       newAlbum: fresh,
       coinsGained: coinBonus,
+      baseCoins: scaled.baseCoins,
+      directCoinBonus: scaled.directCoinBonus,
+      isDirectPlaySuccess: scaled.isDirectPlaySuccess,
+      snapUnlocked: scaled.snapUnlocked,
+      snapId: scaled.snapId,
+      milestoneDelta: scaled.milestoneDelta,
+      titleMilestones: scaledExtras ? scaledExtras.titleMilestones : { ...(s.titleMilestones || {}) },
       score,
       rawGrade: extra.rawGrade || null,
       difficulty,
-      rewardMultiplier: mult,
+      rewardMultiplier: scaled.multiplier,
+      multiplier: scaled.multiplier,
+      rewardGrade: scaled.grade,
+      difficultyRewardMultiplier: diffMult,
       paceScale: pace,
       skippedWithLightning,
       foodGained,
@@ -2141,6 +2250,16 @@ export class Engine extends GameLoopStateMachine {
       if (!pool.length) return null;
       ev = pool[Math.floor(Math.random() * pool.length)];
     }
+    // v3.5 — 꿈 자동 팝업 최소 4주 간격: 4주 미만이면 팝업 대신 수첩 아카이브 + 읽지 않음 배지
+    const dreamOutcome = handleDreamEventV35(s, { id: ev.id, title: ev.title, body: ev.body || ev.text || '' }, { week: s.week });
+    if (dreamOutcome.mode !== 'popup') {
+      // 자동 팝업 생략 (pendingDream 미설정 · 강제 연쇄 소모 없음) — 같은 주 중복·같은 꿈 연속 반복만 막는다
+      s.dreamLog.push({ week: s.week, id: ev.id, choice: 'journal' });
+      if (s.dreamLog.length > 60) s.dreamLog = s.dreamLog.slice(-60);
+      recordCooldownTrigger(s, { ...ev, category: 'dream' }, s.week, 'dream');
+      this.save();
+      return null;
+    }
     s.pendingDream = { id: ev.id, trigger, week: s.week };
     recordForcedChain(s, `dream:${ev.id}`, s.week);
     this.save();
@@ -2204,6 +2323,76 @@ export class Engine extends GameLoopStateMachine {
     recordSkip(s, s.week);
     this.save();
     return { ok: true, skipped: true, id };
+  }
+
+  /* ---------------------------------------------------------------- v3.5 꿈 수첩 · 후반 목표/평가전 */
+  /** v3.5 — 수첩 꿈 알림 배지 수 (4주 미만이라 자동 팝업되지 않고 수첩에 쌓인 꿈) */
+  dreamBadgeCount() {
+    return getDreamBadgeCount(this.state);
+  }
+
+  /** v3.5 — 수첩 꿈 모두 읽음 처리 (알림 배지 0) */
+  markAllDreamsRead() {
+    markAllDreamsRead(this.state);
+    this.save();
+    return 0;
+  }
+
+  /** v3.5 — 수첩(꿈 아카이브 · 강제 서사 아카이브 · 주간 일기) 뷰 */
+  journalArchive() {
+    const ns = ensureV35NarrativeState(this.state);
+    return {
+      dreams: ns.dreamArchive.slice(),
+      unreadDreamIds: ns.unreadDreamIds.slice(),
+      narratives: ns.narrativeArchive.slice(),
+      diary: Array.isArray(this.state.diaryEntries) ? this.state.diaryEntries.slice() : [],
+    };
+  }
+
+  /** v3.5 — 후반(17~52주) 성장 목표 · 라이벌 평가전 · 특별 주간 의뢰 · 칭호 마일스톤 현황 */
+  lateGameStatus() {
+    const s = this.state;
+    ensureLateGameState(s);
+    const stage = getV35GrowthStage(s.week || 1);
+    const goal = V35_STAGE_GOALS[stage.id] || null;
+    const topStats = ['obedience', 'wild', 'curiosity', 'bond']
+      .map((k) => ({ key: k, value: Math.round(Number(s.stats?.[k] ?? 0)) }))
+      .sort((a, b) => b.value - a.value);
+    const dueTrials = getDueRivalTrials(s, s.week || 1);
+    const q = s.activeWeeklyQuest;
+    const qSlot = q ? v35CanonicalSlot(q.requiredSlot) || q.canonicalSlot : null;
+    return {
+      week: s.week,
+      stage,
+      goal,
+      goalUnlocked: goal ? (s.unlockedStageGoals || []).includes(goal.id) : false,
+      goalCompleted: goal ? (s.completedStageGoals || []).includes(goal.id) : false,
+      topStats,
+      rivalWins: Number(s.titleMilestones?.rival_wins || 0),
+      titleMilestones: { ...(s.titleMilestones || { direct_play: 0, rival_wins: 0, quests_cleared: 0 }) },
+      earnedTitles: (s.earnedTitles || []).slice(),
+      dueTrials: dueTrials.map((t) => ({ ...t })),
+      pendingRivalTrial: s.pendingRivalTrial ? { ...s.pendingRivalTrial } : null,
+      trialPreviews: dueTrials.map((t) => previewRivalTrial(s, t.id)),
+      activeWeeklyQuest: q ? { ...q, requiredSlotLabel: V35_SLOT_LABEL[qSlot] || q.requiredSlot } : null,
+      completedRivalTrials: (s.completedRivalTrials || []).slice(),
+      completedStageGoals: (s.completedStageGoals || []).slice(),
+      notices: (s.lateGameNotices || []).slice(),
+    };
+  }
+
+  /** v3.5 — 라이벌 평가전 도전 (trialId 생략 시 지금 대기 중인 평가전) */
+  challengeRivalTrial(trialId = null) {
+    const s = this.state;
+    ensureLateGameState(s);
+    const id = trialId || s.pendingRivalTrial?.id || getDueRivalTrials(s, s.week || 1)[0]?.id || null;
+    if (!id) return { ok: false, reason: 'NO_TRIAL' };
+    const res = resolveRivalTrial(s, id);
+    if (res.ok) {
+      evaluateAlbum(s);
+      this.save();
+    }
+    return res;
   }
 
   /* ---- 동네 소문 게시판 20종 ---- */
@@ -2781,7 +2970,7 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 주간 정산 */
   settleWeek() {
     const s = this.state;
-    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, base: 0, upkeep: 0, capCut: 0, feedRecover: 0, total: 0, end: 0, items: [], ledgerDiff: 0 };
+    const coinLedger = { start: s.coins || 0, festival: 0, quests: 0, contest: 0, lateGame: 0, base: 0, upkeep: 0, capCut: 0, feedRecover: 0, total: 0, end: 0, items: [], ledgerDiff: 0 };
     const ledgerItems = [];
     // 남은 축제가 있으면 기본 선택지로 마무리 (정산이 막히지 않게)
     const coinsBeforeFestival = s.coins || 0;
@@ -2793,6 +2982,17 @@ export class Engine extends GameLoopStateMachine {
     const seasonNow = this.seasonId;
     // v3.0 — 이번 주 스케줄 실행 결과 스냅숏(주간 결산 카드에 표시) + 다음 주 해금 체크용
     const scheduleSummary = Array.isArray(s.scheduleLog) ? s.scheduleLog.map((l) => ({ ...l })) : [];
+    // v3.5 — 후반(17~52주) 특별 주간 의뢰 진행 & 성장 단계 목표 달성 검사 (엽전 변동은 장부에 기록)
+    const lateBeforeCoins = Number(s.coins) || 0;
+    const lateProgress = evaluateLateGameWeekProgress(s, scheduleSummary.map((l) => l.activityId));
+    const lateCoins = (Number(s.coins) || 0) - lateBeforeCoins;
+    if (lateCoins) {
+      ledgerItems.push({
+        label: lateProgress.stageGoalCompleted ? '성장 목표·특별 의뢰 보상' : '특별 주간 의뢰 보상',
+        amount: lateCoins,
+      });
+      coinLedger.lateGame = lateCoins;
+    }
     // v3.1 — 지난주 3칸 편성을 자동 기억(다음 주 "직전 주 유지" 원탭 복원용)
     if (Array.isArray(s.scheduleSlots) && s.scheduleSlots.length === SCHEDULE_SLOT_COUNT) {
       rememberLastWeekSchedule(s, s.scheduleSlots);
@@ -3048,6 +3248,7 @@ export class Engine extends GameLoopStateMachine {
         lifeHealthBranch: s.lifeEndingBranch || null,
         schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
         contest: contestResult ? { ...contestResult, week: s.week } : null,
+        lateGame: { ...lateProgress, coins: lateCoins, activeWeeklyQuest: s.activeWeeklyQuest || null, pendingRivalTrial: s.pendingRivalTrial || null },
         newlyUnlockedMinigames: [],
         unlockedCount: unlockedBeforeWeek,
       };
@@ -3105,6 +3306,7 @@ export class Engine extends GameLoopStateMachine {
       finishedWeekTouches: s.lastWeekTouchSummary,
       schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
       contest: contestResult ? { ...contestResult, week: finishedWeek } : null,
+      lateGame: { ...lateProgress, coins: lateCoins, activeWeeklyQuest: s.activeWeeklyQuest || null, pendingRivalTrial: s.pendingRivalTrial || null },
       newlyUnlockedMinigames: nextUnlockInfo.newlyUnlockedThisWeek,
       unlockedCount: nextUnlockInfo.unlocked.length,
       unlockedCountBefore: unlockedBeforeWeek,
@@ -3318,6 +3520,14 @@ export class Engine extends GameLoopStateMachine {
             const rr = this.challengeRival();
             if (rr.ok && rr.passed) log.push({ week: s.week, rival: rival.id, title: rival.rewardTitle?.name || null });
           }
+        }
+      }
+      // v3.5 — 후반 라이벌 평가전: 승리 조건을 충족한 평가전만 자동 도전 (엔딩 분기 보호)
+      if (s.pendingRivalTrial) {
+        const pv = previewRivalTrial(s, s.pendingRivalTrial.id);
+        if (pv.ok && pv.canWin) {
+          const tr = this.challengeRivalTrial(s.pendingRivalTrial.id);
+          if (tr.ok) log.push({ week: s.week, rivalTrial: tr.trialId, won: tr.won });
         }
       }
       if (s.pendingChain) {

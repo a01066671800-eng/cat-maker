@@ -201,7 +201,7 @@ export function openCareSheet(options = {}) {
     adBtn.hidden = !showAd;
     adBtn.setAttribute('aria-disabled', 'true'); // SDK 연동 전에는 정직하게 '준비 중' (가짜 지급 0) — 누르면 ‘준비 중’ 안내
     adBtn.dataset.adReady = '0';
-    adBtn.textContent = `📺 보상형 광고 +${sup.rewardedAdCoins ?? 25}엽전 (준비 중)`;
+    adBtn.textContent = `📺 보상형 광고 +${sup.rewardedAdCoins ?? 25}엽전 (곧 열려요)`;
     adBtn.onclick = () => {
       if (typeof options.onClickAd === 'function') options.onClickAd();
       else if (window.__V2__ && window.__V2__.shell) window.__V2__.shell.openCoinAd();

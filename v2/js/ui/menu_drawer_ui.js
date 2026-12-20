@@ -202,7 +202,7 @@ function ensureStyles() {
  */
 export function openMenuDrawer(options = {}) {
   ensureStyles();
-  const { onSelect, highlightMenuId = null, container = document.body } = options;
+  const { onSelect, highlightMenuId = null, container = document.body, badges = null } = options;
 
   // 중복 오픈 방지 — 이미 열린 드로어가 있으면 스크롤 잠금을 먼저 풀고 정리한다
   const existing = document.querySelector('.sc-drawer-overlay');
@@ -278,10 +278,11 @@ export function openMenuDrawer(options = {}) {
       label.textContent = sanitizePlayerText(item.label);
       btn.append(icon, label);
 
-      if (item.badge) {
+      const badgeText = item.badge || (badges && badges[item.id]);
+      if (badgeText) {
         const badge = document.createElement('span');
         badge.className = 'sc-drawer-badge';
-        badge.textContent = sanitizePlayerText(item.badge);
+        badge.textContent = sanitizePlayerText(badgeText);
         btn.appendChild(badge);
       }
       if (highlightMenuId && highlightMenuId === item.id) {

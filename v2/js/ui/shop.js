@@ -143,7 +143,7 @@ export function openShop(shell) {
                 class: 'shop-ad-btn',
                 'data-ad-ready': '0',
                 'aria-disabled': 'true',
-                text: `📺 보상형 광고 +${supply.rewardedAdCoins ?? 25} 엽전 (준비 중)`,
+                text: `📺 보상형 광고 +${supply.rewardedAdCoins ?? 25} 엽전 (곧 열려요)`,
                 onclick: () => shell.openCoinAd(),
               })
             : null,

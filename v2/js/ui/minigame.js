@@ -5,6 +5,7 @@ import { STAT_LABEL } from '../core/store.js';
 import { playCountdown } from '../minigames/minigame_fx_kit.js';
 import { catSpriteEl } from './cat_sprite.js';
 import { DIFFICULTY_TIERS } from '../data/difficulty_scaling.js';
+import { LIGHTNING_SKIP_RATIO } from '../core/pm_schedule_loop.js';
 
 export const MINIGAMES = [
   { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래' },
@@ -134,8 +135,8 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
             host = null;
           }
           const out = e.finishMinigame(game.kind, '아쉬움', { difficulty, skippedWithLightning: true });
-          shell.toast('⚡ 번개 건너뛰기 — 보상 35%로 마쳤어요.', 1500);
-          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, '번개 건너뛰기 · 보상 35%', { skipped: true, difficulty, gradeNorm: '아쉬움' });
+          shell.toast(`⚡ 번개 건너뛰기 — 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%로 마쳤어요.`, 1500);
+          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, `번개 건너뛰기 · 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%`, { skipped: true, difficulty, gradeNorm: '아쉬움' });
         },
       }),
       el('button', {
@@ -228,8 +229,8 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
             /* 무시 */
           }
           unmount = null;
-          shell.toast('⚡ 번개 건너뛰기 — 보상 35%로 마쳤어요.', 1500);
-          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, '번개 건너뛰기 · 보상 35%', opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: true, difficulty, rawGrade: 'skip', gradeNorm: '아쉬움' });
+          shell.toast(`⚡ 번개 건너뛰기 — 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%로 마쳤어요.`, 1500);
+          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, `번개 건너뛰기 · 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%`, opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: true, difficulty, rawGrade: 'skip', gradeNorm: '아쉬움' });
         },
       }),
       el('button', {

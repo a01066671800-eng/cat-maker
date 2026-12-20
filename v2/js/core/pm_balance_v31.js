@@ -1,35 +1,44 @@
 // 〈길냥이 메이커 2.0〉 v3.1 — 육성 밸런스 & 스케줄 편의 모듈
 // (알밤2호(@albam2ho9) 님 비서 모듈 pm_balance_v31.js 원문을 v2_rebuild 실제 스탯 키·스케줄 키에 맞춰 적용)
 //
-//  1. ⚡ 번개 건너뛰기 보상 35% (직접 플레이 100%~130%)
-//     - LIGHTNING_SKIP_RATIO = 0.35 · DIRECT_PLAY_MIN_RATIO = 1.0 · DIRECT_PLAY_MAX_RATIO = 1.3
+//  1. v3.5 보상 배율 — ⚡ 번개 건너뛰기 70% · 실패 80% · 성공 100% · 대성공 120%
+//     - LIGHTNING_SKIP_RATIO = 0.70 (v35_rewards_and_late_game.BABY_SKIP_WEIGHT)
 //     - resolvePlayRewardRatio({ skippedWithLightning, grade, performance })
+//     - 음수 트레이드오프(시소 감소)는 배율을 곱하지 않아 100% 유지
 //  2. 순응 ↔ 야생 시소 트레이드오프 & 52주 성장 페이스
 //     - 사냥/먹이수급 → 야생↑ · 순응↓ / 영역순찰/다툼 → 야생↑↑ · 순응↓
 //     - 훈련/그루밍 → 순응↑ · 야생↓ / 동네인사/알바 → 순응↑ · 유대↑ · 엽전↑
 //     - 휴식/산책 → 체력·기분 회복 · 유대 소폭
 //     - PACE_SCALE_BY_STAGE(아기 0.40 → 청소년 0.44 → 성체 0.48)로 12주차 ~120~170 · 52주차 ~350~450 페이스
-//     - 음수 트레이드오프(시소 감소)에는 보상 배율(건너뛰기 35%)을 곱하지 않아 건너뛰기로 페널티를 회피할 수 없다
+//     - 음수 트레이드오프(시소 감소)에는 보상 배율(건너뛰기 70%)을 곱하지 않아 건너뛰기로 페널티를 회피할 수 없다
 //  3. 직전 주 3칸 편성 자동 기억 & 원탭 프리셋 3종(야생 사냥형 · 순응 집냥이형 · 균형형)
 //     - rememberLastWeekSchedule / restoreLastWeekSchedule / applySchedulePreset / mountPresetAndMemoryBar
 
 import { rollScheduleCoins } from './economy_and_pacing_v31.js';
+// v3.5 — 보상 배율 70/80/100/120 (알밤2호(@albam2ho9) 비서 모듈 원문 통합)
+import {
+  BABY_SKIP_WEIGHT,
+  REWARD_MULTIPLIERS,
+  normalizeOutcomeGrade,
+  getRewardMultiplier,
+  calculateScaledOutcome,
+} from './v35_rewards_and_late_game.js';
 
 export const STAT_CAP = 500;
 export const TOTAL_WEEKS = 52;
 export const SCHEDULE_SLOT_COUNT = 3;
 
-/** 보상 배율 상수 — ⚡ 건너뛰기 35% · 직접 플레이 100%~130% */
-export const LIGHTNING_SKIP_RATIO = 0.35;
-export const DIRECT_PLAY_MIN_RATIO = 1.0;
-export const DIRECT_PLAY_MAX_RATIO = 1.3;
+/** v3.5 보상 배율 상수 — ⚡ 건너뛰기 70% · 실패 80% · 성공 100% · 대성공 120% */
+export const LIGHTNING_SKIP_RATIO = BABY_SKIP_WEIGHT; // 0.70
+export const DIRECT_PLAY_MIN_RATIO = REWARD_MULTIPLIERS.miss; // 0.80
+export const DIRECT_PLAY_MAX_RATIO = REWARD_MULTIPLIERS.great; // 1.20
 
-/** 등급별 직접 플레이 보상 배율 — 모두 100%~130% 범위 안 */
+/** 등급별 보상 배율 (v3.5 확정 수치) */
 export const GRADE_REWARD_RATIO = Object.freeze({
-  대성공: 1.3,
-  성공: 1.15,
-  아쉬움: 1.0,
-  실패: 1.0,
+  대성공: REWARD_MULTIPLIERS.great, // 1.20
+  성공: REWARD_MULTIPLIERS.good, // 1.00
+  아쉬움: REWARD_MULTIPLIERS.miss, // 0.80
+  실패: REWARD_MULTIPLIERS.miss, // 0.80
 });
 
 /**
@@ -134,23 +143,22 @@ export function getStagePaceScale(week = 1) {
 }
 
 /**
- * 직접 플레이 vs ⚡ 번개 건너뛰기 보상 배율 산출
- *  · 직접 플레이: 1.0 ~ 1.3 (100% ~ 130%)
- *  · ⚡ 건너뛰기: 0.35 (35%)
+ * 직접 플레이 vs ⚡ 번개 건너뛰기 보상 배율 산출 (v3.5)
+ *  · ⚡ 번너뛰기(skip): 0.70 · 실패(miss): 0.80 · 성공(good): 1.00 · 대성공(great): 1.20
  */
 export function resolvePlayRewardRatio({ skippedWithLightning = false, performance = null, grade = null } = {}) {
-  if (skippedWithLightning) return LIGHTNING_SKIP_RATIO;
+  if (skippedWithLightning) return getRewardMultiplier('skip', true);
 
-  if (grade && GRADE_REWARD_RATIO[grade] != null) return GRADE_REWARD_RATIO[grade];
+  if (grade != null && String(grade).trim() !== '') return getRewardMultiplier(grade);
 
   if (typeof performance === 'number' && Number.isFinite(performance)) {
     const p = Math.max(0, Math.min(1, performance));
     return Number((DIRECT_PLAY_MIN_RATIO + (DIRECT_PLAY_MAX_RATIO - DIRECT_PLAY_MIN_RATIO) * p).toFixed(2));
   }
-  return DIRECT_PLAY_MIN_RATIO;
+  return REWARD_MULTIPLIERS.good;
 }
 
-/** ⚡ 번개 건너뛰기 결과 생성기 (35% 보상) */
+/** ⚡ 번개 건너뛰기 결과 생성기 (70% 보상) */
 export function skipMinigameWithLightningV31({ activityId, minigameId, slotIndex = 0 } = {}) {
   return {
     minigameId,
@@ -165,9 +173,9 @@ export function skipMinigameWithLightningV31({ activityId, minigameId, slotIndex
 }
 
 /**
- * 52주 페이스 + 시소 트레이드오프 + 건너뛰기(35%)/직접플레이(100~130%) 성장 계산 (순수 함수)
- *  · 양수 성장과 엽전은 rewardRatio 반영 (건너뛰기 시 35%)
- *  · 음수 트레이드오프(시소 감소) 및 생활 수치는 페이스 배율만 적용해 페널티 회피 방지
+ * 52주 페이스 + 시소 트레이드오프 + v3.5 보상 배율(70/80/100/120) 성장 계산 (순수 함수)
+ *  · 양수 성장과 엽전은 v35 calculateScaledOutcome 배율 반영
+ *  · 음수 트레이드오프(시소 감소) 및 생활 수치는 100% 유지해 페널티 회피 방지
  *  · 결과 statDelta 는 v2_rebuild 500 스케일(체력은 100)에 바로 더하는 최종 델타다
  */
 export function computeBalancedGrowthV31(state = {}, activityId = 'rest_walk', playResult = {}) {
@@ -181,24 +189,35 @@ export function computeBalancedGrowthV31(state = {}, activityId = 'rest_walk', p
     grade: playResult.grade,
   });
 
-  const statDelta = {};
+  // v3.5 — 원문 모듈 calculateScaledOutcome 단일 경로: 양수 스탯·엽전에 배율, 음수는 100% 유지
+  const rawStats = {};
   for (const [statKey, rawDelta] of Object.entries(activity.statDeltas)) {
     const base = Number(rawDelta) || 0;
     if (!base) continue;
-    let delta;
-    if (base > 0) {
-      // 양수 성장 — 52주 페이스 × 보상 배율(직접 100~130% · ⚡ 건너뛰기 35%)
-      delta = Math.max(0, Math.round(base * paceScale * rewardRatio));
+    rawStats[statKey] = base * paceScale;
+  }
+  const rolled = rollScheduleCoins(activityId, { rng: typeof playResult.rng === 'function' ? playResult.rng : Math.random });
+  const gradeKey = normalizeOutcomeGrade(playResult.grade, skipped);
+  const scaled = calculateScaledOutcome(
+    { stats: rawStats, coins: rolled, directCoinBonus: 0 },
+    gradeKey,
+    skipped
+  );
+
+  const statDelta = {};
+  for (const [statKey, rawBase] of Object.entries(rawStats)) {
+    const val = Number(scaled.stats[statKey] ?? 0);
+    if (rawBase > 0) {
+      // 직접 플레이(good/great)는 최소 +1 보장, miss/skip은 반올림 결과가 0이면 미지급
+      statDelta[statKey] = scaled.isDirectPlaySuccess ? Math.max(1, val) : Math.max(0, val);
     } else {
-      // 시소 트레이드오프 감소치 — 건너뛰기로 페널티를 피할 수 없다(보상 배율 미적용)
-      delta = Math.min(-1, Math.round(base * paceScale));
+      // 시소 트레이드오프 감소치 — 건너뛰기로 페널티를 피할 수 없다(보상 배율 미적용 100%)
+      statDelta[statKey] = Math.min(-1, val);
     }
-    statDelta[statKey] = delta;
   }
 
-  // 엽전 — 활동별 수익 테이블(동네인사/알바 6~8 · 일반 0~2). 직접 플레이 시 테이블 값, ⚡ 건너뛰기는 그 35%
-  const rolled = rollScheduleCoins(activityId, { rng: typeof playResult.rng === 'function' ? playResult.rng : Math.random });
-  const coinGain = skipped ? Math.max(0, Math.round(rolled * rewardRatio)) : Math.max(0, rolled);
+  // 엽전 — 활동별 수익 테이블(동네인사/알바 6~8 · 일반 0~2)에 v3.5 배율 적용 (건너뛰기 70%)
+  const coinGain = Math.max(0, scaled.coins);
   const foodGain = skipped ? 0 : Math.max(0, activity.foodGain || 0);
   const territoryWeeks = skipped ? 0 : Math.max(0, activity.territoryWeeks || 0);
 
@@ -209,9 +228,14 @@ export function computeBalancedGrowthV31(state = {}, activityId = 'rest_walk', p
   return {
     activityId: activity.id,
     skippedWithLightning: skipped,
-    rewardRatio,
+    rewardRatio: scaled.multiplier,
     paceScale,
     grade: playResult.grade ?? null,
+    gradeKey: scaled.grade,
+    isDirectPlaySuccess: scaled.isDirectPlaySuccess,
+    directPlaySuccess: scaled.isDirectPlaySuccess,
+    directCoinBonus: scaled.directCoinBonus,
+    milestoneDelta: scaled.milestoneDelta,
     statDelta,
     coinGain,
     foodGain,

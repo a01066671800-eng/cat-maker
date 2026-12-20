@@ -149,6 +149,20 @@ export function openSettle(shell) {
       res.contest
         ? el('div', { class: 'town-tip v3-settle-contest', 'data-settle-contest': res.contest.rank, text: `${res.contest.emoji} ${res.contest.title} — ${res.contest.rank} (${res.contest.score}점 · 엽전 +${res.contest.rewardCoins})` })
         : null,
+      // v3.5 — 후반(17~52주) 특별 주간 의뢰 · 성장 단계 목표 달성 결산
+      res.lateGame && (res.lateGame.questCompleted || res.lateGame.stageGoalCompleted)
+        ? el('div', {
+            class: 'town-tip v35-late-settle',
+            'data-v35-settle-quest': res.lateGame.questCompleted ? res.lateGame.questCompleted.id : '',
+            'data-v35-settle-goal': res.lateGame.stageGoalCompleted ? res.lateGame.stageGoalCompleted.id : '',
+            'data-v35-settle-coins': String(res.lateGame.coins || 0),
+            text: [
+              res.lateGame.questCompleted ? `✨ 특별 주간 의뢰 완료: ${res.lateGame.questCompleted.title}` : '',
+              res.lateGame.stageGoalCompleted ? `🌱 성장 목표 달성: ${res.lateGame.stageGoalCompleted.title} — 칭호 「${res.lateGame.stageGoalCompleted.reward?.title || ''}」` : '',
+              res.lateGame.coins ? `엽전 +${res.lateGame.coins}` : '',
+            ].filter(Boolean).join(' · '),
+          })
+        : null,
       // 9차 — 사료 자리 점유 버프 정산 표시
       res.territory
         ? el('div', {

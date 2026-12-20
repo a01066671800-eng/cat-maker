@@ -7,6 +7,7 @@
 //  · 능력치 성장(성장 4종 상한 500 · 체력 100) → 주간 결산(유지비 정산) & 이벤트 → 계절 품평회 → 52주 엔딩
 //  · 17종 미니게임 4주 간격 순차 해금(v2_rebuild 실제 키: pet·feed·hunt … territory_fight)
 //  · 성장 단계(아기 1~16주 → 청소년 17~34주 → 성체 35~52주)에 맞춰 난이도·보상 배율 동반 상승
+//  · v3.5 — 보상 배율 ⚡건너뛰기 0.70 · 실패 0.80 · 성공 1.00 · 대성공 1.20 (v35_rewards_and_late_game)
 //  · 사료 0개일 때 언제든 엽전으로 즉시 구매·급여(상점 단일 가격 소스 경유)
 import {
   MINIGAME_UNLOCK_SCHEDULE,
@@ -301,10 +302,10 @@ export function computeActivityGrowth({ state, activityId, slotIndex = 0, scoreR
   const activity = SCHEDULE_ACTIVITIES[activityId] || SCHEDULE_ACTIVITIES.rest_walk;
   const { difficulty, rewardMultiplier, stageLabel, stageId, paceScale } = getStageDifficultyAndReward(state, slotIndex);
   const playResult = { skippedWithLightning, grade, performance, rng: rng || undefined };
-  // scoreRatio 가 직접 주어졌고 등급이 없으면: 건너뛰기(<=0.5)면 건너뛰기로, 아니면 성과 비율로 역산
+  // scoreRatio 가 직접 주어졌고 등급이 없으면: 건너뛰기(<=0.70 · v3.5)면 건너뛰기로, 아니면 성과 비율로 역산(0.80~1.20)
   if (!grade && !skippedWithLightning && typeof scoreRatio === 'number' && Number.isFinite(scoreRatio)) {
-    if (scoreRatio <= 0.5) playResult.skippedWithLightning = true;
-    else playResult.performance = Math.max(0, Math.min(1, (scoreRatio - 1.0) / 0.3));
+    if (scoreRatio <= LIGHTNING_SKIP_RATIO + 1e-9) playResult.skippedWithLightning = true;
+    else playResult.performance = Math.max(0, Math.min(1, (scoreRatio - 0.80) / 0.40));
   }
   const g = computeBalancedGrowthV31(state, activity.id, playResult);
   return {
@@ -315,6 +316,10 @@ export function computeActivityGrowth({ state, activityId, slotIndex = 0, scoreR
     stageId,
     paceScale,
     rewardRatio: g.rewardRatio,
+    gradeKey: g.gradeKey || null,
+    isDirectPlaySuccess: !!g.isDirectPlaySuccess,
+    directCoinBonus: Number(g.directCoinBonus || 0),
+    milestoneDelta: Number(g.milestoneDelta || 0),
     skippedWithLightning: g.skippedWithLightning,
     gainScale: g.paceScale * g.rewardRatio,
     statDelta: g.statDelta,

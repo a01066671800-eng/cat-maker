@@ -517,10 +517,11 @@ export function triggerHideoutPetReaction(state, lineIndex = null) {
 }
 
 // ============================================================================
-// P1-3. 1~4주차 아기 미니게임 '⚡ 건너뛰기' (0.5x 가중치 + 무수치 감성 한 줄)
+// P1-3. 1~4주차 아기 미니게임 '⚡ 건너뛰기' (v3.5: 0.70 가중치 + 무수치 감성 한 줄)
 // ============================================================================
 
-export const BABY_SKIP_WEIGHT = 0.5;
+/** v3.5 — 번개 건너뛰기 보상 배율 70% (v35_rewards_and_late_game.BABY_SKIP_WEIGHT 와 동일 값) */
+export const BABY_SKIP_WEIGHT = 0.70;
 
 export const BABY_SKIP_EMOTION_LINES = Object.freeze({
   baby_feed: '서둘러 젖병을 물려주었지만 아기가 따뜻한 우유를 무사히 마셨어요.',

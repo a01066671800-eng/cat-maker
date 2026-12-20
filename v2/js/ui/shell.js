@@ -8,6 +8,8 @@ import { t } from '../data/i18n_ui_data.js';
 import { isBabyPrologueWeek } from '../core/baby_prologue_loop.js';
 // v3.3 P1-2 — 개발용 문구·영문 키·깨진 글리프 렌더 후 정리
 import { scrubDevStringsFromDom } from '../core/v33_polish_and_ledger_fix.js';
+// v3.5 — 개발용 문구·영문 스탯 키·깨진 글리프 전수 정리
+import { scrubDevTextFromDom } from '../core/v35_narrative_cleanup.js';
 
 const AMBIENT_ICON = { rain: '🌧️', waves: '🌊', night: '🦗' };
 
@@ -113,6 +115,7 @@ export class Shell {
       scrubDevStringsFromDom(this.root, week);
       const overlayEl = document.getElementById('overlay');
       if (overlayEl) scrubDevStringsFromDom(overlayEl, week);
+      scrubDevTextFromDom(document.body);
     } catch (e) {
       /* 정리 실패 무시 */
     }
@@ -243,6 +246,7 @@ export class Shell {
     );
     try {
       scrubDevStringsFromDom(this.root, s.week || 1);
+      scrubDevTextFromDom(document.body);
     } catch (e) {
       /* 정리 실패 무시 */
     }
@@ -266,15 +270,15 @@ export class Shell {
   /** v2.5 — 보상형 광고는 SDK 연동 전까지 '준비 중'만 정직하게 알린다 (가짜 지급 없음) */
   openCoinAd() {
     const e = this.engine;
-    const info = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { ready: false, label: '보상형 광고 +25 엽전 (준비 중)' };
+    const info = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { ready: false, label: '보상형 광고 +25 엽전 (곧 열려요)' };
     if (!info.ready) {
-      this.toast('📺 보상형 광고는 준비 중이에요. 앱 패키징 단계에서 열려요.', 2200);
+      this.toast('📺 보상형 광고는 앱 패키징 단계에서 열려요.', 2200);
       return;
     }
     const sheet = el('div', { class: 'sheet ad-coin-sheet' }, [
       el('div', { class: 'sheet-head' }, [
         el('h3', { text: '📺 보상형 광고' }),
-        el('span', { class: 'badge-type', text: '준비 중' }),
+        el('span', { class: 'badge-type', text: '곧 열려요' }),
       ]),
       el('div', { class: 'sheet-body' }, [
         el('p', { class: 'ev-desc', text: info.notice || '광고 SDK 연동 후 이 자리에서 엽전 보상을 받을 수 있어요.' }),
