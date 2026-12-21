@@ -9,8 +9,8 @@ import { endWeekNow } from '../core/touch_budget_v26.js';
 import { catSpriteEl, catSpriteSrc } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { seasonBadge } from '../core/display.js';
-// v4.0 — 프메식 3칸 스케줄 미니 실행창(자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속) · 컨디션 위기 배너
-import { openPmStageRunner } from '../core/pm_stage_runner_v40.js';
+// v4.0 → v4.0.5 — 프메식 3칸 스케줄 미니 실행창(각 5초 · 일시정지 · 자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속 · 활동별 포즈/배경/대사)
+import { openPmStageRunner, ACTIVITY_STAGE_PROFILES } from '../core/pm_stage_runner_v40.js';
 import { evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 import {
   SCHEDULE_ACTIVITIES,
@@ -134,6 +134,32 @@ function injectScheduleStyles() {
 }
 
 const KIND_TO_GAME = Object.fromEntries(MINIGAMES.map((g) => [g.kind, g]));
+
+/** v4.0.5 — 스케줄 활동별 실행창 배경 키 (존재하는 실제 파일만 사용)
+ *  · 휴식·훈련 → 아지트 쉼터(bg_azit_shelter_{season})
+ *  · 사냥 → 공터/골목/바닷가(minigameBgKey · fishing=bg_seaside_morning)
+ *  · 영역순찰 → 담벼락/기와지붕/골목, 동네인사 → 골목(bg_alley_{season}) */
+const STAGE_SEASON_ALLEY_BG = { spring: 'bg_alley_spring', summer: 'bg_alley_summer', autumn: 'bg_alley_autumn', winter: 'bg_alley_winter' };
+const STAGE_SEASON_SHELTER_BG = { spring: 'bg_azit_shelter_spring', summer: 'bg_azit_shelter_summer', autumn: 'bg_azit_shelter_autumn', winter: 'bg_azit_shelter_winter' };
+export function activityStageBgKey(activityId, minigameId, gameMeta, season = 'spring') {
+  const s = STAGE_SEASON_ALLEY_BG[season] ? season : 'spring';
+  const kind = (gameMeta && gameMeta.kind) || minigameId || '';
+  if (activityId === 'rest_walk' || activityId === 'train_groom') return STAGE_SEASON_SHELTER_BG[s];
+  if (activityId === 'hunt_forage') {
+    if (kind === 'fishing') return 'bg_seaside_morning';
+    return minigameBgKey(gameMeta || { bg: 'bg_lot' }, s);
+  }
+  if (activityId === 'patrol_clash') {
+    if (kind === 'wall') return 'bg_wall_climb';
+    if (kind === 'roof_balance') return 'bg_rooftop_night';
+    return STAGE_SEASON_ALLEY_BG[s];
+  }
+  if (activityId === 'social_parttime') {
+    if (kind === 'fishing') return 'bg_seaside_afternoon';
+    return STAGE_SEASON_ALLEY_BG[s];
+  }
+  return minigameBgKey(gameMeta || { bg: 'bg_alley' }, s);
+}
 
 /** 보상 배율 표기 — 1.0x · 1.25x · 1.5x · 1.75x */
 function fmtMult(v) {
@@ -573,26 +599,59 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
 
   // 이번 실행에서 돌릴 칸(재개 시 startIndex 부터)을 프메 실행창 슬롯 스펙으로 변환
   const runnerSlots = [];
+  const seasonNow = STAGE_SEASON_ALLEY_BG[e.seasonId] ? e.seasonId : 'spring';
   for (let i = startIndex; i < total; i += 1) {
     const plan = info.plan[i];
     const activity = plan.activity;
     const stage = getStageDifficultyAndReward(st, i);
-    const preview = computeActivityGrowth({ state: st, activityId: activity.id, slotIndex: i, grade: '성공' });
+    // v4.0.5 — 예고·실시간 팝업과 실제 applyScheduleSlot 결과가 100% 일치하도록 엽전 굴림(rng)을 미리 한 번 뽑아 공유
+    const rollSeed = Math.random();
+    const slotRng = () => rollSeed;
+    const preview = computeActivityGrowth({ state: st, activityId: activity.id, slotIndex: i, grade: '성공', rng: slotRng });
     const rewardsPreview = {};
+    const planStats = {};
     for (const [k, v] of Object.entries(preview.statDelta || {})) {
-      if (k === 'stamina') continue;
-      if (Number(v) > 0) rewardsPreview[k] = Math.round(Number(v));
+      if (k === 'stamina') continue; // 체력은 생활 델타(v33)로 적용되므로 아래 life 값으로 안내
+      const n = Math.round(Number(v) || 0);
+      if (!n) continue;
+      rewardsPreview[k] = n; // 양수(성장)와 음수(시소 트레이드오프) 모두 실제 결과대로 표시
+      planStats[k] = n;
     }
-    if (preview.coinGain) rewardsPreview.coins = Math.round(Number(preview.coinGain));
+    const planParts = Object.entries(planStats).map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`);
+    if (preview.coinGain) {
+      rewardsPreview.coins = Math.round(Number(preview.coinGain));
+      planStats.coins = rewardsPreview.coins;
+      planParts.push(`엽전 +${rewardsPreview.coins}`);
+    }
+    if (preview.foodGain) planParts.push(`사료 +${Math.round(Number(preview.foodGain))}`);
+    if (preview.moodDelta) planParts.push(`기분 ${preview.moodDelta > 0 ? '+' : ''}${Math.round(Number(preview.moodDelta))}`);
+    const life = getActivityLifeDelta(activity.id) || {};
+    if (life.fullness) planParts.push(`배부름 ${life.fullness > 0 ? '+' : ''}${life.fullness}`);
+    if (life.cleanliness) planParts.push(`청결 ${life.cleanliness > 0 ? '+' : ''}${life.cleanliness}`);
+    if (life.health) planParts.push(`건강 ${life.health > 0 ? '+' : ''}${life.health}`);
+    if (life.stamina) planParts.push(`체력 ${life.stamina > 0 ? '+' : ''}${life.stamina}`);
+
     const gameMeta = KIND_TO_GAME[plan.minigameId] || { bg: 'bg_alley' };
-    const bgKey = minigameBgKey(gameMeta, e.seasonId || 'spring');
+    const bgKey = activityStageBgKey(activity.id, plan.minigameId, gameMeta, seasonNow);
+    const profile = ACTIVITY_STAGE_PROFILES[activity.id] || {};
+    const poseCut = profile.pose || 'happy';
     runnerSlots.push({
       id: activity.id,
       title: `${activity.icon} ${activity.label}`,
       activityId: activity.id,
       minigameId: plan.minigameId,
+      bgKey,
       bgUrl: assetUrl(`assets/art/bg/${bgKey}.webp`),
+      catPose: poseCut,
+      catImageUrl: assetUrl(catSpriteSrc(e, poseCut)),
+      motion: profile.motion,
+      zzz: !!profile.zzz,
+      catLines: profile.lines || [],
+      planText: planParts.join(' · '),
+      planStats,
+      planCoins: rewardsPreview.coins || 0,
       rewards: rewardsPreview,
+      rng: slotRng,
       _plan: plan,
       _slotIndex: i,
       _stage: stage,
@@ -623,6 +682,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const payload = await openMinigame(shell, game, {
           difficulty: slot._stage.difficulty,
           scaleWrap: true,
+          directPlayBonus: true, // v4.0.5 — 미니게임 결과 카드 상단에 🔥 130% 보너스 배지 표시
           onFinished: () => {},
           continueLabel: '▶ 스케줄 실행창으로',
           afterMinigame: () => null,
@@ -659,11 +719,13 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           grade: miss ? '아쉬움' : '성공',
           skippedWithLightning: skipped,
           directPlayBoost: boost,
+          rng: slot.rng, // v4.0.5 — 예고·팝업과 같은 엽전 굴림으로 실제 결과 일치
         });
         shell.announceAlbum((entry && entry.newAlbum) || []);
         if (entry && entry.troubleOccurred) shell.toast(`🚨 ${entry.troubleMessage}`, 2800);
         else if (entry && entry.tension && entry.tension.level === 'warning' && !skipped) shell.toast(`⚠️ ${entry.tension.message}`, 2200);
         shell.refresh();
+        return entry; // v4.0.5 — 실행창 '실제 결과' 한 줄(data-actual-*)에 반영
       },
       onAllComplete: async () => {
         if (settled) return;

@@ -1778,7 +1778,7 @@ export class Engine extends GameLoopStateMachine {
    * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
    *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
    */
-  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1 } = {}) {
+  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1, rng = null } = {}) {
     const s = this.state;
     const slots = ensurePmScheduleSlots(s);
     const actId = SCHEDULE_ACTIVITIES[activityId] ? activityId : slots[slotIndex] || 'rest_walk';
@@ -1786,7 +1786,8 @@ export class Engine extends GameLoopStateMachine {
       return { alreadyExecuted: true, slotIndex, activityId: actId };
     }
     ensureTensionState(s);
-    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio, grade, skippedWithLightning });
+    // v4.0.5 — 프메 실행창 예고·팝업과 실제 결과를 같게: 편성 시 미리 뽑은 rng(엽전 굴림)를 그대로 전달
+    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio, grade, skippedWithLightning, rng: typeof rng === 'function' ? rng : undefined });
     // v4.0 — 프메 실행창 [✋ 직접 해서 130% 받기]: 직접 클리어 보상 1.3배(양수 성장·엽전에만, 음수 트레이드오프·생활 수치는 유지)
     const boost = Math.min(2, Math.max(1, Number(directPlayBoost) || 1));
     if (boost > 1) {

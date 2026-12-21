@@ -369,6 +369,21 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {},
   }
   // 결과 카드에도 내 고양이(품종·성장단계) 스프라이트 — 잘했으면 happy·야생 컷, 아쉬우면 sleepy/angry
   const resultCut = grade.startsWith('실패') ? 'angry' : grade.startsWith('대성공') ? (game.cut || 'happy') : (game.cut === 'hunt' || game.cut === 'jump' ? game.cut : 'happy');
+  // v4.0.5 — 직접 플레이(성공·대성공)로 끝났을 때만 130% 보너스 배지 표시 (건너뛰기·실패는 미적용)
+  const gradeStr = String(grade || '');
+  const isMissGrade = gradeStr.startsWith('아쉬움') || gradeStr.startsWith('실패');
+  const directBonusApplied = !!opts.directPlayBonus && !meta.skipped && !isMissGrade;
+  const directBonusBox = directBonusApplied
+    ? el('div', {
+        class: 'mg-direct-bonus-box',
+        'data-direct-bonus': '130',
+        'data-bonus-percent': '130',
+        role: 'status',
+      }, [
+        el('div', { class: 'mg-direct-bonus-main', text: '🔥 직접 플레이 130% 보너스 적용! (+30% 추가)' }),
+        el('div', { class: 'mg-direct-bonus-sub', text: '기본 100% 대비 +30% — 이번 일정의 성장 스탯과 엽전에 130%가 적용돼요!' }),
+      ])
+    : null;
   const catArt = el('div', { class: 'mg-result-cat', 'data-cat-sprite': 'shown' }, [
     el('span', { class: 'mg-result-cat-shadow', 'aria-hidden': 'true' }),
     catSpriteEl(shell.engine, { cut: resultCut, className: 'mg-result-cat-sprite', role: 'minigame-result-cat' }),
@@ -376,6 +391,8 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {},
   const panel = el('div', { class: 'sheet mg-result-sheet', style: { margin: 'auto 10px', borderRadius: '18px' } }, [
     el('div', { class: 'sheet-head' }, [el('h3', { text: `${game.label} 결과` }), el('span', { class: 'badge-type', text: grade })]),
     el('div', { class: 'sheet-body' }, [
+      // v4.0.5 — 스케줄 [✋ 직접 해서 130% 받기] 로 성공 완료한 결과 카드 상단에 130% 보너스 하이라이트 박스
+      directBonusBox,
       catArt,
       el('p', { class: 'ev-desc', text: grade.startsWith('대성공') ? '완벽한 손맛! 고양이가 만족스러워합니다.' : grade.startsWith('실패') ? '조금 아쉬웠지만 다음에 더 잘할 수 있어요.' : '좋은 교감이었어요.' }),
       extra ? el('div', { class: 'result-box', text: extra }) : null,

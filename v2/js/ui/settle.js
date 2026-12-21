@@ -127,23 +127,55 @@ export function openSettle(shell) {
       (res.newAlbum || []).length
         ? el('div', { class: 'town-tip', text: `📷 새 앨범 ${res.newAlbum.length}장이 열렸습니다.` })
         : null,
-      // v3.0 — 이번 주 3칸 스케줄 실행 결과 요약
+      // v3.0 — 이번 주 3칸 스케줄 실행 결과 요약 (v4.0.5: 직접 플레이 130% 보너스 하이라이트 박스)
       res.schedule && res.schedule.slots && res.schedule.slots.length
-        ? el('div', { class: 'v3-settle-schedule', 'data-settle-schedule': String(res.schedule.slots.length) }, [
-            el('div', { class: 'v3-settle-schedule-title', text: '📅 이번 주 스케줄 결산' }),
-            ...res.schedule.slots.map((slot) => {
-              const statText = Object.entries(slot.appliedStats || {})
-                .filter(([, v]) => v)
-                .map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`)
-                .join(' · ');
-              const parts = [statText, slot.coinGain ? `엽전 +${slot.coinGain}` : '', slot.foodGain ? `사료 +${slot.foodGain}` : ''].filter(Boolean).join(' · ');
-              return el('div', { class: 'settle-row v3-settle-slot' }, [
-                el('span', { class: 'k', text: `${slot.activityIcon || ''} ${slot.activityLabel || '일정'}`.trim() }),
-                el('span', { class: 'v', text: `${slot.skippedWithLightning ? '⚡ ' : ''}${parts || '기분 회복'}`, style: { fontWeight: '600', fontSize: '11px' } }),
-                el('span', { class: 'd up', text: slot.grade || '' }),
-              ]);
-            }),
-          ])
+        ? (() => {
+            const boostedSlots = res.schedule.slots.filter((slot) => Number(slot.directPlayBoost) > 1);
+            return el(
+              'div',
+              {
+                class: 'v3-settle-schedule',
+                'data-settle-schedule': String(res.schedule.slots.length),
+                'data-direct-bonus-slots': String(boostedSlots.length),
+              },
+              [
+                el('div', { class: 'v3-settle-schedule-title', text: '📅 이번 주 스케줄 결산' }),
+                boostedSlots.length
+                  ? el('div', { class: 'v40-settle-bonus-box', 'data-direct-bonus': '130', 'data-bonus-percent': '130', role: 'status' }, [
+                      el('div', { class: 'v40-settle-bonus-main', text: '🔥 직접 플레이 130% 보너스 적용! (+30% 추가)' }),
+                      el('div', {
+                        class: 'v40-settle-bonus-sub',
+                        text: `직접 플레이 ${boostedSlots.length}칸 · 기본 100% 대비 +30% 성장·엽전 보너스가 반영됐어요!`,
+                      }),
+                    ])
+                  : null,
+                ...res.schedule.slots.map((slot) => {
+                  const statText = Object.entries(slot.appliedStats || {})
+                    .filter(([, v]) => v)
+                    .map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`)
+                    .join(' · ');
+                  const parts = [statText, slot.coinGain ? `엽전 +${slot.coinGain}` : '', slot.foodGain ? `사료 +${slot.foodGain}` : ''].filter(Boolean).join(' · ');
+                  const boostPct = Math.round((Number(slot.directPlayBoost) || 1) * 100);
+                  return el(
+                    'div',
+                    {
+                      class: 'settle-row v3-settle-slot',
+                      'data-slot-boost': String(boostPct),
+                      'data-slot-activity': String(slot.activityId || ''),
+                    },
+                    [
+                      el('span', { class: 'k', text: `${slot.activityIcon || ''} ${slot.activityLabel || '일정'}`.trim() }),
+                      el('span', { class: 'v', text: `${slot.skippedWithLightning ? '⚡ ' : ''}${parts || '기분 회복'}`, style: { fontWeight: '600', fontSize: '11px' } }),
+                      el('span', { class: 'd up' }, [
+                        slot.grade || '',
+                        boostPct >= 130 ? el('span', { class: 'v40-slot-bonus', 'data-slot-bonus': '130', text: ' 🔥 130%' }) : null,
+                      ]),
+                    ]
+                  );
+                }),
+              ]
+            );
+          })()
         : null,
       (res.newlyUnlockedMinigames || []).length
         ? el('div', { class: 'town-tip v3-settle-unlock', 'data-settle-new-unlock': String(res.newlyUnlockedMinigames.length), text: `🎮 새 미니게임 해금: ${res.newlyUnlockedMinigames.map((m) => `${m.emoji} ${m.title}`).join(' · ')} (${res.unlockedCount}/17종)` })

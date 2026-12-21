@@ -1638,3 +1638,26 @@ body { display: flex; justify-content: center; }
 .v40-goal-buy { background: #d9822b; color: #fff; }
 .v40-goal-buy:disabled { background: #cdbfae; }
 .v40-goal-place { background: #efe4d2; color: #5b4630; }
+
+/* =========================================================================
+ * v4.0.5 — 프메 실행창 5초 여유·일시정지 · 직접 플레이 130% 보너스 강조 · 아지트 상점 바로가기
+ * ========================================================================= */
+.azit-coins[data-shop-shortcut] { cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.azit-coins[data-shop-shortcut]:active { transform: scale(0.94); box-shadow: 0 0 0 2px rgba(217, 142, 85, 0.35); }
+.azit-bottom .home-main-row.four { gap: 5px; }
+.azit-bottom .home-main-row.four .btn { padding: 7px 2px; min-width: 0; }
+.azit-bottom .home-main-row.four .btn .lb { font-size: 11px; white-space: nowrap; letter-spacing: -0.3px; }
+.azit-bottom .home-main-row.four .btn .sub { font-size: 8.5px; white-space: nowrap; letter-spacing: -0.2px; }
+.azit-bottom .home-main-row.four .home-shop-btn { background: linear-gradient(180deg, rgba(255, 247, 228, 0.98), rgba(255, 228, 184, 0.98)); border-color: rgba(240, 190, 120, 0.9); }
+
+/* 미니게임 결과 카드 상단 130% 보너스 하이라이트 */
+.mg-direct-bonus-box { margin: 0 0 10px; padding: 11px 12px; border-radius: 15px; background: linear-gradient(180deg, #fff3cd 0%, #ffd98a 100%); border: 2.5px solid #f08a24; box-shadow: 0 0 0 3px rgba(255, 176, 60, 0.28), 0 6px 14px rgba(180, 90, 16, 0.22); text-align: center; animation: v405BonusPop 0.34s cubic-bezier(0.22, 1.4, 0.4, 1) both; }
+.mg-direct-bonus-main { font-size: 15.5px; font-weight: 900; color: #a8330c; letter-spacing: -0.3px; line-height: 1.25; text-shadow: 0 1px 0 #fff6da; }
+.mg-direct-bonus-sub { margin-top: 3px; font-size: 10.5px; font-weight: 800; color: #8a4a12; line-height: 1.35; }
+@keyframes v405BonusPop { 0% { opacity: 0; transform: scale(0.86) translateY(-4px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+
+/* 주간 정산 카드 130% 보너스 하이라이트 */
+.v40-settle-bonus-box { margin: 3px 0 6px; padding: 10px 11px; border-radius: 13px; background: linear-gradient(180deg, #fff3cd 0%, #ffd98a 100%); border: 2.5px solid #f08a24; box-shadow: 0 0 0 3px rgba(255, 176, 60, 0.26), 0 5px 12px rgba(180, 90, 16, 0.2); text-align: center; }
+.v40-settle-bonus-main { font-size: 14.5px; font-weight: 900; color: #a8330c; letter-spacing: -0.3px; line-height: 1.25; text-shadow: 0 1px 0 #fff6da; }
+.v40-settle-bonus-sub { margin-top: 3px; font-size: 10px; font-weight: 800; color: #8a4a12; line-height: 1.35; }
+.v40-slot-bonus { display: inline-block; margin-left: 3px; font-size: 10px; font-weight: 900; color: #a8330c; background: #ffe1a6; border: 1px solid #f0a23a; border-radius: 999px; padding: 0 5px; white-space: nowrap; }

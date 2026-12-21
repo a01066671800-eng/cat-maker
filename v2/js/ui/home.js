@@ -114,6 +114,12 @@ export function mountHome(shell, root) {
   const e = shell.engine;
   const s = e.state;
 
+  /** v4.0.5 — 아지트 원탭 상점 바로가기(상단 🪙 엽전 칩 · 하단 🛍️ 상점 버튼) */
+  function openShopShortcut() {
+    if (typeof e.recordActualTouch === 'function') e.recordActualTouch('shop_open', '상점 바로가기');
+    openShop(shell);
+  }
+
   /* ---------------------------------------------------------------- v2.5 풀화면 아지트
    *  · 골목 배경 · 고양이 · 소품 · 계절/날씨 파티클 캔버스가 100dvh 전체를 꽉 채운다.
    *  · 상단: 평소에는 1줄 컴팩트 바(1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 | ▾)만 얇게 띄우고,
@@ -127,7 +133,20 @@ export function mountHome(shell, root) {
 
   const weekEl = el('div', { class: 'azit-week' });
   const apDots = el('span', { class: 'ap-dots azit-ap-dots' });
-  const coinsEl = el('div', { class: 'hud-coins azit-coins' });
+  const coinsEl = el('div', {
+    class: 'hud-coins azit-coins',
+    role: 'button',
+    tabindex: '0',
+    'data-shop-shortcut': 'hud-coins',
+    'aria-label': '엽전 — 탭해서 상점 열기',
+  });
+  coinsEl.addEventListener('click', () => openShopShortcut());
+  coinsEl.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      openShopShortcut();
+    }
+  });
   // v3.6.1 — 상태창은 5주차 이후 항상 펼침(접힘 토글 제거): 위아래로 눌러야 나오지 않고 그냥 계속 보인다
   const hudToggle = el(
     'div',
@@ -169,12 +188,14 @@ export function mountHome(shell, root) {
   const scheduleBtn = el('button', { class: 'btn primary home-schedule-btn', 'data-tutorial': 'schedule' });
   const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
   const albumBtn = el('button', { class: 'btn home-album-btn' });
+  // v4.0.5 — 아지트 하단 🛍️ 상점 바로가기(원탭으로 상점 시트 오픈)
+  const shopBtn = el('button', { type: 'button', class: 'btn home-shop-btn', 'data-shop-shortcut': 'dock' });
   const menuBtn = el('button', { class: 'btn home-menu-btn' });
   const goBtn = el('button', { class: 'btn home-go-town grow', 'data-tutorial': 'explore' });
   // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼
   const endWeekBtn = el('button', { class: 'btn ghost home-endweek-btn', 'data-action': 'end-week-now' });
   const schedRow = el('div', { class: 'home-schedule-row' }, [scheduleBtn]);
-  const menuRow = el('div', { class: 'home-main-row' }, [careBtn, albumBtn, menuBtn]);
+  const menuRow = el('div', { class: 'home-main-row four' }, [careBtn, albumBtn, shopBtn, menuBtn]);
   const actions = el('div', { class: 'home-actions' }, [goBtn, endWeekBtn]);
   const dock = el('div', { class: 'azit-bottom' }, [bubble, schedRow, menuRow, actions]);
 
@@ -505,7 +526,7 @@ export function mountHome(shell, root) {
     apDots.appendChild(el('span', { class: 'ap-num', text: String(st.ap) }));
     for (let i = 0; i < st.maxAp; i += 1) apDots.appendChild(el('i', { class: `ap-dot${i < st.ap ? ' on' : ''}` }));
     coinsEl.dataset.coins = String(st.coins);
-    coinsEl.title = '엽전';
+    coinsEl.title = '엽전 — 탭해서 상점 열기';
     clear(coinsEl);
     coinsEl.append(el('span', { class: 'coin', text: '🪙' }), String(st.coins));
     // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지
@@ -629,6 +650,10 @@ export function mountHome(shell, root) {
       // v3.0 피드백 3 — 새 앨범이 있으면 첫 카드가 아니라 방금 얻은 새 사진으로 즉시 포커스
       shell.mount('album', { focusIds: Array.isArray(st.recentAlbumIds) ? st.recentAlbumIds.slice() : [], focusNewest: true });
     };
+
+    shopBtn.innerHTML = '';
+    shopBtn.append(el('span', { class: 'lb', text: '🛍️ 상점' }), el('span', { class: 'sub', text: '소품·간식' }));
+    shopBtn.onclick = () => openShopShortcut();
 
     menuBtn.innerHTML = '';
     menuBtn.append(el('span', { class: 'lb', text: '☰ 메뉴' }));
