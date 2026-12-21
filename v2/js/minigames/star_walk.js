@@ -210,13 +210,14 @@ export function mount(container, ctx = {}) {
   const rand = (a, b) => a + Math.random() * (b - a);
 
   const spawnStar = () => {
-    const isComet = Math.random() < 0.18 + difficulty * 0.03;
+    const isComet = Math.random() < 0.20 + difficulty * 0.04;
     const isHigh = Math.random() < 0.35;
     state.stars.push({
       x: rand(34, 356),
       y: -22,
-      vx: isComet ? rand(-45, 45) : rand(-14, 14),
-      vy: (isComet ? 155 : 108) + difficulty * 18,
+      // v4.0.6 — 별빛 방해물 속도·출현 빈도 상향(난이도 연동 강화)
+      vx: isComet ? rand(-55, 55) : rand(-18, 18),
+      vy: (isComet ? 178 : 128) + difficulty * 20,
       r: isComet ? 15 : 12,
       rot: rand(0, Math.PI * 2),
       rotSpd: rand(-3.5, 3.5),
@@ -317,9 +318,10 @@ export function mount(container, ctx = {}) {
 
     const finalScore = Math.round(state.score);
     let grade = 'C';
-    if (finalScore >= 1650) grade = 'S';
-    else if (finalScore >= 1150) grade = 'A';
-    else if (finalScore >= 650) grade = 'B';
+    // v4.0.6 — 별 속도·콤보 밸런스에 맞춰 실력별 등급 상향 조정
+    if (finalScore >= 1950) grade = 'S';
+    else if (finalScore >= 1400) grade = 'A';
+    else if (finalScore >= 800) grade = 'B';
 
     const bonus = {
       coins: grade === 'S' ? 24 : grade === 'A' ? 18 : grade === 'B' ? 12 : 6,
@@ -404,7 +406,7 @@ export function mount(container, ctx = {}) {
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
       spawnStar();
-      state.spawnTimer = Math.max(0.42, 0.88 - difficulty * 0.09);
+      state.spawnTimer = Math.max(0.34, 0.8 - difficulty * 0.09);
     }
 
     const catCenterY = state.py - 44;

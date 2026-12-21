@@ -5,7 +5,7 @@ import { STAT_LABEL } from '../core/store.js';
 import { playCountdown } from '../minigames/minigame_fx_kit.js';
 import { catSpriteEl } from './cat_sprite.js';
 import { DIFFICULTY_TIERS } from '../data/difficulty_scaling.js';
-import { LIGHTNING_SKIP_RATIO } from '../core/pm_schedule_loop.js';
+// v4.0.6 — 미니게임 모달 안 '⚡ 번개 건너뛰기' 버튼 삭제(프메 실행창 자동 100%와 중복)
 // v4.0 — 스케줄 [✋ 직접 해서 130% 받기] 진입 시 주차별 난이도 스케일(속도·함정) 래퍼
 import { wrapMinigameWithDifficultyScaling, resolveDifficultyScaling } from '../minigames/suckle_feel_and_scaling_v40.js';
 
@@ -123,28 +123,7 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
     el('div', { class: 'game-top' }, [
       el('span', { class: 'g-name', text: game.label }),
       el('span', { class: 'g-step', text: `${e.state.week}주 · ${sceneLabel}` }),
-      // v2.6 — 번개 건너뛰기: 바로 끝내고 최소 등급(아쉬움) 보상으로 결과를 받는다
-      el('button', {
-        class: 'g-skip-fast',
-        'data-minigame-skip': '1',
-        text: '⚡ 번개 건너뛰기',
-        title: '바로 끝내고 최소 보상만 받아요',
-        onclick: () => {
-          if (cancelled) return;
-          cancelled = true;
-          if (host) {
-            try {
-              host.destroy();
-            } catch (err) {
-              /* 무시 */
-            }
-            host = null;
-          }
-          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty, skippedWithLightning: true });
-          shell.toast(`⚡ 번개 건너뛰기 — 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%로 마쳤어요.`, 1500);
-          showResult(shell, layer, game, '아쉬움 (건너뛰기)', out, `번개 건너뛰기 · 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%`, { skipped: true, difficulty, gradeNorm: '아쉬움' });
-        },
-      }),
+      // v4.0.6 — '⚡ 번개 건너뛰기' 버튼 삭제(직접 플레이 모달 안 중복 스킵 정리)
       el('button', {
         class: 'g-quit',
         text: '그만두기',
@@ -177,7 +156,7 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
       tipEl: tip,
       onFinish: (res) => {
         const grade = res.grade || '아쉬움';
-        const out = e.finishMinigame(game.kind, grade, { difficulty });
+        const out = e.finishMinigame(game.kind, grade, { difficulty, score: res.info?.score });
         host.destroy();
         host = null;
         showResult(shell, layer, game, grade, out, null, { skipped: false, difficulty, gradeNorm: grade });
@@ -191,6 +170,7 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
         name: game.label,
         kind: game.kind,
         scene: sceneLabel,
+        difficulty,
         ...(v40Scale ? { speedMultiplier: v40Scale.speedMultiplier, trapMultiplier: v40Scale.trapMultiplier, scaling: v40Scale } : {}),
       },
       ...(v40Scale ? { speedMultiplier: v40Scale.speedMultiplier, trapMultiplier: v40Scale.trapMultiplier } : {}),
@@ -224,27 +204,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
     el('div', { class: 'game-top' }, [
       el('span', { class: 'g-name', text: game.label }),
       el('span', { class: 'g-step', text: `${e.state.week}주 · ${minigameSceneLabel(game, e.seasonId || 'spring')}` }),
-      // v2.6 — 번개 건너뛰기: 바로 끝내고 최소 등급(아쉬움) 보상으로 결과를 받는다
-      el('button', {
-        class: 'g-skip-fast',
-        'data-minigame-skip': '1',
-        text: '⚡ 번개 건너뛰기',
-        title: '바로 끝내고 최소 보상만 받아요',
-        onclick: () => {
-          if (finished) return;
-          finished = true;
-          const out = e.finishMinigame(game.kind, '아쉬움', { difficulty, skippedWithLightning: true });
-          try {
-            if (typeof unmount === 'function') unmount();
-            else if (unmount && typeof unmount.unmount === 'function') unmount.unmount();
-          } catch (err) {
-            /* 무시 */
-          }
-          unmount = null;
-          shell.toast(`⚡ 번개 건너뛰기 — 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%로 마쳤어요.`, 1500);
-          renderResult(shell, layer, game, '아쉬움 (건너뛰기)', out, cleanup, `번개 건너뛰기 · 보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%`, opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: true, difficulty, rawGrade: 'skip', gradeNorm: '아쉬움' });
-        },
-      }),
+      // v4.0.6 — '⚡ 번개 건너뛰기' 버튼 삭제(직접 플레이 모달 안 중복 스킵 정리)
       el('button', {
         class: 'g-quit',
         text: '그만두기',

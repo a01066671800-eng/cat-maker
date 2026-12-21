@@ -55,8 +55,8 @@ import { seasonBadge, weatherDisplay } from '../core/display.js';
 import { confirmNewCatFlow, confirmWipeFlow, resetCountsFor } from './reset_flows.js';
 // v2.5 — 보상형 광고는 SDK 연동 전까지 정직하게 '준비 중'으로만 표시
 import { getRewardedAdButtonState } from '../core/coin_economy_rebalance.js';
-// v2.6 P0 — 이번 주 마감 버튼 · 원터치 연속 돌봄 · 시트 자동 닫기 · HUD 엽전 0ms 동기화
-import { endWeekNow, runOneTouchChainCare, buildCarePlan } from '../core/touch_budget_v26.js';
+// v2.6 P0 — 원터치 연속 돌봄 · 시트 자동 닫기 · HUD 엽전 0ms 동기화 (v4.0.6: 아지트 '⏭ 이번 주 마감' 버튼 제거 — 스케줄 실행으로 주 진행)
+import { runOneTouchChainCare, buildCarePlan } from '../core/touch_budget_v26.js';
 // v3.2 — 1~4주 무수치 심쿵 아기 시절(버튼 4개 · 주 3회 돌봄) + 2주 첫 개안 · 5주차 성장 리포트/프메 전환
 import {
   isBabyPrologueWeek,
@@ -183,7 +183,7 @@ export function mountHome(shell, root) {
   hudToggle.classList.add('is-static');
 
   const bubble = el('div', { class: 'bubble' });
-  // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성: 1터치 진입 버튼(스케줄·돌봄·앨범·메뉴 + 이번 주 마감)
+  // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성: 1터치 진입 버튼(스케줄·돌봄·앨범·상점·메뉴 + 동네로 나가기)
   // v3.2 — 메인 중복 '🎮 미니게임' 버튼 제거(연습용 미니게임은 ☰ 메뉴 안) · 📅 이번 주 스케줄 중심 통일
   const scheduleBtn = el('button', { class: 'btn primary home-schedule-btn', 'data-tutorial': 'schedule' });
   const careBtn = el('button', { class: 'btn home-care-btn', 'data-tutorial': 'care' });
@@ -192,11 +192,10 @@ export function mountHome(shell, root) {
   const shopBtn = el('button', { type: 'button', class: 'btn home-shop-btn', 'data-shop-shortcut': 'dock' });
   const menuBtn = el('button', { class: 'btn home-menu-btn' });
   const goBtn = el('button', { class: 'btn home-go-town grow', 'data-tutorial': 'explore' });
-  // v2.6 P0 — AP 가 남아 있어도 바로 주를 마감하는 '이번 주 마감' 버튼
-  const endWeekBtn = el('button', { class: 'btn ghost home-endweek-btn', 'data-action': 'end-week-now' });
+  // v4.0.6 — 중복 건너뛰기 정리: '⏭ 이번 주 마감' 버튼 삭제(스케줄을 편성·실행해야 주가 진행된다)
   const schedRow = el('div', { class: 'home-schedule-row' }, [scheduleBtn]);
   const menuRow = el('div', { class: 'home-main-row four' }, [careBtn, albumBtn, shopBtn, menuBtn]);
-  const actions = el('div', { class: 'home-actions' }, [goBtn, endWeekBtn]);
+  const actions = el('div', { class: 'home-actions' }, [goBtn]);
   const dock = el('div', { class: 'azit-bottom' }, [bubble, schedRow, menuRow, actions]);
 
   // v3.2 — 1~4주차 심쿵 아기 독: 돌봄 버튼(주차별 · 2~4주차 형제들이랑 놀기 포함) + 📸 추억 앨범
@@ -596,8 +595,8 @@ export function mountHome(shell, root) {
     clear(needsHost);
     needsHost.appendChild(shell.needChips());
 
-    // v3.0 — 메인 버튼: 📅 이번 주 스케줄 · 🎮 미니게임 (주간 루프의 핵심, 1터치 진입)
-    //   + 🥣 돌봄 · 📸 추억 앨범 · ☰ 메뉴 + 🗺 동네로 나가기(보조 탐험) · ⏭ 이번 주 마감 = 7개 (≤ 10, v3.6.1 상태창 상시 노출로 HUD 토글 제거)
+    // v3.0 — 메인 버튼: 📅 이번 주 스케줄 · 🥣 돌봄 · 📸 추억 앨범 · 🛍️ 상점 · ☰ 메뉴 + 🗺 동네로 나가기(보조 탐험)
+    // v4.0.6 — '⏭ 이번 주 마감' 버튼 삭제(스케줄을 편성·실행해야 주가 진행된다)
     const schedInfo = typeof e.scheduleInfo === 'function' ? e.scheduleInfo() : null;
     scheduleBtn.innerHTML = '';
     scheduleBtn.dataset.executed = st.scheduleExecuted ? '1' : '0';
@@ -626,12 +625,6 @@ export function mountHome(shell, root) {
       if (st.ap <= 0) return;
       e.recordActualTouch('town_open', '동네로 나가기');
       shell.mount('town');
-    };
-    endWeekBtn.innerHTML = '';
-    endWeekBtn.classList.toggle('is-ready', st.ap <= 0);
-    endWeekBtn.append(el('span', { class: 'lb', text: '⏭ 이번 주 마감' }), el('span', { class: 'sub', text: st.ap > 0 ? `행동력 ${st.ap} 남아도 바로 마감` : '정산하러 가기' }));
-    endWeekBtn.onclick = () => {
-      endWeekNow({ shell, engine: e });
     };
 
     const wcState = getCareSheetState(e.state.weeklyCare || {}, st.inventory || {});

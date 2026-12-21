@@ -1,18 +1,25 @@
 /**
- * 〈길냥이 메이커〉 v4.0 → v4.0.5 — 프메식 3칸 스케줄 미니 실행창
+ * 〈길냥이 메이커〉 v4.0 → v4.0.6 — 프메식 3칸 스케줄 미니 실행창
  * 파일명: pm_stage_runner_v40.js (cat-maker/v2_rebuild/ 규격)
  *
  * 주요 기능:
- * - 스케줄 3칸 [실행] 시 화면 중앙 미니 실행창 모달 오픈 → 1칸 → 2칸 → 3칸 순서 진행 (각 5초 = SLOT_DURATION_MS 5000)
- * - 상단 우측 `1x / 2x` 배속 토글 + `⏸ 일시정지 / ▶ 재개` 토글 (5초 여유 동안 직접 플레이 버튼을 누를 시간 확보)
- * - 활동별 수채화 배경 + 활동에 맞는 내 고양이 포즈 스프라이트(사냥=hunt · 다툼=angry · 훈련=jump · 인사=happy · 휴식=sleepy)
- * - 고양이 대사 한 줄·실시간 `+엽전`, `+스탯` 팝업·남은 시간 카운트다운(`⏱ 5.0초`)·진행바 연출
+ * - 스케줄 3칸 [실행] 시 화면 중앙 미니 실행창 모달 오픈 → 1칸 → 2칸 → 3칸 순서 진행 (각 10초 = SLOT_DURATION_MS 10000 · 3칸=30초)
+ * - 상단 우측 `1x / 2x` 배속 토글(2x = 5초) + `⏸ 일시정지 / ▶ 재개` 토글 (10초 여유 동안 직접 플레이 버튼을 누를 시간 확보)
+ * - 활동별 수채화 배경(계절 일치) + 활동에 맞는 내 고양이 포즈 스프라이트(hunt · angry · jump · happy · sleepy)
+ *   · 10초 동안 페이즈별로 포즈·움직임·대사가 살아 움직인다(예: 사냥 hunt 질주 → jump 덮치기 → happy 냠냠)
+ * - v4.0.6 — 활동별 캔버스/DOM 미니 이펙트:
+ *   · 사냥(hunt_forage) = 수풀 사이 질주 + 흙먼지/잎/스파크
+ *   · 영역순찰(patrol_clash) = 경계 레이더 스캔 + ❗ 경고 + 긴장 붉은 기운
+ *   · 동네인사(social_parttime) = 하트/반짝/음표
+ *   · 훈련·그루밍(train_groom) = 점프 링 + 별빛
+ *   · 휴식·산책(rest_walk) = 쉼터 낮잠 + Zzz/별빛/초승달
+ * - 고양이 대사(입장→중반→후반)·실시간 `+엽전`, `+스탯` 팝업·남은 시간 카운트다운(`⏱ 10.0초`)·진행바 연출
  * - 기본 자동 진행 = 보상 100%
  * - 하단 강조 버튼 `[✋ 직접 해서 130% 받기]` → 클릭 시 해당 칸 미니게임 즉시 진입(클리어 시 1.3배 보상),
  *   복귀 시 `🔥 직접 플레이 130% 보너스 적용! (+30% 추가)` 하이라이트 배너 + 실제 applyScheduleSlot 결과 한 줄 표시
  */
 
-export const SLOT_DURATION_MS = 5000;
+export const SLOT_DURATION_MS = 10000;
 export const AUTO_REWARD_MULT = 1.0;
 export const MANUAL_REWARD_MULT = 1.3;
 
@@ -30,42 +37,69 @@ const STAT_LABELS = {
 };
 
 /**
- * v4.0.5 — 스케줄 활동별 실행창 연출 프로필
+ * v4.0.6 — 스케줄 활동별 실행창 연출 프로필
  *  · pose: assets/sprites/{breed}_{pose}.webp (happy·sleepy·hungry·hunt·jump·angry)
- *  · motion: 실행창 고양이 움직임(run·prowl·hop·rest·walk)
- *  · lines: [입장 대사, 후반 대사]
+ *  · poses: 10초 동안 페이즈별로 전환되는 포즈 순서(앞 포즈가 입장 기본값)
+ *  · motions: 페이즈별 고양이 움직임(run·prowl·pounce·hop·rest·walk)
+ *  · fx: 캔버스/DOM 미니 이펙트 종류(hunt·patrol·social·train·rest)
+ *  · lines: [입장 대사, 중반 대사, 후반 대사]
  */
 export const ACTIVITY_STAGE_PROFILES = Object.freeze({
   hunt_forage: {
     pose: 'hunt',
+    poses: ['hunt', 'jump', 'happy'],
     motion: 'run',
+    motions: ['run', 'pounce', 'hop'],
+    fx: 'hunt',
     zzz: false,
-    lines: ['냄새가 나… 풀숲에 맛있는 먹이가 있어!', '슥— 덮쳤다! 오늘 사냥 성공!']
+    lines: ['냄새가 나… 풀숲에 맛있는 먹이가 있어!', '슥— 덮쳤다! 오늘 사냥 성공!', '냠냠… 오늘 몫은 내 거야!']
   },
   patrol_clash: {
     pose: 'angry',
+    poses: ['angry', 'jump', 'angry'],
     motion: 'prowl',
+    motions: ['prowl', 'pounce', 'prowl'],
+    fx: 'patrol',
     zzz: false,
-    lines: ['이 골목은 내 영역이야. 긴장해!', '하악! 영역 사수 완료!']
+    lines: ['이 골목은 내 영역이야. 긴장해!', '하악! 영역 사수 완료!', '어슬렁… 내 냄새로 표시 완료!']
   },
   train_groom: {
     pose: 'jump',
+    poses: ['jump', 'happy', 'jump'],
     motion: 'hop',
+    motions: ['hop', 'hop', 'hop'],
+    fx: 'train',
     zzz: false,
-    lines: ['빗질 좋아! 폴짝폴짝 기분 좋아~', '반짝반짝 단정한 고양이 완성!']
+    lines: ['빗질 좋아! 폴짝폴짝 기분 좋아~', '반짝반짝 단정한 고양이 완성!', '한 번 더 폴짝! 오늘도 뽀송뽀송~']
   },
   social_parttime: {
     pose: 'happy',
+    poses: ['happy', 'jump', 'happy'],
     motion: 'hop',
+    motions: ['hop', 'hop', 'hop'],
+    fx: 'social',
     zzz: false,
-    lines: ['안녕하세요! 오늘도 심부름 도와드릴게요~', '칭찬 받았다! 엽전도 챙겼어!']
+    lines: ['안녕하세요! 오늘도 심부름 도와드릴게요~', '칭찬 받았다! 엽전도 챙겼어!', '또 만나요! 내일도 놀러올게요~']
   },
   rest_walk: {
     pose: 'sleepy',
+    poses: ['sleepy', 'sleepy', 'happy'],
     motion: 'rest',
+    motions: ['rest', 'rest', 'hop'],
+    fx: 'rest',
     zzz: true,
-    lines: ['처마 그늘은 포근해… 조금만 쉴게…', '쿨쿨… 꿈에서도 생선 냄새~']
+    lines: ['처마 그늘은 포근해… 조금만 쉴게…', '쿨쿨… 꿈에서도 생선 냄새~', '스르르… 꿈나라로 출발~']
   }
+});
+
+/** v4.0.6 — 활동별 미니 이펙트 메타 (QA·연출 공용) */
+export const ACTIVITY_STAGE_FX = Object.freeze({
+  hunt_forage: Object.freeze({ type: 'hunt', badges: ['💨', '🍃', '✨'] }),
+  patrol_clash: Object.freeze({ type: 'patrol', badges: ['❗', '👀', '⚡'] }),
+  social_parttime: Object.freeze({ type: 'social', badges: ['💛', '✨', '🎵'] }),
+  train_groom: Object.freeze({ type: 'train', badges: ['✨', '⭐', '🫧'] }),
+  rest_walk: Object.freeze({ type: 'rest', badges: ['💤', '🌟', '🌙'] }),
+  default: Object.freeze({ type: 'default', badges: ['✨'] })
 });
 
 export const DEFAULT_ACTIVITY_THEMES = {
@@ -84,6 +118,9 @@ export const DEFAULT_ACTIVITY_THEMES = {
   fish: { label: '생선 서리', bgGradient: 'linear-gradient(180deg,#e1f1f6 0%,#bedde8 100%)', motion: 'hop', accent: '#3c859e' },
   default: { label: '오늘의 일정', bgGradient: 'linear-gradient(180deg,#fff9ef 0%,#f4e5cd 100%)', motion: 'walk', accent: '#b8763e' }
 };
+
+const FX_W = 344;
+const FX_H = 222;
 
 function ensureRunnerStyles() {
   if (document.getElementById('pm-stage-runner-v40-style')) return;
@@ -175,16 +212,37 @@ function ensureRunnerStyles() {
       background-size: cover; background-position: center;
     }
     .pm40-modal.is-paused .pm40-stage::after {
-      content: ''; position: absolute; inset: 0; z-index: 5;
+      content: ''; position: absolute; inset: 0; z-index: 6;
       background: rgba(40, 30, 20, 0.16); pointer-events: none;
     }
     .pm40-stage-wash {
-      position: absolute; inset: 0;
-      background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.12), rgba(74,50,28,0.14));
+      position: absolute; inset: 0; z-index: 1;
+      background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.10), rgba(74,50,28,0.14));
       pointer-events: none;
     }
+    .pm40-fx-canvas {
+      position: absolute; inset: 0; z-index: 1;
+      width: 100%; height: 100%; display: block;
+      pointer-events: none;
+    }
+    .pm40-fx-dom {
+      position: absolute; inset: 0; z-index: 3;
+      pointer-events: none; overflow: hidden;
+    }
+    .pm40-fx-badge {
+      position: absolute;
+      font-size: 16px; font-weight: 900; line-height: 1;
+      filter: drop-shadow(0 2px 2px rgba(40, 26, 10, 0.25));
+      animation: pm40FxRise 1.25s ease-out forwards;
+      will-change: transform, opacity;
+    }
+    @keyframes pm40FxRise {
+      0% { opacity: 0; transform: translateY(8px) scale(0.7) rotate(-6deg); }
+      22% { opacity: 1; transform: translateY(0) scale(1.08) rotate(3deg); }
+      100% { opacity: 0; transform: translateY(-34px) scale(1.0) rotate(-4deg); }
+    }
     .pm40-badge {
-      position: absolute; top: 10px; left: 10px; z-index: 3;
+      position: absolute; top: 10px; left: 10px; z-index: 4;
       padding: 4px 10px; border-radius: 999px;
       background: rgba(255, 250, 240, 0.92);
       border: 1px solid rgba(190, 155, 110, 0.45);
@@ -192,7 +250,7 @@ function ensureRunnerStyles() {
       max-width: 66%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .pm40-countdown {
-      position: absolute; top: 10px; right: 10px; z-index: 3;
+      position: absolute; top: 10px; right: 10px; z-index: 4;
       padding: 4px 9px; border-radius: 999px;
       background: rgba(255, 246, 226, 0.95);
       border: 1.5px solid #eab26c;
@@ -201,7 +259,7 @@ function ensureRunnerStyles() {
     }
     .pm40-countdown[data-paused="1"] { background: #5c86c7; border-color: #466da9; color: #fff; }
     .pm40-progress-track {
-      position: absolute; left: 10px; right: 10px; bottom: 10px; height: 10px; z-index: 4;
+      position: absolute; left: 10px; right: 10px; bottom: 10px; height: 10px; z-index: 5;
       border-radius: 999px; background: rgba(255,255,255,0.72);
       border: 1px solid rgba(160, 120, 70, 0.28);
       overflow: hidden; box-shadow: inset 0 1px 2px rgba(90, 60, 30, 0.15);
@@ -217,6 +275,7 @@ function ensureRunnerStyles() {
       transform: translate(-50%, 0);
       display: flex; align-items: center; justify-content: center;
       pointer-events: none;
+      will-change: transform;
     }
     .pm40-cat-img {
       width: 100%; height: 100%; object-fit: contain;
@@ -242,7 +301,7 @@ function ensureRunnerStyles() {
       50% { opacity: 1; transform: translateY(-4px) scale(1.06); }
     }
     .pm40-cat-line {
-      position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 3;
+      position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 4;
       padding: 4px 9px; border-radius: 12px;
       background: rgba(255, 252, 245, 0.92);
       border: 1px solid rgba(200, 168, 124, 0.55);
@@ -313,18 +372,44 @@ function resolveTheme(slot) {
   const key = slot.activityId || slot.minigameId || slot.id || 'default';
   const base = DEFAULT_ACTIVITY_THEMES[key] || DEFAULT_ACTIVITY_THEMES.default;
   const profile = ACTIVITY_STAGE_PROFILES[key] || {};
+  const pose = slot.catPose || profile.pose || 'happy';
+  const motion = slot.motion || profile.motion || base.motion;
+  const poseSeq = Array.isArray(slot.poseSeq) && slot.poseSeq.length ? slot.poseSeq.slice() : (Array.isArray(profile.poses) && profile.poses.length ? profile.poses.slice() : [pose]);
+  const motionSeq = Array.isArray(slot.motionSeq) && slot.motionSeq.length ? slot.motionSeq.slice() : (Array.isArray(profile.motions) && profile.motions.length ? profile.motions.slice() : [motion]);
+  const fxMeta = ACTIVITY_STAGE_FX[key] || ACTIVITY_STAGE_FX.default;
   return {
     key,
     label: slot.title || slot.label || base.label,
     bgUrl: slot.bgUrl || slot.backgroundUrl || '',
     bgGradient: slot.bgGradient || base.bgGradient,
-    motion: slot.motion || profile.motion || base.motion,
+    motion,
+    motions: motionSeq,
     accent: slot.accent || base.accent,
-    pose: slot.catPose || profile.pose || 'happy',
+    pose,
+    poses: poseSeq,
     catImageUrl: slot.catImageUrl || '',
     lines: Array.isArray(slot.catLines) && slot.catLines.length ? slot.catLines : (profile.lines || []),
-    zzz: typeof slot.zzz === 'boolean' ? slot.zzz : !!profile.zzz
+    zzz: typeof slot.zzz === 'boolean' ? slot.zzz : !!profile.zzz,
+    fxType: slot.fx || profile.fx || fxMeta.type,
+    fxBadges: Array.isArray(slot.fxBadges) && slot.fxBadges.length ? slot.fxBadges : fxMeta.badges
   };
+}
+
+/** 페이즈(0~n-1) 경계 — 3단계: 0~40% · 40~78% · 78~100% / 2단계: 0~50% · 50~100% */
+function phaseIndexFor(ratio, count) {
+  if (count <= 1) return 0;
+  if (count === 2) return ratio < 0.5 ? 0 : 1;
+  if (ratio < 0.4) return 0;
+  if (ratio < 0.78) return 1;
+  return 2;
+}
+
+function lineIndexFor(ratio, count) {
+  if (count <= 1) return 0;
+  if (count === 2) return ratio < 0.5 ? 0 : 1;
+  if (ratio < 0.4) return 0;
+  if (ratio < 0.78) return 1;
+  return 2;
 }
 
 function scaleRewards(baseRewards = {}, mult = 1) {
@@ -385,6 +470,351 @@ function formatActualSummary(res) {
   return parts.join(' · ');
 }
 
+/* =========================================================================
+ * v4.0.6 — 활동별 캔버스 미니 이펙트 (10초 내내 생동감 있게)
+ * ========================================================================= */
+function createStageFxState() {
+  return {
+    type: 'default',
+    t: 0,
+    particles: [],
+    seed: Math.random() * 100,
+    dustAcc: 0,
+    leafAcc: 0,
+    sparkAcc: 0,
+    heartAcc: 0,
+    starAcc: 0,
+    zzzAcc: 0,
+    alertAcc: 0,
+    noteAcc: 0,
+    ringAcc: 0,
+    badgeAcc: 0,
+    spawnedCount: 0
+  };
+}
+
+function pushFxParticle(fx, p) {
+  fx.particles.push(p);
+  if (fx.particles.length > 140) fx.particles.splice(0, fx.particles.length - 140);
+}
+
+function spawnInitialFx(fx, type) {
+  const rand = (a, b) => a + Math.random() * (b - a);
+  if (type === 'hunt') {
+    for (let i = 0; i < 6; i += 1) pushFxParticle(fx, { kind: 'dust', x: rand(60, FX_W - 60), y: FX_H - 44 + rand(-4, 8), vx: rand(-26, 26), vy: rand(-18, -4), life: 0.5, max: 0.5, size: rand(2.6, 5.2), color: '#e6d2ad', grav: 8, rot: 0, vr: 0 });
+    for (let i = 0; i < 3; i += 1) pushFxParticle(fx, { kind: 'leaf', x: rand(20, FX_W - 20), y: rand(70, FX_H - 70), vx: rand(-34, 34), vy: rand(-22, -4), life: 0.8, max: 0.8, size: rand(3, 5), color: '#7fae5c', grav: 26, rot: rand(0, 6.28), vr: rand(-4, 4) });
+  } else if (type === 'patrol') {
+    for (let i = 0; i < 2; i += 1) pushFxParticle(fx, { kind: 'alert', x: rand(40, FX_W - 40), y: rand(52, 92), vx: 0, vy: -10, life: 0.9, max: 0.9, size: 15, color: '#e4573d', grav: 0, rot: 0, vr: 0 });
+  } else if (type === 'social') {
+    for (let i = 0; i < 3; i += 1) pushFxParticle(fx, { kind: 'heart', x: rand(40, FX_W - 40), y: rand(70, FX_H - 70), vx: rand(-12, 12), vy: rand(-32, -18), life: 1.1, max: 1.1, size: rand(6, 10), color: '#ef7d9c', grav: -4, rot: rand(-0.3, 0.3), vr: rand(-1, 1) });
+  } else if (type === 'train') {
+    for (let i = 0; i < 4; i += 1) pushFxParticle(fx, { kind: 'star', x: rand(40, FX_W - 40), y: rand(50, FX_H - 70), vx: rand(-10, 10), vy: rand(-26, -10), life: 0.9, max: 0.9, size: rand(5, 9), color: '#ffe38a', grav: -2, rot: rand(0, 6.28), vr: rand(-3, 3) });
+  } else if (type === 'rest') {
+    for (let i = 0; i < 3; i += 1) pushFxParticle(fx, { kind: 'zzz', x: FX_W / 2 + rand(24, 64), y: rand(96, 150), vx: rand(4, 12), vy: rand(-16, -8), life: 1.4, max: 1.4, size: rand(11, 16), color: '#7b8fc4', grav: 0, rot: 0, vr: 0 });
+    for (let i = 0; i < 5; i += 1) pushFxParticle(fx, { kind: 'star', x: rand(16, FX_W - 16), y: rand(24, 96), vx: 0, vy: -3, life: 1.2, max: 1.2, size: rand(3, 6), color: '#fff2b0', grav: 0, rot: rand(0, 6.28), vr: 0.6 });
+  } else {
+    for (let i = 0; i < 2; i += 1) pushFxParticle(fx, { kind: 'star', x: rand(30, FX_W - 30), y: rand(50, 120), vx: 0, vy: -8, life: 0.9, max: 0.9, size: 6, color: '#ffe38a', grav: 0, rot: 0, vr: 2 });
+  }
+}
+
+function updateStageFx(fx, type, dt, ratio, nowMs, cx, cy) {
+  fx.t += dt;
+  const t = nowMs * 0.001;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  // 스폰 누적기
+  if (type === 'hunt') {
+    fx.dustAcc += dt;
+    fx.leafAcc += dt;
+    fx.sparkAcc += dt;
+    while (fx.dustAcc >= 0.09) {
+      fx.dustAcc -= 0.09;
+      pushFxParticle(fx, { kind: 'dust', x: cx + rand(-16, 16), y: FX_H - 44 + rand(-6, 8), vx: rand(-30, 30), vy: rand(-22, -6), life: 0.46, max: 0.46, size: rand(2.4, 5.4), color: '#e8d6b3', grav: 10, rot: 0, vr: 0 });
+    }
+    while (fx.leafAcc >= 0.34) {
+      fx.leafAcc -= 0.34;
+      pushFxParticle(fx, { kind: 'leaf', x: rand(16, FX_W - 16), y: rand(60, FX_H - 76), vx: rand(-42, 42), vy: rand(-26, -8), life: 0.8, max: 0.8, size: rand(2.8, 5.0), color: Math.random() < 0.5 ? '#7fae5c' : '#b6cf7c', grav: 30, rot: rand(0, 6.28), vr: rand(-5, 5) });
+    }
+    while (fx.sparkAcc >= 0.52) {
+      fx.sparkAcc -= 0.52;
+      pushFxParticle(fx, { kind: 'spark', x: cx + rand(-46, 46), y: rand(56, FX_H - 90), vx: rand(-18, 18), vy: rand(-32, -10), life: 0.62, max: 0.62, size: rand(8, 13), color: '#ffd45e', grav: 4, rot: rand(0, 6.28), vr: rand(-4, 4) });
+    }
+  } else if (type === 'patrol') {
+    fx.alertAcc += dt;
+    fx.ringAcc += dt;
+    while (fx.alertAcc >= 0.5) {
+      fx.alertAcc -= 0.5;
+      const leftSide = Math.random() < 0.5;
+      pushFxParticle(fx, { kind: 'alert', x: leftSide ? rand(24, 76) : rand(FX_W - 76, FX_W - 24), y: rand(48, 96), vx: 0, vy: -12, life: 0.85, max: 0.85, size: 15, color: '#e4573d', grav: 0, rot: 0, vr: 0 });
+    }
+    while (fx.ringAcc >= 0.42) {
+      fx.ringAcc -= 0.42;
+      pushFxParticle(fx, { kind: 'ring', x: cx, y: cy, vx: 0, vy: 0, life: 0.7, max: 0.7, size: 16, color: '#ffb37a', grav: 0, rot: 0, vr: 0 });
+    }
+  } else if (type === 'social') {
+    fx.heartAcc += dt;
+    fx.sparkAcc += dt;
+    fx.noteAcc += dt;
+    while (fx.heartAcc >= 0.3) {
+      fx.heartAcc -= 0.3;
+      pushFxParticle(fx, { kind: 'heart', x: rand(30, FX_W - 30), y: rand(70, FX_H - 74), vx: rand(-14, 14), vy: rand(-34, -18), life: 1.1, max: 1.1, size: rand(5.5, 10), color: Math.random() < 0.5 ? '#ef7d9c' : '#f79b8c', grav: -6, rot: rand(-0.3, 0.3), vr: rand(-1.2, 1.2) });
+    }
+    while (fx.sparkAcc >= 0.42) {
+      fx.sparkAcc -= 0.42;
+      pushFxParticle(fx, { kind: 'spark', x: rand(20, FX_W - 20), y: rand(50, FX_H - 80), vx: rand(-8, 8), vy: rand(-22, -8), life: 0.62, max: 0.62, size: rand(7, 11), color: '#ffd45e', grav: 0, rot: rand(0, 6.28), vr: rand(-3, 3) });
+    }
+    while (fx.noteAcc >= 0.58) {
+      fx.noteAcc -= 0.58;
+      pushFxParticle(fx, { kind: 'note', x: rand(36, FX_W - 36), y: rand(70, FX_H - 84), vx: rand(-10, 10), vy: rand(-24, -12), life: 0.9, max: 0.9, size: rand(12, 15), color: '#c99a3e', grav: -2, rot: 0, vr: 0 });
+    }
+  } else if (type === 'train') {
+    fx.starAcc += dt;
+    fx.sparkAcc += dt;
+    fx.ringAcc += dt;
+    while (fx.starAcc >= 0.2) {
+      fx.starAcc -= 0.2;
+      pushFxParticle(fx, { kind: 'star', x: cx + rand(-66, 66), y: rand(48, FX_H - 66), vx: rand(-16, 16), vy: rand(-34, -14), life: 0.82, max: 0.82, size: rand(5, 10), color: Math.random() < 0.5 ? '#ffe38a' : '#fff6cf', grav: 2, rot: rand(0, 6.28), vr: rand(-4, 4) });
+    }
+    while (fx.sparkAcc >= 0.36) {
+      fx.sparkAcc -= 0.36;
+      pushFxParticle(fx, { kind: 'spark', x: rand(24, FX_W - 24), y: rand(52, FX_H - 76), vx: rand(-8, 8), vy: rand(-22, -8), life: 0.6, max: 0.6, size: rand(6, 10), color: '#ffe38a', grav: 0, rot: rand(0, 6.28), vr: rand(-3, 3) });
+    }
+    while (fx.ringAcc >= 0.5) {
+      fx.ringAcc -= 0.5;
+      pushFxParticle(fx, { kind: 'ring', x: cx, y: cy, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 14, color: '#cbb6ff', grav: 0, rot: 0, vr: 0 });
+    }
+  } else if (type === 'rest') {
+    fx.zzzAcc += dt;
+    fx.starAcc += dt;
+    while (fx.zzzAcc >= 0.5) {
+      fx.zzzAcc -= 0.5;
+      pushFxParticle(fx, { kind: 'zzz', x: cx + rand(22, 62), y: rand(102, 150), vx: rand(4, 12), vy: rand(-18, -9), life: 1.35, max: 1.35, size: rand(10, 15), color: '#7b8fc4', grav: 0, rot: 0, vr: 0 });
+    }
+    while (fx.starAcc >= 0.28) {
+      fx.starAcc -= 0.28;
+      pushFxParticle(fx, { kind: 'star', x: rand(12, FX_W - 12), y: rand(20, 104), vx: 0, vy: -3, life: 1.15, max: 1.15, size: rand(3, 6.5), color: Math.random() < 0.5 ? '#fff2b0' : '#d7e3ff', grav: 0, rot: rand(0, 6.28), vr: 0.8 });
+    }
+  } else {
+    fx.sparkAcc += dt;
+    while (fx.sparkAcc >= 0.5) {
+      fx.sparkAcc -= 0.5;
+      pushFxParticle(fx, { kind: 'spark', x: rand(24, FX_W - 24), y: rand(50, 130), vx: 0, vy: -12, life: 0.7, max: 0.7, size: 8, color: '#ffd45e', grav: 0, rot: 0, vr: 2 });
+    }
+  }
+
+  void t;
+  void ratio;
+
+  // 파티클 이동
+  for (let i = fx.particles.length - 1; i >= 0; i -= 1) {
+    const p = fx.particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      fx.particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += (p.grav || 0) * dt;
+    p.rot += (p.vr || 0) * dt;
+  }
+}
+
+function renderStageFx(ctx, fx, type, ratio, nowMs, cx, cy) {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, FX_W, FX_H);
+  const t = nowMs * 0.001;
+  const W = FX_W;
+  const H = FX_H;
+
+  // ---- 활동별 배경 레이어 ----
+  if (type === 'hunt') {
+    // 수풀 사이 질주 — 아래쪽 풀잎 물결 + 좌우 덤불
+    ctx.save();
+    ctx.fillStyle = 'rgba(94, 144, 78, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(20, H - 14, 44, 36, 0, 0, Math.PI * 2);
+    ctx.ellipse(W - 18, H - 16, 46, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(84, 136, 70, 0.62)';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 12; i += 1) {
+      const gx = ((i * 31 + fx.seed * 13) % (W + 24)) - 12;
+      const sway = Math.sin(t * 2.6 + i * 0.9) * 7;
+      ctx.lineWidth = 2.6;
+      for (let k = -1; k <= 1; k += 1) {
+        ctx.beginPath();
+        ctx.moveTo(gx + k * 5, H);
+        ctx.quadraticCurveTo(gx + k * 5 + sway * 0.35, H - 14, gx + k * 6 + sway, H - 24 - Math.abs(k) * 5);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  } else if (type === 'patrol') {
+    // 경계 레이더 스캔 빔 + 긴장 붉은 기운
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5.2);
+    ctx.fillStyle = `rgba(196, 66, 42, ${0.045 + pulse * 0.055})`;
+    ctx.fillRect(0, 0, W, H);
+    const sweepAng = Math.sin(t * 1.7) * 0.95;
+    ctx.translate(cx, cy);
+    ctx.rotate(sweepAng);
+    const grad = ctx.createLinearGradient(0, 0, 150, 0);
+    grad.addColorStop(0, 'rgba(255, 150, 96, 0.34)');
+    grad.addColorStop(1, 'rgba(255, 150, 96, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 150, -0.34, 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 196, 132, ${0.35 + pulse * 0.35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 58 + pulse * 10, -0.34, 0.34);
+    ctx.stroke();
+    ctx.restore();
+  } else if (type === 'social') {
+    // 따뜻한 보케 반짝임
+    ctx.save();
+    for (let i = 0; i < 8; i += 1) {
+      const bx = ((i * 53 + fx.seed * 7) % W);
+      const by = 36 + ((i * 37) % (H - 110));
+      const a = 0.1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 1.9 + i));
+      ctx.fillStyle = `rgba(255, 228, 160, ${a})`;
+      ctx.beginPath();
+      ctx.arc(bx, by, 18 + (i % 3) * 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (type === 'train') {
+    // 점프 리듬 링 펄스
+    ctx.save();
+    const k = (t * 0.9) % 1;
+    ctx.strokeStyle = `rgba(202, 184, 255, ${0.5 * (1 - k)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(cx, H - 46, 34 + k * 46, 10 + k * 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const k2 = (t * 0.9 + 0.5) % 1;
+    ctx.strokeStyle = `rgba(255, 232, 150, ${0.42 * (1 - k2)})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, H - 46, 34 + k2 * 46, 10 + k2 * 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (type === 'rest') {
+    // 밤하늘 별빛 + 초승달
+    ctx.save();
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, 'rgba(28, 36, 78, 0.44)');
+    sky.addColorStop(0.6, 'rgba(52, 58, 108, 0.20)');
+    sky.addColorStop(1, 'rgba(40, 40, 76, 0.08)');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 16; i += 1) {
+      const sx = ((i * 47 + fx.seed * 11) % W);
+      const sy = 14 + ((i * 29 + fx.seed * 5) % 110);
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.3));
+      ctx.fillStyle = `rgba(255, 246, 196, ${0.35 + tw * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.2 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 초승달
+    ctx.fillStyle = 'rgba(255, 246, 210, 0.9)';
+    ctx.beginPath();
+    ctx.arc(W - 44, 38, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(W - 51, 33, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---- 파티클 ----
+  for (const p of fx.particles) {
+    const k = p.life / (p.max || 1);
+    const alpha = Math.max(0, Math.min(1, k));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (p.kind === 'dust') {
+      ctx.fillStyle = p.color || '#e8d6b3';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (1.2 - k * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'leaf') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color || '#7fae5c';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.size * 1.6, p.size * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'spark' || p.kind === 'star') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color || '#ffd45e';
+      const s = p.size;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i += 1) {
+        const ang = (Math.PI / 4) * i;
+        const rad = i % 2 === 0 ? s : s * 0.32;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffbe6';
+      ctx.fill();
+    } else if (p.kind === 'heart') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      const s = p.size;
+      ctx.fillStyle = p.color || '#ef7d9c';
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.9);
+      ctx.bezierCurveTo(-s * 1.25, -s * 0.1, -s * 0.65, -s * 1.15, 0, -s * 0.38);
+      ctx.bezierCurveTo(s * 0.65, -s * 1.15, s * 1.25, -s * 0.1, 0, s * 0.9);
+      ctx.fill();
+    } else if (p.kind === 'zzz') {
+      ctx.fillStyle = p.color || '#7b8fc4';
+      ctx.font = `900 ${p.size}px "Pretendard", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('z', p.x, p.y);
+    } else if (p.kind === 'alert') {
+      ctx.fillStyle = p.color || '#e4573d';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - p.size * 0.55, p.size * 0.86, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 252, 245, 0.95)';
+      ctx.font = `900 ${p.size}px "Pretendard", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', p.x, p.y - p.size * 0.5);
+    } else if (p.kind === 'note') {
+      ctx.fillStyle = p.color || '#c99a3e';
+      ctx.font = `900 ${p.size}px "Pretendard", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('♪', p.x, p.y);
+    } else if (p.kind === 'ring') {
+      const prog = 1 - k;
+      ctx.strokeStyle = p.color || '#ffb37a';
+      ctx.lineWidth = 2.4 * k + 0.6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size + prog * 58, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  void ratio;
+}
+
 /**
  * 프메식 3칸 스케줄 미니 실행창 모달 오픈
  * @param {Object} options
@@ -417,12 +847,26 @@ export function openPmStageRunner(options = {}) {
   let rafId = null;
   let lastFrame = performance.now();
   let currentSlotLines = [];
-  let lineSwapped = false;
+  let currentLineIdx = -1;
+  let currentPhase = -1;
   let bonusCount = 0;
+  let currentTheme = null;
+  let fxState = createStageFxState();
+  let fxDomSpawned = 0;
+  const pendingTimers = new Set();
 
   const slotResults = [];
   const totalRewards = {};
   let currentSlotPopups = [];
+
+  const later = (fn, ms) => {
+    const id = window.setTimeout(() => {
+      pendingTimers.delete(id);
+      fn();
+    }, ms);
+    pendingTimers.add(id);
+    return id;
+  };
 
   // DOM 생성
   const backdrop = document.createElement('div');
@@ -480,7 +924,9 @@ export function openPmStageRunner(options = {}) {
     pill.dataset.activityId = s.activityId || s.id || '';
     pill.dataset.minigameId = s.minigameId || '';
     pill.dataset.catPose = t.pose;
+    pill.dataset.poseSeq = t.poses.join('>');
     pill.dataset.bgKey = s.bgKey || '';
+    pill.dataset.fxType = t.fxType;
     pill.dataset.catLine = (t.lines && t.lines[0]) || '';
     pill.textContent = `${idx + 1}. ${t.label}`;
     slotsBar.appendChild(pill);
@@ -492,6 +938,19 @@ export function openPmStageRunner(options = {}) {
 
   const wash = document.createElement('div');
   wash.className = 'pm40-stage-wash';
+
+  // v4.0.6 — 활동별 캔버스 미니 이펙트 + DOM 배지 레이어
+  const fxCanvas = document.createElement('canvas');
+  fxCanvas.className = 'pm40-fx-canvas';
+  fxCanvas.dataset.fxCanvas = '1';
+  fxCanvas.width = FX_W * 2;
+  fxCanvas.height = FX_H * 2;
+  const fxCtx = fxCanvas.getContext('2d');
+  if (fxCtx) fxCtx.setTransform(2, 0, 0, 2, 0, 0);
+
+  const fxDom = document.createElement('div');
+  fxDom.className = 'pm40-fx-dom';
+  fxDom.dataset.fxDom = '1';
 
   const badge = document.createElement('div');
   badge.className = 'pm40-badge';
@@ -541,7 +1000,7 @@ export function openPmStageRunner(options = {}) {
   progressFill.className = 'pm40-progress-fill';
   progressTrack.appendChild(progressFill);
 
-  stage.append(wash, badge, countdownEl, catWrap, zzzEl, catLineEl, popupLayer, progressTrack);
+  stage.append(wash, fxCanvas, fxDom, badge, countdownEl, catWrap, zzzEl, catLineEl, popupLayer, progressTrack);
 
   const planLineEl = document.createElement('div');
   planLineEl.className = 'pm40-plan-line';
@@ -572,7 +1031,24 @@ export function openPmStageRunner(options = {}) {
     el.style.color = color || '#e0583c';
     el.style.left = `${44 + Math.random() * 14}%`;
     popupLayer.appendChild(el);
-    window.setTimeout(() => el.remove(), 1080);
+    later(() => el.remove(), 1080);
+  };
+
+  const spawnFxBadge = (theme, immediate = false) => {
+    const badges = theme.fxBadges && theme.fxBadges.length ? theme.fxBadges : ['✨'];
+    const text = badges[(fxState.spawnedCount + Math.floor(Math.random() * badges.length)) % badges.length];
+    const el = document.createElement('span');
+    el.className = 'pm40-fx-badge';
+    el.dataset.fxBadge = theme.fxType;
+    el.textContent = text;
+    el.style.left = `${10 + Math.random() * 76}%`;
+    el.style.top = `${22 + Math.random() * 42}%`;
+    el.style.animationDelay = immediate ? '0ms' : '0ms';
+    fxDom.appendChild(el);
+    fxState.spawnedCount += 1;
+    fxDomSpawned += 1;
+    stage.dataset.fxSpawned = String(fxState.spawnedCount);
+    later(() => el.remove(), 1300);
   };
 
   const updateCountdown = () => {
@@ -588,12 +1064,42 @@ export function openPmStageRunner(options = {}) {
     }
   };
 
+  const poseUrlFor = (theme, pose) => {
+    const base = theme.catImageUrl || options.catImageUrl || '';
+    if (!base) return '';
+    if (pose === theme.pose) return base;
+    const re = new RegExp(`_${theme.pose}\\.webp`);
+    if (re.test(base)) return base.replace(re, `_${pose}.webp`);
+    return base.replace(/_[a-z]+\.webp/, `_${pose}.webp`);
+  };
+
+  const applyPosePhase = (idx, theme, phaseIdx) => {
+    const poses = theme.poses || [theme.pose];
+    const motions = theme.motions || [theme.motion];
+    const pose = poses[Math.min(poses.length - 1, phaseIdx)] || theme.pose;
+    const motion = motions[Math.min(motions.length - 1, phaseIdx)] || theme.motion;
+    currentPhase = phaseIdx;
+    stage.dataset.phase = String(phaseIdx);
+    stage.dataset.phaseCount = String(poses.length);
+    stage.dataset.catPose = pose;
+    stage.dataset.motion = motion;
+    catImg.dataset.cut = pose;
+    catImg.dataset.phase = String(phaseIdx);
+    const url = poseUrlFor(theme, pose);
+    if (url && catImg.getAttribute('src') !== url) catImg.src = url;
+    else if (!url && options.catImageUrl && catImg.getAttribute('src') !== options.catImageUrl) catImg.src = options.catImageUrl;
+    // 휴식 칸은 끝 페이즈(기지개 happy)에 Zzz 를 잠시 숨긴다
+    if (theme.fxType === 'rest' && poses.length >= 3) zzzEl.hidden = phaseIdx >= 2;
+  };
+
   const applySlotTheme = (idx) => {
     const slot = slots[idx];
     const theme = resolveTheme(slot);
+    currentTheme = theme;
     slotElapsedMs = 0;
     nextPopupIdx = 0;
-    lineSwapped = false;
+    currentLineIdx = -1;
+    currentPhase = -1;
     progressFill.style.width = '0%';
     stage.dataset.paused = paused ? '1' : '0';
     countdownEl.dataset.paused = paused ? '1' : '0';
@@ -603,24 +1109,41 @@ export function openPmStageRunner(options = {}) {
       : theme.bgGradient;
     badge.textContent = `${idx + 1}칸 · ${theme.label} (100%)`;
 
-    // v4.0.5 — 활동별 포즈 스프라이트·배경·움직임 메타
+    // v4.0.5 → v4.0.6 — 활동별 포즈 스프라이트·배경·움직임·이펙트 메타
     stage.dataset.activityId = slot.activityId || slot.id || '';
     stage.dataset.minigameId = slot.minigameId || '';
-    stage.dataset.catPose = theme.pose;
-    stage.dataset.motion = theme.motion;
     stage.dataset.bgKey = slot.bgKey || '';
-    const poseUrl = theme.catImageUrl || options.catImageUrl || '';
+    stage.dataset.basePose = theme.pose;
+    stage.dataset.poseSeq = theme.poses.join('>');
+    stage.dataset.motionSeq = theme.motions.join('>');
+    stage.dataset.fxType = theme.fxType;
+    stage.dataset.fx = theme.fxType;
+    stage.dataset.fxSpawned = '0';
+
+    // FX 초기화 + 첫 프레임부터 바로 보이도록 초기 파티클/배지 스폰
+    fxState = createStageFxState();
+    fxState.type = theme.fxType;
+    fxDom.innerHTML = '';
+    fxDomSpawned = 0;
+    spawnInitialFx(fxState, theme.fxType);
+    spawnFxBadge(theme, true);
+    spawnFxBadge(theme, true);
+    renderStageFx(fxCtx, fxState, theme.fxType, 0, performance.now(), FX_W / 2, FX_H - 70);
+
+    const poseUrl = poseUrlFor(theme, theme.pose) || options.catImageUrl || '';
     if (poseUrl) {
       if (catImg.getAttribute('src') !== poseUrl) catImg.src = poseUrl;
       catImg.hidden = false;
       catFallback.hidden = true;
     }
-    catImg.dataset.cut = theme.pose;
-    catImg.dataset.activityId = slot.activityId || slot.id || '';
+    applyPosePhase(idx, theme, 0);
+
     zzzEl.hidden = !theme.zzz;
+    stage.dataset.zzzOn = theme.zzz ? '1' : '0';
 
     currentSlotLines = theme.lines || [];
     catLineEl.textContent = currentSlotLines[0] || '';
+    catLineEl.dataset.lineIndex = '0';
 
     slotPills.forEach((pill, i) => {
       pill.dataset.state = i < idx ? 'done' : i === idx ? 'active' : 'pending';
@@ -781,29 +1304,49 @@ export function openPmStageRunner(options = {}) {
     if (!pausedForManual) {
       if (!paused) {
         const dt = rawDt * speedMult;
+        const dtSec = dt / 1000;
         slotElapsedMs += dt;
         const ratio = Math.min(1, slotElapsedMs / SLOT_DURATION_MS);
         progressFill.style.width = `${Math.round(ratio * 100)}%`;
         updateCountdown();
 
-        // v4.0.5 — 활동별 고양이 수채화 이미지 움직임(사냥 질주 · 다툼 으르렁 · 훈련 폴짝 · 휴식 스르르 · 인사 통통)
-        const theme = resolveTheme(slots[currentIdx]);
+        const theme = currentTheme || resolveTheme(slots[currentIdx]);
+
+        // v4.0.6 — 페이즈별 포즈·움직임 전환 (10초 동안 생동감 있게)
+        const nPoses = theme.poses.length;
+        const phaseIdx = phaseIndexFor(ratio, nPoses);
+        if (phaseIdx !== currentPhase) applyPosePhase(currentIdx, theme, phaseIdx);
+
+        // v4.0.5 → v4.0.6 — 활동별 고양이 수채화 이미지 움직임(사냥 질주·덮치기 · 다툼 으르렁 · 훈련 폴짝 · 휴식 스르르 · 인사 통통)
+        const motion = theme.motions[Math.min(theme.motions.length - 1, currentPhase)] || theme.motion;
         const phase = now * 0.005 * speedMult;
         let xOffset;
         let yOffset;
         let flip = 1;
         let tilt;
-        if (theme.motion === 'rest') {
+        let scale = 1;
+        if (motion === 'rest') {
           xOffset = Math.sin(now * 0.0016) * 6;
           yOffset = Math.sin(now * 0.003) * 2.5 + 2;
           tilt = Math.sin(now * 0.0022) * 2.2;
-        } else if (theme.motion === 'run' || theme.motion === 'prowl') {
-          const sp = theme.motion === 'run' ? 1.35 : 0.9;
-          xOffset = Math.sin(phase * sp) * 58;
-          yOffset = -Math.abs(Math.sin(phase * sp * 2.1)) * (theme.motion === 'run' ? 14 : 8);
-          flip = Math.cos(phase * sp) >= 0 ? 1 : -1;
-          tilt = Math.sin(phase * sp * 2.2) * 7;
-        } else if (theme.motion === 'hop') {
+          scale = 1 + Math.sin(now * 0.003) * 0.012;
+        } else if (motion === 'run') {
+          xOffset = Math.sin(phase * 1.35) * 58;
+          yOffset = -Math.abs(Math.sin(phase * 1.35 * 2.1)) * 14;
+          flip = Math.cos(phase * 1.35) >= 0 ? 1 : -1;
+          tilt = Math.sin(phase * 1.35 * 2.2) * 7;
+        } else if (motion === 'prowl') {
+          xOffset = Math.sin(phase * 0.9) * 44;
+          yOffset = -Math.abs(Math.sin(phase * 0.9 * 2.1)) * 8;
+          flip = Math.cos(phase * 0.9) >= 0 ? 1 : -1;
+          tilt = Math.sin(phase * 0.9 * 2.2) * 8;
+        } else if (motion === 'pounce') {
+          xOffset = Math.sin(phase * 1.5) * 46;
+          yOffset = -Math.abs(Math.sin(phase * 1.5)) * 30;
+          flip = Math.cos(phase * 1.5) >= 0 ? 1 : -1;
+          tilt = Math.sin(phase * 1.5 * 2.4) * 9;
+          scale = 1.02 + Math.abs(Math.sin(phase * 1.5)) * 0.04;
+        } else if (motion === 'hop') {
           xOffset = Math.sin(phase) * 34;
           yOffset = -Math.abs(Math.sin(phase * 1.9)) * 26;
           flip = Math.cos(phase) >= 0 ? 1 : -1;
@@ -814,12 +1357,28 @@ export function openPmStageRunner(options = {}) {
           flip = Math.cos(phase) >= 0 ? 1 : -1;
           tilt = Math.sin(phase * 2.2) * 5;
         }
-        catWrap.style.transform = `translate(calc(-50% + ${xOffset.toFixed(1)}px), ${yOffset.toFixed(1)}px) scaleX(${flip}) rotate(${tilt.toFixed(1)}deg)`;
+        catWrap.style.transform = `translate(calc(-50% + ${xOffset.toFixed(1)}px), ${yOffset.toFixed(1)}px) scale(${scale.toFixed(3)}) scaleX(${flip}) rotate(${tilt.toFixed(1)}deg)`;
+        stage.dataset.catOffsetX = String(Math.round(xOffset));
 
-        // 후반 대사로 한 번 바꿔 준다
-        if (!lineSwapped && ratio >= 0.5 && currentSlotLines.length > 1) {
-          catLineEl.textContent = currentSlotLines[1];
-          lineSwapped = true;
+        // v4.0.6 — 활동별 캔버스/DOM 미니 이펙트 업데이트·렌더
+        const fxCx = FX_W / 2 + Math.max(-58, Math.min(58, xOffset)) * 0.55;
+        const fxCz = FX_H - 64 + Math.max(-26, Math.min(6, yOffset));
+        updateStageFx(fxState, theme.fxType, dtSec, ratio, now, fxCx, fxCz);
+        renderStageFx(fxCtx, fxState, theme.fxType, ratio, now, fxCx, fxCz);
+        stage.dataset.fxParticles = String(fxState.particles.length);
+        // DOM 배지 스폰(약 0.72초마다)
+        fxState.badgeAcc += dtSec;
+        if (fxState.badgeAcc >= 0.72) {
+          fxState.badgeAcc = 0;
+          spawnFxBadge(theme, false);
+        }
+
+        // 대사: 입장 → 중반 → 후반 (2줄이면 50%, 3줄이면 42%·80%)
+        const lineIdx = lineIndexFor(ratio, currentSlotLines.length);
+        if (lineIdx !== currentLineIdx) {
+          currentLineIdx = lineIdx;
+          catLineEl.textContent = currentSlotLines[lineIdx] || '';
+          catLineEl.dataset.lineIndex = String(lineIdx);
         }
 
         // 실시간 +엽전, +스탯 팝업
@@ -846,6 +1405,8 @@ export function openPmStageRunner(options = {}) {
     if (closed) return;
     closed = true;
     if (rafId != null) cancelAnimationFrame(rafId);
+    pendingTimers.forEach((id) => window.clearTimeout(id));
+    pendingTimers.clear();
     speedBtn.removeEventListener('click', onToggleSpeed);
     pauseBtn.removeEventListener('click', onTogglePause);
     manualBtn.removeEventListener('click', onManualClick);

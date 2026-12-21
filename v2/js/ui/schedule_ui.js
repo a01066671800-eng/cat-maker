@@ -1,15 +1,15 @@
-// 〈길냥이 메이커 2.0〉 v3.0 — 프린세스 메이커식 주간 3칸 스케줄 UI
-//  · 아지트 1터치 「📅 이번 주 스케줄」 → 3칸 편성(5대 활동) → 실행(슬롯별 연출 + 17종 미니게임 + ⚡ 번개 건너뛰기)
+// 〈길냥이 메이커 2.0〉 v3.0 → v4.0.6 — 프린세스 메이커식 주간 3칸 스케줄 UI
+//  · 아지트 1터치 「📅 이번 주 스케줄」 → 3칸 편성(5대 활동) → 실행(10초 프메 실행창 + 17종 미니게임 직접 플레이)
 //    → 활동 성장(상한 500) → 주간 결산 → 계절 품평회 → 52주 엔딩
+//  · v4.0.6 — 중복 건너뛰기 정리: 시트의 '⏭ 바로 주 마감'(주 편성·실행 없이 스킵) 제거 — 스케줄을 실행해야 주가 진행된다
 //  · 자동 진행(0.75초·2.6초 강제 넘김) 없음 — 모든 전환은 명시적 터치
 import { el } from './dom.js';
 import { STAT_LABEL } from '../core/store.js';
 import { MINIGAMES, openMinigame, minigameBgKey } from './minigame.js';
-import { endWeekNow } from '../core/touch_budget_v26.js';
 import { catSpriteEl, catSpriteSrc } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { seasonBadge } from '../core/display.js';
-// v4.0 → v4.0.5 — 프메식 3칸 스케줄 미니 실행창(각 5초 · 일시정지 · 자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속 · 활동별 포즈/배경/대사)
+// v4.0 → v4.0.5 → v4.0.6 — 프메식 3칸 스케줄 미니 실행창(각 10초 · 일시정지 · 자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속 · 활동별 포즈/배경/대사/이펙트)
 import { openPmStageRunner, ACTIVITY_STAGE_PROFILES } from '../core/pm_stage_runner_v40.js';
 import { evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 import {
@@ -85,7 +85,6 @@ function injectScheduleStyles() {
     .v3-unlock-chip.new { background: #fff1df; border-color: #e6b06a; color: #8a4a12; }
     .v3-sched-foot { display: flex; gap: 8px; }
     .v3-sched-foot .btn { min-height: 46px; font-weight: 900; }
-    .v3-sched-foot .v3-end-week { flex: 0 0 36%; font-size: 12px; }
 
     /* ---------- 슬롯 인트로/결과 오버레이 ---------- */
     .v3-slot-intro-backdrop, .v3-slot-result-backdrop { position: fixed; inset: 0; z-index: 9720; background: rgba(18, 14, 10, 0.72); display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; }
@@ -102,7 +101,6 @@ function injectScheduleStyles() {
     .v3-intro-preview { font-size: 10.5px; font-weight: 700; color: #5b4630; }
     .v3-intro-actions { display: flex; gap: 8px; padding: 10px 14px 4px; }
     .v3-intro-actions .btn { min-height: 46px; font-weight: 900; }
-    .v3-slot-skip { flex: 0 0 42%; font-size: 12.5px; }
     .v3-intro-cancel { display: block; width: 100%; border: 0; background: transparent; color: #8a745c; font-family: inherit; font-size: 11.5px; font-weight: 700; padding: 8px 0 12px; cursor: pointer; }
     .v3-result-head { padding: 16px 16px 6px; display: flex; flex-direction: column; gap: 4px; }
     .v3-result-head .kicker { font-size: 10.5px; font-weight: 800; color: #2a6a43; }
@@ -451,7 +449,7 @@ export function openScheduleModal(shell) {
     ]);
     body.appendChild(unlockDetails);
 
-    // 하단 버튼 — 실행 / 주 마감
+    // v4.0.6 — 하단 버튼은 실행 하나만(중복 건너뛰기 '⏭ 바로 주 마감' 제거: 스케줄을 실행해야 주가 진행된다)
     const resumeCount = Array.isArray(s.scheduleLog) ? s.scheduleLog.length : 0;
     const runBtn = el('button', {
       type: 'button',
@@ -471,17 +469,7 @@ export function openScheduleModal(shell) {
         }
       },
     });
-    const endBtn = el('button', {
-      type: 'button',
-      class: 'btn ghost v3-end-week',
-      'data-end-week': '1',
-      text: '⏭ 바로 주 마감',
-      onclick: () => {
-        shell.close();
-        endWeekNow({ shell, engine: e });
-      },
-    });
-    body.appendChild(el('div', { class: 'sheet-foot v3-sched-foot' }, [runBtn, endBtn]));
+    body.appendChild(el('div', { class: 'sheet-foot v3-sched-foot' }, [runBtn]));
   }
 
   render();
@@ -521,7 +509,6 @@ function showSlotIntro(shell, info) {
       ]),
       el('div', { class: 'v3-intro-actions' }, [
         el('button', { type: 'button', class: 'btn primary grow v3-slot-play', 'data-slot-play': '1', text: '▶ 미니게임 시작', onclick: () => finish('play') }),
-        el('button', { type: 'button', class: 'btn ghost v3-slot-skip', 'data-slot-skip': '1', text: '⚡ 번개 건너뛰기', onclick: () => finish('skip') }),
       ]),
       el('button', { type: 'button', class: 'v3-intro-cancel v3-slot-cancel', text: '나중에 하기 (아지트로)', onclick: () => finish('cancel') }),
     ]);
@@ -562,7 +549,7 @@ function showSlotResult(shell, { slotIndex, activity, minigame, entry, minigameO
     const backdrop = el('div', { class: 'v3-slot-result-backdrop', 'data-slot-result': String(slotIndex) }, [
       el('div', { class: 'v3-slot-result-card' }, [
         el('div', { class: 'v3-result-head' }, [
-          el('span', { class: 'kicker', text: skipped ? `⚡ 번개 건너뛰기 완료 (보상 ${Math.round(LIGHTNING_SKIP_RATIO * 100)}%)` : `${slotIndex + 1}번째 일정 완료 ✨` }),
+          el('span', { class: 'kicker', text: `${slotIndex + 1}번째 일정 완료 ✨` }),
           el('h3', { text: `${activity.icon} ${activity.label} · ${minigame.emoji} ${minigame.title}` }),
         ]),
         el('div', { class: 'v3-result-chips', 'data-slot-result-chips': '1' }, chips),
@@ -645,6 +632,9 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       catPose: poseCut,
       catImageUrl: assetUrl(catSpriteSrc(e, poseCut)),
       motion: profile.motion,
+      poseSeq: profile.poses || [poseCut],
+      motionSeq: profile.motions || [profile.motion],
+      fx: profile.fx || activity.id,
       zzz: !!profile.zzz,
       catLines: profile.lines || [],
       planText: planParts.join(' · '),

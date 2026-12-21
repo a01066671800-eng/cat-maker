@@ -9,13 +9,8 @@
 
 import { assetUrl } from './dom.js';
 import { breedSpritePrefix } from '../minigames/minigame_fx_kit.js';
-import {
-  BABY_CARE_GRADE_WEIGHTS,
-  applyBabyMinigameOutcome,
-  mountBabyMinigame,
-} from '../minigames/baby_minigames_v32.js';
-// v3.3 P1-3 — 아기 미니게임 '⚡ 건너뛰기' 버튼 부착 (0.5x 가중치 + 무수치 감성 한 줄)
-import { attachBabySkipButton, BABY_SKIP_WEIGHT } from '../core/v33_life_stat_balance.js';
+// v4.0.6 — 아기 미니게임 모달 '⚡ 건너뛰기' 버튼 삭제(직접 플레이 모달 안 중복 스킵 정리)
+import { BABY_CARE_GRADE_WEIGHTS, applyBabyMinigameOutcome, mountBabyMinigame } from '../minigames/baby_minigames_v32.js';
 
 export const BABY_PHASE_MAX_WEEK = 4;
 
@@ -681,41 +676,8 @@ export function launchBabyCareMinigame(
     throw err;
   }
 
-  // v3.3 P1-3 — 4종 아기 미니게임 모달에 '⚡ 건너뛰기' 버튼 부착 (0.5x 가중치 · 무수치 감성 한 줄)
-  try {
-    const card = overlay.querySelector('.v321-card');
-    const skipBtn = attachBabySkipButton(
-      card,
-      meta.minigameId,
-      (outcome) => {
-        finishMinigame({
-          minigameId: outcome.minigameId,
-          grade: outcome.grade,
-          careWeight: outcome.careWeight ?? BABY_SKIP_WEIGHT,
-          skipped: true,
-          emotionLine: outcome.emotionLine,
-          score: 0,
-          maxScore: 0,
-          gradeLabel: '건너뛰기',
-        });
-      },
-      () => {
-        try {
-          if (handle && typeof handle.unmount === 'function') handle.unmount();
-          else if (typeof handle === 'function') handle();
-        } catch (err) {
-          /* 무시 */
-        }
-        handle = null;
-      }
-    );
-    if (skipBtn) {
-      skipBtn.style.display = 'block';
-      skipBtn.style.margin = '10px auto 0';
-    }
-  } catch (err) {
-    /* 건너뛰기 버튼 부착 실패해도 미니게임은 정상 진행 */
-  }
+  // v4.0.6 — 4종 아기 미니게임 모달의 '⚡ 건너뛰기' 버튼 삭제(직접 플레이 모달 안 중복 스킵 정리)
+  //   모달에는 X 닫기 버튼만 남는다.
 
   return {
     actionKey: key,
