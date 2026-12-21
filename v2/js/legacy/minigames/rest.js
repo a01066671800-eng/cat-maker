@@ -239,17 +239,14 @@
 
     /* ---------------- 그리기 도우미 ---------------- */
     function drawMoonAndStars(c) {
-      // 초승달
+      // 초승달 (아래로 열린 부드러운 달)
       c.save();
-      c.globalAlpha = 0.9;
-      c.fillStyle = 'rgba(255, 246, 214, 0.92)';
+      c.strokeStyle = 'rgba(255, 246, 214, 0.92)';
+      c.lineWidth = 8;
+      c.lineCap = 'round';
       c.beginPath();
-      c.arc(W - 60, 128, 26, 0, Math.PI * 2);
-      c.fill();
-      c.globalCompositeOperation = 'destination-out';
-      c.beginPath();
-      c.arc(W - 73, 119, 24, 0, Math.PI * 2);
-      c.fill();
+      c.arc(W - 52, 172, 16, Math.PI * 0.38, Math.PI * 1.62);
+      c.stroke();
       c.restore();
       // 별
       for (let i = 0; i < 14; i += 1) {
