@@ -1,5 +1,7 @@
 // baby_minigames_v32.js
-// 〈길냥이 메이커 v3.2.1 → v4.0.2〉 1~4주차 아기 시절 미니게임 4종
+// 〈길냥이 메이커 v3.2.1 → v4.0.4〉 1~4주차 아기 시절 미니게임 4종
+//  · v4.0.4 — 어미젖 꾹꾹이 왼발 꾹(_L) / 오른발 꾹(_R) 2프레임 꾹꾹이 애니메이션(7품종 × 2장 = 14장) 통합
+//    - 왼발/오른발 패드 입력 시 약 320ms 동안 activePose = 'L'/'R' → mom_suckle_{breed}_L/_R.webp 프레임 + 좌/우 기울임·눌림 반동
 //  · v4.0.2 — 어미젖·그루밍 전용 수채화 14장(7품종 × 2장) 통합: mom_suckle_{breed}.webp / mom_groom_{breed}.webp 메인 씬
 //    + 어미젖 꾹꾹이 젤리 발바닥 리듬 노트·판정 틀·쫀득 스쿼시·별빛 스파크 팡팡 업그레이드
 //  · v4.0.1 — 알밤2호(@albam2ho9) 님 비서 리메이크: 어미·아기 수채화 감성 + 3종 조작 완전 분리 (도형 고양이 0건)
@@ -877,7 +879,7 @@ function drawPawJellyFrame(c, cx, cy, s, opts = {}) {
 }
 
 /* =========================================================================
- * 1) 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 고양이 리듬게임 (v4.0.2 전용 수채화 장면 + 젤리 발바닥 리듬)
+ * 1) 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 고양이 리듬게임 (v4.0.4 2프레임 꾹꾹이 + 젤리 발바닥 리듬)
  *  · v4.0.2 — 정면 스탠딩 스프라이트 합성 제거 · 품종별 전용 수채화 일러스트
  *    assets/art/baby_scenes/mom_suckle_{breed}.webp (어미가 옆으로 누워 아기에게 젖을 먹이는 장면)를 메인 캔버스 씬으로 사용
  *  · 내려오는 말랑 3D 핑크 발바닥 젤리 노트 → 하단 발바닥 젤리 실루엣 판정 틀에 딱 포개지는 순간 PERFECT/GOOD/MISS
@@ -894,6 +896,9 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
   const bgEntry = assets.bg('assets/art/bg/bg_azit_shelter_spring.webp');
   // v4.0.2 메인 씬: 품종별 어미젖 수채화 일러스트 (장면 로드 전/실패 시에만 수채화 스프라이트로 폴백)
   const sceneEntry = assets.load(`${BABY_SCENE_BASE}mom_suckle_${motherBreed}.webp`);
+  // v4.0.4 — 왼발 꾹(_L) / 오른발 꾹(_R) 2프레임 꾹꾹이 애니메이션 프레임 프리로드
+  const sceneLEntry = assets.load(`${BABY_SCENE_BASE}mom_suckle_${motherBreed}_L.webp`);
+  const sceneREntry = assets.load(`${BABY_SCENE_BASE}mom_suckle_${motherBreed}_R.webp`);
   const motherSleepy = assets.sprite(motherBreed, 'sleepy');
   const motherHappy = assets.sprite(motherBreed, 'happy');
   const babyHungry = assets.sprite(babyBreed, 'hungry');
@@ -965,6 +970,7 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
   const PERFECT_MS = 120;
   const GOOD_MS = 240;
   const TRAVEL_MS = 1000;
+  const POSE_HOLD_MS = 320; // v4.0.4 — 꾹! 누른 포즈(_L/_R) 유지 시간(ms)
   const MAX_SCORE = TOTAL_BEATS * 2;
 
   const notes = Array.from({ length: TOTAL_BEATS }, (_, idx) => ({
@@ -992,6 +998,10 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
   const targetSquash = { left: 0, right: 0 }; // 판정 틀 젤리 쫀득 스쿼시
   let activeFlashSide = null;
   let activeFlashUntil = 0;
+  // v4.0.4 — 꾹꾹이 2프레임 애니메이션: 왼발 꾹('L') / 오른발 꾹('R') 포즈 + 눌림 반동 스프링
+  let activePose = null;
+  let activePoseUntil = 0;
+  let posePress = 0;
 
   const particles = []; // 하트 · 우유방울
   const sparks = []; // 별빛 스파크
@@ -1196,6 +1206,10 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
 
   const judgePress = (side, elapsed) => {
     if (finished) return;
+    // v4.0.4 — 왼발/오른발 패드를 꾹! 누른 순간 해당 포즈 프레임으로 전환 (약 320ms)
+    activePose = side === 'left' ? 'L' : 'R';
+    activePoseUntil = elapsed + POSE_HOLD_MS;
+    posePress = 1;
     activeFlashSide = side;
     activeFlashUntil = elapsed + 140;
 
@@ -1320,6 +1334,7 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
     babyTilt *= 0.84;
     motherBounce *= 0.86;
     sceneZoom *= 0.86;
+    posePress *= 0.86;
     targetSquash.left *= 0.82;
     targetSquash.right *= 0.82;
 
@@ -1327,26 +1342,33 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
     c.clearRect(0, 0, ui.width, ui.height);
 
     // 1. 품종 전용 수채화 장면 (어미가 옆으로 누워 아기에게 젖을 먹이는 mom_suckle_{breed})
+    //    v4.0.4 — 왼발 꾹('L')/오른발 꾹('R') 입력 후 320ms 동안 _L/_R 프레임 + 좌/우 기울임·눌림 반동
     //    적중 반동: 장면 전체 줌 + 스쿼시 + 틸트
     let sceneDrawn = false;
+    const poseActive = !!activePose && elapsed < activePoseUntil;
     if (sceneEntry.loaded && sceneEntry.img.naturalWidth > 0) {
-      const iw = sceneEntry.img.naturalWidth;
-      const ih = sceneEntry.img.naturalHeight;
+      const poseEntry = poseActive ? (activePose === 'L' ? sceneLEntry : sceneREntry) : null;
+      const frameEntry = poseEntry && poseEntry.loaded && poseEntry.img.naturalWidth > 0 ? poseEntry : sceneEntry;
+      const iw = frameEntry.img.naturalWidth;
+      const ih = frameEntry.img.naturalHeight;
       const cover = Math.max((ui.width + 28) / iw, (ui.height + 28) / ih);
       const zoom = 1 + sceneZoom;
       const sx = zoom * (1 + babySquash * 0.42);
       const sy = zoom * (1 - babySquash * 0.36);
       const dw = iw * cover;
       const dh = ih * cover;
+      const poseDir = poseActive ? (activePose === 'L' ? -1 : 1) : 0; // L = 왼쪽(-), R = 오른쪽(+)
+      const press = poseActive ? posePress : 0;
       c.save();
-      c.translate(ui.width * 0.5, ui.height * 0.5);
-      c.rotate(babyTilt * 0.12);
-      c.scale(sx, sy);
-      c.drawImage(sceneEntry.img, -dw * 0.5, -dh * 0.5, dw, dh);
+      c.translate(ui.width * 0.5 + poseDir * 6 * press, ui.height * 0.5 + 3 * press);
+      c.rotate(babyTilt * 0.12 + poseDir * 0.014 * press);
+      c.scale(sx * (1 + 0.018 * press), sy * (1 - 0.028 * press));
+      c.drawImage(frameEntry.img, -dw * 0.5, -dh * 0.5, dw, dh);
       c.restore();
       sceneDrawn = true;
       ui.root.dataset.sceneReady = '1';
     }
+    ui.root.dataset.pose = poseActive ? activePose : 'rest';
     if (!sceneDrawn) {
       // 폴백: 장면 로드 전/실패 시에만 수채화 아지트 배경 + 어미/아기 스프라이트
       if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.95)) {

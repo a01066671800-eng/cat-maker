@@ -780,3 +780,23 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - `js/ui/minigame.js` `V2_MINIGAME_TIPS` 4건을 새 조작·내용에 맞게 갱신(궁디 존·좌우 터치·탭 점프·별똥별, 15초).
 - 신규 `tools/qa_v2_v403.py`: 정적 실측(5파일 import·mount/unmount·ctx.done·drawCat 0건·수채화 스프라이트/fx/보이스) + `wrapMinigameWithDifficultyScaling` 래퍼 5종 마운트 실측 + 390×844 `has_touch` CDP 실제 터치로 5종 각각 선택창 진입 → 플레이 → 완료 결과·보상 반영.
 - 로컬 **ALL PASS 32/32** · `qa_v2_v40.py` **44/44** · `qa_v2_v401.py` **28/28** 회귀 확인 · 콘솔 0/예외 0/4xx·5xx 0. 스크린샷·결과: `deliverables/길냥이메이커_v4_0_3_검증_2026-12-21/{local,live}/`.
+
+## v4.0.4 (2026-12-21) — 🐾🎬 어미젖 꾹꾹이 왼발·오른발 2프레임 꾹꾹이 애니메이션 (7품종 × 2장 = 14장)
+
+`APP_VERSION = 'v4.0'` 유지(패치 배포). `어미젖 꾹꾹이`에서 아기 고양이가 왼발·오른발을 번갈아 **꾹!** 누르는 느낌이 살도록, 기존 7품종 `mom_suckle_{breed}.webp`를 `--edit` 베이스로 편집해 **왼발 꾹(`_L`) / 오른발 꾹(`_R`) 2프레임(총 14장)** 을 생성하고 `baby_minigames_v32.js`에 교대 애니메이션으로 통합했습니다.
+
+### 1) 14장 `--edit` 프레임 생성 (`assets/art/baby_scenes/mom_suckle_{breed}_{L,R}.webp`)
+- `images ... --edit`로 7품종(`calico`·`cheese`·`tuxedo`·`white`·`black`·`brown`·`tabby`) 각각 2장 생성 → 768×768 WebP(q84) 저장(104~136KB/장).
+- 어미·배경·니트 담요·나무 상자·조명·구도는 원본 그대로, 아기 앞발만 꾹꾹이 포즈로 변경. 원본(base) 대비 전체 평균 diff < 5.0, 변화는 아기 앞발 주변에 국소적.
+- `_L`: 화면 왼쪽 앞발을 어미 배에 꾹 누르며 다른 앞발(핑크 젖꼭지 패드)을 머리 왼쪽으로 높이 듦 / `_R`: 오른쪽 앞발을 어미 배에 꾹 누르며 다른 앞발을 머리 오른쪽으로 높이 듦. 품종별 `_L`↔`_R` 픽셀 차이 2,500~13,000px.
+
+### 2) `js/minigames/baby_minigames_v32.js` 통합 (`mountBabyFeedMinigame`)
+- `mom_suckle_{breed}.webp`와 함께 `_L`·`_R` 2장을 `assets.load()`로 **프리로드**.
+- 왼발 꾹/오른발 꾹 패드 입력(`judgePress`) 시 `activePose = 'L'/'R'`, `activePoseUntil = elapsed + POSE_HOLD_MS(320ms)`, `posePress = 1` 설정.
+- 320ms 동안 `_L`/`_R` 프레임을 그리며 좌/우로 살짝 기울임·눌림 반동(±6px 이동 · ±0.014rad 틸트 · 스쿼시 1.8%/2.8% · `posePress` 스프링 감쇠 0.86) → 만료 시 기본 `mom_suckle_{breed}.webp`로 복귀.
+- `root.dataset.pose`('L'/'R'/'rest') 추가. 기존 젤리 리듬 노트·판정 틀·팡팡 이펙트·14박자·`root.dataset` 규격은 그대로 유지.
+
+### 3) QA · 배포
+- 신규 `tools/qa_v2_v404.py`: 정적 실측(`_L`/`_R` 프리로드·activePose·POSE_HOLD_MS 320·poseDir·dataset.pose) + 14장 에셋 실측(768×768·L/R 차이·base 대비 평균 diff) + 390×844 `has_touch` CDP 실제 터치로 왼발 꾹 → `dataset.pose=='L'` → 320ms 후 'rest' / 오른발 꾹 → `'R'` → 'rest' + L/R 캔버스 픽셀 차이 + 14박자 full play great·`feed +1.5`.
+- 로컬: `qa_v2_v404.py` **17/17 PASS** · `qa_v2_v401.py` **28/28 PASS** · `qa_v2_v40.py` **44/44 PASS** · `qa_v2_v403.py` **32/32 PASS** (콘솔 0·예외 0·4xx/5xx 0).
+- 스크린샷·결과: `deliverables/길냥이메이커_v4_0_4_검증_2026-12-21/{local,live}/`.
