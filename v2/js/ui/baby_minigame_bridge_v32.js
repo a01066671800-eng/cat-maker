@@ -645,6 +645,8 @@ export function launchBabyCareMinigame(
     eyesClosed: eyes,
     breed: breedKey,
     sprite: breedKey,
+    // v4.0 — 쭙쌍이 쓰다듬기(양손 꾹꾹이)가 그릴 내 품종 수채화 고양이 이미지
+    catImageUrl: assetUrl(`assets/sprites/${breedSpritePrefix(breedKey)}_happy.webp`),
     difficulty: 1,
     muted: Boolean(muted),
     sfxVolume,

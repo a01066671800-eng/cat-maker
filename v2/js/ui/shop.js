@@ -5,6 +5,17 @@ import { propArt } from '../data/art_map.js';
 import { STAT_LABEL } from '../core/store.js';
 import { APP_VERSION } from '../core/version.js';
 import { SHOP_TABS, getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
+// v4.0 — 대형 아지트 목표 5종(180~950엽전)
+import { LONG_TERM_SHOP_GOALS_V40, ensureShopGoalsState } from '../core/district_requests_and_stories_v40.js';
+
+const SHOP_TAB_LIST = [...SHOP_TABS, { id: 'goals', label: '🏡 아지트 목표' }];
+const GOAL_ICON = {
+  warm_knit_nest: '🧺',
+  sunlit_window_hammock: '☀️',
+  hanok_shelter_deluxe: '🏯',
+  two_story_wood_tower: '🪜',
+  town_legend_signboard: '🏆',
+};
 
 const ITEM_ICON = {
   decor_hanji_lamp: '🏮',
@@ -68,7 +79,7 @@ export function openShop(shell) {
 
   function drawTabs() {
     clear(tabsEl);
-    for (const t of SHOP_TABS) {
+    for (const t of SHOP_TAB_LIST) {
       tabsEl.appendChild(
         el('button', {
           class: `shop-tab${tab === t.id ? ' on' : ''}`,
@@ -151,6 +162,12 @@ export function openShop(shell) {
       );
     }
 
+    // v4.0 — 대형 아지트 목표 탭(180~950엽전 · 구매 → 아지트 자동 배치 · 배치/치우기 토글)
+    if (tab === 'goals') {
+      drawGoals(body);
+      return;
+    }
+
     const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
     for (const item of getShopDisplayList(s, tab)) {
       const art = propArt(SHOP_PROP_KEY[item.id] || '');
@@ -222,6 +239,80 @@ export function openShop(shell) {
       el('p', {
         class: 'town-tip',
         text: '아지트 소품을 모으면 앨범 「원목 2단 전망대」·「나만의 아지트」가 열려요. 꾸미기·앨범 프레임·특별 간식·소품은 갖고 싶을 때 모으는 선택 지출처예요.',
+      })
+    );
+  }
+
+  function drawGoals(host) {
+    ensureShopGoalsState(s);
+    const owned = new Set(s.ownedShopGoals || []);
+    const listHost = el('div', { class: 'v40-goals-list', 'data-v40-goals-list': '1', style: { display: 'flex', flexDirection: 'column', gap: '8px' } });
+    for (const g of LONG_TERM_SHOP_GOALS_V40) {
+      const isOwned = owned.has(g.id);
+      const placed = (s.placedProps || []).includes(g.id);
+      const canBuy = Number(s.coins) >= g.price;
+      const foot = [];
+      if (isOwned) {
+        foot.push(
+          el('button', {
+            type: 'button',
+            class: 'v40-goal-place',
+            'data-v40-goal-place': g.id,
+            text: placed ? '치우기' : '아지트에 놓기',
+            onclick: () => {
+              const res = e.toggleV40GoalPlacement(g.id);
+              if (!res.ok) {
+                shell.toast(res.message || '지금은 바꿀 수 없어요.');
+                return;
+              }
+              if (window.__V2__ && window.__V2__.shell && window.__V2__.shell.lastStage) {
+                window.__V2__.shell.lastStage.setPlacedProps(s.placedProps);
+              }
+              shell.toast(res.toastMessage || '배치를 바꿨어요.', 2000);
+              refreshAll();
+            },
+          })
+        );
+        foot.push(el('span', { class: 'v40-goal-tier', text: placed ? '아지트에 배치됨' : '보관 중' }));
+      } else {
+        foot.push(
+          el('button', {
+            type: 'button',
+            class: 'v40-goal-buy',
+            'data-v40-goal-buy': g.id,
+            disabled: canBuy ? undefined : true,
+            text: canBuy ? `${g.price}🪙 들이기` : `엽전 ${g.price - Number(s.coins)}개 부족`,
+            onclick: () => {
+              const res = e.purchaseLongTermGoalV40(g.id);
+              if (!res.ok) {
+                shell.toast(res.message || '지금은 들일 수 없어요.');
+                return;
+              }
+              if (window.__V2__ && window.__V2__.shell && window.__V2__.shell.lastStage) {
+                window.__V2__.shell.lastStage.setPlacedProps(s.placedProps);
+              }
+              shell.toast(res.toastMessage || `${g.name}을(를) 아지트에 들였어요!`, 2400);
+              refreshAll();
+            },
+          })
+        );
+      }
+      listHost.appendChild(
+        el('div', { class: `v40-goal-card${isOwned ? ' owned' : ''}`, 'data-v40-goal-id': g.id, 'data-v40-goal-price': String(g.price), 'data-v40-goal-owned': isOwned ? '1' : '0', 'data-v40-goal-placed': placed ? '1' : '0' }, [
+          el('div', { class: 'v40-goal-top' }, [
+            el('span', { class: 'v40-goal-name', text: `${GOAL_ICON[g.id] || '🏡'} ${g.name}` }),
+            el('span', { class: 'v40-goal-tier', text: `목표 ${g.tier}` }),
+          ]),
+          el('div', { class: 'v40-goal-desc', text: g.desc }),
+          el('div', { class: 'v40-goal-foot' }, foot),
+        ])
+      );
+    }
+    host.appendChild(listHost);
+    host.appendChild(
+      el('p', {
+        class: 'town-tip',
+        text: '대형 아지트 목표 5종 — 오래 모아 들이는 큰 목표예요. 들이면 아지트에 바로 놓이고, ☰ 메뉴 > 아지트 꾸미기에서 언제든 치우거나 다시 놓을 수 있어요.',
       })
     );
   }

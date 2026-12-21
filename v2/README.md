@@ -699,3 +699,37 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 5주차 아지트: 스탯 5·생활수치 4 상시 노출 · 상단 바/상태창 터치해도 접히지 않음 · 아기 시절(1주차) 수치 HUD 숨김 유지.
 - 회귀: `tools/qa_v2_v36.py` ALL PASS 26/26 · `tools/qa_v2_v35.py` ALL PASS 60/60.
 - 결과·스크린샷: `deliverables/길냥이메이커_v3_6_1_검증_2026-12-21/`(라이브) · `.../local/`(로컬) · `.../regression_v36`, `.../regression_v35`.
+
+## v4.0 (2026-12-21) — 프메 미니 실행창 · 양손 꾹꾹이 아기 쓰다듬기 · 구역 민원·연작 스토리 · 대형 아지트 목표 · 메타 성장 · 컨디션 위기감
+
+`APP_VERSION = 'v4.0'`. 알밤2호(@albam2ho9) 비서(`pm_stage_runner_v40.js` · `suckle_feel_and_scaling_v40.js`)와 대선(@daeseon9) 비서(`district_requests_and_stories_v40.js` · `meta_town_and_tension_v40.js`)의 v4.0 모듈 4종을 `js/core/`·`js/minigames/`에 그대로 넣고 실제 게임 루프에 연결했습니다.
+
+### 1) 1~4주차 ✋ 쭙쌍이 쓰다듬기 → 양손 꾹꾹이 (`js/minigames/suckle_feel_and_scaling_v40.js`)
+- `mountBabySuckleTouchMinigame` 이 `baby_touch` 마운트로 연결: 화면 하단 **[🐾 왼발 꾹] / [🐾 오른발 꾹]** 양손 패드(`touch-action:none`, `setPointerCapture`), 교대 탭 콤보, **내 품종 수채화 고양이**(`catImageUrl = assets/sprites/{breed}_happy.webp`) 스쿼시&틸트 스프링 물리, 핑크 발바닥 도장·우유 방울·확산 링·진동·WebAudio 효과음.
+- 성적 가중치는 `BABY_CARE_GRADE_WEIGHTS(great 1.5 / good 1.0 / miss 0.7)` 유지 · 100% 온기 → `great`.
+- **난이도 실연동**: `resolveDifficultyScaling` 이 `difficulty_scaling.js` 의 `DIFFICULTY_TIERS` 객체(`weekRange` 1~11 / 12~23 / 24~35 / 36~52 · speed 1.0/1.2/1.45/1.75 · trap 0.8/1.0/1.25/1.5)를 그대로 읽음. `wrapMinigameWithDifficultyScaling` 으로 스케줄 직접 플레이 미니게임 mount 를 감싸 ctx에 스케일 주입(레거시 게임 config 에도 전달).
+
+### 2) 5주차 이후 📅 이번 주 스케줄 → 프메식 3칸 미니 실행창 (`js/core/pm_stage_runner_v40.js` · `js/ui/schedule_ui.js`)
+- `startScheduleExecution` 이 슬롯 인트로 반복 대신 **`openPmStageRunner`** 를 연다: 3칸(1→2→3)이 2.5초씩 자동 진행(**100% 보상**), 활동별 수채화 배경 + 내 고양이 아장아장/펄쩍 + 실시간 `+엽전/+스탯` 팝업, 상단 **1x/2x 배속** 토글.
+- **[✋ 직접 해서 130% 받기]** → 실행창을 잠시 숨기고 해당 칸 미니게임을 난이도 스케일 래퍼로 실행 → 클리어 시 `applyScheduleSlot(directPlayBoost 1.3)` 로 **성장·엽전 1.3배**(음수 트레이드오프·생활 수치는 유지) 후 실행창 복귀 → 다음 칸으로 이어짐. 미니게임 안 ⚡ 건너뛰기는 70%, 아쉬움은 80%.
+- 3칸 완료 → `WEEK_SETTLE` → 주간 정산.
+
+### 3) 동네 4개 구역 민원 · 3~4화 연작 스토리 (`js/core/district_requests_and_stories_v40.js` · `js/ui/district_requests_ui_v40.js` · `js/ui/town.js`)
+- 동네 지도에 **🏘️ 구역 민원 · 연작 스토리** 입구(4개 구역 평판 요약). 패널은 `renderDistrictRequestPanel` 그대로: 시장·카페·화단·뒷골목 탭 + 민원 카드 12종(필요 스탯·보상·체력 소모).
+- 민원 해결 → 엽전 + 구역 평판 상승(스탯 500 상한 유지, 기분은 `state.mood`) → 평판이 문턱을 넘으면 **`SERIAL_STORIES_V40`** 4편(4/4/3/4화)이 1화→2화→… 순서대로 발생해 선택지 보상을 주고, 완료 후 민원 패널로 복귀. 동네 화면에도 열린 연작 배지가 뜬다.
+
+### 4) 엽전 상한 9999 해제 · 대형 아지트 목표 5종 (`js/core/shop_single_source.js` · `js/ui/shop.js` · `js/stage/azit_prop_placement_v34.js` · `js/stage/azit_stage.js`)
+- `COIN_CAP = COIN_CAP_V40 = 9999`(단일 소스) — 150 상한 해제. 상점 **🏡 아지트 목표** 탭에 **포근한 손뜨개 둥지 180 · 햇살 창가 해먹 280 · 고급 한옥 쉼터 450 · 2층 원목 캣타워 700 · 동네 명예 대장 현판 950엽전** 5종.
+- 구매 시 `ownedShopGoals` + `ownedProps` + 아지트 자동 배치(무대에 새 수채화풍 소품으로 렌더), 탭에서 **치우기/아지트에 놓기** 토글(☰ 메뉴 > 아지트 꾸미기에서도 가능). 휴식 슬롯 체력·기분 보너스, 주간 기분·평판 보너스, 민원 엽전 배수 효과 연결.
+
+### 5) 졸업 고양이 메타 성장 · 선배 방문 (`js/core/meta_town_and_tension_v40.js`)
+- 52주 엔딩 도달 시 **`saveGraduatedCat`** → `localStorage.graduatedCats` 에 영구 저장(이름·품종·엔딩·스프라이트·기질). 새 회차 `Engine.startNew` 에서 **`applyMetaLegacyBonusToNewRun`** 1회 적용(마리당 엽전 +15 최대 +120 · 기본 스탯 +2 최대 +10)하고 시작 토스트로 알림.
+- 매주 `beginWeek` 마다 **`rollSeniorCatVisit`** → 아지트 상단에 선배 고양이 방문 배너(대사 + 🎁 엽전·기분 선물) → 수령 시 `claimSeniorCatGift`(엽전 +13~ 및 기분 +6). 1~4주차 아기 시절에는 상단 조건줄이 숨겨지는 기존 가드를 그대로 둔다(5주차부터 노출).
+
+### 6) 컨디션 위기감 (`evaluateConditionTension` · `recordActionFatigue` · `renderTensionBanner`)
+- 휴식(`rest_walk`) 없이 활동 슬롯을 3연속 실행하면 **⚠️ 피로 누적 경고**(아지트 배너 · 스케줄 시트 한 줄), 5연속 또는 체력 ≤15·기분 ≤25 면 **🚨 컨디션 급락 위기** → 말썽 페널티(화분 변상 -12엽전 · 체력 -10 · 기분 -12). 휴식 슬롯을 실행하면 연속 카운트가 0으로 회복.
+
+### 7) QA · 배포
+- 신규 `tools/qa_v2_v40.py`: 390×844 · `has_touch` · CDP 실제 터치 — 모듈 실측(4모듈 export·난이도 구간·엽전 상한·목표 5종·연작 4편) · 아기 쭙쌍이 양손 패드/틸트/대성공 · 프메 3칸 실행창(1x/2x·직접 130% 진입·스케일 1.2/1.0·자동 3칸→주간 정산) · 직접 클리어 1.3배(엔진·실행창 단독) · 구역 민원 패널→1화→2화 연작 · 대형 목표 5종 구매·배치·토글·무대 렌더 · 피로 경고·위기 페널티·휴식 회복 · 엔딩→졸업 저장→전승 보너스→선배 방문 수령 · 콘솔 0/예외 0/4xx 0.
+- 로컬·라이브 **ALL PASS 44/44**. 스크린샷·결과: `deliverables/길냥이메이커_v4_0_검증_2026-12-21/{local,live}/`.
+- ⚠️ v3.6.1 이전 QA(`qa_v2_v361.py`·`qa_v2_v35.py` 등)는 아기 쓰다듬기 미니게임이 v4.0 양손 꾹꾹이로 교체되고 스케줄 실행이 프메 3칸 실행창으로 바뀐 것 때문에 의도적으로 실패합니다 → `qa_v2_v40.py` 를 사용하세요.

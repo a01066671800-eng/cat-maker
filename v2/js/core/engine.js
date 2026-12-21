@@ -173,6 +173,7 @@ import {
   ensureAzitPropState,
   purchaseAzitProp,
   clearAzitPlacements,
+  togglePlacedProp,
 } from '../stage/azit_prop_placement_v34.js';
 // v3.5 — 보상 배율 70/80/100/120 · 후반(17~52주) 성장 목표/라이벌 평가전/특별 주간 의뢰 (알밤2호(@albam2ho9) 비서 모듈)
 import {
@@ -213,6 +214,25 @@ import {
   scrubDevTextFromDom,
   findDevKeywordLeaks,
 } from './v35_narrative_cleanup.js';
+// v4.0 — 구역 민원 해결 · 3~4화 연작 스토리 · 대형 아지트 목표 180~950엽전 (대선(@daeseon9) 비서 모듈)
+import {
+  LONG_TERM_SHOP_GOALS_V40,
+  ensureShopGoalsState,
+  purchaseLongTermGoal,
+  ensureDistrictState,
+} from './district_requests_and_stories_v40.js';
+// v4.0 — 졸업 고양이 메타 성장(graduatedCats · 전승 보너스 · 선배 방문) · 심플한 컨디션 위기감 (대선(@daeseon9) 비서 모듈)
+import {
+  saveGraduatedCat,
+  loadGraduatedCats,
+  computeMetaLegacyBonus,
+  applyMetaLegacyBonusToNewRun,
+  rollSeniorCatVisit,
+  claimSeniorCatGift,
+  ensureTensionState,
+  evaluateConditionTension,
+  recordActionFatigue,
+} from './meta_town_and_tension_v40.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -351,6 +371,12 @@ export class Engine extends GameLoopStateMachine {
     // v3.5 — 후반 목표/평가전/특별 의뢰 상태 · 꿈/서사 정리 상태 보장
     ensureLateGameState(this.state);
     ensureV35NarrativeState(this.state);
+    // v4.0 — 구역 평판·연작 스토리·대형 목표·컨디션 위기감 상태 보장
+    ensureDistrictState(this.state);
+    ensureShopGoalsState(this.state);
+    ensureTensionState(this.state);
+    if (!('seniorVisit' in this.state)) this.state.seniorVisit = null;
+    if (typeof this.state.metaBonusApplied !== 'boolean') this.state.metaBonusApplied = false;
     if (!this.state.v33NarrativeGuard || typeof this.state.v33NarrativeGuard !== 'object') {
       this.state.v33NarrativeGuard = { triggeredWeeks: {}, dismissedKeys: {} };
     }
@@ -787,6 +813,30 @@ export class Engine extends GameLoopStateMachine {
     s.weekCareCount = 0;
     s.weekMinigameCount = 0;
     s.weekFoodSaved = 0;
+    // v4.0 — 보유 대형 아지트 목표 주간 효과(한옥 쉼터: 매주 시작 기분 +5 · 명예 대장 현판: 매주 구역 평판 +2)
+    {
+      const ownedGoals = Array.isArray(s.ownedShopGoals) ? s.ownedShopGoals : [];
+      let weeklyRepBonus = 0;
+      let weeklyMoodBonus = 0;
+      for (const id of ownedGoals) {
+        const gdef = LONG_TERM_SHOP_GOALS_V40.find((x) => x.id === id);
+        if (!gdef) continue;
+        weeklyRepBonus += Number(gdef.weeklyRepBonus) || 0;
+        weeklyMoodBonus += Number(gdef.weeklyMoodBonus) || 0;
+      }
+      if (weeklyMoodBonus) s.mood = clamp(Number(s.mood || 0) + weeklyMoodBonus, 0, 100);
+      if (weeklyRepBonus) {
+        ensureDistrictState(s);
+        for (const d of ['market', 'cafe', 'garden', 'alley']) s.districtRep[d] = (Number(s.districtRep[d]) || 0) + weeklyRepBonus;
+      }
+    }
+    // v4.0 — 졸업 고양이(선배) 아지트 방문: 이번 주 방문 1명 추첨(없으면 null) — 아지트 배너에서 응원 간식 수령
+    try {
+      const grads = loadGraduatedCats();
+      s.seniorVisit = grads.length && !s.ending ? rollSeniorCatVisit(s) : null;
+    } catch (e) {
+      s.seniorVisit = null;
+    }
     s.quests = generateWeeklyQuests(s.week, this.seasonId, s.storyFlags, s.breed);
     // v3.0 — 새 주가 시작되면 3칸 스케줄을 다시 편성할 수 있게 초기화(편성 내용은 유지)
     ensurePmScheduleSlots(s);
@@ -907,6 +957,18 @@ export class Engine extends GameLoopStateMachine {
     if (useNgPlus) ng = applyNgPlusToState(engine.state, engine.meta);
     engine.ngPlusApplied = ng.applied;
     if (!engine._sim) recordRunStarted(engine.meta);
+    // v4.0 — 졸업 고양이(graduatedCats) 전승 보너스: 새 회차 1회 적용(초기 엽전 +15/마리 최대 +120, 기본 스탯 +2/마리 최대 +10)
+    let legacy = { applied: false, bonus: computeMetaLegacyBonus() };
+    if (!engine._sim) {
+      try {
+        legacy = applyMetaLegacyBonusToNewRun(engine.state);
+      } catch (e) {
+        /* 저장소 제한 무시 */
+      }
+    }
+    engine.metaLegacyApplied = !!legacy.applied;
+    engine.metaLegacyBonus = legacy.bonus;
+    engine.state.v40LegacyBonus = legacy.applied ? { coins: legacy.bonus.startCoinsBonus, stats: legacy.bonus.statBonus, count: legacy.bonus.graduateCount } : null;
     // v2.3 — 새 고양이를 시작해도 보존된 앨범·엔딩 기록을 이어 붙인다
     applyArchiveToState(engine.state, engine.meta);
     // 회차 수 (2회차 이상 히든 컷신 CS_10_HIDDEN_LETTER 조건)
@@ -1653,17 +1715,87 @@ export class Engine extends GameLoopStateMachine {
   }
 
   /**
+   * v4.0 — 보유 대형 아지트 목표(LONG_TERM_SHOP_GOALS_V40)의 휴식 회복 보너스 합계
+   *  · recoveryBonus → 휴식 슬롯 체력, moodBonus → 휴식 슬롯 기분에 추가됨 (상한 100)
+   */
+  v40RestGoalBonus() {
+    const owned = Array.isArray(this.state.ownedShopGoals) ? this.state.ownedShopGoals : [];
+    let stamina = 0;
+    let mood = 0;
+    for (const id of owned) {
+      const g = LONG_TERM_SHOP_GOALS_V40.find((x) => x.id === id);
+      if (!g) continue;
+      stamina += Number(g.recoveryBonus) || 0;
+      mood += Number(g.moodBonus) || 0;
+    }
+    return { stamina: Math.min(30, stamina), mood: Math.min(25, mood) };
+  }
+
+  /** v4.0 — 대형 아지트 목표 구매(엽전 차감) → 아지트 ownedProps·placedProps에 바로 배치 */
+  purchaseLongTermGoalV40(itemId) {
+    const s = this.state;
+    ensureShopGoalsState(s);
+    const res = purchaseLongTermGoal(s, itemId);
+    if (!res.ok) return res;
+    ensureAzitPropState(s);
+    if (!s.ownedProps.includes(itemId)) s.ownedProps.push(itemId);
+    togglePlacedProp(s, itemId, true);
+    this.save();
+    return {
+      ...res,
+      placed: (s.placedProps || []).includes(itemId),
+      ownedProps: s.ownedProps.slice(),
+      placedProps: s.placedProps.slice(),
+      toastMessage: `🏡 「${res.item.name}」을(를) 아지트에 들이고 놓았어요!`,
+    };
+  }
+
+  /** v4.0 — 대형 아지트 목표 배치 토글 */
+  toggleV40GoalPlacement(itemId) {
+    const s = this.state;
+    ensureAzitPropState(s);
+    if (!s.ownedProps.includes(itemId)) return { ok: false, reason: 'not_owned', message: '아직 보유하지 않은 목표예요.' };
+    const res = togglePlacedProp(s, itemId);
+    if (res.ok) this.save();
+    return res;
+  }
+
+  /** v4.0 — 지금 컨디션 위기 단계(normal/warning/crisis) */
+  v40Tension() {
+    return evaluateConditionTension(this.state);
+  }
+
+  /** v4.0 — 아지트 선배 고양이 방문 선물 수령 */
+  claimSeniorVisitGift() {
+    const s = this.state;
+    if (!s.seniorVisit) return { ok: false };
+    const res = claimSeniorCatGift(s, s.seniorVisit);
+    if (res.ok) this.save();
+    return res;
+  }
+
+  /**
    * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
    *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
    */
-  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false } = {}) {
+  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1 } = {}) {
     const s = this.state;
     const slots = ensurePmScheduleSlots(s);
     const actId = SCHEDULE_ACTIVITIES[activityId] ? activityId : slots[slotIndex] || 'rest_walk';
     if (s.scheduleExecuted) {
       return { alreadyExecuted: true, slotIndex, activityId: actId };
     }
+    ensureTensionState(s);
     const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio, grade, skippedWithLightning });
+    // v4.0 — 프메 실행창 [✋ 직접 해서 130% 받기]: 직접 클리어 보상 1.3배(양수 성장·엽전에만, 음수 트레이드오프·생활 수치는 유지)
+    const boost = Math.min(2, Math.max(1, Number(directPlayBoost) || 1));
+    if (boost > 1) {
+      for (const k of Object.keys(g.statDelta || {})) {
+        if (Number(g.statDelta[k]) > 0) g.statDelta[k] = Math.round(g.statDelta[k] * boost);
+      }
+      if (Number(g.coinGain) > 0) g.coinGain = Math.round(g.coinGain * boost);
+      g.rewardRatio = Number(((Number(g.rewardRatio) || 1) * boost).toFixed(2));
+    }
     this._capNotes = [];
     // v3.3 P0-1 — 체력 변화는 생활 밸런스(v33_life_stat_balance)가 단일 경로로 관리(기존 rest_walk statDelta.stamina 중복 제거)
     const growthDelta = { ...(g.statDelta || {}) };
@@ -1688,6 +1820,19 @@ export class Engine extends GameLoopStateMachine {
       stamina: (Number(s.stats.stamina) || 0) - lifeBefore.stamina,
     };
     if (g.moodDelta) s.mood = clamp(Number(s.mood || 0) + g.moodDelta, 0, 100);
+    // v4.0 — 컨디션 위기감: 휴식/산책 슬롯은 강행군 카운트를 끊고 보유 아지트 목표의 회복 보너스를 더한다
+    //        휴식 없는 활동 슬롯은 recordActionFatigue('work')로 누적 → 위기(crisis)면 말썽 페널티(엽전·체력·기분)
+    let tensionResult = null;
+    let restGoalBonus = null;
+    if (actId === 'rest_walk') {
+      s.consecutiveWorkCount = 0;
+      restGoalBonus = this.v40RestGoalBonus();
+      if (restGoalBonus.stamina) s.stats.stamina = clamp(Number(s.stats.stamina) + restGoalBonus.stamina, 0, 100);
+      if (restGoalBonus.mood) s.mood = clamp(Number(s.mood || 0) + restGoalBonus.mood, 0, 100);
+      tensionResult = { tension: evaluateConditionTension(s), troubleOccurred: false, coinPenalty: 0, message: '' };
+    } else {
+      tensionResult = recordActionFatigue(s, 'work');
+    }
     const act = g.activity;
     const mgId = minigameId || pickPmMinigame(act, s.week, slotIndex);
     const entry = {
@@ -1718,6 +1863,13 @@ export class Engine extends GameLoopStateMachine {
       needsDelta: { full: lifeDelta.full, clean: lifeDelta.clean, health: lifeDelta.health },
       staminaDelta: lifeDelta.stamina,
       lifeDelta: { ...lifeDelta, raw: lifeRes.delta },
+      // v4.0 — 컨디션 위기감 · 직접 130% 배율 · 아지트 목표 휴식 보너스
+      directPlayBoost: boost,
+      restGoalBonus: restGoalBonus || null,
+      tension: tensionResult ? tensionResult.tension : evaluateConditionTension(s),
+      troubleOccurred: !!(tensionResult && tensionResult.troubleOccurred),
+      troubleMessage: (tensionResult && tensionResult.message) || '',
+      coinPenalty: (tensionResult && tensionResult.coinPenalty) || 0,
     };
     if (!Array.isArray(s.scheduleLog)) s.scheduleLog = [];
     s.scheduleLog = s.scheduleLog.filter((l) => l.slotIndex !== slotIndex).concat(entry).sort((a, b) => a.slotIndex - b.slotIndex);
@@ -3248,6 +3400,21 @@ export class Engine extends GameLoopStateMachine {
       // 누적 기록(회차 수·엔딩·품종·사건 도감) → 뉴게임+ 특전·업적의 근거
       if (!this._sim) {
         this.meta = recordEndingMeta(s, s.ending);
+        // v4.0 — 엔딩을 본 고양이를 graduatedCats에 영구 저장(다음 회차 전승 보너스·선배 방문의 근거)
+        try {
+          saveGraduatedCat({
+            id: `cat_${s.createdAt || Date.now()}`,
+            name: s.catName,
+            breed: s.breed,
+            breedLabel: this.breed.label,
+            image: `assets/sprites/${this.breed.sprite}_happy.webp`,
+            endingId: s.ending.id,
+            endingTitle: s.ending.title,
+            tone: this.trait === 'wild' ? 'wild' : this.trait === 'curious' ? 'curious' : 'cozy',
+          });
+        } catch (e) {
+          /* 저장소 제한 무시 */
+        }
         if (s.challengeCleared?.length) {
           this.meta.challengeCleared = Array.from(new Set([...(this.meta.challengeCleared || []), ...s.challengeCleared]));
           try {

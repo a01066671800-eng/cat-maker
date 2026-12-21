@@ -17,6 +17,9 @@ import { mountWeatherBanner } from './weather_banner_ui.js';
 import { openShop } from './shop.js';
 import { openMinigamePicker } from './minigame.js';
 import { t } from '../data/i18n_ui_data.js';
+// v4.0 — 동네 4개 구역 민원 해결 패널 · 3~4화 연작 스토리
+import { DISTRICTS_V40, checkAndGetNextSerialEpisode } from '../core/district_requests_and_stories_v40.js';
+import { openDistrictRequestSheet, openSerialEpisode } from './district_requests_ui_v40.js';
 
 const SEASON_ICON = { spring: '🌸', summer: '🌊', autumn: '🍁', winter: '❄️' };
 
@@ -36,6 +39,8 @@ export function mountTown(shell, root) {
   const weatherHost = el('div');
   const swHost = el('div', { class: 'weather-banner-host town-weather-banner' });
   const boardHost = el('div', { class: 'board-host' });
+  // v4.0 — 구역 민원 · 연작 스토리 입구
+  const districtHost = el('div', { class: 'board-host v40-district-host', 'data-v40-district-host': '1' });
   // v2.4 — 동네 안 탭: 지도 · 의뢰 · 상점 · 손맛 놀이 (언어 설정을 따른다)
   const navLabel = (key, fallback) => {
     const v = t(key, shell.lang);
@@ -47,7 +52,7 @@ export function mountTown(shell, root) {
     el('button', { class: 'town-nav-btn', 'data-town-nav': 'shop', text: `🏪 ${navLabel('menu.shop', '상점')}`, onclick: () => openShop(shell) }),
     el('button', { class: 'town-nav-btn', 'data-town-nav': 'minigame', text: '🎮 손맛 놀이', onclick: () => openMinigamePicker(shell) }),
   ]);
-  root.appendChild(el('div', { class: 'town' }, [head, townNav, mapBoard, phaseStrip, rivalHost, boardHost, tip, swHost, weatherHost, npcHost]));
+  root.appendChild(el('div', { class: 'town' }, [head, townNav, mapBoard, phaseStrip, rivalHost, boardHost, districtHost, tip, swHost, weatherHost, npcHost]));
 
   function render() {
     const s = e.state;
@@ -195,6 +200,42 @@ export function mountTown(shell, root) {
       });
     });
     boardHost.appendChild(boardBtn);
+
+    // v4.0 — 구역 민원 해결 패널 + 해금된 연작 스토리 배지
+    clear(districtHost);
+    const repLine = DISTRICTS_V40.map((d) => `${d.icon}${d.shortName} ${Number((s.districtRep || {})[d.id]) || 0}`).join(' · ');
+    const districtBtn = el('button', { class: 'board-open-btn v40-district-open-btn', 'data-v40-district-open': '1' }, [
+      el('span', { class: 'ico', text: '🏘️' }),
+      el('span', { class: 'txt' }, [
+        el('b', { text: '구역 민원 · 연작 스토리' }),
+        el('span', { text: `평판 ${repLine}` }),
+      ]),
+      el('span', { class: 'arr', text: '›' }),
+    ]);
+    districtBtn.addEventListener('click', () => openDistrictRequestSheet(shell, {}));
+    districtHost.appendChild(districtBtn);
+    for (const d of DISTRICTS_V40) {
+      const next = checkAndGetNextSerialEpisode(s, d.id);
+      if (!next) continue;
+      const storyBtn = el(
+        'button',
+        {
+          class: 'board-open-btn v40-serial-open-btn',
+          'data-v40-serial-open': next.story.id,
+          'data-v40-serial-ep': String(next.episode.ep),
+        },
+        [
+          el('span', { class: 'ico', text: '📖' }),
+          el('span', { class: 'txt' }, [
+            el('b', { text: `새 연작: ${next.episode.title}` }),
+            el('span', { text: `${next.story.title} · ${next.episode.ep}/${next.totalEpisodes}화` }),
+          ]),
+          el('span', { class: 'arr', text: '›' }),
+        ]
+      );
+      storyBtn.addEventListener('click', () => openSerialEpisode(shell, next, { onDone: () => shell.refresh() }));
+      districtHost.appendChild(storyBtn);
+    }
 
     // 단골들 — 인연 수치와 지금 들려주는 말
     npcHost.innerHTML = '';

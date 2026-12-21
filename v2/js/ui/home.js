@@ -85,6 +85,8 @@ import {
 import { ensureAzitPropState } from '../stage/azit_prop_placement_v34.js';
 // v3.5 — 수첩(꿈 아카이브 · 알림 배지 · 서사 다시보기 · 주간 일기)
 import { openV35JournalSheet } from './v35_journal_ui.js';
+// v4.0 — 졸업 고양이 선배 방문 배너 · 컨디션 위기감 경고/위기 배너
+import { renderSeniorCatVisitorBanner, renderTensionBanner, evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 
 let babyHideoutPetLineIdx = -1;
 
@@ -146,7 +148,10 @@ export function mountHome(shell, root) {
   const postEndingHost = el('div', { class: 'post-ending-host azit-cond' });
   const weatherHost = el('div', { class: 'weather-banner-host azit-cond' });
   const conditionHost = el('div', { class: 'condition-badge-host azit-cond' });
-  const condRow = el('div', { class: 'azit-cond-row' }, [postEndingHost, weatherHost, conditionHost]);
+  // v4.0 — 선배 고양이 방문 배너 · 컨디션 위기 배너 호스트
+  const seniorHost = el('div', { class: 'v40-senior-host', 'data-v40-senior-host': '1' });
+  const tensionHost = el('div', { class: 'v40-tension-host', 'data-v40-tension-host': '1' });
+  const condRow = el('div', { class: 'azit-cond-row' }, [postEndingHost, weatherHost, conditionHost, seniorHost, tensionHost]);
 
   // v3.2 — 1~4주차 무수치 HUD: 숫자 없이 `1주 · 봄 · 아기 시절` 감성 한 줄만 보여 준다
   const babyHudLine = el('div', { class: 'baby-phase-hud-line', 'data-baby-hud-line': '1' });
@@ -539,8 +544,26 @@ export function mountHome(shell, root) {
         el('div', { class: 'territory-badge free-food', text: `🥣 벨라의 최고급 사료 · ${st.freeFoodWeeks}주간 사료비 0엽전` })
       );
     }
-    // 조건부 배지(엔딩 배너·특보·상태이상·점유)가 하나라도 있을 때만 줄을 보인다
-    const hasCond = !!(postEndingHost.childElementCount || weatherHost.childElementCount || conditionHost.childElementCount);
+    // v4.0 — 졸업 고양이(선배) 아지트 방문 배너 + 응원 간식 수령
+    seniorHost.innerHTML = '';
+    if (st.seniorVisit && !st.seniorVisit.claimed) {
+      renderSeniorCatVisitorBanner(seniorHost, st.seniorVisit, () => {
+        const res = typeof e.claimSeniorVisitGift === 'function' ? e.claimSeniorVisitGift() : { ok: false };
+        if (res && res.ok) shell.toast(`🎁 ${st.seniorVisit.senior.name}의 응원 간식! 엽전 +${res.coins} · 기분 +${res.mood}`, 2200);
+        shell.refresh();
+      });
+    }
+    // v4.0 — 휴식 없는 강행군 경고/위기 배너
+    tensionHost.innerHTML = '';
+    renderTensionBanner(tensionHost, evaluateConditionTension(st));
+    // 조건부 배지(엔딩 배너·특보·상태이상·점유·선배 방문·위기감)가 하나라도 있을 때만 줄을 보인다
+    const hasCond = !!(
+      postEndingHost.childElementCount ||
+      weatherHost.childElementCount ||
+      conditionHost.childElementCount ||
+      seniorHost.childElementCount ||
+      tensionHost.childElementCount
+    );
     condRow.classList.toggle('on', hasCond);
     headEl.innerHTML = '';
     headEl.appendChild(el('span', { class: 'name', text: st.catName }));

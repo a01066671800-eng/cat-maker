@@ -2570,6 +2570,150 @@ export class AzitStage {
       ctx.restore();
     }
 
+    /* ---- v4.0 대형 아지트 목표 5종 수채화풍 도형 ------------------------------------ */
+    if (stageProp === 'knit_nest') {
+      // 포근한 손뜨개 둥지 — 털실 짜임 타원 바구니
+      ctx.fillStyle = lgrad(-30, -22, 30, 14, [[0, '#f7d9a8'], [0.55, '#e3ac68'], [1, '#b97a3e']]);
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 30, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      pen('rgba(110, 72, 32, 0.55)', 1.1);
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 30, 20, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = lgrad(-20, -14, 20, 4, [[0, '#fff3de'], [1, '#f0c98f']]);
+      ctx.beginPath();
+      ctx.ellipse(0, -8, 21, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150, 96, 44, 0.5)';
+      ctx.lineWidth = 1.3;
+      for (let i = -16; i <= 16; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(i, -23);
+        ctx.quadraticCurveTo(i + 4, -6, i, 11);
+        ctx.stroke();
+      }
+      // 동그란 털실
+      ctx.fillStyle = rgrad(-10, -18, 1, 8, [[0, '#ffd1cf'], [0.6, '#e88c86'], [1, '#b95a55']]);
+      ctx.beginPath();
+      ctx.arc(-10, -18, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (stageProp === 'hammock') {
+      // 햇살 창가 해먹 — 처마에 매단 그물 해먹과 햇살
+      ctx.strokeStyle = 'rgba(104, 74, 42, 0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-30, -22);
+      ctx.lineTo(-24, 0);
+      ctx.moveTo(30, -22);
+      ctx.lineTo(24, 0);
+      ctx.stroke();
+      ctx.fillStyle = lgrad(-26, -4, 26, 14, [[0, '#fff0c2'], [0.55, '#f3c775'], [1, '#d09343']]);
+      ctx.beginPath();
+      ctx.moveTo(-28, -6);
+      ctx.quadraticCurveTo(0, 18, 28, -6);
+      ctx.quadraticCurveTo(0, 6, -28, -6);
+      ctx.closePath();
+      ctx.fill();
+      pen('rgba(140, 92, 40, 0.5)', 1);
+      ctx.beginPath();
+      ctx.moveTo(-28, -6);
+      ctx.quadraticCurveTo(0, 18, 28, -6);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(160, 110, 52, 0.35)';
+      ctx.lineWidth = 0.8;
+      for (let x = -18; x <= 18; x += 9) {
+        ctx.beginPath();
+        ctx.moveTo(x, -2);
+        ctx.lineTo(x, 10);
+        ctx.stroke();
+      }
+    } else if (stageProp === 'hanok_shelter') {
+      // 고급 한옥 쉼터 — 기와 지붕 + 원목 기둥
+      ctx.fillStyle = lgrad(-34, -30, 34, -8, [[0, '#8d939b'], [0.55, '#6c737c'], [1, '#4d535c']]);
+      ctx.beginPath();
+      ctx.moveTo(-36, -10);
+      ctx.quadraticCurveTo(-20, -24, 0, -28);
+      ctx.quadraticCurveTo(20, -24, 36, -10);
+      ctx.lineTo(30, -6);
+      ctx.lineTo(-30, -6);
+      ctx.closePath();
+      ctx.fill();
+      pen('rgba(52, 54, 60, 0.55)', 1.1);
+      ctx.beginPath();
+      ctx.moveTo(-36, -10);
+      ctx.quadraticCurveTo(-20, -24, 0, -28);
+      ctx.quadraticCurveTo(20, -24, 36, -10);
+      ctx.stroke();
+      ctx.fillStyle = lgrad(-26, -6, 26, 12, [[0, '#f6e4c4'], [1, '#dbb98a']]);
+      roundRect(ctx, -26, -6, 52, 16, 3);
+      ctx.fill();
+      // 기둥
+      ctx.fillStyle = '#a8763f';
+      roundRect(ctx, -27, -4, 5, 20, 1.5);
+      ctx.fill();
+      roundRect(ctx, 22, -4, 5, 20, 1.5);
+      ctx.fill();
+      // 등불
+      ctx.fillStyle = rgrad(0, 0, 0.5, 7, [[0, '#fff3c4'], [0.6, '#f2bf5c'], [1, '#c98d33']]);
+      ctx.beginPath();
+      ctx.arc(0, 1, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (stageProp === 'wood_tower') {
+      // 2층 원목 캣타워 — 두 층 궤짝 전망대
+      ctx.fillStyle = lgrad(-26, -8, 26, 10, [[0, '#e7c692'], [1, '#c18d52']]);
+      roundRect(ctx, -26, -8, 52, 18, 3);
+      ctx.fill();
+      pen('rgba(110, 72, 34, 0.55)', 1);
+      roundRect(ctx, -26, -8, 52, 18, 3);
+      ctx.stroke();
+      ctx.fillStyle = '#b37f47';
+      roundRect(ctx, -4, -34, 8, 28, 1.5);
+      ctx.fill();
+      ctx.fillStyle = lgrad(-22, -42, 22, -24, [[0, '#f3d6a5'], [1, '#ce9a5d']]);
+      roundRect(ctx, -22, -42, 44, 14, 3);
+      ctx.fill();
+      pen('rgba(110, 72, 34, 0.55)', 1);
+      roundRect(ctx, -22, -42, 44, 14, 3);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(120, 80, 40, 0.35)';
+      ctx.lineWidth = 0.8;
+      for (let y = -3; y <= 7; y += 5) {
+        ctx.beginPath();
+        ctx.moveTo(-24, y);
+        ctx.lineTo(24, y);
+        ctx.stroke();
+      }
+    } else if (stageProp === 'legend_signboard') {
+      // 동네 명예 대장 현판 — 나무 기둥 + 금빛 휘장
+      ctx.fillStyle = '#9a6a38';
+      roundRect(ctx, -2.5, -8, 5, 22, 1.5);
+      ctx.fill();
+      ctx.fillStyle = lgrad(-22, -32, 22, -8, [[0, '#f7d98b'], [0.55, '#e3ad4d'], [1, '#b57e2c']]);
+      roundRect(ctx, -22, -32, 44, 22, 4);
+      ctx.fill();
+      pen('rgba(110, 72, 26, 0.6)', 1.1);
+      roundRect(ctx, -22, -32, 44, 22, 4);
+      ctx.stroke();
+      ctx.fillStyle = rgrad(0, -21, 0.5, 8, [[0, '#fff8d8'], [0.6, '#f1c04a'], [1, '#c58f1e']]);
+      ctx.beginPath();
+      ctx.arc(0, -21, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 80, 20, 0.6)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-5, -21);
+      ctx.lineTo(5, -21);
+      ctx.moveTo(0, -26);
+      ctx.lineTo(0, -16);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(110, 72, 26, 0.7)';
+      ctx.font = '700 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('명예', 0, -12.5);
+    }
+
     ctx.restore();
   }
 

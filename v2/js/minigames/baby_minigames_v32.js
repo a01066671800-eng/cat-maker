@@ -19,12 +19,17 @@ import {
 } from './minigame_fx_kit.js';
 import { playCatVoice } from './cat_voices.js';
 import { drawBabyEyesClosedOverlay } from '../core/baby_milestone_and_ui_v32.js';
+// v4.0 — 1~4주차 쭙쌍이 쓰다듬기: 양손 왼발/오른발 꾹꾹이 패드 · 수채화 고양이 스쿼시&틸트 물리 · 발바닥 도장
+import { mountBabySuckleTouchMinigame } from './suckle_feel_and_scaling_v40.js';
 
 export const BABY_CARE_GRADE_WEIGHTS = Object.freeze({
   great: 1.5, // 대성공
   good: 1.0, // 성공
   miss: 0.7, // 아쉬움
 });
+
+// v4.0 — 수령 모듈(suckle_feel_and_scaling_v40.js)이 안을 때 BABY_CARE_GRADE_WEIGHTS(1.5/1.0/0.7)를 쓰도록 전역에도 알린다
+if (typeof window !== 'undefined') window.BABY_CARE_GRADE_WEIGHTS = BABY_CARE_GRADE_WEIGHTS;
 
 export const BABY_MINIGAME_META = Object.freeze({
   baby_feed: {
@@ -2679,10 +2684,11 @@ export function mountSiblingPlayMinigame(container, ctx = {}) {
 export function mountBabyMinigame(container, minigameId, ctx = {}) {
   const id = String(minigameId || '').toLowerCase();
   if (id === 'baby_feed' || id === 'feed' || id === 'milk') return mountBabyFeedMinigame(container, ctx);
-  if (id === 'baby_touch' || id === 'touch' || id === 'pet') return mountBabyTouchMinigame(container, ctx);
+  // v4.0 — 쭙쌍이 쓰다듬기: 양손 왼발/오른발 꾹꾹이 패드 + 스쿼시&틸트 물리(수령 모듈)
+  if (id === 'baby_touch' || id === 'touch' || id === 'pet') return mountBabySuckleTouchMinigame(container, ctx);
   if (id === 'baby_sleep' || id === 'sleep' || id === 'nap') return mountBabySleepMinigame(container, ctx);
   if (id === 'sibling_play' || id === 'play_siblings' || id === 'sibling' || id === 'play') return mountSiblingPlayMinigame(container, ctx);
-  return mountBabyTouchMinigame(container, ctx);
+  return mountBabySuckleTouchMinigame(container, ctx);
 }
 
 export default {

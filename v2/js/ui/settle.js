@@ -7,6 +7,8 @@ import { verifyWeeklySettleConsistency } from '../core/display_consistency_fix.j
 // v2.6 P0 — 정산 진입 시 열린 시트 일괄 자동 닫기 · 정산 잔액과 HUD 0ms 동기화
 import { closeAllOverlaySheets, syncCoinsImmediate } from '../core/touch_budget_v26.js';
 import { polishGameText } from '../core/polish_and_unique_events.js';
+// v4.0 — 엽전 상한 9999 표기
+import { COIN_CAP } from '../core/shop_single_source.js';
 
 export function openSettle(shell) {
   const engine = shell.engine;
@@ -73,7 +75,7 @@ export function openSettle(shell) {
           ledger.festival ? { label: '축제 수입', amount: ledger.festival } : null,
           ledger.contest ? { label: '계절 품평회 보상', amount: ledger.contest } : null,
           ledger.upkeep ? { label: '주간 사료·돌봄비', amount: ledger.upkeep } : null,
-          ledger.capCut ? { label: '보유 엽전 상한(150) 보정', amount: ledger.capCut } : null,
+          ledger.capCut ? { label: `보유 엽전 상한(${COIN_CAP}) 보정`, amount: ledger.capCut } : null,
         ].filter(Boolean)
       : [];
   const ledgerSum = ledgerItems.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);

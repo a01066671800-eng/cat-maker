@@ -156,6 +156,14 @@ export function renderOnboard(shell) {
         const engine = Engine.startNew({ catName: n, breed, challengeMode });
         shell.use(engine);
         shell.mount('home');
+        // v4.0 — 졸업 고양이(graduatedCats) 전승 보너스가 적용됐으면 알린다
+        if (engine.metaLegacyApplied && engine.metaLegacyBonus) {
+          try {
+            shell.toast(`🐾 ${engine.metaLegacyBonus.summary}`, 3000);
+          } catch (e) {
+            /* 무시 */
+          }
+        }
         const go = () => import('./story_flow.js').then((m) => m.runPending(shell));
         if ((engine.ngPlusApplied || []).length) {
           // 2회차 이상: 누적 기록으로 해금된 뉴게임+ 특전을 알리고 시작

@@ -8,6 +8,8 @@ import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 import { ACCESSORIES_DATA } from '../data/accessories_data.js';
 // v2.6 P0 — 엽전 반복 소비처(영양 사료·수제 간식·계절 소모품·이웃 선물 키트)를 같은 단일 가격 소스에 넣는다
 import { REPEAT_CONSUMABLES, seasonLabelOf } from './food_and_sink_economy.js';
+// v4.0 — 엽전 보유 상한 9999 (구역 민원·대형 아지트 목표 180~950엽전 대비) — 상한 값의 단일 소스는 district_requests_and_stories_v40.js
+import { COIN_CAP_V40 } from './district_requests_and_stories_v40.js';
 
 export const SHOP_CATEGORIES = Object.freeze({
   ESSENTIAL: 'essential', // 생존 필수재 — 저가 유지, 광고 강제 없음
@@ -28,8 +30,8 @@ export const SHOP_TABS = Object.freeze([
   { id: 'frame', label: '🖼️ 앨범 프레임' },
 ]);
 
-/** v3.6 — 엽전 보유 상한(단일 소스). 상점 모든 상품 가격은 이 상한 이하여야 산다는 모순이 없다 */
-export const COIN_CAP = 150;
+/** v3.6 — 엽전 보유 상한(단일 소스) · v4.0 — 150 → 9999 해제(대형 상점 목표 950엽전까지 저축 가능) */
+export const COIN_CAP = COIN_CAP_V40;
 
 /** P1-1 재설계 가격표 — 모든 상점 품목 가격의 유일한 원본 (엽전) · v3.6: 전 품목 COIN_CAP(150) 이하로 재조정 */
 export const SHOP_PRICE_TABLE = Object.freeze({

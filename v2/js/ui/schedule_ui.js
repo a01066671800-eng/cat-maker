@@ -4,11 +4,14 @@
 //  · 자동 진행(0.75초·2.6초 강제 넘김) 없음 — 모든 전환은 명시적 터치
 import { el } from './dom.js';
 import { STAT_LABEL } from '../core/store.js';
-import { MINIGAMES, openMinigame } from './minigame.js';
+import { MINIGAMES, openMinigame, minigameBgKey } from './minigame.js';
 import { endWeekNow } from '../core/touch_budget_v26.js';
-import { catSpriteEl } from './cat_sprite.js';
+import { catSpriteEl, catSpriteSrc } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { seasonBadge } from '../core/display.js';
+// v4.0 — 프메식 3칸 스케줄 미니 실행창(자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속) · 컨디션 위기 배너
+import { openPmStageRunner } from '../core/pm_stage_runner_v40.js';
+import { evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 import {
   SCHEDULE_ACTIVITIES,
   ACTIVITY_IDS,
@@ -196,6 +199,22 @@ export function openScheduleModal(shell) {
     );
 
     const upcoming = info.upcoming && info.upcoming[0];
+    // v4.0 — 휴식 없는 강행군 경고/위기 배너(심플 한 줄)
+    {
+      const tension = evaluateConditionTension(s);
+      if (tension.level !== 'normal') {
+        body.appendChild(
+          el('div', {
+            class: `v40-sched-tension is-${tension.level}`,
+            'data-v40-sched-tension': tension.level,
+            style: tension.level === 'crisis'
+              ? { padding: '8px 10px', borderRadius: '10px', background: '#fde8e8', color: '#9b1c1c', border: '1px solid #f8b4b4', fontSize: '11.5px', fontWeight: '800' }
+              : { padding: '8px 10px', borderRadius: '10px', background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d', fontSize: '11.5px', fontWeight: '800' },
+            text: `${tension.level === 'crisis' ? '🚨' : '⚠️'} [${tension.label}] ${tension.message}`,
+          })
+        );
+      }
+    }
     body.appendChild(
       el('div', {
         class: 'v3-next-unlock',
@@ -540,9 +559,9 @@ function showSlotResult(shell, { slotIndex, activity, minigame, entry, minigameO
 }
 
 /* =========================================================================
- * 3) 주간 스케줄 실행 — 3칸 순차 실행 → 주간 결산
+ * 3) 주간 스케줄 실행 — 프메식 3칸 미니 실행창(1칸→2칸→3칸) → 주간 결산
+ *  · 자동 진행 = 100% 보상 · [✋ 직접 해서 130% 받기] = 미니게임(난이도 스케일 래퍼) → 1.3배 보상
  * ========================================================================= */
-
 export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
   injectScheduleStyles();
   const e = shell.engine;
@@ -550,98 +569,114 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
   ensureScheduleSlots(st);
   if (typeof e.recordActualTouch === 'function') e.recordActualTouch('schedule_run', '이번 주 스케줄 실행');
   const total = SCHEDULE_SLOT_COUNT;
+  const info = e.scheduleInfo();
 
+  // 이번 실행에서 돌릴 칸(재개 시 startIndex 부터)을 프메 실행창 슬롯 스펙으로 변환
+  const runnerSlots = [];
   for (let i = startIndex; i < total; i += 1) {
-    const info = e.scheduleInfo();
     const plan = info.plan[i];
     const activity = plan.activity;
-    const minigame = minigameInfo(plan.minigameId) || { id: plan.minigameId, emoji: '🎮', title: plan.minigameId, category: 'train' };
     const stage = getStageDifficultyAndReward(st, i);
-    const scene = resolveNonRepeatingScene(st, { context: activity.category, slotIndex: i });
-
-    const choice = await showSlotIntro(shell, {
-      slotIndex: i,
-      activity,
-      minigame,
-      difficulty: stage.difficulty,
-      rewardMultiplier: stage.rewardMultiplier,
-      stageLabel: stage.stageLabel,
-      scene,
-      totalUnlocked: info.unlockedCount,
+    const preview = computeActivityGrowth({ state: st, activityId: activity.id, slotIndex: i, grade: '성공' });
+    const rewardsPreview = {};
+    for (const [k, v] of Object.entries(preview.statDelta || {})) {
+      if (k === 'stamina') continue;
+      if (Number(v) > 0) rewardsPreview[k] = Math.round(Number(v));
+    }
+    if (preview.coinGain) rewardsPreview.coins = Math.round(Number(preview.coinGain));
+    const gameMeta = KIND_TO_GAME[plan.minigameId] || { bg: 'bg_alley' };
+    const bgKey = minigameBgKey(gameMeta, e.seasonId || 'spring');
+    runnerSlots.push({
+      id: activity.id,
+      title: `${activity.icon} ${activity.label}`,
+      activityId: activity.id,
+      minigameId: plan.minigameId,
+      bgUrl: assetUrl(`assets/art/bg/${bgKey}.webp`),
+      rewards: rewardsPreview,
+      _plan: plan,
+      _slotIndex: i,
+      _stage: stage,
+      _gameMeta: gameMeta,
     });
-    if (choice.action === 'cancel') {
-      e.save();
-      shell.refresh();
-      return { cancelled: true, stoppedAt: i };
-    }
-
-    if (choice.action === 'skip') {
-      // ⚡ 번개 건너뛰기 — v3.5 미니게임 대신 보상 70%로 치환 (미니게임 자체 보상도 70%)
-      const skip = skipMinigameWithLightning({ state: st, activityId: activity.id, minigameId: minigame.id, slotIndex: i });
-      const out = e.finishMinigame(minigame.id, '아쉬움', { difficulty: skip.difficulty, skippedWithLightning: true });
-      const entry = e.applyScheduleSlot({
-        activityId: activity.id,
-        minigameId: minigame.id,
-        slotIndex: i,
-        scoreRatio: skip.scoreRatio,
-        grade: '성공',
-        skippedWithLightning: true,
-      });
-      shell.announceAlbum([...(out.newAlbum || []), ...((entry && entry.newAlbum) || [])]);
-      await showSlotResult(shell, { slotIndex: i, activity, minigame, entry, minigameOut: out, skipped: true });
-      shell.refresh();
-      continue;
-    }
-
-    // ▶ 미니게임 시작 → 결과 카드에 스케줄 보상을 함께 표시하고 '다음 일정' 버튼으로 이어진다
-    const game = KIND_TO_GAME[minigame.id] || { kind: minigame.id, icon: minigame.emoji, label: minigame.title, hint: '', cut: 'happy', bg: 'bg_alley', v2: true };
-    let scheduleEntry = null;
-    const payload = await openMinigame(shell, game, {
-      difficulty: stage.difficulty,
-      onFinished: () => {},
-      continueLabel: i < total - 1 ? `${i + 2}번째 일정으로 ▶` : '📊 주간 결산으로 ▶',
-      afterMinigame: (out, mgMeta) => {
-        const gradeNorm = mgMeta.grade || '성공';
-        const ratio = mgMeta.skipped ? LIGHTNING_SKIP_RATIO : scoreRatioOfGrade(gradeNorm);
-        scheduleEntry = e.applyScheduleSlot({
-          activityId: activity.id,
-          minigameId: minigame.id,
-          slotIndex: i,
-          scoreRatio: ratio,
-          grade: gradeNorm,
-          skippedWithLightning: !!mgMeta.skipped,
-        });
-        const chips = chipNodesFromEntry(scheduleEntry).map((c) => `스케줄 ${c.text}`);
-        return chips;
-      },
-    });
-    if (!payload || payload.cancelled) {
-      e.save();
-      shell.refresh();
-      return { cancelled: true, stoppedAt: i };
-    }
-    if (!scheduleEntry) {
-      const gradeNorm = String(payload.grade || '').split(' ')[0] || '성공';
-      scheduleEntry = e.applyScheduleSlot({
-        activityId: activity.id,
-        minigameId: minigame.id,
-        slotIndex: i,
-        scoreRatio: payload.skipped ? LIGHTNING_SKIP_RATIO : scoreRatioOfGrade(gradeNorm),
-        grade: gradeNorm,
-        skippedWithLightning: !!payload.skipped,
-      });
-    }
-    shell.announceAlbum((scheduleEntry && scheduleEntry.newAlbum) || []);
+  }
+  if (!runnerSlots.length) {
+    st.fsmState = 'WEEK_SETTLE';
+    e.save();
     shell.refresh();
+    const m = await import('./story_flow.js');
+    m.runPending(shell);
+    return { finished: true, week: st.week };
   }
 
-  // 3칸 완료 → 주간 결산 (WEEK_SETTLE → story_flow.runPending → openSettle)
-  st.fsmState = 'WEEK_SETTLE';
-  e.save();
-  shell.refresh();
-  const m = await import('./story_flow.js');
-  m.runPending(shell);
-  return { finished: true, week: st.week };
+  return new Promise((resolve) => {
+    let settled = false;
+    openPmStageRunner({
+      slots: runnerSlots,
+      catImageUrl: assetUrl(catSpriteSrc(e, 'happy')),
+      week: st.week,
+      // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
+      launchManualMinigame: async (slot) => {
+        const plan = slot._plan;
+        const game =
+          KIND_TO_GAME[plan.minigameId] ||
+          { kind: plan.minigameId, icon: '🎮', label: plan.minigameId, hint: '', cut: 'happy', bg: 'bg_alley', v2: true };
+        const payload = await openMinigame(shell, game, {
+          difficulty: slot._stage.difficulty,
+          scaleWrap: true,
+          onFinished: () => {},
+          continueLabel: '▶ 스케줄 실행창으로',
+          afterMinigame: () => null,
+        });
+        if (!payload || payload.cancelled) {
+          return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
+        }
+        const gradeNorm = String(payload.grade || '').split(' ')[0] || '성공';
+        const skipped = !!payload.skipped;
+        const isMiss = gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail';
+        const rewardMult = skipped ? LIGHTNING_SKIP_RATIO : isMiss ? 0.8 : 1.3;
+        return {
+          cleared: !skipped && !isMiss,
+          grade: gradeNorm,
+          skipped,
+          rewardMult,
+          payload,
+        };
+      },
+      onSlotComplete: (res) => {
+        const slot = res.slot;
+        const plan = slot._plan;
+        const i = slot._slotIndex;
+        const isManual = res.mode === 'manual';
+        const outcome = res.manualOutcome || null;
+        const skipped = isManual && !!(outcome && outcome.skipped);
+        const gradeNorm = !isManual ? '성공' : skipped ? '성공' : String(outcome?.grade || '성공').split(' ')[0] || '성공';
+        const miss = isManual && !skipped && (gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail');
+        const boost = isManual && !skipped && !miss ? 1.3 : 1;
+        const entry = e.applyScheduleSlot({
+          activityId: plan.activityId,
+          minigameId: plan.minigameId,
+          slotIndex: i,
+          grade: miss ? '아쉬움' : '성공',
+          skippedWithLightning: skipped,
+          directPlayBoost: boost,
+        });
+        shell.announceAlbum((entry && entry.newAlbum) || []);
+        if (entry && entry.troubleOccurred) shell.toast(`🚨 ${entry.troubleMessage}`, 2800);
+        else if (entry && entry.tension && entry.tension.level === 'warning' && !skipped) shell.toast(`⚠️ ${entry.tension.message}`, 2200);
+        shell.refresh();
+      },
+      onAllComplete: async () => {
+        if (settled) return;
+        settled = true;
+        st.fsmState = 'WEEK_SETTLE';
+        e.save();
+        shell.refresh();
+        const m = await import('./story_flow.js');
+        m.runPending(shell);
+        resolve({ finished: true, week: st.week });
+      },
+    });
+  });
 }
 
 /* =========================================================================

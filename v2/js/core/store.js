@@ -265,6 +265,15 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
       narrativeArchive: [],
     }, // v3.5 — 꿈 4주 간격·수첩 아카이브 배지·강제 서사 주 1회/닫기 가드
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
+    /* --- v4.0 구역 민원·연작 스토리·대형 아지트 목표·메타 성장·컨디션 위기감 --- */
+    ownedShopGoals: [], // 구매한 대형 아지트 목표 id (180~950엽전)
+    districtRep: { market: 0, cafe: 0, garden: 0, alley: 0 }, // 동네 4개 구역 평판
+    districtCompletedCounts: { market: 0, cafe: 0, garden: 0, alley: 0 }, // 구역별 해결한 민원 수
+    serialStoryProgress: {}, // { story_market_halmeoni: 2, ... } 완료한 연작 회차
+    consecutiveWorkCount: 0, // 휴식 없이 연속으로 강행군한 슬롯/행동 수
+    metaBonusApplied: false, // 졸업 고양이 전승 보너스 1회 적용 여부
+    seniorVisit: null, // 이번 주 아지트를 찾아온 선배 고양이 방문 { senior, line, gift, claimed }
+    _lastSeniorVisitIdx: -1, // 선배 고양이 방문 순번
   };
 }
 
@@ -396,6 +405,15 @@ export function loadState() {
     if (!merged.v35Narrative || typeof merged.v35Narrative !== 'object') {
       merged.v35Narrative = { lastDreamPopupWeek: -99, dreamArchive: [], unreadDreamIds: [], triggeredWeekMap: {}, dismissedKeyMap: {}, narrativeArchive: [] };
     }
+    // v4.0 구역 민원·연작 스토리·대형 목표·컨디션 위기감 필드 보정(옛 세이브 호환)
+    if (!Array.isArray(merged.ownedShopGoals)) merged.ownedShopGoals = [];
+    if (!merged.districtRep || typeof merged.districtRep !== 'object') merged.districtRep = { market: 0, cafe: 0, garden: 0, alley: 0 };
+    if (!merged.districtCompletedCounts || typeof merged.districtCompletedCounts !== 'object') merged.districtCompletedCounts = { market: 0, cafe: 0, garden: 0, alley: 0 };
+    if (!merged.serialStoryProgress || typeof merged.serialStoryProgress !== 'object') merged.serialStoryProgress = {};
+    if (typeof merged.consecutiveWorkCount !== 'number') merged.consecutiveWorkCount = 0;
+    if (typeof merged.metaBonusApplied !== 'boolean') merged.metaBonusApplied = false;
+    if (!('seniorVisit' in merged)) merged.seniorVisit = null;
+    if (typeof merged._lastSeniorVisitIdx !== 'number') merged._lastSeniorVisitIdx = -1;
     // v3.4 아지트 소품 배치 필드 보정 — 옛 세이브에 ownedProps 가 없을 때만 decor 에서 한 번 이전한다
     if (Array.isArray(parsed.ownedProps) && Array.isArray(parsed.placedProps)) {
       merged.ownedProps = parsed.ownedProps;

@@ -6,6 +6,8 @@ import { playCountdown } from '../minigames/minigame_fx_kit.js';
 import { catSpriteEl } from './cat_sprite.js';
 import { DIFFICULTY_TIERS } from '../data/difficulty_scaling.js';
 import { LIGHTNING_SKIP_RATIO } from '../core/pm_schedule_loop.js';
+// v4.0 — 스케줄 [✋ 직접 해서 130% 받기] 진입 시 주차별 난이도 스케일(속도·함정) 래퍼
+import { wrapMinigameWithDifficultyScaling, resolveDifficultyScaling } from '../minigames/suckle_feel_and_scaling_v40.js';
 
 export const MINIGAMES = [
   { kind: 'pet', icon: '🖐️', label: '쓰다듬기 교감', hint: '문지르기', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래' },
@@ -108,7 +110,11 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
     return;
   }
   const difficulty = Math.max(1, Math.min(4, Number(opts.difficulty) || e.difficulty));
-
+  // v4.0 —난이도 스케일(속도·함정)을 legacy 미니게임 config 에도 전달
+  const v40Scale = opts.scaleWrap ? resolveDifficultyScaling({ difficulty, week: e.state.week }) : null;
+  if (v40Scale) {
+    window.__V40_LAST_SCALE__ = { kind: game.kind, mode: 'legacy', speedMultiplier: v40Scale.speedMultiplier, trapMultiplier: v40Scale.trapMultiplier, difficulty, week: e.state.week };
+  }
   const canvas = el('canvas', { id: 'gameCanvas' });
   const tip = el('div', { class: 'game-tip', text: '화면을 문지르거나 탭해서 놀이를 시작하세요.' });
   const season = e.seasonId || 'spring';
@@ -181,7 +187,13 @@ function openLegacyMinigame(shell, game, opts = {}, resolve = () => {}) {
       image: sprite,
       bg,
       sprites: {},
-      config: { name: game.label, kind: game.kind, scene: sceneLabel },
+      config: {
+        name: game.label,
+        kind: game.kind,
+        scene: sceneLabel,
+        ...(v40Scale ? { speedMultiplier: v40Scale.speedMultiplier, trapMultiplier: v40Scale.trapMultiplier, scaling: v40Scale } : {}),
+      },
+      ...(v40Scale ? { speedMultiplier: v40Scale.speedMultiplier, trapMultiplier: v40Scale.trapMultiplier } : {}),
       coatId: e.breed.sprite,
       cut: CUT_OF[game.kind] || 'happy',
       stage: e.state.week,
@@ -276,9 +288,20 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   ])
     .then(([mod]) => {
       if (finished || !layer.isConnected) return;
-      unmount = mod.mount(hostEl, {
+      // v4.0 — 스케줄 직접 플레이: 모듈 mount 를 wrapMinigameWithDifficultyScaling 으로 감싸 ctx에 스케일 주입
+      let mountFn = mod.mount;
+      if (opts.scaleWrap) {
+        const sc = resolveDifficultyScaling({ difficulty, week: e.state.week });
+        mountFn = wrapMinigameWithDifficultyScaling(mod.mount);
+        hostEl.dataset.v40Scaled = '1';
+        hostEl.dataset.v40Speed = String(sc.speedMultiplier);
+        hostEl.dataset.v40Trap = String(sc.trapMultiplier);
+        window.__V40_LAST_SCALE__ = { kind: game.kind, mode: 'v2', speedMultiplier: sc.speedMultiplier, trapMultiplier: sc.trapMultiplier, difficulty, week: e.state.week };
+      }
+      unmount = mountFn(hostEl, {
         // 8차 — 16종 전부에 난이도(1~4)·보상 배수·품종 색을 자동 전달 (피드백 2)
         difficulty,
+        week: e.state.week,
         difficultyLabel: profile && profile.label,
         breed: e.state.breed,
         sprite: e.breed.sprite,
