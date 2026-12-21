@@ -799,4 +799,5 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 ### 3) QA · 배포
 - 신규 `tools/qa_v2_v404.py`: 정적 실측(`_L`/`_R` 프리로드·activePose·POSE_HOLD_MS 320·poseDir·dataset.pose) + 14장 에셋 실측(768×768·L/R 차이·base 대비 평균 diff) + 390×844 `has_touch` CDP 실제 터치로 왼발 꾹 → `dataset.pose=='L'` → 320ms 후 'rest' / 오른발 꾹 → `'R'` → 'rest' + L/R 캔버스 픽셀 차이 + 14박자 full play great·`feed +1.5`.
 - 로컬: `qa_v2_v404.py` **17/17 PASS** · `qa_v2_v401.py` **28/28 PASS** · `qa_v2_v40.py` **44/44 PASS** · `qa_v2_v403.py` **32/32 PASS** (콘솔 0·예외 0·4xx/5xx 0).
-- 스크린샷·결과: `deliverables/길냥이메이커_v4_0_4_검증_2026-12-21/{local,live}/`.
+- 라이브(`https://a01066671800-eng.github.io/cat-maker/v2/`): `qa_v2_v404.py` **17/17 PASS** · `qa_v2_v401.py` **28/28 PASS** · `qa_v2_v40.py` **44/44 PASS** · `qa_v2_v403.py` **32/32 PASS** (콘솔 0·예외 0·4xx/5xx 0). `qa_v2_v401.py` 1차 라이브 실행은 알려진 형제놀이 타이밍 플레이크로 23/25 → 재실행 28/28 PASS.
+- 스크린샷·결과: `deliverables/길냥이메이커_v4_0_4_검증_2026-12-21/{local,live}/` (live: `01_어미젖꾹꾹이_왼발꾹_L프레임_순간_390x844.png`, `02_어미젖꾹꾹이_오른발꾹_R프레임_순간_390x844.png`, 캔버스 캡처 `01b/02b`, `qa_v404_live_result.json` 등).
