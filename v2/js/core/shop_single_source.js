@@ -63,6 +63,10 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   acc_pompom_beanie: 110,
   acc_starlight_scarf: 140,
   acc_golden_crown: 150,
+  // v4.1 — 눈/얼굴(안경)·머리(꽃관)·등/어깨(망토) 부위 확장
+  acc_round_glasses: 70,
+  acc_flower_crown: 95,
+  acc_shoulder_cape: 120,
   // 앨범 프레임 (영구 해금)
   frame_hanji_gold: 75,
   frame_polaroid_star: 115,
@@ -156,7 +160,7 @@ function buildCatalog() {
       desc: acc.description || '',
       effects: { unlockCosmetic: acc.id },
       slot: acc.slot,
-      slotLabel: acc.slot === 'head' ? '머리' : acc.slot === 'neck' ? '목' : acc.slot === 'chest' ? '가슴' : acc.slot,
+      slotLabel: { head: '머리 위', face: '눈/얼굴', neck: '목', chest: '가슴', back: '등/어깨' }[acc.slot] || acc.slot,
       statBonus: acc.statBonus || {},
     };
   }

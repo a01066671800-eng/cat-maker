@@ -37,6 +37,8 @@ import { SEASON_FESTIVALS, getFestivalByWeek } from '../data/season_festivals_da
 import { pickWeeklyCatDiary } from '../data/prop_reactions_diary_data.js';
 import { getRivalBySeason, evaluateRivalMatch } from '../data/rival_cats_data.js';
 import { getAccessoryById } from '../data/accessories_data.js';
+// v4.1 — 무사수행(타일 탐험 미니 RPG) · 수확제(계절 품평회) 상태 반영
+import { getMusaCourse } from '../data/musa_expedition_data_v41.js';
 // 7차 확장 배치 — 꿈 12종 · 동네 소문판 20종 · NPC 선물 7+7 · 희귀 순간 12종
 import { DREAM_EVENTS, rollDreamEvent } from '../data/dream_events_data.js';
 import { TOWN_BOARD_POSTS, boardPostsWithLikes, likedBoardIds } from './town_board_rules.js';
@@ -2379,6 +2381,172 @@ export class Engine extends GameLoopStateMachine {
     s.equippedAccessories = out;
     this.save();
     return out;
+  }
+
+  /* ---------------------------------------------------------------- v4.1: 무사수행 · 수확제 */
+
+  /** 무사수행 출발 — 행동력(AP) 1 소모 · 코스 잠금 확인 */
+  startMusaExpedition(courseId) {
+    const s = this.state;
+    if (s.ap <= 0) return { ok: false, reason: 'NO_AP' };
+    const course = getMusaCourse(courseId);
+    if (!course) return { ok: false, reason: 'NO_COURSE' };
+    if (s.week < (course.unlockWeek || 1)) return { ok: false, reason: 'LOCKED', unlockWeek: course.unlockWeek };
+    s.ap -= 1;
+    recordCoreTouch(s, 'ap', s.week);
+    s.musaExpedition = { courseId: course.id, week: s.week, startedAt: Date.now() };
+    this.save();
+    return { ok: true, ap: s.ap, course };
+  }
+
+  /** 무사수행 종료(완주·중도 종료 공통) — 모은 전리품을 안전하게 상태에 반영하고 저장 */
+  finishMusaExpedition(result = {}) {
+    const s = this.state;
+    const applied = { coins: 0, items: {}, accessories: [], stats: {}, fame: 0 };
+    const coins = Math.max(0, Math.min(99999, Math.round(Number(result.coins) || 0)));
+    if (coins) {
+      s.coins = Math.max(0, Math.round((Number(s.coins) || 0) + coins));
+      applied.coins = coins;
+    }
+    for (const [itemId, qty] of Object.entries(result.items || {})) {
+      const n = Math.max(0, Math.min(99, Math.round(Number(qty) || 0)));
+      if (!n) continue;
+      s.inventory = s.inventory || {};
+      s.inventory[itemId] = (Number(s.inventory[itemId]) || 0) + n;
+      applied.items[itemId] = n;
+    }
+    s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
+    for (const accId of Array.isArray(result.accessories) ? result.accessories : []) {
+      const acc = getAccessoryById(accId);
+      if (!acc || s.ownedAccessories.includes(acc.id)) continue;
+      s.ownedAccessories.push(acc.id);
+      const delta = {};
+      for (const [k, v] of Object.entries(acc.statBonus || {})) {
+        if (STAT_KEYS.includes(k) && typeof v === 'number') delta[k] = v;
+      }
+      if (Object.keys(delta).length) this._applyDirectStatDelta(delta);
+      if (acc.statBonus && acc.statBonus.charm) s.mood = clamp(s.mood + acc.statBonus.charm);
+      applied.accessories.push(acc.id);
+    }
+    const statDelta = {};
+    for (const [k, v] of Object.entries(result.stats || {})) {
+      const n = Math.round(Number(v) || 0);
+      if (n && STAT_KEYS.includes(k)) statDelta[k] = n;
+    }
+    if (Object.keys(statDelta).length) {
+      this._applyDirectStatDelta(statDelta);
+      applied.stats = statDelta;
+    }
+    const fame = Math.max(0, Math.round(Number(result.fame) || 0));
+    if (fame) {
+      s.fame = Math.max(0, (Number(s.fame) || 0) + fame);
+      applied.fame = fame;
+    }
+    s.musaExpeditions = Array.isArray(s.musaExpeditions) ? s.musaExpeditions : [];
+    s.musaExpeditions.push({
+      courseId: result.courseId || null,
+      courseName: result.courseName || null,
+      week: s.week,
+      completed: !!result.completed,
+      defeated: !!result.defeated,
+      clearedBoss: !!result.clearedBoss,
+      coins,
+      fame,
+      position: Number(result.position) || 0,
+      at: Date.now(),
+    });
+    if (s.musaExpeditions.length > 40) s.musaExpeditions = s.musaExpeditions.slice(-40);
+    s.musaExpedition = null;
+    this.save();
+    return { ok: true, applied, coins: s.coins, fame: s.fame || 0, ownedAccessories: s.ownedAccessories.slice() };
+  }
+
+  /** 수확제 결과 반영 — 상금·명성·트로피(state.trophies) 저장 (알밤2호 비서 모듈의 '종목별 최고 등급 업그레이드' 방식 채택) */
+  applyHarvestContestResult(result = {}) {
+    const s = this.state;
+    const reward = result.reward || {};
+    const coins = Math.max(0, Math.round(Number(reward.coins) || 0));
+    const fame = Math.max(0, Math.round(Number(reward.fame) || 0));
+    if (coins) s.coins = Math.max(0, Math.round((Number(s.coins) || 0) + coins));
+    if (fame) s.fame = Math.max(0, (Number(s.fame) || 0) + fame);
+    s.trophies = Array.isArray(s.trophies) ? s.trophies : [];
+    const MEDAL_RANK = { participant: 1, bronze: 2, silver: 3, gold: 4 };
+    const season = result.season || 'spring';
+    const eventId = result.eventId || 'charm';
+    const now = Date.now();
+    const incoming = {
+      season,
+      seasonLabel: result.seasonLabel || '',
+      eventId,
+      eventName: result.eventName || '수확제',
+      eventIcon: result.eventIcon || '🏆',
+      rank: Number(result.rank) || 4,
+      medal: reward.medal || '참가상',
+      medalIcon: reward.medalIcon || '🎗️',
+      tier: reward.tier || 'participant',
+      score: Math.round(Number(result.totalScore) || 0),
+      coins,
+      fame,
+      week: s.week,
+      at: now,
+    };
+    // 같은 계절·종목 트로피는 중복 저장하지 않고 최고 등급만 업그레이드한다
+    const existingIdx = s.trophies.findIndex((t) => t && t.season === season && t.eventId === eventId);
+    let trophy;
+    if (existingIdx >= 0) {
+      const prev = s.trophies[existingIdx];
+      const prevTier = prev.bestTier || prev.tier || 'participant';
+      const better = (MEDAL_RANK[incoming.tier] || 1) > (MEDAL_RANK[prevTier] || 1);
+      const bestRank = Math.min(Number(prev.bestRank ?? prev.rank) || 4, incoming.rank);
+      const bestTier = better ? incoming.tier : prevTier;
+      trophy = {
+        ...prev,
+        seasonLabel: incoming.seasonLabel || prev.seasonLabel,
+        eventName: incoming.eventName || prev.eventName,
+        eventIcon: incoming.eventIcon || prev.eventIcon,
+        rank: better ? incoming.rank : Number(prev.bestRank ?? prev.rank) || incoming.rank,
+        medal: better ? incoming.medal : prev.bestMedal || prev.medal,
+        medalIcon: better ? incoming.medalIcon : prev.medalIcon || prev.bestMedalIcon || incoming.medalIcon,
+        tier: bestTier,
+        score: better ? incoming.score : Number(prev.bestScore ?? prev.score) || incoming.score,
+        bestRank,
+        bestTier,
+        bestMedal: better ? incoming.medal : prev.bestMedal || prev.medal,
+        bestMedalIcon: better ? incoming.medalIcon : prev.bestMedalIcon || prev.medalIcon || incoming.medalIcon,
+        bestScore: Math.max(Number(prev.bestScore ?? prev.score) || 0, incoming.score),
+        count: (Number(prev.count) || 1) + 1,
+        lastRank: incoming.rank,
+        lastMedal: incoming.medal,
+        lastScore: incoming.score,
+        upgraded: better,
+        updatedAt: now,
+        at: better ? now : prev.at || now,
+      };
+      s.trophies[existingIdx] = trophy;
+    } else {
+      trophy = {
+        id: `trophy_${season}_${eventId}`,
+        ...incoming,
+        bestRank: incoming.rank,
+        bestTier: incoming.tier,
+        bestMedal: incoming.medal,
+        bestMedalIcon: incoming.medalIcon,
+        bestScore: incoming.score,
+        count: 1,
+        lastRank: incoming.rank,
+        lastMedal: incoming.medal,
+        lastScore: incoming.score,
+        upgraded: false,
+        updatedAt: now,
+      };
+      s.trophies.push(trophy);
+    }
+    if (s.trophies.length > 60) s.trophies = s.trophies.slice(-60);
+    s.harvestContests = Array.isArray(s.harvestContests) ? s.harvestContests : [];
+    s.harvestContests.push({ season: trophy.season, eventId: trophy.eventId, rank: incoming.rank, medal: incoming.medal, score: incoming.score, bestMedal: trophy.bestMedal, week: s.week, at: now });
+    if (s.harvestContests.length > 40) s.harvestContests = s.harvestContests.slice(-40);
+    this.save();
+    return { ok: true, trophy, coins, fame, coinsTotal: s.coins, fameTotal: s.fame || 0, trophies: s.trophies.slice() };
   }
 
   /** 주간 정산 한 줄 일기 — CAT_DIARY_TEMPLATES 30종에서 이번 주 계절에 맞는 한 줄 */

@@ -5,6 +5,8 @@ import { sceneBg, festivalArt, bgHasCat } from '../data/art_map.js';
 import { catSpriteEl } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { playFestivalFirework, playBrassWindchime } from '../minigames/sfx_extra.js';
+// v4.1 — 계절 축제(11·23·35·47주)에서 수확제 품평회 대결로 바로 이어지기
+import { openHarvestContest, HARVEST_SEASON_SUGGESTION_V41 } from './harvest_contest_v41.js';
 
 const FESTIVAL_BG = {
   spring: 'bg_cherry_night',
@@ -134,6 +136,21 @@ export function openFestivalSheet(shell) {
       body.appendChild(box);
 
       foot.innerHTML = '';
+      // v4.1 — 축제를 마치면 같은 계절 수확제 품평회 대결로 바로 이어진다
+      foot.appendChild(
+        el('button', {
+          type: 'button',
+          class: 'btn harvest-link',
+          'data-festival-to-harvest': '1',
+          text: '🏆 수확제 품평회 이어서 보기',
+          onclick: () => {
+            const season = festival.season || e.seasonId;
+            const suggested = HARVEST_SEASON_SUGGESTION_V41[season] || 'charm';
+            shell.close();
+            openHarvestContest(shell, { season, eventId: suggested });
+          },
+        })
+      );
       foot.appendChild(
         el('button', {
           class: 'btn primary grow festival-finish',

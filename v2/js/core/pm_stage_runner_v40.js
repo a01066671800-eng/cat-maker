@@ -23,6 +23,9 @@ export const SLOT_DURATION_MS = 10000;
 export const AUTO_REWARD_MULT = 1.0;
 export const MANUAL_REWARD_MULT = 1.3;
 
+// v4.1 — 착용 액세서리(수채화 SVG 파츠)를 프메 실행창 고양이 몸에 부위별로 올린다
+import { renderAccessoryOverlay, layoutAccessoryLayer } from '../ui/accessory_ui.js';
+
 const STAT_LABELS = {
   coins: '엽전',
   gold: '엽전',
@@ -854,6 +857,9 @@ export function openPmStageRunner(options = {}) {
   let fxState = createStageFxState();
   let fxDomSpawned = 0;
   const pendingTimers = new Set();
+  // v4.1 — 실행창 고양이 액세서리·성장 배율
+  const equippedAccessories = Array.isArray(options.equippedAccessories) ? options.equippedAccessories.filter(Boolean) : [];
+  const growthScale = Math.max(0.5, Math.min(1.2, Number(options.growthScale) || 1));
 
   const slotResults = [];
   const totalRewards = {};
@@ -982,6 +988,32 @@ export function openPmStageRunner(options = {}) {
   else catFallback.hidden = false;
   catWrap.append(catImg, catFallback);
 
+  // v4.1 — 착용 액세서리 SVG 파츠를 catImg 박스(contain 실제 표시 영역)에 맞춰 배치
+  const accLayer = equippedAccessories.length
+    ? renderAccessoryOverlay(catWrap, equippedAccessories, { includeBadge: false, className: 'pm40-acc-overlay' })
+    : null;
+  const updateRunnerAccessories = () => {
+    if (!accLayer) return;
+    const cw = catWrap.clientWidth || 112;
+    const ch = catWrap.clientHeight || 112;
+    const nw = catImg.naturalWidth || 0;
+    const nh = catImg.naturalHeight || 0;
+    let dw = cw;
+    let dh = ch;
+    if (nw > 0 && nh > 0) {
+      const fit = Math.min(cw / nw, ch / nh);
+      dw = nw * fit;
+      dh = nh * fit;
+    }
+    const box = { left: (cw - dw) / 2, top: (ch - dh) / 2, w: dw, h: dh };
+    layoutAccessoryLayer(accLayer, { box, cut: catImg.dataset.cut || 'happy' });
+    if (stage && stage.dataset) {
+      stage.dataset.accApplied = String(accLayer.querySelectorAll('.azit-acc-item').length);
+      stage.dataset.accBox = `${Math.round(dw)}x${Math.round(dh)}`;
+    }
+  };
+  catImg.addEventListener('load', updateRunnerAccessories);
+
   const zzzEl = document.createElement('div');
   zzzEl.className = 'pm40-zzz';
   zzzEl.textContent = '💤 Zzz';
@@ -1088,6 +1120,9 @@ export function openPmStageRunner(options = {}) {
     const url = poseUrlFor(theme, pose);
     if (url && catImg.getAttribute('src') !== url) catImg.src = url;
     else if (!url && options.catImageUrl && catImg.getAttribute('src') !== options.catImageUrl) catImg.src = options.catImageUrl;
+    // v4.1 — 포즈가 바뀌면 액세서리 파츠도 새 머리·몸 위치로 다시 배치
+    updateRunnerAccessories();
+    requestAnimationFrame(updateRunnerAccessories);
     // 휴식 칸은 끝 페이즈(기지개 happy)에 Zzz 를 잠시 숨긴다
     if (theme.fxType === 'rest' && poses.length >= 3) zzzEl.hidden = phaseIdx >= 2;
   };
@@ -1357,7 +1392,8 @@ export function openPmStageRunner(options = {}) {
           flip = Math.cos(phase) >= 0 ? 1 : -1;
           tilt = Math.sin(phase * 2.2) * 5;
         }
-        catWrap.style.transform = `translate(calc(-50% + ${xOffset.toFixed(1)}px), ${yOffset.toFixed(1)}px) scale(${scale.toFixed(3)}) scaleX(${flip}) rotate(${tilt.toFixed(1)}deg)`;
+        catWrap.style.transform = `translate(calc(-50% + ${xOffset.toFixed(1)}px), ${yOffset.toFixed(1)}px) scale(${(scale * growthScale).toFixed(3)}) scaleX(${flip}) rotate(${tilt.toFixed(1)}deg)`;
+        stage.dataset.growthScale = String(growthScale);
         stage.dataset.catOffsetX = String(Math.round(xOffset));
 
         // v4.0.6 — 활동별 캔버스/DOM 미니 이펙트 업데이트·렌더

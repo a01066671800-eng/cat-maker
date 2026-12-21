@@ -288,7 +288,10 @@ export function sanitizeV33DisplayText(text = '') {
   }
   out = out.replace(/\bbond\b/gi, '유대감');
   out = out.replace(/\bobedience\b/gi, '순응');
+  // v4.1 — 무사수행 입구 '⚔️ 무사수행 떠나기 (AP 1)' 처럼 괄호 안 수치 표기 "(AP n)" 는 그대로 둔다
+  out = out.replace(/\(\s*AP\s*(\d+)\s*\)/g, '($1)');
   out = out.replace(/\bAP\b/g, '행동력');
+  out = out.replace(/\u0001(\d+)\u0001/g, 'AP $1');
   out = out
     .replace(/\s{2,}/g, ' ')
     .replace(/\s*·\s*$/g, '')

@@ -1,0 +1,454 @@
+// harvest_contest_v41.js — v4.1 수확제 (계절 품평회 · 종목별 승부) UI
+//
+//  · 봄/여름/가을/겨울 계절마다 열리는 4종목 대결:
+//      ① 🌸 꽃단장 애교 대회(순응+유대+액세서리) ② 🐾 영역 사냥 무술제(야생+체력)
+//      ③ 🧭 골목 탐험 퀴즈(호기심+기분)        ④ 👑 종합 길냥이 왕(전 스탯 균형)
+//  · 종목 선택 → 수채화 라이벌 3마리와 3라운드 점수 게이지 애니메이션 → 실시간 순위 승부
+//  · 1등 금상(트로피+120엽전+명성) / 2등 은상(+70) / 3등 동상(+35) / 4등 참가상(+15)
+//  · 결과는 engine.applyHarvestContestResult 로 state.trophies 에 저장 · 품평회 창/수첩에서 확인
+import { el, clear, assetUrl } from './dom.js';
+import { decorateSheet } from './sheet_kit.js';
+import {
+  HARVEST_EVENTS_V41,
+  HARVEST_SEASONS_V41,
+  HARVEST_ROUNDS_V41,
+  HARVEST_REWARDS_V41,
+  getHarvestEvent,
+  getHarvestSeason,
+  computeHarvestPower,
+  simulateHarvestContest,
+} from '../data/harvest_contest_data_v41.js';
+import { playFestivalFirework, playAchievementChime, playBrassWindchime } from '../minigames/sfx_extra.js';
+
+/** 계절 festival(11·23·35·47주) 에서 바로 이어지는 계절 대표 종목 */
+export const HARVEST_SEASON_SUGGESTION_V41 = Object.freeze({
+  spring: 'charm',
+  summer: 'martial',
+  autumn: 'quiz',
+  winter: 'king',
+});
+
+function sfx(fn, ...args) {
+  try {
+    if (window.CM && window.CM.audio && window.CM.audio.muted) return;
+    if (typeof fn === 'function') fn(...args);
+  } catch (err) {
+    /* 오디오 미지원 무시 */
+  }
+}
+
+function breedSpriteOf(engine, fallback = 'calico') {
+  return (engine && engine.breed && engine.breed.sprite) || fallback;
+}
+
+export function spriteUrlFor(sprite, pose = 'happy') {
+  return assetUrl(`assets/sprites/${sprite || 'calico'}_${pose || 'happy'}.webp`);
+}
+
+/** 보유 트로피 목록 DOM — 품평회 창과 수첩(v35_journal_ui) 이 함께 쓴다 */
+export function buildTrophyList(trophies = [], opts = {}) {
+  const list = el('div', { class: 'hc-trophies', 'data-hc-trophy-list': '1' });
+  const rows = (Array.isArray(trophies) ? trophies : []).slice().reverse().slice(0, opts.limit || 12);
+  for (const t of rows) {
+    const tierCls = t.tier || 'participant';
+    list.appendChild(
+      el('div', { class: 'hc-trophy-item v35-trophy-item', 'data-hc-trophy': t.id || '', 'data-trophy-event': t.eventId || '', 'data-trophy-season': t.season || '', 'data-trophy-rank': String(t.rank || ''), 'data-trophy-tier': tierCls }, [
+        el('span', { class: 'ht-medal', text: t.medalIcon || '🏆' }),
+        el('b', { text: `${t.eventIcon || '🏆'} ${t.eventName || '수확제'}` }),
+        el('span', { text: `· ${t.medal || ''}${t.score ? ` (${t.score}점)` : ''}` }),
+        el('span', { class: 'ht-meta', text: `${t.seasonLabel || ''}${t.week ? ` · ${t.week}주차` : ''}` }),
+      ])
+    );
+  }
+  return list;
+}
+
+export function openHarvestContest(shell, options = {}) {
+  const e = shell.engine;
+  const s = e.state;
+  let seasonId = options.season || e.seasonId || 'spring';
+  let season = getHarvestSeason(seasonId);
+  let phase = 'select'; // select | intro | contest | result
+  let event = null;
+  let sim = null;
+  let revealedRounds = 0;
+  let roundSorted = [];
+  let resultApplied = null;
+  let animTimer = null;
+
+  const sheet = el('div', { class: 'sheet harvest-sheet', 'data-v41-harvest-sheet': '1' });
+  const titleEl = el('h3', { text: `🏆 ${season.title}` });
+  const badgeEl = el('span', { class: 'badge-type', text: `${season.icon} ${season.label}` });
+  const body = el('div', { class: 'sheet-body', 'data-hc-body': '1' });
+  const foot = el('div', { class: 'sheet-foot', 'data-hc-foot': '1' });
+
+  sheet.append(el('div', { class: 'sheet-head' }, [titleEl, badgeEl]), body, foot);
+
+  shell.open(sheet, {
+    dismissible: false,
+    kit: false,
+    onClose: () => {
+      if (animTimer) {
+        clearTimeout(animTimer);
+        animTimer = null;
+      }
+      if (typeof shell.refresh === 'function') shell.refresh();
+    },
+  });
+  // 상단 우측 ✕ 닫기 버튼만 통일 부착(하단 닫기 풋터는 자체 버튼을 쓴다)
+  decorateSheet({ panel: sheet, overlay: shell.overlayEl, close: () => shell.close(), dismissOnBackdrop: false, bottomClose: false });
+
+  function setSeason(id) {
+    seasonId = id;
+    season = getHarvestSeason(seasonId);
+    titleEl.textContent = `🏆 ${season.title}`;
+    badgeEl.textContent = `${season.icon} ${season.label}`;
+  }
+
+  function mySprite() {
+    return spriteUrlFor(breedSpriteOf(e, 'calico'), 'happy');
+  }
+
+  /* ---------------------------------------------------------------- 종목 선택 */
+
+  function renderSelect() {
+    phase = 'select';
+    clear(body);
+    clear(foot);
+    setSeason(seasonId);
+    body.appendChild(el('p', { class: 'hc-intro', text: `${season.icon} ${season.intro} 계절에 맞는 4종목 중 하나를 골라 라이벌 3마리와 3라운드 승부를 펼쳐요.` }));
+
+    // 보유 트로피 진열장
+    const trophies = Array.isArray(s.trophies) ? s.trophies : [];
+    body.appendChild(el('h4', { class: 'v35-journal-section-title', 'data-hc-trophy-count': String(trophies.length), text: `🏆 보유 트로피 ${trophies.length}개 · 명성 ${s.fame || 0}` }));
+    if (!trophies.length) {
+      body.appendChild(el('div', { class: 'v41-empty', 'data-hc-trophy-empty': '1', text: '아직 보유한 트로피가 없어요. 첫 품평회에 참가해 금상을 노려 보세요!' }));
+    } else {
+      body.appendChild(buildTrophyList(trophies, { limit: 8 }));
+    }
+
+    const grid = el('div', { class: 'hc-events', 'data-hc-events': '1' });
+    const suggested = HARVEST_SEASON_SUGGESTION_V41[seasonId];
+    for (const ev of HARVEST_EVENTS_V41) {
+      const power = computeHarvestPower(ev, s);
+      const card = el('button', { type: 'button', class: 'hc-event-card', 'data-hc-event': ev.id, 'data-hc-power': String(power.total) }, [
+        el('span', { class: 'he-ico', text: ev.icon }),
+        el('b', { class: 'he-name', text: ev.name }),
+        el('span', { class: 'he-tag', text: `${ev.tagline}${ev.id === suggested ? ' · 이번 계절 추천' : ''}` }),
+        el('span', { class: 'he-desc', text: ev.desc }),
+        el('span', { class: 'he-score', text: `내 예상 점수 ${power.total}` + (power.accessoryBonus ? ` (액세서리 +${power.accessoryBonus})` : '') }),
+      ]);
+      card.addEventListener('click', () => beginIntro(ev.id));
+      grid.appendChild(card);
+    }
+    body.appendChild(grid);
+    foot.appendChild(el('button', { type: 'button', class: 'btn ghost grow', 'data-hc-close': '1', text: '닫기', onclick: () => shell.close() }));
+  }
+
+  /* ---------------------------------------------------------------- 종목 소개 */
+
+  function beginIntro(eventId) {
+    event = getHarvestEvent(eventId) || HARVEST_EVENTS_V41[0];
+    sim = simulateHarvestContest({
+      eventId: event.id,
+      seasonId,
+      state: s,
+      week: s.week,
+      rng: typeof options.rng === 'function' ? options.rng : null,
+    });
+    revealedRounds = 0;
+    resultApplied = null;
+    phase = 'intro';
+    renderIntro();
+  }
+
+  function renderIntro() {
+    clear(body);
+    clear(foot);
+    const power = sim.power;
+    body.appendChild(el('h4', { class: 'v35-journal-section-title', text: `${event.icon} ${event.name} · ${season.label} 품평회` }));
+    body.appendChild(el('p', { class: 'hc-intro', text: event.desc }));
+    body.appendChild(
+      el('div', { class: 'hc-power', 'data-hc-power-chips': '1' }, [
+        el('span', { class: 'chip', text: `기본 ${power.base}` }),
+        el('span', { class: 'chip', 'data-hc-acc-bonus': String(power.accessoryBonus), text: `액세서리 +${power.accessoryBonus}` }),
+        power.balanceBonus ? el('span', { class: 'chip', text: `균형 +${power.balanceBonus}` }) : null,
+        el('span', { class: 'chip', text: `총점 파워 ${power.total}` }),
+        el('span', { class: 'chip', text: `🎀 착용 ${power.equippedCount}개` }),
+      ])
+    );
+
+    // 내 고양이 vs 수채화 라이벌 3마리
+    const vs = el('div', { class: 'hc-rivals-preview', 'data-hc-rivals': '1' });
+    vs.appendChild(
+      el('div', { class: 'hc-rival-mini', 'data-hc-rival': 'player' }, [
+        el('img', { src: mySprite(), alt: s.catName || '내 고양이' }),
+        el('b', { text: s.catName || '내 고양이' }),
+        el('span', { text: '나 · 용사' }),
+      ])
+    );
+    for (const r of season.rivals) {
+      vs.appendChild(
+        el('div', { class: 'hc-rival-mini', 'data-hc-rival': r.id }, [
+          el('img', { src: spriteUrlFor(r.sprite, r.pose), alt: r.name, 'data-rival-sprite': `${r.sprite}_${r.pose}` }),
+          el('b', { text: r.name }),
+          el('span', { text: '“' + r.line + '”' }),
+        ])
+      );
+    }
+    body.appendChild(vs);
+    body.appendChild(
+      el('p', {
+        class: 'hc-intro',
+        text: `3라운드(${HARVEST_ROUNDS_V41.map((r) => r.name).join(' → ')}) 동안 점수가 쌓여요. 1등 금상은 🏆 트로피 + ${HARVEST_REWARDS_V41[0].coins}엽전 + 명성 ${HARVEST_REWARDS_V41[0].fame}!`,
+      })
+    );
+
+    foot.appendChild(el('button', { type: 'button', class: 'btn ghost', 'data-hc-back': '1', text: '← 종목 다시 고르기', onclick: () => renderSelect() }));
+    foot.appendChild(el('button', { type: 'button', class: 'btn primary grow', 'data-hc-start': '1', text: '🏁 품평회 시작!', onclick: () => startRounds() }));
+  }
+
+  /* ---------------------------------------------------------------- 3라운드 점수 게이지 */
+
+  function cumulativeOf(entry, throughRound) {
+    return entry.rounds.slice(0, throughRound).reduce((a, b) => a + b, 0);
+  }
+
+  function rankingThrough(roundCount) {
+    return sim.entries
+      .map((entry) => ({ entry, total: cumulativeOf(entry, roundCount) }))
+      .sort((a, b) => b.total - a.total || (a.entry.isPlayer ? -1 : 1))
+      .map((row, idx) => ({ ...row, rank: idx + 1 }));
+  }
+
+  function startRounds() {
+    phase = 'contest';
+    revealedRounds = 0;
+    renderContest(true);
+  }
+
+  function startNextRound() {
+    if (revealedRounds >= HARVEST_ROUNDS_V41.length) {
+      renderResult();
+      return;
+    }
+    renderContest(true);
+  }
+
+  function renderContest(animateNewRound = false) {
+    clear(body);
+    clear(foot);
+    if (animTimer) {
+      clearTimeout(animTimer);
+      animTimer = null;
+    }
+    const targetRound = Math.min(HARVEST_ROUNDS_V41.length, revealedRounds + 1);
+    const round = HARVEST_ROUNDS_V41[targetRound - 1];
+    const roundEmoji = (event.roundEmojis && event.roundEmojis[targetRound - 1]) || '';
+    const judgeLine = event.judgeLines[targetRound - 1] || '';
+    const prevRanking = revealedRounds > 0 ? rankingThrough(revealedRounds) : null;
+    const nextRanking = rankingThrough(targetRound);
+    const maxTotal = Math.max(1, ...nextRanking.map((r) => r.total));
+    const prevTotalOf = (id) => {
+      if (revealedRounds === 0) return 0;
+      const prev = prevRanking.find((r) => r.entry.id === id);
+      return prev ? prev.total : 0;
+    };
+    const nextRankOf = (id) => (nextRanking.find((r) => r.entry.id === id) || {}).rank || 4;
+    const prevRankOf = (id) => {
+      if (!prevRanking) return nextRankOf(id);
+      const prev = prevRanking.find((r) => r.entry.id === id);
+      return prev ? prev.rank : 4;
+    };
+
+    body.appendChild(el('div', { class: 'hc-round-title', 'data-hc-round-title': String(targetRound), text: `${targetRound}라운드 · ${roundEmoji} ${round.name}` }));
+    body.appendChild(el('div', { class: 'hc-round-sub', 'data-hc-judge-line': '1', text: judgeLine }));
+
+    const lanes = el('div', { class: 'hc-lanes', 'data-hc-lanes': '1', 'data-hc-round': String(targetRound) });
+    // 현재 순위 순서로 레인 배치(라운드가 넘어갈 때마다 실시간 순위 갱신)
+    for (const row of nextRanking) {
+      const entry = row.entry;
+      const sprite = entry.isPlayer ? mySprite() : spriteUrlFor(entry.sprite, entry.pose);
+      const prevTotal = prevTotalOf(entry.id);
+      const newTotal = row.total;
+      const roundScore = entry.rounds[targetRound - 1] || 0;
+      const rankNow = nextRankOf(entry.id);
+      const rankPrev = prevRankOf(entry.id);
+      const lane = el('div', {
+        class: `hc-lane${entry.isPlayer ? ' is-player' : ''}`,
+        'data-hc-lane': entry.id,
+        'data-hc-rank': String(rankNow),
+        'data-hc-prev-rank': String(rankPrev),
+        'data-hc-total': String(newTotal),
+        'data-hc-round-score': String(roundScore),
+        style: { order: String(rankNow) },
+      }, [
+        el('span', { class: 'hl-rank', text: rankNow === 1 ? '🥇' : rankNow === 2 ? '🥈' : rankNow === 3 ? '🥉' : '4' }),
+        el('img', { src: sprite, alt: entry.name, 'data-lane-sprite': entry.isPlayer ? 'player' : `${entry.sprite}_${entry.pose}` }),
+        el('div', { class: 'hl-body' }, [
+          el('div', { class: 'hl-name', text: `${entry.isPlayer ? '⭐ ' : ''}${entry.name}` }),
+          el('div', { class: 'hl-gauge' }, [
+            el('i', {
+              'data-hc-gauge': entry.id,
+              style: { width: `${Math.max(4, Math.round((prevTotal / maxTotal) * 100))}%` },
+            }),
+          ]),
+        ]),
+        el('div', { class: 'hl-score', 'data-hc-score': entry.id }, [
+          `${newTotal}`,
+          el('small', { text: `+${roundScore}` }),
+        ]),
+      ]);
+      lanes.appendChild(lane);
+    }
+    body.appendChild(lanes);
+    body.appendChild(
+      el('p', {
+        class: 'hc-intro',
+        'data-hc-live-rank': nextRanking.map((r) => `${r.rank}위 ${r.entry.name}`).join(' · '),
+        text: `중간 순위: ${nextRanking.map((r) => `${r.rank}위 ${r.entry.name}(${r.total})`).join(' · ')}`,
+      })
+    );
+
+    const isFinalRound = targetRound >= HARVEST_ROUNDS_V41.length;
+    const nextBtn = el('button', {
+      type: 'button',
+      class: 'btn primary grow',
+      'data-hc-next': String(targetRound),
+      'data-hc-final': isFinalRound ? '1' : '0',
+      disabled: true,
+      text: isFinalRound ? '🏆 최종 결과 발표' : `${targetRound + 1}라운드 ▶`,
+    });
+    nextBtn.addEventListener('click', () => {
+      if (nextBtn.disabled) return;
+      if (isFinalRound) {
+        revealedRounds = targetRound;
+        renderResult();
+      } else {
+        revealedRounds = targetRound;
+        renderContest(true);
+      }
+    });
+    foot.appendChild(nextBtn);
+
+    // 게이지 애니메이션 — 다음 프레임에 실제 누적 점수 폭으로 늘린다 (0.85s 트랜지션)
+    const animate = () => {
+      for (const row of nextRanking) {
+        const fill = lanes.querySelector(`[data-hc-gauge="${row.entry.id}"]`);
+        if (fill) fill.style.width = `${Math.max(6, Math.round((row.total / maxTotal) * 100))}%`;
+      }
+    };
+    if (animateNewRound) {
+      requestAnimationFrame(() => setTimeout(animate, 60));
+    } else {
+      animate();
+    }
+    lanes.dataset.hcAnimated = '0';
+    animTimer = setTimeout(() => {
+      if (lanes.dataset.hcRound !== String(targetRound)) return;
+      lanes.dataset.hcAnimated = '1';
+      nextBtn.disabled = false;
+    }, 1000);
+    lanes.dataset.hcRound = String(targetRound);
+    revealedRounds = targetRound;
+  }
+
+  /* ---------------------------------------------------------------- 최종 결과 · 상금/트로피 저장 */
+
+  function renderResult() {
+    phase = 'result';
+    clear(body);
+    clear(foot);
+    const finalRanking = sim.ranking || sim.entries;
+    const me = finalRanking.find((r) => r.isPlayer) || finalRanking[0];
+    const reward = sim.reward;
+
+    if (!resultApplied) {
+      // 결과 첫 공개 시 한 번만 engine.state 에 상금·명성·트로피를 반영한다
+      resultApplied = e.applyHarvestContestResult({
+        season: seasonId,
+        seasonLabel: season.label,
+        eventId: event.id,
+        eventName: event.name,
+        eventIcon: event.icon,
+        rank: me.rank,
+        reward,
+        totalScore: me.total,
+      });
+      if (me.rank === 1) sfx(playFestivalFirework);
+      else sfx(playBrassWindchime);
+      if (typeof shell.refresh === 'function') shell.refresh();
+    }
+
+    body.appendChild(el('div', { class: 'hc-round-title', 'data-hc-result-title': '1', text: `${event.icon} ${season.label} ${event.name} 최종 결과` }));
+    const list = el('div', { class: 'hc-result', 'data-hc-result': '1' });
+    for (const entry of finalRanking) {
+      const rw = HARVEST_REWARDS_V41.find((r) => r.rank === entry.rank) || HARVEST_REWARDS_V41[HARVEST_REWARDS_V41.length - 1];
+      const sprite = entry.isPlayer ? mySprite() : spriteUrlFor(entry.sprite, entry.pose);
+      list.appendChild(
+        el('div', { class: `hc-result-row${entry.isPlayer ? ' is-player' : ''}`, 'data-hc-result-row': entry.id, 'data-hc-result-rank': String(entry.rank) }, [
+          el('span', { class: 'hr-medal', text: rw.medalIcon }),
+          el('img', { src: sprite, alt: entry.name, style: { width: '38px', height: '38px', objectFit: 'contain' } }),
+          el('span', { class: 'hr-name', text: `${entry.isPlayer ? '⭐ ' : ''}${entry.name}${entry.isPlayer ? ` · ${rw.medal}` : ''}` }),
+          el('span', { class: 'hr-total', text: `${entry.total}점` }),
+        ])
+      );
+    }
+    body.appendChild(list);
+
+    const box = el('div', { class: 'hc-reward-box', 'data-hc-reward': '1', 'data-hc-player-rank': String(me.rank) }, [
+      el('span', { class: 'hb-medal', text: reward.medalIcon }),
+      el('b', { class: 'hb-title', text: `${season.label} ${event.name} · ${reward.medal}!` }),
+      el('div', { class: 'hb-chips', 'data-hc-reward-chips': '1' }, [
+        el('span', { class: 'chip', 'data-hc-reward-coins': String(reward.coins), text: `🪙 엽전 +${reward.coins}` }),
+        el('span', { class: 'chip', 'data-hc-reward-fame': String(reward.fame), text: `✨ 명성 +${reward.fame}` }),
+        el('span', { class: 'chip', text: `🏆 트로피 ${reward.medal}` }),
+        el('span', { class: 'chip', text: `총점 ${me.total}` }),
+      ]),
+    ]);
+    body.appendChild(box);
+    body.appendChild(
+      el('p', {
+        class: 'hc-intro',
+        text: `🏆 보유 트로피 ${(s.trophies || []).length}개 · 지갑 ${s.coins}🪙 · 명성 ${s.fame || 0} — 트로피는 ☰ 메뉴 > 수첩에서도 언제든 볼 수 있어요.`,
+      })
+    );
+
+    foot.appendChild(
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        'data-hc-again': '1',
+        text: '다른 종목 도전',
+        onclick: () => {
+          renderSelect();
+        },
+      })
+    );
+    foot.appendChild(
+      el('button', {
+        type: 'button',
+        class: 'btn primary grow',
+        'data-hc-finish': '1',
+        text: '확인',
+        onclick: () => shell.close(),
+      })
+    );
+    if (typeof shell.refresh === 'function') shell.refresh();
+  }
+
+  /* ---------------------------------------------------------------- 시작 */
+
+  if (options.eventId) {
+    beginIntro(options.eventId);
+  } else {
+    renderSelect();
+  }
+
+  return {
+    close: () => shell.close(),
+    getState: () => ({ phase, seasonId, eventId: event && event.id, sim, resultApplied }),
+  };
+}
+
+export default openHarvestContest;

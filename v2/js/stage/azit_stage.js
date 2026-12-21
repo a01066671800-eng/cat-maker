@@ -271,6 +271,10 @@ export class AzitStage {
     // v3.4 — 고양이 전용 배율 2배(CAT_SCALE = 1.60 · 기존 0.80 대비 2배) · 아기 시절 모드 · 차분히 앉아 있기
     this.catScale = CAT_SCALE;
     this.catEntityScale = ENTITY_SCALE * CAT_SCALE;
+    // v4.1 — 성장 단계(아기 0.72 → 꼬마냥 0.84 → 청소년냥 0.94 → 어른냥 1.0) 배율·자세 반영
+    this.growthScale = 1;
+    this.growthStageId = 'adult';
+    this.growthStageLabel = '어른냥';
     this.babyMode = false;
     this.babyEyesClosed = false;
     this.stationary = true;
@@ -530,6 +534,70 @@ export class AzitStage {
     return { babyMode: this.babyMode, eyesClosed: this.babyEyesClosed };
   }
 
+  /**
+   * v4.1 — 성장 단계 반영: 주차별(아기→꼬마냥→청소년냥→어른냥) 크기 배율과 자세를 바꾼다.
+   *  @param {{id?:string,label?:string,scale?:number}|number} stageOrWeek
+   */
+  setGrowthStage(stageOrWeek) {
+    let id = 'adult';
+    let label = '어른냥';
+    let scale = 1;
+    if (typeof stageOrWeek === 'number') {
+      const w = Math.max(1, Math.round(stageOrWeek));
+      if (w <= 4) {
+        id = 'baby';
+        label = '아기';
+        scale = 0.72;
+      } else if (w <= 16) {
+        id = 'kitten';
+        label = '꼬마냥';
+        scale = 0.84;
+      } else if (w <= 34) {
+        id = 'juvenile';
+        label = '청소년냥';
+        scale = 0.94;
+      }
+    } else if (stageOrWeek && typeof stageOrWeek === 'object') {
+      id = stageOrWeek.id || 'adult';
+      label = stageOrWeek.label || label;
+      scale = Number(stageOrWeek.scale) || 1;
+    }
+    this.growthStageId = id;
+    this.growthStageLabel = label;
+    this.growthScale = Math.max(0.5, Math.min(1.2, scale));
+    // 고양이 크기 = 기본 배율(ENTITY_SCALE × CAT_SCALE 1.60) × 성장 배율
+    this.catEntityScale = ENTITY_SCALE * CAT_SCALE * this.growthScale;
+    if (this.canvas && this.canvas.dataset) {
+      this.canvas.dataset.growthStage = id;
+      this.canvas.dataset.growthScale = String(this.growthScale);
+      this.canvas.dataset.catEntityScale = String(this.catEntityScale);
+    }
+    return { id: this.growthStageId, label: this.growthStageLabel, scale: this.growthScale, catEntityScale: this.catEntityScale };
+  }
+
+  /**
+   * v4.1 — 지금 그려지는 고양이 스프라이트의 실제 박스(월드 좌표).
+   * 액세서리 SVG 파츠를 몸의 정확한 부위에 얹는 기준(box)으로 쓴다.
+   */
+  getCatBox() {
+    const c = this.cat;
+    if (!c) return null;
+    const cut = this._cutFor(c);
+    const es = this.catEntityScale || this.entityScale || 1;
+    const frame = CUT_FRAME[cut] || CUT_FRAME.happy;
+    let drawW = frame.w;
+    let drawH = frame.h;
+    const entry = this._spriteEntry(this.stage.breed, cut);
+    if (entry && entry.state === 'loaded' && entry.natural && entry.natural.w > 0) {
+      const scaleFit = Math.min(frame.w / entry.natural.w, frame.h / entry.natural.h);
+      drawW = entry.natural.w * scaleFit;
+      drawH = entry.natural.h * scaleFit;
+    }
+    const w = drawW * es;
+    const h = drawH * es;
+    return { left: c.x - w / 2, top: c.y - h, w, h, x: c.x, y: c.y, cut, scale: es, growthStage: this.growthStageId, growthScale: this.growthScale };
+  }
+
   setMood(mood) {
     this.mood = mood || 'calm';
     // v3.2 — 아기 시절에는 감정 표적 파티클을 띄우지 않는다 (조용히 앉아 있기)
@@ -683,6 +751,8 @@ export class AzitStage {
     }
     if (c.state === 'walk' || c.state === 'approach') return 'hunt';
     if (this._shyTimer > 0 && (this.mood === 'sleepy' || this.mood === 'hungry')) return 'angry';
+    // v4.1 — 성장 단계별 자세: 꼬마냥·청소년냥은 신나면 깡충 뛰는(jump) 자세, 어른냥은 단정한 앉은 자세
+    if (this.mood === 'playful' && (this.growthStageId === 'kitten' || this.growthStageId === 'juvenile')) return 'jump';
     if (this.mood === 'happy' || this.mood === 'playful') return 'happy';
     if (this.mood === 'hungry') return 'hungry';
     if (this.mood === 'sleepy') return 'sleepy';

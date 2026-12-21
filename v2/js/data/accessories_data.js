@@ -99,6 +99,43 @@ export const ACCESSORIES_DATA = [
     statBonus: { charm: 6, bond: 25, wild: 15 },
     description: "동네 골목의 진정한 주인공에게 어울리는 작은 황금 왕관입니다.",
     stageAnchor: { xPct: 50, yPct: 24, scale: 1.05, rotateDeg: 0 }
+  },
+  // v4.1 — 눈/얼굴·꽃관·등/어깨까지 몸 부위별 수채화 SVG 파츠로 실제 착용
+  {
+    id: "acc_round_glasses",
+    name: "동글 안경",
+    slot: "face",
+    icon: "👓",
+    image: null,
+    price: 70,
+    unlockCondition: { type: "week", value: 1, label: "기본 해금 (1주차부터 구매 가능)" },
+    statBonus: { curiosity: 12, charm: 2 },
+    description: "동그란 렌즈 너머로 골목 구석구석을 살피는 똑똑한 고양이 안경입니다.",
+    stageAnchor: { xPct: 50, yPct: 34, scale: 0.95, rotateDeg: 0 }
+  },
+  {
+    id: "acc_flower_crown",
+    name: "봄꽃 화관",
+    slot: "head",
+    icon: "💐",
+    image: null,
+    price: 95,
+    unlockCondition: { type: "season", value: "spring", label: "봄 계절 방문 시 해금" },
+    statBonus: { charm: 5, bond: 14 },
+    description: "봄바람에 흩날리는 벚꽃과 민들레를 엮은 사랑스러운 화관입니다.",
+    stageAnchor: { xPct: 50, yPct: 22, scale: 1.08, rotateDeg: 0 }
+  },
+  {
+    id: "acc_shoulder_cape",
+    name: "노을빛 어깨 망토",
+    slot: "back",
+    icon: "🧥",
+    image: null,
+    price: 120,
+    unlockCondition: { type: "bond", value: 200, label: "유대감 200 이상 달성" },
+    statBonus: { wild: 10, stamina: 3 },
+    description: "어깨에 가볍게 걸쳐 입는 노을빛 망토. 골목의 바람을 가뿐히 이깁니다.",
+    stageAnchor: { xPct: 44, yPct: 40, scale: 1.12, rotateDeg: 0 }
   }
 ];
 

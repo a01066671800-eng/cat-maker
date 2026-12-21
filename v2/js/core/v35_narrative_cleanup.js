@@ -259,6 +259,8 @@ export function findDevKeywordLeaks(text = '') {
  */
 export function replaceDevKeywords(input = '') {
   let out = String(input ?? '');
+  // v4.1 — 무사수행 입구 '(AP 1)' 처럼 괄호 안 수치 표기는 그대로 보존한다
+  out = out.replace(/\(\s*AP\s*(\d+)\s*\)/g, '($1)');
 
   for (const [pattern, replacement] of STAT_KEYWORD_REPLACEMENTS) {
     out = out.replace(pattern, replacement);
@@ -266,6 +268,7 @@ export function replaceDevKeywords(input = '') {
   for (const [pattern, replacement] of DEV_PHRASE_CLEANUPS) {
     out = out.replace(pattern, replacement);
   }
+  out = out.replace(/\u0001(\d+)\u0001/g, 'AP $1');
 
   return out
     .replace(/\s*·\s*·\s*/g, ' · ')

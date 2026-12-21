@@ -17,7 +17,7 @@ import { openEncyclopediaSheet } from './encyclopedia.js';
 import { achievementStatus } from '../core/achievements_rules.js';
 import { encyclopediaProgress } from '../core/encyclopedia_rules.js';
 // 6차 배치 — 액세서리 · 일기장 · 주크박스 · 소품 반응 · 튜토리얼
-import { openAccessorySheet, renderAccessoryOverlay } from './accessory_ui.js';
+import { openAccessorySheet, renderAccessoryOverlay, layoutAccessoryLayer } from './accessory_ui.js';
 import { openDiarySheet } from './diary_ui.js';
 import { mountJukebox, JUKEBOX_TRACKS } from './jukebox_ui.js';
 import { startTutorial } from './tutorial_launcher.js';
@@ -206,10 +206,19 @@ export function mountHome(shell, root) {
   const babyAlbumBtn = el('button', { type: 'button', class: 'btn baby-album-btn', 'data-baby-action': 'album' });
   const babyDock = el('div', { class: 'azit-bottom baby-bottom' }, [babyBubble, babyHearts, babyCareRow, babyAlbumBtn]);
 
+  const accQuickBtn = el('button', {
+    type: 'button',
+    class: 'home-acc-quick',
+    'data-open-accessories': '1',
+    'aria-label': '액세서리 꾸미기 열기',
+    text: '🎀 액세서리',
+    onclick: () => openAccessories(shell, stageWrap),
+  });
   const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
     el('canvas', { id: 'stageCanvas' }),
     el('canvas', { id: 'fxCanvas' }),
     topBar,
+    accQuickBtn,
     dock,
     babyDock,
   ]);
@@ -274,27 +283,22 @@ export function mountHome(shell, root) {
   }
 
   let lastTap = 0;
-  // 착용 액세서리 오버레이가 무대 위 고양이를 따라다니게 한다 (슬롯별 머리·목·가슴 높이)
+  // v4.1 — 착용 액세서리(수채화 SVG 파츠)가 무대 위 고양이 스프라이트 박스의 정확한 부위를 따라간다
   let accFollowRaf = null;
   function followAccessories() {
     accFollowRaf = null;
     const layer = stageWrap.querySelector('.azit-acc-overlay');
     const ids = e.state.equippedAccessories || [];
     if (layer && ids.length) {
-      const items = layer.querySelectorAll('.azit-acc-item');
-      const cat = stage.cat;
-      if (cat) {
-        const sleeping = cat.state === 'interact' && cat.interactType === 'sleep';
-        const worldH = stage.worldH || 480;
-        const es = stage.catEntityScale || stage.entityScale || 1;
-        items.forEach((node, i) => {
-          const acc = getAccessoryById(ids[i]);
-          if (!acc) return;
-          let dy = acc.slot === 'head' ? 72 : acc.slot === 'neck' ? 46 : 34;
-          dy *= es;
-          if (sleeping) dy -= 8;
-          node.style.left = `${((cat.x / 390) * 100).toFixed(2)}%`;
-          node.style.top = `${(((cat.y - dy) / worldH) * 100).toFixed(2)}%`;
+      const box = typeof stage.getCatBox === 'function' ? stage.getCatBox() : null;
+      if (box) {
+        const r = stageWrap.getBoundingClientRect();
+        const worldH = stage.worldH || 844;
+        const sx = r.width / 390;
+        const sy = r.height / worldH;
+        layoutAccessoryLayer(layer, {
+          box: { left: box.left * sx, top: box.top * sy, w: box.w * sx, h: box.h * sy },
+          cut: box.cut,
         });
         accFollowRaf = requestAnimationFrame(followAccessories);
       }
@@ -663,11 +667,17 @@ export function mountHome(shell, root) {
     stage.setPlacedProps(st);
     // v3.2 — 1~4주차: 차분히 앉아 눈 감은(1주) / 눈 뜬(2~4주) 아기 · 5주차~: 프메 모드
     stage.setBabyPhase({ babyMode, eyesClosed: phaseGuard.eyesClosed });
+    // v4.1 — 성장 단계(아기→꼬마냥→청소년냥→어른냥) 크기·자세 반영
+    const growth = typeof e.stage === 'object' ? e.stage : null;
+    if (growth && typeof stage.setGrowthStage === 'function') stage.setGrowthStage(growth);
+    stageWrap.dataset.growthStage = growth ? growth.id : '';
+    stageWrap.dataset.growthScale = growth ? String(growth.scale) : '';
     stage.setMood(moodFor(e));
-    // 6차 배치 — 착용 중인 액세서리를 무대 위 고양이 좌표에 겹쳐 표시
+    // 6차 배치 — 착용 중인 액세서리를 무대 위 고양이 좌표에 겹쳐 표시 (v4.1: 수채화 SVG 파츠를 몸 부위에 배치)
     renderAccessoryOverlay(stageWrap, e.state.equippedAccessories || []);
     const accBadge = stageWrap.querySelector('.azit-acc-badge');
     if (accBadge) accBadge.style.top = `${topBar.offsetHeight + 8}px`;
+    if (accQuickBtn) accQuickBtn.style.top = `${topBar.offsetHeight + 8}px`;
     startFollowAccessories();
   }
 
@@ -900,14 +910,35 @@ function openAzitDecor(shell, stageWrap, stage) {
 
 function openAccessories(shell, stageWrap) {
   const e = shell.engine;
+  const s = e.state;
   const stageEl = shell.currentStageWrap || stageWrap;
+  const growth = e.stage || { label: '어른냥', scale: 1 };
   return openAccessorySheet({
     container: document.body,
     gameState: e.accessoryStateView(),
-    ownedIds: e.state.ownedAccessories || [],
-    equippedIds: e.state.equippedAccessories || [],
+    ownedIds: s.ownedAccessories || [],
+    equippedIds: s.equippedAccessories || [],
     stageElement: stageEl,
-    getPrice: (acc) => getItemPrice(acc.id, e.state),
+    getPrice: (acc) => getItemPrice(acc.id, s),
+    previewSpriteUrl: assetUrl(`assets/sprites/${e.breed.sprite}_happy.webp`),
+    previewCut: 'happy',
+    previewName: s.catName,
+    previewStageLabel: `${growth.label} · ${s.week}주차`,
+    previewScale: growth.scale || 1,
+    onOverlayRender: (stageElArg) => {
+      const layer = stageElArg && stageElArg.querySelector ? stageElArg.querySelector('.azit-acc-overlay') : null;
+      if (layer && shell.lastStage && typeof shell.lastStage.getCatBox === 'function' && stageElArg === shell.currentStageWrap) {
+        const box = shell.lastStage.getCatBox();
+        if (box) {
+          const r = stageElArg.getBoundingClientRect();
+          const worldH = shell.lastStage.worldH || 844;
+          layoutAccessoryLayer(layer, {
+            box: { left: box.left * (r.width / 390), top: box.top * (r.height / worldH), w: box.w * (r.width / 390), h: box.h * (r.height / worldH) },
+            cut: box.cut,
+          });
+        }
+      }
+    },
     onBuy: (acc) => {
       e.recordAccessoryBuy(acc);
       if (sfxAllowed() && window.CM && window.CM.audio) window.CM.audio.play('coin');

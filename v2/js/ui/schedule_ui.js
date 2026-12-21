@@ -663,6 +663,9 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       slots: runnerSlots,
       catImageUrl: assetUrl(catSpriteSrc(e, 'happy')),
       week: st.week,
+      // v4.1 — 프메 실행창 고양이에게도 착용 액세서리(수채화 SVG 파츠)·성장 배율 반영
+      equippedAccessories: Array.isArray(st.equippedAccessories) ? st.equippedAccessories.slice() : [],
+      growthScale: (e.stage && e.stage.scale) || 1,
       // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
       launchManualMinigame: async (slot) => {
         const plan = slot._plan;

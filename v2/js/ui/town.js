@@ -20,6 +20,9 @@ import { t } from '../data/i18n_ui_data.js';
 // v4.0 — 동네 4개 구역 민원 해결 패널 · 3~4화 연작 스토리
 import { DISTRICTS_V40, checkAndGetNextSerialEpisode } from '../core/district_requests_and_stories_v40.js';
 import { openDistrictRequestSheet, openSerialEpisode } from './district_requests_ui_v40.js';
+// v4.1 — 무사수행(타일 탐험 RPG) · 수확제(계절 품평회) 입구
+import { openMusaExpedition } from './musa_expedition_v41.js';
+import { openHarvestContest, HARVEST_SEASON_SUGGESTION_V41 } from './harvest_contest_v41.js';
 
 const SEASON_ICON = { spring: '🌸', summer: '🌊', autumn: '🍁', winter: '❄️' };
 
@@ -39,6 +42,8 @@ export function mountTown(shell, root) {
   const weatherHost = el('div');
   const swHost = el('div', { class: 'weather-banner-host town-weather-banner' });
   const boardHost = el('div', { class: 'board-host' });
+  // v4.1 — 동네 상단: 무사수행 떠나기(AP 1) · 수확제(계절 품평회) 입구
+  const v41Host = el('div', { class: 'v41-town-gates', 'data-v41-town-gates': '1' });
   // v4.0 — 구역 민원 · 연작 스토리 입구
   const districtHost = el('div', { class: 'board-host v40-district-host', 'data-v40-district-host': '1' });
   // v2.4 — 동네 안 탭: 지도 · 의뢰 · 상점 · 손맛 놀이 (언어 설정을 따른다)
@@ -52,10 +57,62 @@ export function mountTown(shell, root) {
     el('button', { class: 'town-nav-btn', 'data-town-nav': 'shop', text: `🏪 ${navLabel('menu.shop', '상점')}`, onclick: () => openShop(shell) }),
     el('button', { class: 'town-nav-btn', 'data-town-nav': 'minigame', text: '🎮 손맛 놀이', onclick: () => openMinigamePicker(shell) }),
   ]);
-  root.appendChild(el('div', { class: 'town' }, [head, townNav, mapBoard, phaseStrip, rivalHost, boardHost, districtHost, tip, swHost, weatherHost, npcHost]));
+  root.appendChild(el('div', { class: 'town' }, [head, townNav, v41Host, mapBoard, phaseStrip, rivalHost, boardHost, districtHost, tip, swHost, weatherHost, npcHost]));
+
+  function renderV41Gates() {
+    const s = e.state;
+    clear(v41Host);
+    const noAp = (s.ap || 0) <= 0;
+    const musaBtn = el('button', {
+      type: 'button',
+      class: 'v41-gate v41-gate--musa',
+      'data-v41-musa-gate': '1',
+      disabled: noAp ? true : undefined,
+      title: noAp ? '행동력이 부족해요 — 다음 주에 다시 떠나요' : '행동력 1을 써서 타일 탐험 무사수행을 떠납니다',
+    }, [
+      el('span', { class: 'ico', text: '⚔️' }),
+      el('span', { class: 'txt' }, [
+        el('b', { text: '무사수행 떠나기 (AP 1)' }),
+        el('span', {
+          text: noAp
+            ? '행동력이 부족해요 — 이번 주를 마치거나 다음 주에 다시 떠나요'
+            : `${e.season.name} · 4개 코스(골목길·시장 뒷골목·공원 숲·지붕 능선) · 보물상자·숨은 상인·구역 보스 · 명성 ${s.fame || 0}`,
+        }),
+      ]),
+      el('span', { class: 'arr', text: '›' }),
+    ]);
+    musaBtn.addEventListener('click', () => {
+      if (noAp) {
+        shell.toast('행동력이 부족해요. 이번 주를 마치거나 다음 주에 다시 떠나요.', 1800);
+        return;
+      }
+      openMusaExpedition(shell, {});
+    });
+    v41Host.appendChild(musaBtn);
+
+    const trophies = Array.isArray(s.trophies) ? s.trophies.length : 0;
+    const harvestBtn = el('button', {
+      type: 'button',
+      class: 'v41-gate v41-gate--harvest',
+      'data-v41-harvest-gate': '1',
+      title: '계절 품평회 수확제 — 4종목 대결로 트로피와 상금을 노려요',
+    }, [
+      el('span', { class: 'ico', text: '🏆' }),
+      el('span', { class: 'txt' }, [
+        el('b', { text: '수확제 (계절 품평회)' }),
+        el('span', {
+          text: `${SEASON_ICON[e.seasonId] || '🌸'} ${e.season.name} 4종목 대결(애교·무술·퀴즈·길냥이 왕) · 보유 트로피 ${trophies}개 · 추천: ${HARVEST_SEASON_SUGGESTION_V41[e.seasonId] === 'charm' ? '꽃단장 애교 대회' : HARVEST_SEASON_SUGGESTION_V41[e.seasonId] === 'martial' ? '영역 사냥 무술제' : HARVEST_SEASON_SUGGESTION_V41[e.seasonId] === 'quiz' ? '골목 탐험 퀴즈' : '종합 길냥이 왕'}`,
+        }),
+      ]),
+      el('span', { class: 'arr', text: '›' }),
+    ]);
+    harvestBtn.addEventListener('click', () => openHarvestContest(shell, { season: e.seasonId }));
+    v41Host.appendChild(harvestBtn);
+  }
 
   function render() {
     const s = e.state;
+    renderV41Gates();
     const seasonChip = head.querySelector('.town-season-chip');
     if (seasonChip) seasonChip.textContent = `${seasonBadge(e.seasonId)} · 지역을 눌러 직접 걸어가 보세요`;
     const badges = nodeBadges({
