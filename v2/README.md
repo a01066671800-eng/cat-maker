@@ -751,3 +751,32 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 ### 3) QA · 배포
 - 신규 `tools/qa_v2_v401.py` (390×844 · `has_touch` · CDP 실제 터치): 정적/모듈 실측 · 1주차 아지트 버튼 · 어미젖 꾹꾹이 14박자 리듬 실플레이 · 그루밍 재우기(과속 잠투정 + 스트로크 0→100%) · 2주차 형제놀이 터치 낚아채기 · 결과창 · `babyCareCounts` 가중치 · 콘솔 0/예외 0/4xx 0.
 - `tools/qa_v2_v40.py` **ALL PASS 44/44** 회귀 확인. 스크린샷·결과: `deliverables/길냥이메이커_v4_0_1_검증_2026-12-21/{local,live}/`.
+
+## v4.0.3 (2026-12-21) — 🍑🏮🧶🌙⚔️ 5주차 이후 미니게임 5종 도형 고양이 제거 · 수채화 스프라이트·이펙트 교체
+
+`APP_VERSION = 'v4.0'` 유지(패치 배포 — `qa_v2_v40.py` 버전 게이트와 맞춤). 알밤2호(@albam2ho9) 님 비서(`minigame_butt_pat.js` · `minigame_roof_balance.js` · `minigame_yarn_roll.js`)와 대선(@daeseon9) 님 비서(`star_walk.js` · `territory_fight.js`)가 보내온 교체 모듈 5종을 v2_rebuild 규격으로 통합했습니다. 5개 파일 모두 `minigame_fx_kit.js`·`cat_voices.js` 정적 import, `mount(container, ctx)` / `unmount()` / `ctx.done({ score, grade, bonus })`, `touch-action:none`, `wrapMinigameWithDifficultyScaling` 래퍼 호환을 유지하며 도형 고양이(`drawCat`·벡터 귀/수염 폴백)는 **0건**입니다. 스프라이트는 `loadBreedSprite()` 로 실제 수채화 `assets/sprites/{breed}_{pose}.webp` 를 읽어 원본 비율 그대로 `drawSpriteFit()` 으로 그립니다(발바닥 기준 · 스쿼시&틸트).
+
+### 1) 궁디팡팡 (`js/minigames/minigame_butt_pat.js`)
+- `_happy` / `_jump` / `_angry` 수채화 스프라이트 + 스쿼시&틸트 스프링 물리, `drawHanjiBackdrop(warm)` 한지 배경.
+- 리듬 원이 궁디 존에 맞춰질 때 터치 → PERFECT/GOOD/엇박자 판정, 팡팡 하트·별빛 스파크·충격파·발바닥 도장·플로팅 텍스트(`fx.spawnBurst`·`fx.triggerShake`·`fx.renderFx`), 골골송(`playCatVoice('purr'/'grumble')`).
+
+### 2) 지붕 위 균형 잡기 (`js/minigames/minigame_roof_balance.js`)
+- `_hunt` / `_jump` / `_angry` 수채화 스프라이트가 기와지붕 위에서 기울기(balance)만큼 함께 기움, 캔버스 왼쪽/오른쪽 터치로 돌풍에 맞서 균형 유지(15초).
+- `drawHanjiBackdrop(night)` 한지 밤하늘·초승달·기와 용마루, 별빛 스파크·충격파·휘청 흔들림(`fx.triggerShake`), 울음·하악질 보이스.
+
+### 3) 실타래 굴리기 (`js/minigames/minigame_yarn_roll.js`)
+- `_jump` / `_happy` 수채화 스프라이트 점프/착지 스쿼시&틸트, 2단 점프, 굴러오는 실타래를 팡팡 튕기면 실타래 궤적(트레일)·발바닥 도장·별빛 스파크·플로팅 텍스트(`fx.spawnBurst`·`fx.triggerShake`).
+- `drawHanjiBackdrop(warm)` 한지 배경 + 나무 마루.
+
+### 4) 별빛 산책 (`js/minigames/star_walk.js`)
+- `_happy` / `_jump` 수채화 스프라이트 + 좌우 탭/드래그 이동·틸트·스쿼시, `drawHanjiBackdrop(night)` 한지 밤하늘·반짝이는 별.
+- 별·별똥별을 받으면 별빛 궤적·확산 링·반짝 파티클·콤보 팝업 + `fx.spawnBurst`, 5콤보마다 `playCatVoice('meow')`, 15초.
+
+### 5) 영역 다툼 · 사료 자리 (`js/minigames/territory_fight.js`)
+- 내 품종(`_hunt`/`_angry`)과 난이도별 라이벌 품종(`_angry`/`_hunt`) 수채화 스프라이트 상시 렌더(로딩 중엔 수채화 오라만 표시, 도형 폴백 없음).
+- 라이벌 `!` 예고에 가드/회피 → 빈틈에 냥냥펀치 연타 → 게이지 100% 할퀴기 필살. 할퀴기 슬래시 궤적·충격파·타격 스파크·히트 플래시·화면 흔들림(`fx.triggerFlash`·`fx.triggerShake`·`fx.spawnBurst`·`fx.renderFx`), 승리 시 2~3주 사료 자리 점유(18초).
+
+### 6) UI 문구 동기화 · QA · 배포
+- `js/ui/minigame.js` `V2_MINIGAME_TIPS` 4건을 새 조작·내용에 맞게 갱신(궁디 존·좌우 터치·탭 점프·별똥별, 15초).
+- 신규 `tools/qa_v2_v403.py`: 정적 실측(5파일 import·mount/unmount·ctx.done·drawCat 0건·수채화 스프라이트/fx/보이스) + `wrapMinigameWithDifficultyScaling` 래퍼 5종 마운트 실측 + 390×844 `has_touch` CDP 실제 터치로 5종 각각 선택창 진입 → 플레이 → 완료 결과·보상 반영.
+- 로컬 **ALL PASS 32/32** · `qa_v2_v40.py` **44/44** · `qa_v2_v401.py` **28/28** 회귀 확인 · 콘솔 0/예외 0/4xx·5xx 0. 스크린샷·결과: `deliverables/길냥이메이커_v4_0_3_검증_2026-12-21/{local,live}/`.

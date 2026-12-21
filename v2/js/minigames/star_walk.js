@@ -1,398 +1,678 @@
-// star_walk.js — 미니게임: 밤 산책 별 모으기 (알밤2호(@albam2ho9)님 비서 모듈 원문)
-/**
- * 〈길냥이 메이커 2.0〉 미니게임 1: 밤 산책 별 모으기 (minigame_star_walk.js)
- * - 규격: mount(container, ctx) -> cleanup function, 종료 시 ctx.done({ score, grade, bonus })
- * - 바닐라 Canvas + WebAudio API 내장 (모바일 터치/드래그/키보드 모두 지원)
- * 9차 — minigame_fx_kit(한지 배경·품종 스프라이트·파티클·플로팅 텍스트·화면 흔들림) + cat_voices 연동
- */
-import { drawHanjiBackdrop, createFxController, loadBreedSprite, drawBreedSprite } from './minigame_fx_kit.js';
+// star_walk.js — v4.0.3 별빛 산책 (대선(@daeseon9)님 비서 모듈 수령 → v2_rebuild 통합)
+// 〈길냥이 메이커 2.0〉 5주차 이후 미니게임: 별빛 산책 (수채화 스프라이트 + 이펙트 강화판)
+// 규격: mount(container, ctx = {}) -> cleanup 함수 반환, ctx.done({ score, grade, bonus })
+// minigame_fx_kit.js(파티클·흔들림·스프라이트 로더) / cat_voices.js(playCatVoice) 연동 · v4.0 난이도 래퍼 호환
+import { drawHanjiBackdrop, createFxController, loadBreedSprite, breedSpritePrefix } from './minigame_fx_kit.js';
 import { playCatVoice } from './cat_voices.js';
 
-export function mount(container, ctx = {}) {
-  const DURATION_SEC = 15;
-  let score = 0;
-  let combo = 0;
-  let timeLeft = DURATION_SEC;
-  let ended = false;
-  let rafId = null;
-  let lastTs = 0;
-  let spawnTimer = 0;
+const VALID_BREEDS = ['black', 'brown', 'calico', 'cheese', 'tabby', 'tuxedo', 'white'];
+const BREED_ALIASES = {
+  black: 'black', black_cat: 'black', allblack: 'black', 까망: 'black', 올블랙: 'black',
+  brown: 'brown', choco: 'brown', chocolate: 'brown', tortie: 'brown', 갈색: 'brown', 브라운: 'brown',
+  calico: 'calico', tricolor: 'calico', 삼색: 'calico', 삼색이: 'calico',
+  cheese: 'cheese', ginger: 'cheese', orange: 'cheese', yellow: 'cheese', 치즈: 'cheese', 노랑: 'cheese',
+  tabby: 'tabby', mackerel: 'tabby', tiger: 'tabby', stripe: 'tabby', 고등어: 'tabby', 태비: 'tabby',
+  tuxedo: 'tuxedo', bicolor: 'tuxedo', 턱시도: 'tuxedo',
+  white: 'white', snow: 'white', 하양: 'white', 흰냥: 'white', 백설: 'white',
+};
 
-  // WebAudio 효과음 헬퍼
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  let audioCtx = null;
-  function ensureAudio() {
-    if (!AudioCtx) return null;
-    if (!audioCtx) audioCtx = new AudioCtx();
-    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-    return audioCtx;
+const SPRITE_CACHE = new Map();
+
+function normalizeBreed(raw) {
+  if (!raw) return 'cheese';
+  const key = String(raw).trim().toLowerCase();
+  if (VALID_BREEDS.includes(key)) return key;
+  if (BREED_ALIASES[key]) return BREED_ALIASES[key];
+  // v2 품종 id(brown_tabby 등)는 fx 키트의 접두사 매핑으로 보정
+  const kitBreed = breedSpritePrefix(key);
+  return VALID_BREEDS.includes(kitBreed) ? kitBreed : 'cheese';
+}
+
+function preloadSprite(basePath, breed, pose) {
+  const src = `${basePath}/${breed}_${pose}.webp`;
+  if (SPRITE_CACHE.has(src)) return SPRITE_CACHE.get(src);
+  const entry = { img: null, loaded: false, error: false };
+  SPRITE_CACHE.set(src, entry);
+  if (basePath === 'assets/sprites') {
+    // fx 키트의 품종 스프라이트 캐시 로더 사용 (assets/sprites/{breed}_{pose}.webp)
+    loadBreedSprite(breed, pose).then((img) => {
+      if (img) {
+        entry.img = img;
+        entry.loaded = true;
+      } else {
+        entry.error = true;
+      }
+    });
+  } else {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { entry.img = img; entry.loaded = true; };
+    img.onerror = () => { entry.error = true; };
+    img.src = src;
   }
-  function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.12) {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(gainVal, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    osc.start(now);
-    osc.stop(now + duration);
-  }
-  const sfx = {
-    star: (c) => playTone(520 + Math.min(c, 10) * 35, 0.09, "triangle", 0.13),
-    gold: () => {
-      playTone(784, 0.08, "sine", 0.14);
-      setTimeout(() => playTone(1046, 0.14, "sine", 0.14), 65);
-    },
-    hit: () => playTone(170, 0.16, "sawtooth", 0.1),
-    finish: () => {
-      playTone(523, 0.09, "triangle", 0.12);
-      setTimeout(() => playTone(659, 0.09, "triangle", 0.12), 80);
-      setTimeout(() => playTone(784, 0.18, "triangle", 0.14), 160);
-    }
+  return entry;
+}
+
+/** 수채화 스프라이트를 원본 비율 그대로 상자(boxW×boxH) 안에 맞춰 발바닥 기준(baseY)으로 그린다 */
+function drawSpriteFit(c, img, x, baseY, boxW, boxH) {
+  if (!img || !img.complete || img.naturalWidth === 0) return false;
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  const k = Math.min(boxW / iw, boxH / ih);
+  const w = iw * k;
+  const h = ih * k;
+  c.drawImage(img, x - w / 2, baseY - h, w, h);
+  return true;
+}
+
+export function mount(container, ctx = {}) {
+  const difficulty = Math.max(1, Math.min(4, Number(ctx.difficulty) || 1));
+  const DURATION = Number(ctx.duration) || 15.0;
+  const breed = normalizeBreed(ctx.breed || ctx.cat?.breed || ctx.state?.breed);
+  const spriteBase = (ctx.spriteBasePath || 'assets/sprites').replace(/\/+$/, '');
+
+  // 필요 포즈 사전 프리로드 (도형 고양이 폴백 없음)
+  const sprites = {
+    happy: preloadSprite(spriteBase, breed, 'happy'),
+    jump: preloadSprite(spriteBase, breed, 'jump'),
   };
 
-  // DOM 구성
-  container.innerHTML = "";
-  const root = document.createElement("div");
-  root.style.cssText =
-    "position:relative;width:100%;max-width:420px;margin:0 auto;aspect-ratio:3/4;background:#131b36;border-radius:16px;overflow:hidden;user-select:none;touch-action:none;font-family:sans-serif;color:#fff;";
-
-  const hud = document.createElement("div");
-  hud.style.cssText =
-    "position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;z-index:2;font-weight:700;font-size:14px;text-shadow:0 1px 4px rgba(0,0,0,0.6);pointer-events:none;";
-  const scoreEl = document.createElement("span");
-  const timerEl = document.createElement("span");
-  scoreEl.textContent = "점수 0";
-  timerEl.textContent = "15.0s";
-  hud.append(scoreEl, timerEl);
-
-  const hint = document.createElement("div");
-  hint.style.cssText =
-    "position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;opacity:0.75;z-index:2;pointer-events:none;";
-  hint.textContent = "화면 좌우 터치 또는 드래그로 별과 간식을 받아내세요!";
-
-  const canvas = document.createElement("canvas");
-  canvas.style.cssText = "display:block;width:100%;height:100%;";
-  root.append(hud, hint, canvas);
-  container.appendChild(root);
-
-  const c2d = canvas.getContext("2d");
-  // 9차 — fx 키트 + 실제 품종 수채화 스프라이트
   const fx = createFxController();
-  let spriteImg = null;
-  loadBreedSprite(ctx.breed || ctx.sprite || "cheese", "jump").then((img) => {
-    spriteImg = img;
-  });
+  const voiceVol = typeof ctx.sfxVolume === 'number' ? Math.max(0, Math.min(1, ctx.sfxVolume / 100)) : 0.8;
   const say = (key) => {
     try {
       if (ctx.muted) return;
-      playCatVoice(key, { volume: typeof ctx.sfxVolume === "number" ? Math.max(0, Math.min(1, ctx.sfxVolume / 100)) : 0.8, muted: false }).catch(() => {});
-    } catch (err) {
-      /* 무시 */
-    }
+      playCatVoice(key, { volume: voiceVol, muted: false }).catch(() => {});
+    } catch (err) { /* 무시 */ }
   };
-  let width = 360;
-  let height = 480;
 
-  function resize() {
-    const rect = root.getBoundingClientRect();
-    width = Math.max(240, rect.width || 360);
-    height = Math.max(320, rect.height || 480);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  resize();
+  // DOM 구성
+  container.innerHTML = '';
+  const root = document.createElement('div');
+  root.style.cssText = `
+    position: relative; width: 100%; max-width: 390px; margin: 0 auto;
+    background: #101326; border-radius: 16px; overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif; color: #fff;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+    box-shadow: 0 12px 30px rgba(8, 10, 28, 0.5);
+  `;
+  root.dataset.minigame = 'star_walk';
+  root.dataset.difficulty = String(difficulty);
 
-  // 게임 상태
-  const cat = { x: width / 2, y: height - 58, w: 56, h: 36, targetX: null };
-  const input = { left: false, right: false };
-  const items = []; // { x, y, vy, r, kind }
-  const popups = []; // { x, y, text, color, life }
-  const bgStars = Array.from({ length: 28 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * (height * 0.78),
-    r: 1 + Math.random() * 1.8,
-    phase: Math.random() * Math.PI * 2
+  const canvas = document.createElement('canvas');
+  canvas.width = 390;
+  canvas.height = 400;
+  canvas.style.cssText = 'display:block; width:100%; height:auto; touch-action: none;';
+  root.appendChild(canvas);
+
+  const hintBar = document.createElement('div');
+  hintBar.style.cssText = `
+    padding: 8px 12px; background: rgba(16, 20, 42, 0.95);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 12px; color: #c7d2fe; text-align: center; letter-spacing: -0.2px;
+  `;
+  hintBar.textContent = '좌우 드래그로 이동 · 화면 탭으로 별빛 점프!';
+  root.appendChild(hintBar);
+  container.appendChild(root);
+
+  const g = canvas.getContext('2d');
+
+  // WebAudio 폴백
+  let audioCtx = null;
+  const ensureAudio = () => {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  };
+
+  const playStarTone = (combo, isComet = false) => {
+    try {
+      if (combo > 0 && combo % 5 === 0) say('meow');
+    } catch {}
+    const ac = ensureAudio();
+    if (!ac) return;
+    const base = isComet ? 880 : 560 + Math.min(10, combo) * 42;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = isComet ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(base, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.45, ac.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.16, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.16);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.16);
+  };
+
+  const playJumpTone = () => {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(280, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(480, ac.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.1, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.11);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.11);
+  };
+
+  // 배경 별 장식
+  const bgStars = Array.from({ length: 34 }, () => ({
+    x: Math.random() * 390,
+    y: Math.random() * 290,
+    r: 0.8 + Math.random() * 1.8,
+    phase: Math.random() * Math.PI * 2,
+    spd: 1.5 + Math.random() * 2.2,
   }));
 
-  function spawnItem() {
-    const roll = Math.random();
-    let kind = "star";
-    if (roll > 0.88) kind = "pinecone";
-    else if (roll > 0.74) kind = "treat";
-    else if (roll > 0.62) kind = "gold";
+  const GROUND_Y = 326;
+  const state = {
+    timeLeft: DURATION,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    caughtCount: 0,
+    finished: false,
 
-    items.push({
-      x: 24 + Math.random() * (width - 48),
-      y: -20,
-      vy: 155 + Math.random() * 115 + (DURATION_SEC - timeLeft) * 5,
-      r: kind === "gold" || kind === "treat" ? 17 : 15,
-      kind
+    // 플레이어 물리
+    px: 195,
+    py: GROUND_Y,
+    targetX: 195,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    tilt: 0,
+    scaleX: 1,
+    scaleY: 1,
+    jumpPoseTimer: 0,
+    auraPhase: 0,
+
+    // 오브젝트 & 이펙트
+    stars: [],
+    spawnTimer: 0.2,
+    trails: [],
+    particles: [],
+    rings: [],
+    popups: [],
+    shake: 0,
+  };
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  const spawnStar = () => {
+    const isComet = Math.random() < 0.18 + difficulty * 0.03;
+    const isHigh = Math.random() < 0.35;
+    state.stars.push({
+      x: rand(34, 356),
+      y: -22,
+      vx: isComet ? rand(-45, 45) : rand(-14, 14),
+      vy: (isComet ? 155 : 108) + difficulty * 18,
+      r: isComet ? 15 : 12,
+      rot: rand(0, Math.PI * 2),
+      rotSpd: rand(-3.5, 3.5),
+      isComet,
+      targetY: isHigh ? rand(215, 275) : GROUND_Y,
+      pulse: rand(0, Math.PI * 2),
     });
-  }
+  };
 
-  function addPopup(x, y, text, color) {
-    // 9차 — fx_kit 플로팅 텍스트
-    fx.spawnFloatingText(x, y, text, color, 15);
-  }
-
-  // 입력 핸들러 (좌우 터치 + 드래그 + 키보드)
-  let activePointerId = null;
-  function updatePointer(e) {
-    const rect = root.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    if (Math.abs(px - cat.x) > 12) {
-      cat.targetX = Math.max(cat.w / 2, Math.min(width - cat.w / 2, px));
+  const emitStarCatchFx = (x, y, isComet, combo) => {
+    const count = isComet ? 20 : 12;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + rand(-0.2, 0.2);
+      const spd = rand(55, isComet ? 210 : 155);
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 25,
+        life: rand(0.32, 0.62),
+        maxLife: 0.62,
+        size: rand(2.2, isComet ? 5.2 : 4.0),
+        color: isComet ? '#ffd166' : (i % 2 === 0 ? '#fff3a1' : '#9bf6ff'),
+      });
     }
-    input.left = px < width / 2;
-    input.right = px >= width / 2;
-  }
+    state.rings.push({
+      x, y,
+      r: 8,
+      maxR: isComet ? 56 : 40,
+      life: 0.36,
+      maxLife: 0.36,
+      color: isComet ? '#ffd166' : '#a5f3fc',
+    });
+    fx.spawnBurst(x, y, isComet ? 'star' : 'spark', isComet ? 18 : 10);
+    if (isComet) fx.triggerShake(4, 180);
+  };
 
-  function onPointerDown(e) {
+  const addPopup = (x, y, text, color = '#ffe066', scale = 1) => {
+    state.popups.push({ x, y, text, color, scale, life: 0.78, maxLife: 0.78 });
+  };
+
+  const triggerJump = () => {
+    if (state.finished) return;
+    if (state.py >= GROUND_Y - 4) {
+      state.vy = -370;
+      state.scaleX = 0.84;
+      state.scaleY = 1.2;
+      state.jumpPoseTimer = 0.48;
+      playJumpTone();
+    }
+  };
+
+  // 포인터/터치 입력 (touch-action: none)
+  let activePointer = null;
+  let downX = 0;
+  let downY = 0;
+  let moved = false;
+
+  const toCanvasX = (clientX) => {
+    const rect = canvas.getBoundingClientRect();
+    return Math.max(32, Math.min(358, ((clientX - rect.left) / rect.width) * canvas.width));
+  };
+
+  const onPointerDown = (e) => {
+    e.preventDefault();
     ensureAudio();
-    activePointerId = e.pointerId;
-    updatePointer(e);
-  }
-  function onPointerMove(e) {
-    if (activePointerId === e.pointerId) updatePointer(e);
-  }
-  function onPointerUp(e) {
-    if (activePointerId === e.pointerId) {
-      activePointerId = null;
-      cat.targetX = null;
-      input.left = false;
-      input.right = false;
+    activePointer = e.pointerId;
+    canvas.setPointerCapture?.(e.pointerId);
+    downX = e.clientX;
+    downY = e.clientY;
+    moved = false;
+    state.targetX = toCanvasX(e.clientX);
+  };
+
+  const onPointerMove = (e) => {
+    if (activePointer !== e.pointerId) return;
+    e.preventDefault();
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) moved = true;
+    state.targetX = toCanvasX(e.clientX);
+  };
+
+  const onPointerUp = (e) => {
+    if (activePointer !== e.pointerId) return;
+    e.preventDefault();
+    if (!moved || e.clientY - downY < -18) {
+      triggerJump();
     }
-  }
-  function onKeyDown(e) {
-    if (e.key === "ArrowLeft" || e.key === "a") input.left = true;
-    if (e.key === "ArrowRight" || e.key === "d") input.right = true;
-  }
-  function onKeyUp(e) {
-    if (e.key === "ArrowLeft" || e.key === "a") input.left = false;
-    if (e.key === "ArrowRight" || e.key === "d") input.right = false;
-  }
+    activePointer = null;
+  };
 
-  root.addEventListener("pointerdown", onPointerDown);
-  root.addEventListener("pointermove", onPointerMove);
-  window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("pointercancel", onPointerUp);
-  window.addEventListener("keydown", onKeyDown);
-  window.addEventListener("keyup", onKeyUp);
-  window.addEventListener("resize", resize);
+  canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+  canvas.addEventListener('pointermove', onPointerMove, { passive: false });
+  canvas.addEventListener('pointerup', onPointerUp, { passive: false });
+  canvas.addEventListener('pointercancel', onPointerUp, { passive: false });
 
-  function computeResult() {
-    const grade = score >= 280 ? "S" : score >= 190 ? "A" : score >= 100 ? "B" : "C";
-    const mult = grade === "S" ? 3 : grade === "A" ? 2 : 1;
-    return {
-      score,
-      grade,
-      bonus: {
-        coins: Math.max(10, Math.round(score / 4)),
-        stats: {
-          curiosity: 2 + mult,
-          bond: 1 + mult,
-          stamina: grade === "S" ? 4 : 2
-        }
-      }
+  const finishGame = () => {
+    if (state.finished) return;
+    state.finished = true;
+
+    const finalScore = Math.round(state.score);
+    let grade = 'C';
+    if (finalScore >= 1650) grade = 'S';
+    else if (finalScore >= 1150) grade = 'A';
+    else if (finalScore >= 650) grade = 'B';
+
+    const bonus = {
+      coins: grade === 'S' ? 24 : grade === 'A' ? 18 : grade === 'B' ? 12 : 6,
+      stats: {
+        bond: grade === 'S' ? 8 : grade === 'A' ? 6 : 4,
+        curiosity: grade === 'S' ? 7 : grade === 'A' ? 5 : 3,
+        mood: grade === 'S' ? 14 : grade === 'A' ? 10 : 6,
+      },
+      caughtStars: state.caughtCount,
+      maxCombo: state.maxCombo,
     };
-  }
 
-  function finishGame() {
-    if (ended) return;
-    ended = true;
-    sfx.finish();
-    cancelAnimationFrame(rafId);
-    const result = computeResult();
-    if (typeof ctx.done === "function") {
-      ctx.done(result);
-    }
-  }
+    if (grade === 'S' || grade === 'A') say('purr');
+    ctx.done?.({ score: finalScore, grade, bonus });
+  };
 
-  function step(ts) {
-    if (ended) return;
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
+  let rafId = 0;
+  let lastTs = performance.now();
 
-    timeLeft = Math.max(0, timeLeft - dt);
-    timerEl.textContent = `${timeLeft.toFixed(1)}s`;
+  const update = (dt) => {
+    if (state.finished) return;
     fx.updateFx(dt);
-    if (timeLeft <= 0) {
-      draw(ts);
+
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    if (state.timeLeft <= 0) {
       finishGame();
       return;
     }
 
-    // 고양이 이동
-    const speed = 340;
-    if (cat.targetX !== null) {
-      const diff = cat.targetX - cat.x;
-      const move = Math.sign(diff) * Math.min(Math.abs(diff), speed * 1.4 * dt);
-      cat.x += move;
-    } else {
-      if (input.left) cat.x -= speed * dt;
-      if (input.right) cat.x += speed * dt;
-    }
-    cat.x = Math.max(cat.w / 2 + 6, Math.min(width - cat.w / 2 - 6, cat.x));
+    state.auraPhase += dt * 3.5;
+    state.shake = Math.max(0, state.shake - dt * 24);
+    state.jumpPoseTimer = Math.max(0, state.jumpPoseTimer - dt);
 
-    // 스폰
-    spawnTimer -= dt;
-    if (spawnTimer <= 0) {
-      spawnItem();
-      spawnTimer = 0.42 + Math.random() * 0.28;
+    // 수평 이동 & 방향 반전
+    const dx = state.targetX - state.px;
+    const prevVx = state.vx;
+    state.vx = dx * 10.5;
+    state.px += state.vx * dt;
+    state.px = Math.max(32, Math.min(358, state.px));
+
+    if (Math.abs(state.vx) > 18) {
+      state.facing = state.vx >= 0 ? 1 : -1;
     }
 
-    // 아이템 이동 & 충돌
-    for (let i = items.length - 1; i >= 0; i--) {
-      const it = items[i];
-      it.y += it.vy * dt;
+    // 점프 & 착지 스쿼시 물리
+    const wasAir = state.py < GROUND_Y - 1;
+    state.vy += 980 * dt;
+    state.py += state.vy * dt;
+    if (state.py >= GROUND_Y) {
+      state.py = GROUND_Y;
+      if (wasAir && state.vy > 140) {
+        state.scaleX = 1.18;
+        state.scaleY = 0.84;
+      }
+      state.vy = 0;
+    }
 
-      const hitX = Math.abs(it.x - cat.x) < cat.w * 0.52 + it.r * 0.5;
-      const hitY = Math.abs(it.y - cat.y) < cat.h * 0.55 + it.r * 0.5;
-      if (hitX && hitY) {
-        if (it.kind === "pinecone") {
-          combo = 0;
-          score = Math.max(0, score - 10);
-          sfx.hit();
-          say("hiss");
-          fx.triggerShake(5, 180);
-          fx.spawnBurst(it.x, it.y, "dust", 9);
-          addPopup(it.x, cat.y - 24, "-10 앗!", "#ff7675");
-        } else if (it.kind === "gold") {
-          combo += 1;
-          const pts = 25 + Math.min(combo, 8) * 2;
-          score += pts;
-          sfx.gold();
-          if (combo % 3 === 0) say("meow");
-          fx.spawnBurst(it.x, it.y, "star", 14);
-          fx.triggerShake(2.5, 120);
-          addPopup(it.x, cat.y - 24, `+${pts} ✨`, "#ffeaa7");
-        } else if (it.kind === "treat") {
-          combo += 1;
-          const pts = 20 + Math.min(combo, 8) * 2;
-          score += pts;
-          sfx.gold();
-          fx.spawnBurst(it.x, it.y, "heart", 10);
-          addPopup(it.x, cat.y - 24, `+${pts} 🐟`, "#81ecec");
-        } else {
-          combo += 1;
-          const pts = 10 + Math.min(combo, 6);
-          score += pts;
-          sfx.star(combo);
-          fx.spawnBurst(it.x, it.y, "spark", 8);
-          addPopup(it.x, cat.y - 24, `+${pts}`, "#ffd32a");
-        }
-        scoreEl.textContent = `점수 ${score}${combo >= 3 ? ` (${combo}콤보!)` : ""}`;
-        items.splice(i, 1);
+    // 틸트 & 스쿼시 스프링 복원
+    const targetTilt = Math.max(-0.22, Math.min(0.22, state.vx * 0.00055));
+    state.tilt += (targetTilt - state.tilt) * Math.min(1, dt * 14);
+    state.scaleX += (1 - state.scaleX) * Math.min(1, dt * 12);
+    state.scaleY += (1 - state.scaleY) * Math.min(1, dt * 12);
+
+    // 별빛 궤적(트레일) 기록
+    const speedMag = Math.hypot(state.vx, state.vy);
+    if (speedMag > 35 || state.jumpPoseTimer > 0) {
+      state.trails.push({
+        x: state.px,
+        y: state.py - 32,
+        r: rand(5, 9),
+        life: 0.34,
+        maxLife: 0.34,
+        color: state.combo >= 4 ? '#ffd166' : '#a5f3fc',
+      });
+    }
+    state.trails = state.trails.filter((t) => {
+      t.life -= dt;
+      return t.life > 0;
+    });
+
+    // 별 스폰 및 충돌
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnStar();
+      state.spawnTimer = Math.max(0.42, 0.88 - difficulty * 0.09);
+    }
+
+    const catCenterY = state.py - 44;
+    const nextStars = [];
+    for (const s of state.stars) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.rot += s.rotSpd * dt;
+      s.pulse += dt * 5;
+      if (s.x < 22 || s.x > 368) s.vx *= -1;
+
+      const dist = Math.hypot(s.x - state.px, s.y - catCenterY);
+      if (dist < s.r + 34) {
+        state.combo += 1;
+        state.maxCombo = Math.max(state.maxCombo, state.combo);
+        state.caughtCount += 1;
+        state.jumpPoseTimer = 0.42;
+        state.scaleX = 1.16;
+        state.scaleY = 0.86;
+        if (s.isComet) state.shake = 5;
+
+        const basePts = s.isComet ? 160 : 80;
+        const pts = basePts + Math.min(10, state.combo) * 15;
+        state.score += pts;
+
+        playStarTone(state.combo, s.isComet);
+        emitStarCatchFx(s.x, s.y, s.isComet, state.combo);
+        const label = s.isComet
+          ? `🌟 별똥별 +${pts}`
+          : state.combo >= 3
+            ? `✨ ${state.combo}콤보 +${pts}`
+            : `⭐ +${pts}`;
+        addPopup(s.x, s.y - 12, label, s.isComet ? '#ffd166' : '#fff3a1', s.isComet ? 1.18 : 1.0);
         continue;
       }
 
-      if (it.y > height + 30) {
-        items.splice(i, 1);
+      if (s.y > 372) {
+        state.combo = 0;
+        continue;
       }
+      nextStars.push(s);
+    }
+    state.stars = nextStars;
+
+    // 파티클·링·팝업 갱신
+    state.particles = state.particles.filter((p) => {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 190 * dt;
+      return p.life > 0;
+    });
+    state.rings = state.rings.filter((r) => {
+      r.life -= dt;
+      return r.life > 0;
+    });
+    state.popups = state.popups.filter((pp) => {
+      pp.life -= dt;
+      pp.y -= 34 * dt;
+      return pp.life > 0;
+    });
+
+    void prevVx;
+  };
+
+  // 로딩 중 수채화 실루엣/오라 (도형 고양이 드로잉 절대 금지)
+  const drawWatercolorAura = (x, y, size) => {
+    const pulse = 0.85 + Math.sin(state.auraPhase) * 0.15;
+    const grad = g.createRadialGradient(x, y, 4, x, y, size * 0.55 * pulse);
+    grad.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
+    grad.addColorStop(0.55, 'rgba(253, 230, 138, 0.25)');
+    grad.addColorStop(1, 'rgba(165, 243, 252, 0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(x, y, size * 0.55 * pulse, 0, Math.PI * 2);
+    g.fill();
+  };
+
+  const drawWatercolorCat = () => {
+    const useJump = state.jumpPoseTimer > 0 || state.py < GROUND_Y - 6 || state.combo >= 4;
+    const primary = useJump ? sprites.jump : sprites.happy;
+    const fallback = useJump ? sprites.happy : sprites.jump;
+    const active = primary.loaded ? primary : (fallback.loaded ? fallback : null);
+
+    // 바닥 그림자
+    const airRatio = Math.max(0.45, 1 - (GROUND_Y - state.py) / 140);
+    g.fillStyle = `rgba(6, 8, 22, ${0.42 * airRatio})`;
+    g.beginPath();
+    g.ellipse(state.px, GROUND_Y + 6, 30 * airRatio, 7 * airRatio, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // 수채화 스프라이트 (원본 비율 유지 · 발바닥 기준)
+    const drawW = 94;
+    const drawH = 104;
+    g.save();
+    g.translate(state.px, state.py);
+    g.rotate(state.tilt);
+    g.scale(state.facing * state.scaleX, state.scaleY);
+
+    if (active && active.img && active.img.naturalWidth > 0) {
+      drawSpriteFit(g, active.img, 0, 0, drawW, drawH);
+    } else {
+      drawWatercolorAura(0, -drawH * 0.45, drawH);
+    }
+    g.restore();
+  };
+
+  const drawStarShape = (x, y, r, rot, isComet) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+
+    // 외곽 광채
+    const glow = g.createRadialGradient(0, 0, 2, 0, 0, r * 2.1);
+    glow.addColorStop(0, isComet ? 'rgba(255, 209, 102, 0.65)' : 'rgba(255, 243, 161, 0.45)');
+    glow.addColorStop(1, 'rgba(255, 243, 161, 0)');
+    g.fillStyle = glow;
+    g.beginPath();
+    g.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+    g.fill();
+
+    g.fillStyle = isComet ? '#ffd166' : '#fff3a1';
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = (Math.PI / 5) * i - Math.PI / 2;
+      const rad = i % 2 === 0 ? r : r * 0.46;
+      const sx = Math.cos(ang) * rad;
+      const sy = Math.sin(ang) * rad;
+      if (i === 0) g.moveTo(sx, sy);
+      else g.lineTo(sx, sy);
+    }
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+
+  const render = () => {
+    g.save();
+    fx.applyShake(g);
+    if (state.shake > 0.2) {
+      g.translate(rand(-state.shake, state.shake), rand(-state.shake, state.shake));
     }
 
-    for (let i = popups.length - 1; i >= 0; i--) {
-      popups[i].y -= 36 * dt;
-      popups[i].life -= dt;
-      if (popups[i].life <= 0) popups.splice(i, 1);
-    }
-
-    draw(ts);
-    rafId = requestAnimationFrame(step);
-  }
-
-  function draw(ts) {
-    // 9차 — 수채화 한지 밤하늘 테마 배경
-    drawHanjiBackdrop(c2d, width, height, "night");
+    // 수채화 한지 밤하늘 테마 배경
+    drawHanjiBackdrop(g, 390, 400, 'night');
 
     // 반짝이는 배경 별
-    bgStars.forEach((s) => {
-      const a = 0.35 + 0.45 * Math.sin(ts * 0.003 + s.phase);
-      c2d.fillStyle = `rgba(255,255,230,${a.toFixed(2)})`;
-      c2d.beginPath();
-      c2d.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      c2d.fill();
-    });
-
-    // 바닥 골목 실루엣
-    c2d.fillStyle = "rgba(17, 23, 42, 0.72)";
-    c2d.fillRect(0, height - 38, width, 38);
-
-    // 떨어지는 아이템
-    c2d.textAlign = "center";
-    c2d.textBaseline = "middle";
-    for (const it of items) {
-      c2d.font = `${it.r * 1.7}px sans-serif`;
-      const icon =
-        it.kind === "gold" ? "🌟" : it.kind === "treat" ? "🐟" : it.kind === "pinecone" ? "🌰" : "⭐";
-      c2d.fillText(icon, it.x, it.y);
+    const nowSec = performance.now() / 1000;
+    for (const bs of bgStars) {
+      const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(nowSec * bs.spd + bs.phase));
+      g.fillStyle = `rgba(224, 242, 254, ${alpha})`;
+      g.beginPath();
+      g.arc(bs.x, bs.y, bs.r, 0, Math.PI * 2);
+      g.fill();
     }
 
-    // 고양이 캐릭터 (9차 — 실제 품종 수채화 스프라이트, 로드 전엔 도형 폴백)
-    const cx = cat.x;
-    const cy = cat.y;
-    const moving = cat.targetX !== null || input.left || input.right;
-    const drewSprite = drawBreedSprite(c2d, spriteImg, cx, cy + 26, {
-      width: 86,
-      bounceAmp: moving ? 4 : 1.5,
-      bouncePhase: ts * 0.008,
-      flipX: cat.targetX !== null && cat.targetX < cat.x,
-    });
-    if (!drewSprite) {
-      c2d.fillStyle = "#f7b267";
-      c2d.beginPath();
-      c2d.ellipse(cx, cy + 4, 24, 15, 0, 0, Math.PI * 2);
-      c2d.fill();
-      // 귀
-      c2d.beginPath();
-      c2d.moveTo(cx - 18, cy - 4);
-      c2d.lineTo(cx - 12, cy - 20);
-      c2d.lineTo(cx - 3, cy - 8);
-      c2d.moveTo(cx + 18, cy - 4);
-      c2d.lineTo(cx + 12, cy - 20);
-      c2d.lineTo(cx + 3, cy - 8);
-      c2d.fill();
-      // 눈
-      c2d.fillStyle = "#1e272e";
-      c2d.beginPath();
-      c2d.arc(cx - 8, cy + 2, 2.4, 0, Math.PI * 2);
-      c2d.arc(cx + 8, cy + 2, 2.4, 0, Math.PI * 2);
-      c2d.fill();
+    // 산책길 언덕 바닥
+    g.fillStyle = '#181c38';
+    g.beginPath();
+    g.moveTo(0, 340);
+    g.quadraticCurveTo(195, 315, 390, 340);
+    g.lineTo(390, 400);
+    g.lineTo(0, 400);
+    g.closePath();
+    g.fill();
+
+    // 별빛 궤적(트레일)
+    for (const t of state.trails) {
+      const p = t.life / t.maxLife;
+      g.globalAlpha = p * 0.55;
+      g.fillStyle = t.color;
+      g.beginPath();
+      g.arc(t.x, t.y, t.r * p, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+
+    // 떨어지는 별
+    for (const s of state.stars) {
+      drawStarShape(s.x, s.y, s.r, s.rot, s.isComet);
     }
 
-    // 플로팅 팝업(빈 배열) — 9차부터 fx_kit 플로팅 텍스트로 그린다
-    for (const p of popups) {
-      c2d.globalAlpha = Math.max(0, p.life / 0.65);
-      c2d.fillStyle = p.color;
-      c2d.font = "bold 15px sans-serif";
-      c2d.fillText(p.text, p.x, p.y);
-      c2d.globalAlpha = 1;
-    }
-    // fx_kit 파티클·플로팅 텍스트 렌더
-    fx.renderFx(c2d, width, height);
-  }
+    // 수채화 고양이 스프라이트
+    drawWatercolorCat();
 
-  rafId = requestAnimationFrame(step);
+    // 확산 링
+    for (const r of state.rings) {
+      const p = 1 - r.life / r.maxLife;
+      g.globalAlpha = Math.max(0, 1 - p);
+      g.strokeStyle = r.color;
+      g.lineWidth = 3 * (1 - p * 0.6);
+      g.beginPath();
+      g.arc(r.x, r.y, r.r + (r.maxR - r.r) * p, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+
+    // 반짝 파티클
+    for (const pt of state.particles) {
+      g.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      g.fillStyle = pt.color;
+      g.beginPath();
+      g.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+
+    // 콤보 플로팅 텍스트
+    for (const pp of state.popups) {
+      g.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+      g.fillStyle = pp.color;
+      g.font = `800 ${Math.round(14 * pp.scale)}px system-ui, sans-serif`;
+      g.textAlign = 'center';
+      g.fillText(pp.text, pp.x, pp.y);
+    }
+    g.globalAlpha = 1;
+
+    // fx 키트 파티클·플로팅 텍스트 렌더
+    fx.renderFx(g, 390, 400);
+
+    // 상단 HUD
+    g.fillStyle = 'rgba(10, 12, 28, 0.55)';
+    g.fillRect(0, 0, 390, 48);
+
+    g.textAlign = 'left';
+    g.fillStyle = '#e0e7ff';
+    g.font = '800 14px system-ui, sans-serif';
+    g.fillText(`⭐ ${state.score}점`, 14, 29);
+
+    g.textAlign = 'center';
+    g.fillStyle = state.timeLeft <= 4 ? '#ff6b81' : '#ffd166';
+    g.font = '900 18px system-ui, sans-serif';
+    g.fillText(`${state.timeLeft.toFixed(1)}s`, 195, 30);
+
+    g.textAlign = 'right';
+    g.fillStyle = state.combo >= 3 ? '#9bf6ff' : '#cbd5e1';
+    g.font = '700 13px system-ui, sans-serif';
+    g.fillText(state.combo > 1 ? `✨ ${state.combo}콤보` : `별 ${state.caughtCount}개`, 376, 29);
+
+    g.restore();
+  };
+
+  const loop = (now) => {
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+    update(dt);
+    render();
+    if (!state.finished) rafId = requestAnimationFrame(loop);
+  };
+  rafId = requestAnimationFrame(loop);
 
   return function unmount() {
-    ended = true;
+    state.finished = true;
     cancelAnimationFrame(rafId);
-    root.removeEventListener("pointerdown", onPointerDown);
-    root.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("pointerup", onPointerUp);
-    window.removeEventListener("pointercancel", onPointerUp);
-    window.removeEventListener("keydown", onKeyDown);
-    window.removeEventListener("keyup", onKeyUp);
-    window.removeEventListener("resize", resize);
-    if (audioCtx) audioCtx.close().catch(() => {});
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointercancel', onPointerUp);
+    if (audioCtx) {
+      audioCtx.close().catch(() => {});
+      audioCtx = null;
+    }
+    container.innerHTML = '';
   };
 }
+
+export function unmount(cleanupFn) {
+  if (typeof cleanupFn === 'function') cleanupFn();
+}
+
+export default { mount, unmount };
