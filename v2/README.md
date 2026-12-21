@@ -733,3 +733,21 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 신규 `tools/qa_v2_v40.py`: 390×844 · `has_touch` · CDP 실제 터치 — 모듈 실측(4모듈 export·난이도 구간·엽전 상한·목표 5종·연작 4편) · 아기 쭙쌍이 양손 패드/틸트/대성공 · 프메 3칸 실행창(1x/2x·직접 130% 진입·스케일 1.2/1.0·자동 3칸→주간 정산) · 직접 클리어 1.3배(엔진·실행창 단독) · 구역 민원 패널→1화→2화 연작 · 대형 목표 5종 구매·배치·토글·무대 렌더 · 피로 경고·위기 페널티·휴식 회복 · 엔딩→졸업 저장→전승 보너스→선배 방문 수령 · 콘솔 0/예외 0/4xx 0.
 - 로컬·라이브 **ALL PASS 44/44**. 스크린샷·결과: `deliverables/길냥이메이커_v4_0_검증_2026-12-21/{local,live}/`.
 - ⚠️ v3.6.1 이전 QA(`qa_v2_v361.py`·`qa_v2_v35.py` 등)는 아기 쓰다듬기 미니게임이 v4.0 양손 꾹꾹이로 교체되고 스케줄 실행이 프메 3칸 실행창으로 바뀐 것 때문에 의도적으로 실패합니다 → `qa_v2_v40.py` 를 사용하세요.
+
+## v4.0.1 (2026-12-21) — 🤱👅🐾 아기 미니게임 3종 수채화 리메이크 (어미젖 꾹꾹이 · 어미냥이 그루밍 재우기 · 형제들이랑 놀기)
+
+`APP_VERSION = 'v4.0'` 유지(패치 배포 — `qa_v2_v40.py` 버전 게이트와 맞춤). 알밤2호(@albam2ho9) 님 비서가 보내온 `baby_minigames_v32.js` 교체용 3종 코드(어미·아기 수채화 감성 + 조작 방식 완전 분리, 도형 고양이 0건)를 v2_rebuild 규격에 통합했습니다.
+
+### 1) 아기 미니게임 3종 (`js/minigames/baby_minigames_v32.js`)
+- **🤱 `mountBabyFeedMinigame`(어미젖 꾹꾹이 — 기존 우유 먹이기 대체)**: 젖병·도형 고양이 제거. 어미(`_sleepy`/`_happy`, 큼직) 품에 아기(`_hungry`→`_happy`, 작게)가 파고든 수채화 구도 + `bg_azit_shelter_spring.webp`. 하단 **[🐾 왼발 꾹]/[🐾 오른발 꾹]** 패드(높이 56px)로 14박자 `왼발→오른발` 리듬 노트·수축 링을 박자에 맞춰 눌러 **PERFECT/GOOD/MISS** 판정, 스쿼시&틸트·발바닥 도장·우유방울·하트·진동·WebAudio.
+- **👅 `mountBabySleepMinigame`(어미냥이 그루밍 재우기 — 기존 토닥토닥 재우기 대체)**: 좌/우 버튼·도형 고양이 제거. 캔버스를 손가락으로 직접 쓱쓱 문지르는 그루밍 스트로크(분홍 궤적·하트·별빛·Zzz) — 어미(`_happy`→`_sleepy`) 곁에서 아기(`_hungry`→`_happy`→`_sleepy`)가 졸음 0→100%, 너무 빠르면(>920px/s) 잠투정(`_angry`) + 졸음 -4 · 14초 제한.
+- **🐾 `mountSiblingPlayMinigame`(형제들이랑 놀기)**: 5개 풀숲 스팟에서 랜덤 3품종 형제(`_jump`/`_hunt`)가 톡톡 튀어나오면 직접 터치해 낚아채기(14초 · 12회 목표) + 내 아기(`_jump`/`_happy`) 수채화 스프라이트.
+- 공통: `resolveSpriteBreed`(7품종+한글 별칭) · `touch-action:none` · `setPointerCapture` · `root.dataset`(`baby-mg` · `data-baby-care` · `finished/grade/score/maxScore/elapsed`) · `ctx.done({ minigameId, careKey, grade, score, maxScore, careWeight })` · `ctx.muted/sfxVolume/onProgress` · `BABY_CARE_GRADE_WEIGHTS(great 1.5 / good 1.0 / miss 0.7)` · 기존 export(`BABY_MINIGAME_META`·`getAvailableBabyMinigames`·`applyBabyMinigameOutcome`·`mountBabyTouchMinigame`·`mountBabyMinigame`) 유지.
+
+### 2) 1~4주차 아지트 버튼·모달 문구 통일
+- `js/ui/baby_minigame_bridge_v32.js` — feed `🤱 어미젖 꾹꾹이`(어미 품 꾹꾹) · sleep `👅 어미 그루밍 재우기`(그루밍 낮잠) · sibling_play `수채화 형제놀이`, 모달 제목·안내·결과 감성 한 줄 갱신.
+- `js/core/baby_prologue_loop.js` · `js/core/baby_milestone_and_ui_v32.js` · `js/core/v33_life_stat_balance.js` — 버튼 라벨·기질 하이라이트·돌봄 반응·건너뛰기 한 줄에서 우유/포대기/토닥토닥 문구를 어미젖/그루밍 표현으로 정리. `data-baby-action` / `data-baby-care="feed"|"sleep"` 식별자 유지.
+
+### 3) QA · 배포
+- 신규 `tools/qa_v2_v401.py` (390×844 · `has_touch` · CDP 실제 터치): 정적/모듈 실측 · 1주차 아지트 버튼 · 어미젖 꾹꾹이 14박자 리듬 실플레이 · 그루밍 재우기(과속 잠투정 + 스트로크 0→100%) · 2주차 형제놀이 터치 낚아채기 · 결과창 · `babyCareCounts` 가중치 · 콘솔 0/예외 0/4xx 0.
+- `tools/qa_v2_v40.py` **ALL PASS 44/44** 회귀 확인. 스크린샷·결과: `deliverables/길냥이메이커_v4_0_1_검증_2026-12-21/{local,live}/`.

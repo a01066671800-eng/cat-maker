@@ -537,9 +537,9 @@ export function triggerHideoutPetReaction(state, lineIndex = null) {
 export const BABY_SKIP_WEIGHT = 0.70;
 
 export const BABY_SKIP_EMOTION_LINES = Object.freeze({
-  baby_feed: '서둘러 젖병을 물려주었지만 아기가 따뜻한 우유를 무사히 마셨어요.',
+  baby_feed: '서둘러 어미 품에 안겨 주었지만 아기가 어미젖을 꾹꾹 무사히 먹었어요.',
   baby_touch: '짧게 머리를 쓰다듬어 주자 아기가 손끝의 온기를 기억하며 조용히 골골거렸어요.',
-  baby_sleep: '잠깐 포대기를 토닥여 주자 아기가 금세 포근한 낮잠에 빠져들었어요.',
+  baby_sleep: '잠깐 머리를 쓸어 주자 아기가 금세 포근한 그루밍 낮잠에 빠져들었어요.',
   sibling_play: '잠깐이었지만 형제들과 뒹굴며 작고 소중한 교감을 나누었어요.',
 });
 

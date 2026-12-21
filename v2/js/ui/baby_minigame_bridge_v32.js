@@ -2,7 +2,7 @@
 // 〈길냥이 메이커 v3.2.1〉 1~4주차 아기 시절 버튼 · 미니게임 연동 · 무수치 감성 결과창 브리지
 //  · 대선(@daeseon9) 님 비서 모듈 baby_minigame_bridge_v32.js 원문을 v2_rebuild 실제 상태 키
 //    (babyCareCounts feed/touch/sleep · week · eyesClosed · engine.babyCare)에 맞춰 통합
-//  · 1주차 버튼     : 🍼 우유 먹이기 · ✋ 쭙쭙이·쓰다듬기 · 😴 토닥토닥 재우기 · 📸 추억 앨범
+//  · 1주차 버튼     : 🤱 어미젖 꾹꾹이 · ✋ 쭙쌍이·쓰다듬기 · 👅 어미 그루밍 재우기 · 📸 추억 앨범
 //  · 2~4주차 버튼   : 위 3종 + 🐾 형제들이랑 놀기 + 📸 추억 앨범
 //  · 완료 시 감성 한 줄 + 하트 연출만 표시 (스탯·엽전 수치 없음)
 // Vanilla JS ES Module
@@ -323,16 +323,16 @@ export const BABY_CARE_META = Object.freeze({
   feed: {
     key: 'feed',
     minigameId: 'baby_feed',
-    label: '🍼 우유 먹이기',
-    sub: '쭙쭙 우유',
-    minigameTitle: '따뜻한 우유 먹이기',
-    minigameGuide: '줄어드는 타이밍 링이 맞을 때 꾹꾹 눌러 10모금 우유를 먹여 주세요!',
+    label: '🤱 어미젖 꾹꾹이',
+    sub: '어미 품 꾹꾹',
+    minigameTitle: '어미젖 꾹꾹이',
+    minigameGuide: '어미 품에 파고들어 왼발·오른발 번갈아 꾹꾹! 떨어지는 발바닥 박자에 맞춰 눌러 주세요!',
     voiceKey: 'kitten_mew',
     fallbackVoice: 'kitten_mew',
     resultQuotes: [
-      '배불리 우유를 쭙쭙 마셨어요!',
-      '입가에 우유 거품을 묻히며 행복해해요!',
-      '따뜻한 우유 덕분에 배가 동글동글해졌어요!',
+      '어미 품에 파고들어 배불리 꾹꾹 먹었어요!',
+      '어미젖을 쭙쭙! 골골송이 포근하게 울려 퍼져요!',
+      '어미 냄새가 좋아서 꼬리가 살랑살랑 흔들려요!',
     ],
   },
   touch: {
@@ -353,25 +353,25 @@ export const BABY_CARE_META = Object.freeze({
   sleep: {
     key: 'sleep',
     minigameId: 'baby_sleep',
-    label: '😴 토닥토닥 재우기',
-    sub: '포대기 낮잠',
-    minigameTitle: '포대기 토닥토닥 낮잠',
-    minigameGuide: '달빛 링이 모일 때 0.8초 박자로 토닥여 졸음 게이지를 100%까지 채워 주세요!',
+    label: '👅 어미 그루밍 재우기',
+    sub: '그루밍 낮잠',
+    minigameTitle: '어미냥이 그루밍 재우기',
+    minigameGuide: '아기 고양이 머리·볼·등을 손가락으로 살살 쓸어 핥아주며 재워 주세요!',
     voiceKey: 'purr',
     fallbackVoice: 'kitten_mew',
     resultQuotes: [
-      '포대기 속에서 새근새근 깊은 잠에 빠졌어요!',
-      '토닥토닥 리듬에 맞춰 금세 꿈나라로 갔어요!',
-      '작은 앞발을 오므리고 포근하게 잠들었어요!',
+      '어미의 따뜻한 혀길에 새근새근 잠들었어요!',
+      '하트와 별빛이 반짝이며 꿈나라로 갔어요!',
+      '어미 품에 꼭 안겨 포근한 낮잠을 자요!',
     ],
   },
   sibling_play: {
     key: 'sibling_play',
     minigameId: 'sibling_play',
     label: '🐾 형제들이랑 놀기',
-    sub: '뒹굴뒹굴',
-    minigameTitle: '형제들이랑 뒹굴뒹굴',
-    minigameGuide: '💫 반짝이는 아기 형제를 톡톡 건드려 같이 놀아 주세요!',
+    sub: '수채화 형제놀이',
+    minigameTitle: '형제들이랑 놀기',
+    minigameGuide: '풀숲 5곳에서 톡톡 튀어나오는 수채화 형제들을 직접 터치해 낚아채 주세요!',
     voiceKey: 'kitten_mew',
     fallbackVoice: 'kitten_mew',
     resultQuotes: [
@@ -410,7 +410,7 @@ function canonicalActionKey(actionKey) {
 
 /**
  * 1~4주차 아지트 버튼 스펙
- *  · 1주차(눈 감은 아기): 🍼 우유 먹이기 · ✋ 쭙쭙이·쓰다듬기 · 😴 토닥토닥 재우기 · 📸 추억 앨범
+ *  · 1주차(눈 감은 아기): 🤱 어미젖 꾹꾹이 · ✋ 쭙쌍이·쓰다듬기 · 👅 어미 그루밍 재우기 · 📸 추억 앨범
  *  · 2~4주차(눈 뜬 아기): 위 3종 + 🐾 형제들이랑 놀기 + 📸 추억 앨범
  */
 export function getBabyAzitButtonSpecs(week = 1) {

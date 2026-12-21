@@ -1096,7 +1096,7 @@ export class Engine extends GameLoopStateMachine {
   }
 
   /**
-   * 1~4주차 아기 돌봄 1회 — feed(우유 먹이기) | touch(쭙쭙이·쓰다듬기) | sleep(토닥토닥 재우기) | sibling_play(형제들이랑 놀기 · 2주차~)
+   * 1~4주차 아기 돌봄 1회 — feed(어미젖 꾹꾹이) | touch(양손 꾹꾹이 쓰다듬기) | sleep(어미 그루밍 재우기) | sibling_play(형제들이랑 놀기 · 2주차~)
    *  · v3.2.1: opts.grade(대성공/성공/아쉬움)·opts.careWeight 로 babyCareCounts 가중치(1.5/1.0/0.7) 반영
    *    - sibling_play 는 touch 70% + sleep 30% 로 분산 누적된다 (applyBabyMinigameOutcome)
    *  · 주간 3회를 채우면 다음 주로 전환(1→2주 첫 개안 마일스톤 · 4→5주 프메 육성/첫 스탯·기질 결정)

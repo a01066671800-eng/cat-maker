@@ -279,9 +279,9 @@ export function applyBabyPhaseUiGuard(state = {}, rootEl = null) {
 export const BABY_QUOTES_WEEK1 = Object.freeze([
   '삐약… 따뜻한 손길이 느껴져요.',
   '아직 앞은 안 보이지만 냄새로 다 알아요.',
-  '꼬물꼬물… 포대기 안이 제일 포근해요.',
+  '꼬물꼬물… 어미 품 안이 제일 포근해요.',
   '삐이… 배고픈 건지 졸린 건지 모르겠어요.',
-  '손가락 끝에서 우유 냄새가 나는 것 같아요.',
+  '손가락 끝에서 어미 젖 냄새가 나는 것 같아요.',
 ]);
 
 export function pickBabyWeek1Quote(rng = Math.random) {
@@ -354,12 +354,12 @@ export const BABY_CARE_ACTIONS = Object.freeze({
   milk: {
     key: 'milk',
     actionId: 'feed',
-    label: '우유 핥기',
+    label: '어미젖 꾹꾹이',
     voiceKey: 'kitten_mew',
     fallbackVoice: 'kitten_mew',
     quotes: [
-      '챱챱… 따뜻한 우유가 입가에 묻었어요.',
-      '작은 혀로 야무지게 우유를 핥아 먹어요.',
+      '챱챱… 어미젖이 입가에 묻었어요.',
+      '작은 앞발로 어미 품을 꾹꾹 누르며 젖을 먹어요.',
       '배가 동글동글해져서 기분이 좋아졌어요!',
     ],
     statSeed: { stamina: 2, bond: 2 },
@@ -380,11 +380,11 @@ export const BABY_CARE_ACTIONS = Object.freeze({
   nap: {
     key: 'nap',
     actionId: 'sleep',
-    label: '포대기 낮잠',
+    label: '어미 그루밍 재우기',
     voiceKey: 'kitten_mew',
     fallbackVoice: 'purr',
     quotes: [
-      '포대기 속에서 새근새근 깊은 낮잠에 빠졌어요.',
+      '어미의 혀길에 새근새근 깊은 낮잠에 빠졌어요.',
       '작은 앞발을 얼굴에 대고 꼼지락거리다 잠들었어요.',
       '꿈속에서도 맛있는 걸 먹는지 입을 오물거려요.',
     ],
@@ -542,9 +542,9 @@ export function triggerOpenEyesCutsceneIfNeeded(
  * ========================================================================= */
 
 const CARE_SUMMARY_COPY = Object.freeze({
-  feed: { highlight: '우유를 제일 많이 챙겨줬어요' },
+  feed: { highlight: '어미젖을 제일 많이 꾹꾹 먹었어요' },
   touch: { highlight: '손가락 쭙쭙이와 쓰다듬기를 제일 많이 해줬어요' },
-  sleep: { highlight: '포대기 낮잠으로 포근하게 재워줬어요' },
+  sleep: { highlight: '어미 그루밍으로 포근하게 재워줬어요' },
 });
 
 /** 1~4주 돌봄 요약 + 실제 부여된 기질·첫 육성 스탯 (graduateBabyToJuvenile 결과가 단일 원본) */

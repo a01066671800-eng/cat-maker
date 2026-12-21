@@ -22,9 +22,9 @@ export { BABY_SAME_ACTION_MAX_PER_WEEK, canPerformBabyCareAction };
 
 // v3.2.1 — 1~4주차 아기 돌봄 버튼은 실제 아기 미니게임으로 연결된다 (2주차 첫 개안 후 🐾 형제들이랑 놀기 해금)
 export const BABY_MAIN_ACTIONS = [
-  { id: 'feed', icon: '🍼', label: '우유 먹이기', subLabel: '쭙쭙 우유' },
+  { id: 'feed', icon: '🤱', label: '어미젖 꾹꾹이', subLabel: '어미 품 꾹꾹' },
   { id: 'touch', icon: '✋', label: '쭙쭙이·쓰다듬기', subLabel: '골골송 쓰다듬기' },
-  { id: 'sleep', icon: '😴', label: '토닥토닥 재우기', subLabel: '포대기 낮잠' },
+  { id: 'sleep', icon: '👅', label: '어미 그루밍 재우기', subLabel: '그루밍 낮잠' },
   { id: 'sibling_play', icon: '🐾', label: '형제들이랑 놀기', subLabel: '뒹굴뒹굴', unlockWeek: 2 },
   { id: 'album', icon: '📸', label: '추억 앨범', subLabel: '성장 기록' },
 ];
@@ -47,14 +47,14 @@ export const TEMPERAMENTS = {
     id: 'sturdy',
     label: '씩씩이',
     dominantCare: 'feed',
-    highlight: '우유를 제일 많이 챙겨줬어요',
-    description: '우유를 든든히 먹고 자라 체력과 야생 본능이 튼튼한 성격',
+    highlight: '어미젖을 제일 많이 꾹꾹 먹고 자랐어요',
+    description: '어미젖을 든든히 먹고 자라 체력과 야생 본능이 튼튼한 성격',
   },
   clever: {
     id: 'clever',
     label: '총명이',
     dominantCare: 'sleep',
-    highlight: '포대기 낮잠으로 포근하게 재워줬어요',
+    highlight: '어미 그루밍으로 포근하게 잠들었어요',
     description: '푹 자고 꿈을 많이 꿔 호기심과 기분이 안정적인 성격',
   },
 };
@@ -206,14 +206,14 @@ export function performBabyCareAction(state, actionType, opts = {}) {
 
   const reactionPool = {
     feed: state.eyesClosed
-      ? '눈을 꼭 감은 채 작은 코를 킁킁대며 젖병을 찾아 쭙쭙 마십니다.'
-      : '초롱초롱한 눈으로 젖병을 붙잡고 열심히 우유를 마십니다.',
+      ? '눈을 꼭 감은 채 어미 품을 더듬어 찾아 꾹꾹 젖을 먹습니다.'
+      : '어미 품에 파고들어 앞발을 번갈아 꾹꾹이며 젖을 먹습니다.',
     touch: state.eyesClosed
       ? '따뜻한 손길에 꼬물거리며 손가락 끝을 살짝 쭙쭙 빱니다.'
       : '손바닥에 볼을 부비며 작은 골골송을 부릅니다.',
     sleep: state.eyesClosed
-      ? '포근한 이불 속에서 앞발을 꼼지락거리며 깊게 잠들었습니다.'
-      : '식빵을 구우려다 스르르 눈이 감겨 낮잠에 빠졌습니다.',
+      ? '어미의 혀길에 새근새근 깊게 잠들었습니다.'
+      : '어미가 살살 핥아주자 스르르 눈이 감겨 낮잠에 빠졌습니다.',
     sibling_play:
       '형제 아기 고양이들과 상자 앞에서 꼬물꼬물 뒹굴며 신나게 놀았습니다.',
   };

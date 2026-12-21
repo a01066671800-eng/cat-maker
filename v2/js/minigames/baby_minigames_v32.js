@@ -1,10 +1,12 @@
 // baby_minigames_v32.js
-// 〈길냥이 메이커 v3.2.1 → v3.6.1〉 1~4주차 아기 시절 미니게임 4종
-//  · 알밤2호(@albam2ho9)·대선(@daeseon9) 님 비서 모듈을 v2_rebuild 에셋 구조에 맞춰 통합
-//    - mountBabyFeedMinigame    : 🍼 우유 먹이기 — 10모금 원형 타이밍 링·콤보·꾹꾹이 앞발·젖병 우유 소모 (v3.6.1 리메이크)
-//    - mountBabyTouchMinigame   : ✋ 쭙쭙이 쓰다듬기 — 3부위 좋아하는 스팟 찾기·과속 페널티·14초 (v3.6.1 리메이크)
-//    - mountBabySleepMinigame   : 😴 토닥토닥 재우기 — 0.8초 자장가 리듬 링·졸음 게이지 100% (v3.6.1 리메이크)
-//    - mountSiblingPlayMinigame : 🐾 형제들이랑 놀기 (2~4주차 개안 후 해금 · 10초 Canvas)
+// 〈길냥이 메이커 v3.2.1 → v4.0.1〉 1~4주차 아기 시절 미니게임 4종
+//  · v4.0.1 — 알밤2호(@albam2ho9) 님 비서 리메이크: 어미·아기 수채화 감성 + 3종 조작 완전 분리 (도형 고양이 0건)
+//    - mountBabyFeedMinigame    : 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 · 왼발/오른발 패드 14박자 리듬 노트·수축 링 PERFECT/GOOD/MISS 판정
+//    - mountBabyTouchMinigame   : ✋ 쭙쌍이 쓰다듬기 — 3부위 좋아하는 스팟 찾기·과속 페널티·14초 (v3.6.1 레거시 · baby_touch 는 v4.0 양손 꾹꾹이 모듈)
+//    - mountBabySleepMinigame   : 👅 어미냥이 그루밍 재우기 — 손가락으로 직접 쓱쓱 문지르는 그루밍 스트로크 · 졸음 0→100% · _happy→_sleepy(과속 _angry)
+//    - mountSiblingPlayMinigame : 🐾 형제들이랑 놀기 — 5개 풀숲 스팟에서 튀어나오는 수채화 형제 3품종(_jump/_hunt) 터치 낚아채기 (2~4주차 개안 후 해금 · 14초)
+//  · v4.0.1 세 게임 공통: assets/sprites/{breed}_{pose}.webp + bg_azit_shelter_spring.webp 수채화 배경
+//    touch-action:none · setPointerCapture · root.dataset · ctx.done({ minigameId, careKey, grade, score, maxScore, careWeight })
 //  · minigame_fx_kit.js (한지 수채화 배경·파티클·플로팅 텍스트·품종 수채화 스프라이트)
 //    + cat_voices.js (아기 고양이 음성) + 내 품종 아기 고양이 이미지 연동
 //  · 규격: mount(container, ctx) → { unmount() } / 종료 시 ctx.done({ minigameId, careKey, grade, score, maxScore, careWeight })
@@ -35,8 +37,8 @@ export const BABY_MINIGAME_META = Object.freeze({
   baby_feed: {
     id: 'baby_feed',
     careKey: 'feed',
-    icon: '🍼',
-    label: '먹기 (우유)',
+    icon: '🤱',
+    label: '어미젖 꾹꾹이',
     unlockWeek: 1,
     requiresEyesOpen: false,
   },
@@ -51,8 +53,8 @@ export const BABY_MINIGAME_META = Object.freeze({
   baby_sleep: {
     id: 'baby_sleep',
     careKey: 'sleep',
-    icon: '😴',
-    label: '자기 (낮잠)',
+    icon: '👅',
+    label: '어미냥이 그루밍 재우기',
     unlockWeek: 1,
     requiresEyesOpen: false,
   },
@@ -338,713 +340,780 @@ function drawMainCat(c, sprite, x, y, width, timeMs, opts = {}) {
 }
 
 /* =========================================================================
- * 1) 🍼 먹기 — 10모금 리듬 타이밍 링 · 꾹꾹이 앞발 · 젖병 우유 소모 (v3.6.1 전면 리메이크)
- *  · 알밤2호(@albam2ho9) 님 비서 리메이크 코드를 v2_rebuild 규격(great/good/miss · ctx · dataset)에 맞춰 통합
+ * v4.0.1 공통 헬퍼 — 어미·아기 수채화 스프라이트 로더 · 수채화 배경 · 효과음 · 셸
+ *  · 도형 고양이 0건: assets/sprites/{breed}_{pose}.webp (7품종 × 6포즈)
+ *    + assets/art/bg/bg_azit_shelter_spring.webp 수채화 배경
  * ========================================================================= */
 
-export function mountBabyFeedMinigame(container, ctx = {}) {
-  const gradeWeights = BABY_CARE_GRADE_WEIGHTS;
-  const TOTAL_SIPS = 10;
-  const MAX_SCORE = TOTAL_SIPS * 100;
-  const WIDTH = 360;
-  const HEIGHT = 420;
-  const TARGET_X = WIDTH * 0.5;
-  const TARGET_Y = HEIGHT * 0.43;
-  const TARGET_RADIUS = 38;
-  const START_RING_RADIUS = 106;
+const VALID_SPRITE_BREEDS = new Set([
+  'black',
+  'brown',
+  'calico',
+  'cheese',
+  'tabby',
+  'tuxedo',
+  'white',
+]);
 
-  // 상태 초기화
-  let sipIndex = 0; // 0 ~ TOTAL_SIPS - 1
-  let hits = 0; // PERFECT + GOOD 누적
-  let score = 0;
-  let combo = 0;
-  let maxCombo = 0;
-  let finished = false;
-  let destroyed = false;
+const BREED_ALIAS_MAP = Object.freeze({
+  orange: 'cheese',
+  ginger: 'cheese',
+  yellow: 'cheese',
+  brown_tabby: 'brown',
+  mackerel_tabby: 'tabby',
+  silver_tabby: 'tabby',
+  grey_tabby: 'tabby',
+  gray_tabby: 'tabby',
+  choco: 'brown',
+  tux: 'tuxedo',
+  bicolor: 'tuxedo',
+  tricolor: 'calico',
+  삼색: 'calico',
+  치즈: 'cheese',
+  고등어: 'tabby',
+  턱시도: 'tuxedo',
+  까만고양이: 'black',
+  올블랙: 'black',
+  하얀고양이: 'white',
+  올화이트: 'white',
+});
 
-  // 리듬 링 진행도 (0 -> 1.32; 1.0이 정확히 TARGET_RADIUS와 겹치는 순간)
-  let ringProgress = 0;
-  let ringDurationMs = 1380;
-  let lastFrameTime = performance.now();
-  let rafId = null;
-  let finishTimer = null;
+export function resolveSpriteBreed(rawBreed) {
+  const key = String(rawBreed || '').trim().toLowerCase();
+  if (VALID_SPRITE_BREEDS.has(key)) return key;
+  if (BREED_ALIAS_MAP[key]) return BREED_ALIAS_MAP[key];
+  return 'cheese';
+}
 
-  // 연출 상태
-  let punchScale = 1;
-  let bottleTilt = -0.18;
-  let bottleTargetTilt = -0.18;
-  let milkLevel = 1; // 1.0 -> 0.0
-  let displayMilkLevel = 1;
-  let activePaw = 0; // 0: left, 1: right
-  let leftPawPress = 0;
-  let rightPawPress = 0;
-  let mouthOpen = 0;
+function pickMotherBreed(ctx, babyBreed) {
+  const explicit = ctx?.motherBreed || ctx?.cat?.motherBreed;
+  if (explicit) return resolveSpriteBreed(explicit);
+  return babyBreed;
+}
 
-  const particles = [];
-  const floatingTexts = [];
+function pickSiblingBreeds(babyBreed, count = 3) {
+  const pool = [...VALID_SPRITE_BREEDS].filter((b) => b !== babyBreed);
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
 
-  // 경량 WebAudio 효과음 (ctx.muted · sfxVolume 반영)
+function createAssetLoader() {
+  const cache = new Map();
+  const load = (src) => {
+    if (cache.has(src)) return cache.get(src);
+    const entry = { img: new Image(), loaded: false, failed: false };
+    entry.img.decoding = 'async';
+    entry.img.onload = () => {
+      entry.loaded = true;
+    };
+    entry.img.onerror = () => {
+      entry.failed = true;
+    };
+    entry.img.src = src;
+    cache.set(src, entry);
+    return entry;
+  };
+  const sprite = (breed, pose) => load(`assets/sprites/${resolveSpriteBreed(breed)}_${pose}.webp`);
+  const bg = (path = 'assets/art/bg/bg_azit_shelter_spring.webp') => load(path);
+  return { load, sprite, bg };
+}
+
+function drawCoverImage(ctx, entry, width, height, alpha = 1) {
+  if (!entry || !entry.loaded || !entry.img.naturalWidth) return false;
+  const iw = entry.img.naturalWidth;
+  const ih = entry.img.naturalHeight;
+  const scale = Math.max(width / iw, height / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const dx = (width - dw) * 0.5;
+  const dy = (height - dh) * 0.5;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(entry.img, dx, dy, dw, dh);
+  ctx.restore();
+  return true;
+}
+
+function drawSpriteCentered(
+  ctx,
+  entry,
+  cx,
+  cy,
+  targetHeight,
+  { scaleX = 1, scaleY = 1, rotation = 0, alpha = 1, flipX = false } = {}
+) {
+  if (!entry || !entry.loaded || !entry.img.naturalWidth) return false;
+  const ratio = entry.img.naturalWidth / Math.max(1, entry.img.naturalHeight);
+  const h = targetHeight;
+  const w = h * ratio;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation);
+  ctx.scale((flipX ? -1 : 1) * scaleX, scaleY);
+  ctx.drawImage(entry.img, -w * 0.5, -h * 0.5, w, h);
+  ctx.restore();
+  return true;
+}
+
+function createSoundFx(ctx = {}) {
   let audioCtx = null;
-  const sfxVolume = () => (typeof ctx.sfxVolume === 'number' ? Math.max(0, Math.min(1, ctx.sfxVolume / 100)) : 1);
-  const playSfx = (kind) => {
-    try {
-      if (ctx.muted) return;
-      const vol = sfxVolume();
-      if (vol <= 0) return;
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!audioCtx) audioCtx = new AudioCtx();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      if (kind === 'perfect') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(520 + Math.min(combo, 8) * 28, now);
-        osc.frequency.exponentialRampToValueAtTime(860 + Math.min(combo, 8) * 32, now + 0.09);
-        gain.gain.setValueAtTime(0.11 * vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        osc.start(now);
-        osc.stop(now + 0.14);
-      } else if (kind === 'good') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(590, now + 0.08);
-        gain.gain.setValueAtTime(0.09 * vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-        osc.start(now);
-        osc.stop(now + 0.12);
-      } else {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(250, now);
-        osc.frequency.exponentialRampToValueAtTime(190, now + 0.1);
-        gain.gain.setValueAtTime(0.07 * vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.13);
-      }
-    } catch (_) {
-      // 오디오 차단 환경 무시
-    }
+  const volume = () => (typeof ctx?.sfxVolume === 'number' ? Math.max(0, Math.min(1, ctx.sfxVolume / 100)) : 1);
+  const ensure = () => {
+    if (ctx?.muted) return null;
+    if (volume() <= 0) return null;
+    if (audioCtx) return audioCtx;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    audioCtx = new Ctx();
+    return audioCtx;
   };
-
-  const vibrateSafe = (pattern) => {
-    try {
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(pattern);
-      }
-    } catch (_) {}
+  const playTone = (freq, endFreq, duration = 0.09, type = 'sine', gainVal = 0.06) => {
+    const ac = ensure();
+    if (!ac) return;
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    gain.gain.setValueAtTime(gainVal * volume(), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration);
   };
+  return {
+    perfect: () => {
+      playTone(580, 880, 0.09, 'triangle', 0.07);
+      setTimeout(() => playTone(880, 1170, 0.1, 'sine', 0.05), 40);
+    },
+    good: () => playTone(460, 620, 0.08, 'sine', 0.055),
+    miss: () => playTone(210, 140, 0.12, 'sawtooth', 0.035),
+    purr: () => playTone(165, 195, 0.14, 'triangle', 0.045),
+    pop: () => playTone(520, 790, 0.08, 'triangle', 0.065),
+    finish: () => {
+      playTone(523, 659, 0.12, 'triangle', 0.06);
+      setTimeout(() => playTone(659, 784, 0.16, 'triangle', 0.06), 90);
+    },
+    close: () => {
+      if (audioCtx && typeof audioCtx.close === 'function') audioCtx.close().catch(() => {});
+      audioCtx = null;
+    },
+  };
+}
 
-  // DOM 구성
+function computeGrade(score, maxScore, greatRatio = 0.8, goodRatio = 0.45) {
+  const ratio = maxScore > 0 ? score / maxScore : 0;
+  if (ratio >= greatRatio) return 'great';
+  if (ratio >= goodRatio) return 'good';
+  return 'miss';
+}
+
+function buildShell(container, { minigameId, careKey, title, subtitle }) {
   container.innerHTML = '';
   const root = document.createElement('div');
-  root.className = 'baby-feed-minigame-root v321-mg-root sc-baby-mg sc-baby-baby_feed';
+  root.className = `baby-minigame-root v321-mg-root sc-baby-mg sc-baby-${minigameId}`;
+  root.dataset.babyMg = minigameId;
+  root.dataset.minigame = minigameId;
+  root.dataset.careKey = careKey;
+  // 기존 QA 호환 식별자: data-baby-care="feed" / "sleep" / "touch" / "play"
+  root.dataset.babyCare = careKey;
+  root.dataset.grade = '';
+  root.dataset.score = '0';
+  root.dataset.maxScore = '0';
+  root.dataset.finished = 'false';
   root.style.cssText = [
     'position:relative',
     'width:100%',
     'max-width:380px',
     'margin:0 auto',
-    'display:flex',
-    'flex-direction:column',
-    'align-items:center',
-    'gap:10px',
+    'border-radius:20px',
+    'overflow:hidden',
+    'background:#fdf8ef',
+    'box-shadow:0 10px 28px rgba(72,52,38,0.14)',
+    'font-family:"Pretendard","Apple SD Gothic Neo",sans-serif',
     'user-select:none',
     '-webkit-user-select:none',
-    'touch-action:none'
+    'touch-action:none',
   ].join(';');
 
-  root.dataset.babyMg = 'baby_feed';
-  root.dataset.minigame = 'baby_feed';
-  root.dataset.round = '1';
-  root.dataset.hits = '0';
-  root.dataset.finished = 'false';
-  root.dataset.grade = '';
+  const header = document.createElement('div');
+  header.style.cssText = [
+    'padding:12px 14px 10px',
+    'background:linear-gradient(180deg,#fff7ea,#fdf1df)',
+    'border-bottom:1px solid rgba(154,116,78,0.16)',
+  ].join(';');
 
-  const hud = document.createElement('div');
-  hud.style.cssText = [
-    'width:100%',
-    'display:flex',
-    'justify-content:space-between',
-    'align-items:center',
-    'padding:6px 12px',
-    'border-radius:12px',
-    'background:rgba(255,248,236,0.92)',
-    'border:1px solid #eadbc4',
-    'font-size:13px',
+  const topRow = document.createElement('div');
+  topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+
+  const titleEl = document.createElement('div');
+  titleEl.textContent = title;
+  titleEl.style.cssText = 'font-size:16px;font-weight:800;color:#473222;';
+
+  const badgeEl = document.createElement('div');
+  badgeEl.style.cssText = [
+    'font-size:12px',
     'font-weight:700',
-    'color:#5c4532',
-    'box-sizing:border-box'
+    'color:#7c5234',
+    'background:#fff',
+    'padding:4px 10px',
+    'border-radius:999px',
+    'border:1px solid rgba(154,116,78,0.25)',
   ].join(';');
 
-  const sipLabel = document.createElement('span');
-  const comboLabel = document.createElement('span');
-  const milkLabel = document.createElement('span');
-  hud.append(sipLabel, comboLabel, milkLabel);
+  const subEl = document.createElement('div');
+  subEl.textContent = subtitle;
+  subEl.style.cssText = 'margin-top:4px;font-size:12px;color:#7a5e48;line-height:1.35;';
+
+  const barWrap = document.createElement('div');
+  barWrap.style.cssText = [
+    'margin-top:8px',
+    'height:8px',
+    'border-radius:999px',
+    'background:rgba(154,116,78,0.16)',
+    'overflow:hidden',
+  ].join(';');
+
+  const barFill = document.createElement('div');
+  barFill.style.cssText = [
+    'height:100%',
+    'width:0%',
+    'border-radius:999px',
+    'background:linear-gradient(90deg,#f59e6c,#ef6f82)',
+    'transition:width 0.14s ease-out',
+  ].join(';');
+
+  barWrap.appendChild(barFill);
+  topRow.append(titleEl, badgeEl);
+  header.append(topRow, subEl, barWrap);
+
+  const stageWrap = document.createElement('div');
+  stageWrap.style.cssText = 'position:relative;width:100%;height:320px;touch-action:none;';
 
   const canvas = document.createElement('canvas');
   canvas.className = 'v321-canvas sc-mg-canvas';
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = WIDTH * dpr;
-  canvas.height = HEIGHT * dpr;
-  canvas.style.cssText = [
-    'width:100%',
-    `max-width:${WIDTH}px`,
-    'height:auto',
-    'aspect-ratio:360 / 420',
-    'border-radius:18px',
-    'background:linear-gradient(180deg, #fffaf0 0%, #f9eedc 100%)',
-    'border:2px solid #e6d4b8',
-    'touch-action:none',
-    'user-select:none',
-    '-webkit-user-select:none',
-    '-webkit-touch-callout:none',
-    'cursor:pointer'
-  ].join(';');
+  canvas.style.cssText =
+    'display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;';
+  stageWrap.appendChild(canvas);
 
-  const ctx2d = canvas.getContext('2d');
-  ctx2d.scale(dpr, dpr);
-
-  const tapBtn = document.createElement('button');
-  tapBtn.type = 'button';
-  tapBtn.dataset.mgAction = 'feed';
-  tapBtn.textContent = '🐾 링에 맞춰 꾹꾹! (우유 먹이기)';
-  tapBtn.style.cssText = [
-    'width:100%',
-    `max-width:${WIDTH}px`,
-    'min-height:44px',
-    'padding:13px 16px',
-    'border:none',
-    'border-radius:14px',
-    'background:linear-gradient(180deg, #ffb478 0%, #f59452 100%)',
-    'color:#fff',
-    'font-size:15px',
-    'font-weight:800',
-    'font-family:inherit',
-    'box-shadow:0 4px 0 #d97a3a',
-    'touch-action:none',
-    'cursor:pointer'
-  ].join(';');
-
-  root.append(hud, canvas, tapBtn);
+  root.append(header, stageWrap);
   container.appendChild(root);
 
-  const updateHud = () => {
-    const shownRound = Math.min(sipIndex + 1, TOTAL_SIPS);
-    const remainPct = Math.max(0, Math.round(milkLevel * 100));
-    sipLabel.textContent = `모금 ${shownRound}/${TOTAL_SIPS}`;
-    comboLabel.textContent = combo > 1 ? `COMBO x${combo}` : '리듬에 맞춰 꾹!';
-    comboLabel.style.color = combo >= 3 ? '#e0583c' : '#7a5c43';
-    milkLabel.textContent = `우유 ${remainPct}%`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(320, Math.round(stageWrap.clientWidth || 380));
+  const height = 320;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  const c2d = canvas.getContext('2d');
+  c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  root.dataset.stageW = String(width);
+  root.dataset.stageH = String(height);
 
-    root.dataset.round = String(shownRound);
-    root.dataset.hits = String(hits);
-    root.dataset.finished = String(finished);
-    if (typeof ctx.onProgress === 'function') ctx.onProgress(Math.min(1, sipIndex / TOTAL_SIPS));
+  return { root, badgeEl, barFill, stageWrap, canvas, c2d, width, height };
+}
+
+function drawPawStamp(ctx, x, y, size, alpha, color = '#ff87a6') {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y + size * 0.18, size * 0.34, size * 0.26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const toes = [
+    [-0.32, -0.18],
+    [-0.11, -0.34],
+    [0.11, -0.34],
+    [0.32, -0.18],
+  ];
+  for (const [ox, oy] of toes) {
+    ctx.beginPath();
+    ctx.arc(x + ox * size, y + oy * size, size * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* =========================================================================
+ * 1) 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 고양이 리듬게임 (v4.0.1 전면 리메이크)
+ *  · 젖병·도형 고양이 제거 — 어미/아기 수채화 스프라이트 + 수채화 아지트 배경
+ *  · 하단 [🐾 왼발 꾹] / [🐾 오른발 꾹] 패드 · 14박자 리듬 노트 & 수축 링
+ *    PERFECT / GOOD / MISS 판정 · 스쿼시&틸트 · 발바닥 도장 · 우유방울 · 진동
+ * ========================================================================= */
+
+export function mountBabyFeedMinigame(container, ctx = {}) {
+  const babyBreed = resolveSpriteBreed(ctx.breed || ctx.cat?.breed);
+  const motherBreed = pickMotherBreed(ctx, babyBreed);
+  const assets = createAssetLoader();
+  const sfx = createSoundFx(ctx);
+
+  const bgEntry = assets.bg('assets/art/bg/bg_azit_shelter_spring.webp');
+  const motherSleepy = assets.sprite(motherBreed, 'sleepy');
+  const motherHappy = assets.sprite(motherBreed, 'happy');
+  const babyHungry = assets.sprite(babyBreed, 'hungry');
+  const babyHappy = assets.sprite(babyBreed, 'happy');
+
+  const ui = buildShell(container, {
+    minigameId: 'baby_feed',
+    careKey: 'feed',
+    title: '🤱 어미젖 꾹꾹이',
+    subtitle: '어미 품에 파고들어 왼발·오른발 번갈아 꾹꾹!',
+  });
+
+  // 하단 양손 엄지 패드
+  const padBar = document.createElement('div');
+  padBar.style.cssText = [
+    'display:grid',
+    'grid-template-columns:1fr 1fr',
+    'gap:10px',
+    'padding:10px 12px 14px',
+    'background:#fff6e8',
+    'border-top:1px solid rgba(154,116,78,0.16)',
+    'touch-action:none',
+  ].join(';');
+
+  const makePad = (label, side) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.dataset.side = side;
+    btn.style.cssText = [
+      'height:56px',
+      'border:none',
+      'border-radius:16px',
+      'font-size:15px',
+      'font-weight:800',
+      'color:#5b3721',
+      'background:linear-gradient(180deg,#ffe8cf,#ffd2ad)',
+      'box-shadow:0 4px 0 #dfa97f',
+      'cursor:pointer',
+      'touch-action:none',
+      'transition:transform 0.06s ease',
+    ].join(';');
+    return btn;
   };
 
-  const spawnParticles = (x, y, kind) => {
-    const dropCount = kind === 'perfect' ? 10 : kind === 'good' ? 6 : 3;
-    for (let i = 0; i < dropCount; i++) {
-      const angle = (Math.PI * 2 * i) / dropCount + (Math.random() - 0.5) * 0.5;
-      const speed = 1.6 + Math.random() * 2.8;
-      particles.push({
-        type: 'drop',
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 1.2,
-        r: 3 + Math.random() * 3,
-        life: 1,
-        decay: 0.028 + Math.random() * 0.015
-      });
-    }
+  const leftBtn = makePad('🐾 왼발 꾹', 'left');
+  const rightBtn = makePad('🐾 오른발 꾹', 'right');
+  padBar.append(leftBtn, rightBtn);
+  ui.root.appendChild(padBar);
 
-    if (kind === 'perfect' || kind === 'good') {
-      const heartCount = kind === 'perfect' ? 4 : 2;
-      for (let i = 0; i < heartCount; i++) {
+  // 리듬 노트 생성 (14박자, 왼발 -> 오른발 -> 왼발 교대)
+  const TOTAL_BEATS = 14;
+  const BEAT_INTERVAL = 740;
+  const FIRST_BEAT_MS = 1050;
+  const PERFECT_MS = 120;
+  const GOOD_MS = 240;
+  const TRAVEL_MS = 1000;
+  const MAX_SCORE = TOTAL_BEATS * 2;
+
+  const notes = Array.from({ length: TOTAL_BEATS }, (_, idx) => ({
+    id: idx,
+    side: idx % 2 === 0 ? 'left' : 'right',
+    hitTime: FIRST_BEAT_MS + idx * BEAT_INTERVAL,
+    judged: false,
+    result: null,
+  }));
+
+  ui.root.dataset.maxScore = String(MAX_SCORE);
+
+  let score = 0;
+  let hits = 0;
+  let combo = 0;
+  let milkGauge = 0; // 0 ~ 100
+  let finished = false;
+  let rafId = 0;
+  const startTime = performance.now();
+
+  let babySquash = 0;
+  let babyTilt = 0;
+  let motherBounce = 0;
+  let activeFlashSide = null;
+  let activeFlashUntil = 0;
+
+  const particles = [];
+  const stamps = [];
+  const floatTexts = [];
+
+  const laneX = {
+    left: ui.width * 0.27,
+    right: ui.width * 0.73,
+  };
+  const targetY = ui.height - 34;
+
+  const spawnFeedback = (side, label, color, strong = false) => {
+    const px = laneX[side];
+    const py = targetY - 12;
+    floatTexts.push({
+      text: label,
+      x: px,
+      y: py - 18,
+      vy: -0.9,
+      alpha: 1,
+      color,
+      size: strong ? 19 : 15,
+    });
+    if (strong || label.startsWith('GOOD')) {
+      stamps.push({
+        x: px + (Math.random() - 0.5) * 26,
+        y: targetY - 6 + (Math.random() - 0.5) * 10,
+        size: strong ? 24 : 18,
+        alpha: 0.9,
+      });
+      const count = strong ? 9 : 5;
+      for (let i = 0; i < count; i += 1) {
+        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const spd = 1.4 + Math.random() * (strong ? 3.2 : 2.1);
         particles.push({
-          type: 'heart',
-          x: x + (Math.random() - 0.5) * 44,
-          y: y - 10 + (Math.random() - 0.5) * 18,
-          vx: (Math.random() - 0.5) * 1.1,
-          vy: -1.4 - Math.random() * 1.3,
-          size: kind === 'perfect' ? 14 : 11,
-          life: 1,
-          decay: 0.02
+          x: ui.width * 0.5 + (Math.random() - 0.5) * 44,
+          y: ui.height * 0.56,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 0.8,
+          r: strong ? 4.5 : 3.5,
+          alpha: 1,
+          kind: i % 3 === 0 ? 'heart' : 'milk',
         });
       }
     }
   };
 
-  const pushFloatingText = (text, color, subText = '') => {
-    floatingTexts.push({
-      text,
-      subText,
-      color,
-      x: TARGET_X,
-      y: TARGET_Y - 54,
-      vy: -0.9,
-      life: 1
+  const finishGame = () => {
+    if (finished) return;
+    finished = true;
+    cancelAnimationFrame(rafId);
+    const grade = computeGrade(score, MAX_SCORE, 0.78, 0.44);
+    ui.root.dataset.grade = grade;
+    ui.root.dataset.score = String(score);
+    ui.root.dataset.finished = 'true';
+    if (typeof ctx.onProgress === 'function') ctx.onProgress(1);
+    sfx.finish();
+    ctx.done?.({
+      minigameId: 'baby_feed',
+      careKey: 'feed',
+      grade,
+      score,
+      maxScore: MAX_SCORE,
+      careWeight: BABY_CARE_GRADE_WEIGHTS[grade] ?? 1.0,
     });
   };
 
-  const finishGame = () => {
-    if (finished || destroyed) return;
-    finished = true;
+  const judgePress = (side, elapsed) => {
+    if (finished) return;
+    activeFlashSide = side;
+    activeFlashUntil = elapsed + 140;
 
-    const ratio = score / MAX_SCORE;
-    let grade = 'miss';
-    if (ratio >= 0.78 || (hits >= 8 && maxCombo >= 4)) {
-      grade = 'great';
-    } else if (ratio >= 0.45 || hits >= 5) {
-      grade = 'good';
+    // 현재 판정 가능 범위 내 가장 가까운 미판정 노트 탐색
+    const candidate = notes.find(
+      (n) => !n.judged && Math.abs(elapsed - n.hitTime) <= GOOD_MS + 70
+    );
+
+    if (!candidate) {
+      combo = 0;
+      babyTilt = side === 'left' ? -0.14 : 0.14;
+      sfx.miss();
+      spawnFeedback(side, 'MISS', '#9b7c68', false);
+      ui.root.dataset.combo = String(combo);
+      return;
     }
 
-    const careWeight = gradeWeights[grade] ?? 1;
-    root.dataset.finished = 'true';
-    root.dataset.grade = grade;
-    root.dataset.hits = String(hits);
-    updateHud();
-    sayVoice(ctx, 'kitten_mew');
+    if (candidate.side !== side) {
+      candidate.judged = true;
+      candidate.result = 'miss';
+      combo = 0;
+      babyTilt = side === 'left' ? -0.16 : 0.16;
+      sfx.miss();
+      spawnFeedback(side, '엇박 MISS', '#c76565', false);
+      ui.root.dataset.combo = String(combo);
+      return;
+    }
 
-    const finishLabel =
-      grade === 'great' ? '완벽하게 배불러요!' : grade === 'good' ? '맛있게 다 마셨어요!' : '조금 흘렸지만 다 마셨어요!';
-    pushFloatingText(finishLabel, '#d96b27', `최대 ${maxCombo} COMBO`);
+    const diff = Math.abs(elapsed - candidate.hitTime);
+    candidate.judged = true;
 
-    finishTimer = window.setTimeout(() => {
-      if (destroyed) return;
-      ctx.done?.({
-        minigameId: 'baby_feed',
-        careKey: 'feed',
-        grade,
-        score,
-        maxScore: MAX_SCORE,
-        careWeight
-      });
-    }, 620);
+    if (diff <= PERFECT_MS) {
+      candidate.result = 'perfect';
+      score += 2;
+      hits += 1;
+      combo += 1;
+      milkGauge = Math.min(100, milkGauge + 100 / TOTAL_BEATS + 1.8);
+      babySquash = 0.24;
+      babyTilt = side === 'left' ? -0.15 : 0.15;
+      motherBounce = 0.08;
+      navigator.vibrate?.(16);
+      sfx.perfect();
+      spawnFeedback(side, combo >= 3 ? `PERFECT x${combo}` : 'PERFECT!', '#e85d75', true);
+    } else if (diff <= GOOD_MS) {
+      candidate.result = 'good';
+      score += 1;
+      hits += 1;
+      combo += 1;
+      milkGauge = Math.min(100, milkGauge + (100 / TOTAL_BEATS) * 0.72);
+      babySquash = 0.15;
+      babyTilt = side === 'left' ? -0.1 : 0.1;
+      motherBounce = 0.05;
+      navigator.vibrate?.(10);
+      sfx.good();
+      spawnFeedback(side, 'GOOD!', '#eb8c42', false);
+    } else {
+      candidate.result = 'miss';
+      combo = 0;
+      sfx.miss();
+      spawnFeedback(side, 'MISS', '#9b7c68', false);
+    }
+
+    ui.root.dataset.score = String(score);
+    ui.root.dataset.hits = String(hits);
+    ui.root.dataset.combo = String(combo);
+    ui.root.dataset.milk = String(Math.round(milkGauge));
+    ui.barFill.style.width = `${Math.round(milkGauge)}%`;
+    if (typeof ctx.onProgress === 'function') ctx.onProgress(Math.min(1, milkGauge / 100));
   };
 
-  const advanceSip = (isTimeout = false) => {
-    sipIndex += 1;
-    milkLevel = Math.max(0, 1 - sipIndex / TOTAL_SIPS);
-    bottleTargetTilt = isTimeout ? -0.22 : -0.72;
+  const bindPad = (btn, side) => {
+    const onDown = (e) => {
+      e.preventDefault();
+      try {
+        btn.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      btn.style.transform = 'translateY(3px) scale(0.97)';
+      judgePress(side, performance.now() - startTime);
+    };
+    const onUp = () => {
+      btn.style.transform = 'translateY(0) scale(1)';
+    };
+    btn.addEventListener('pointerdown', onDown);
+    btn.addEventListener('pointerup', onUp);
+    btn.addEventListener('pointercancel', onUp);
+    return () => {
+      btn.removeEventListener('pointerdown', onDown);
+      btn.removeEventListener('pointerup', onUp);
+      btn.removeEventListener('pointercancel', onUp);
+    };
+  };
 
-    if (sipIndex >= TOTAL_SIPS) {
-      updateHud();
+  const unbindLeft = bindPad(leftBtn, 'left');
+  const unbindRight = bindPad(rightBtn, 'right');
+
+  const loop = (now) => {
+    if (finished) return;
+    const elapsed = now - startTime;
+
+    // 지나간 노트 자동 MISS 처리
+    for (const n of notes) {
+      if (!n.judged && elapsed - n.hitTime > GOOD_MS + 40) {
+        n.judged = true;
+        n.result = 'miss';
+        combo = 0;
+        spawnFeedback(n.side, 'MISS', '#9b7c68', false);
+      }
+    }
+
+    // 스프링 감쇠
+    babySquash *= 0.84;
+    babyTilt *= 0.84;
+    motherBounce *= 0.86;
+
+    const c = ui.c2d;
+    c.clearRect(0, 0, ui.width, ui.height);
+
+    // 1. 수채화 아지트 배경
+    if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.95)) {
+      c.fillStyle = '#faeedc';
+      c.fillRect(0, 0, ui.width, ui.height);
+    }
+    c.fillStyle = 'rgba(255, 249, 238, 0.32)';
+    c.fillRect(0, 0, ui.width, ui.height);
+
+    // 포근한 둥지 담요
+    c.save();
+    c.fillStyle = 'rgba(255, 232, 206, 0.88)';
+    c.beginPath();
+    c.ellipse(ui.width * 0.5, ui.height * 0.62, 138, 48, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    // 2. 어미 고양이 수채화 스프라이트 (큼직하게)
+    const mEntry = combo >= 3 ? motherHappy : motherSleepy;
+    const mDrawn = drawSpriteCentered(c, mEntry, ui.width * 0.5, ui.height * 0.44, 178, {
+      scaleX: 1 + motherBounce * 0.5,
+      scaleY: 1 - motherBounce * 0.35,
+    });
+
+    // 3. 어미 품에 파고든 아기 고양이 수채화 스프라이트 (작게)
+    const bEntry = milkGauge >= 35 || combo >= 2 ? babyHappy : babyHungry;
+    const bDrawn = drawSpriteCentered(
+      c,
+      bEntry,
+      ui.width * 0.5 + babyTilt * 36,
+      ui.height * 0.56,
+      96,
+      {
+        scaleX: 1 + babySquash,
+        scaleY: 1 - babySquash * 0.72,
+        rotation: babyTilt,
+      }
+    );
+
+    if (!mDrawn && !bDrawn) {
+      c.fillStyle = '#7c5234';
+      c.font = '700 13px sans-serif';
+      c.textAlign = 'center';
+      c.fillText('수채화 스프라이트 불러오는 중...', ui.width * 0.5, ui.height * 0.5);
+    }
+
+    // 4. 리듬 레인 & 타겟 링 (왼발 / 오른발)
+    for (const side of ['left', 'right']) {
+      const lx = laneX[side];
+      const isFlash = activeFlashSide === side && elapsed < activeFlashUntil;
+
+      c.save();
+      c.strokeStyle = 'rgba(199, 138, 92, 0.25)';
+      c.lineWidth = 2;
+      c.setLineDash([5, 5]);
+      c.beginPath();
+      c.moveTo(lx, 18);
+      c.lineTo(lx, targetY - 22);
+      c.stroke();
+      c.restore();
+
+      c.save();
+      c.fillStyle = isFlash ? 'rgba(255, 165, 188, 0.45)' : 'rgba(255, 250, 242, 0.78)';
+      c.strokeStyle = isFlash ? '#ef6f82' : '#d29a6c';
+      c.lineWidth = isFlash ? 3.5 : 2.5;
+      c.beginPath();
+      c.arc(lx, targetY, 22, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+
+    // 다가오는 리듬 노트 & 수축 가이드 링
+    for (const n of notes) {
+      if (n.judged) continue;
+      const remain = n.hitTime - elapsed;
+      if (remain > TRAVEL_MS || remain < -GOOD_MS - 40) continue;
+
+      const progress = 1 - remain / TRAVEL_MS;
+      const ny = 18 + progress * (targetY - 18);
+      const lx = laneX[n.side];
+
+      // 타겟 수축 링
+      if (remain > -60 && remain < 520) {
+        const ringR = 22 + Math.max(0, remain / 520) * 24;
+        c.save();
+        c.strokeStyle = n.side === 'left' ? 'rgba(240,120,145,0.7)' : 'rgba(240,155,90,0.7)';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(lx, targetY, ringR, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+
+      // 떨어지는 박자 노트 (발바닥 모양)
+      c.save();
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.arc(lx, ny, 16, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      drawPawStamp(
+        c,
+        lx,
+        ny,
+        22,
+        0.95,
+        n.side === 'left' ? '#ef6f82' : '#f0944d'
+      );
+    }
+
+    // 5. 발바닥 도장 / 우유방울 / 하트 / 판정 텍스트
+    for (let i = stamps.length - 1; i >= 0; i -= 1) {
+      const s = stamps[i];
+      s.alpha -= 0.02;
+      if (s.alpha <= 0) {
+        stamps.splice(i, 1);
+      } else {
+        drawPawStamp(c, s.x, s.y, s.size, s.alpha, '#ff7e9d');
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      p.alpha -= 0.025;
+      if (p.alpha <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = p.alpha;
+      if (p.kind === 'heart') {
+        c.fillStyle = '#ff6f91';
+        c.font = '700 13px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('♥', p.x, p.y);
+      } else {
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    for (let i = floatTexts.length - 1; i >= 0; i -= 1) {
+      const f = floatTexts[i];
+      f.y += f.vy;
+      f.alpha -= 0.024;
+      if (f.alpha <= 0) {
+        floatTexts.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = f.alpha;
+      c.fillStyle = f.color;
+      c.font = `800 ${f.size}px sans-serif`;
+      c.textAlign = 'center';
+      c.fillText(f.text, f.x, f.y);
+      c.restore();
+    }
+
+    const doneCount = notes.filter((n) => n.judged).length;
+    ui.badgeEl.textContent = `박자 ${doneCount}/${TOTAL_BEATS} · 콤보 ${combo}`;
+    ui.root.dataset.elapsed = String(Math.round(elapsed));
+    ui.root.dataset.round = String(doneCount);
+    ui.root.dataset.hits = String(hits);
+    ui.root.dataset.combo = String(combo);
+    ui.root.dataset.milk = String(Math.round(milkGauge));
+
+    const allJudged = doneCount >= TOTAL_BEATS;
+    if (allJudged && floatTexts.length === 0) {
       finishGame();
       return;
     }
 
-    // 후반 모금일수록 살짝 텐션감 있는 리듬으로 가속
-    ringDurationMs = Math.max(980, 1380 - sipIndex * 34);
-    ringProgress = 0;
-    updateHud();
+    rafId = requestAnimationFrame(loop);
   };
 
-  const triggerFeedTap = (e) => {
-    if (e && e.cancelable) e.preventDefault();
-    if (finished || destroyed) return;
-
-    // 앞발 꾹꾹이 교대 모션 + 쫀득 바운스
-    if (activePaw === 0) leftPawPress = 1;
-    else rightPawPress = 1;
-    activePaw = 1 - activePaw;
-    mouthOpen = 1;
-    punchScale = 1.11;
-
-    // 링 판정 (ringProgress === 1.0 이 정확히 타겟 링 일치)
-    const diff = Math.abs(1 - ringProgress);
-    let kind = 'miss';
-
-    if (diff <= 0.14) {
-      kind = 'perfect';
-      score += 100;
-      hits += 1;
-      combo += 1;
-      maxCombo = Math.max(maxCombo, combo);
-      vibrateSafe([18, 24, 22]);
-      playSfx('perfect');
-      sayVoice(ctx, 'kitten_mew', 320);
-      pushFloatingText('PERFECT! 완벽한 쭙쭙!', '#e0583c', combo > 1 ? `COMBO x${combo}` : '');
-    } else if (diff <= 0.30) {
-      kind = 'good';
-      score += 70;
-      hits += 1;
-      combo += 1;
-      maxCombo = Math.max(maxCombo, combo);
-      vibrateSafe(16);
-      playSfx('good');
-      sayVoice(ctx, 'kitten_mew', 320);
-      pushFloatingText('GOOD! 꿀꺽!', '#f08a24', combo > 1 ? `COMBO x${combo}` : '');
-    } else {
-      kind = ringProgress < 0.7 ? 'early' : 'miss';
-      score += 20;
-      combo = 0;
-      vibrateSafe(10);
-      playSfx('miss');
-      pushFloatingText('조금 천천히!', '#8d7b6b');
-    }
-
-    spawnParticles(TARGET_X, TARGET_Y + 6, kind);
-    advanceSip(false);
-  };
-
-  // 포인터 입력 바인딩 (touch-action: none + pointercapture)
-  const onCanvasPointerDown = (e) => {
-    try {
-      canvas.setPointerCapture?.(e.pointerId);
-    } catch (_) {}
-    triggerFeedTap(e);
-  };
-  const onCanvasPointerRelease = (e) => {
-    try {
-      if (canvas.hasPointerCapture?.(e.pointerId)) {
-        canvas.releasePointerCapture(e.pointerId);
-      }
-    } catch (_) {}
-  };
-  const onBtnPointerDown = (e) => {
-    tapBtn.style.transform = 'translateY(2px)';
-    triggerFeedTap(e);
-  };
-  const onBtnPointerUp = () => {
-    tapBtn.style.transform = 'translateY(0)';
-  };
-
-  canvas.addEventListener('pointerdown', onCanvasPointerDown);
-  canvas.addEventListener('pointerup', onCanvasPointerRelease);
-  canvas.addEventListener('pointercancel', onCanvasPointerRelease);
-  tapBtn.addEventListener('pointerdown', onBtnPointerDown);
-  tapBtn.addEventListener('pointerup', onBtnPointerUp);
-  tapBtn.addEventListener('pointercancel', onBtnPointerUp);
-
-  // 그리기 헬퍼
-  const drawHeart = (x, y, size, alpha) => {
-    ctx2d.save();
-    ctx2d.translate(x, y);
-    ctx2d.globalAlpha = Math.max(0, alpha);
-    ctx2d.fillStyle = '#ff7b89';
-    ctx2d.beginPath();
-    const s = size * 0.5;
-    ctx2d.moveTo(0, s * 0.6);
-    ctx2d.bezierCurveTo(-s, -s * 0.2, -s * 1.1, -s * 1.1, 0, -s * 0.35);
-    ctx2d.bezierCurveTo(s * 1.1, -s * 1.1, s, -s * 0.2, 0, s * 0.6);
-    ctx2d.fill();
-    ctx2d.restore();
-  };
-
-  const drawBottle = () => {
-    ctx2d.save();
-    ctx2d.translate(TARGET_X + 64, TARGET_Y - 56);
-    ctx2d.rotate(bottleTilt);
-
-    // 젖병 몸통
-    ctx2d.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx2d.strokeStyle = '#c8b29b';
-    ctx2d.lineWidth = 2.5;
-    ctx2d.beginPath();
-    ctx2d.roundRect(-22, -52, 44, 78, 12);
-    ctx2d.fill();
-    ctx2d.stroke();
-
-    // 우유 잔량 채우기
-    const fillH = Math.max(0, 66 * displayMilkLevel);
-    if (fillH > 0) {
-      ctx2d.save();
-      ctx2d.beginPath();
-      ctx2d.roundRect(-19, -46, 38, 68, 9);
-      ctx2d.clip();
-      ctx2d.fillStyle = '#fff3d1';
-      ctx2d.fillRect(-20, 22 - fillH, 40, fillH + 4);
-      ctx2d.fillStyle = '#ffe7b3';
-      ctx2d.fillRect(-20, 22 - fillH, 40, 5);
-      ctx2d.restore();
-    }
-
-    // 눈금
-    ctx2d.strokeStyle = '#d8c3ab';
-    ctx2d.lineWidth = 1.5;
-    for (let i = 0; i < 4; i++) {
-      const ly = -32 + i * 14;
-      ctx2d.beginPath();
-      ctx2d.moveTo(-12, ly);
-      ctx2d.lineTo(-3, ly);
-      ctx2d.stroke();
-    }
-
-    // 젖꼭지 캡 + 젖꼭지
-    ctx2d.fillStyle = '#ffb478';
-    ctx2d.beginPath();
-    ctx2d.roundRect(-20, 22, 40, 12, 5);
-    ctx2d.fill();
-
-    ctx2d.fillStyle = '#f6d5a9';
-    ctx2d.beginPath();
-    ctx2d.moveTo(-10, 34);
-    ctx2d.quadraticCurveTo(0, 56, 10, 34);
-    ctx2d.closePath();
-    ctx2d.fill();
-    ctx2d.restore();
-  };
-
-  const drawKittenAndPaws = () => {
-    const cx = WIDTH * 0.5;
-    const cy = HEIGHT * 0.66;
-
-    ctx2d.save();
-    ctx2d.translate(cx, cy);
-    ctx2d.scale(punchScale, 2 - punchScale); // 쫀득 젤리 스쿼시·스트레치
-
-    // 몸통
-    ctx2d.fillStyle = '#f3d2a2';
-    ctx2d.strokeStyle = '#7c5c42';
-    ctx2d.lineWidth = 2.5;
-    ctx2d.beginPath();
-    ctx2d.ellipse(0, 48, 70, 58, 0, 0, Math.PI * 2);
-    ctx2d.fill();
-    ctx2d.stroke();
-
-    // 귀
-    const drawEar = (dir) => {
-      ctx2d.fillStyle = '#f3d2a2';
-      ctx2d.beginPath();
-      ctx2d.moveTo(dir * 26, -34);
-      ctx2d.lineTo(dir * 52, -74);
-      ctx2d.lineTo(dir * 58, -14);
-      ctx2d.closePath();
-      ctx2d.fill();
-      ctx2d.stroke();
-
-      ctx2d.fillStyle = '#f7b3b8';
-      ctx2d.beginPath();
-      ctx2d.moveTo(dir * 32, -34);
-      ctx2d.lineTo(dir * 48, -60);
-      ctx2d.lineTo(dir * 51, -22);
-      ctx2d.closePath();
-      ctx2d.fill();
-    };
-    drawEar(-1);
-    drawEar(1);
-
-    // 머리
-    ctx2d.fillStyle = '#f7dcb2';
-    ctx2d.beginPath();
-    ctx2d.ellipse(0, -10, 62, 50, 0, 0, Math.PI * 2);
-    ctx2d.fill();
-    ctx2d.stroke();
-
-    // 행복한 눈 (^ ^)
-    ctx2d.strokeStyle = '#5c402c';
-    ctx2d.lineWidth = 3;
-    ctx2d.lineCap = 'round';
-    [-22, 22].forEach((ex) => {
-      ctx2d.beginPath();
-      ctx2d.arc(ex, -14, 8, Math.PI * 1.15, Math.PI * 1.85);
-      ctx2d.stroke();
-    });
-
-    // 볼터치
-    ctx2d.fillStyle = 'rgba(255,148,148,0.45)';
-    ctx2d.beginPath();
-    ctx2d.ellipse(-36, -2, 10, 6, 0, 0, Math.PI * 2);
-    ctx2d.ellipse(36, -2, 10, 6, 0, 0, Math.PI * 2);
-    ctx2d.fill();
-
-    // 코 & 쭙쭙 입
-    ctx2d.fillStyle = '#f28b8b';
-    ctx2d.beginPath();
-    ctx2d.arc(0, -4, 4.5, 0, Math.PI * 2);
-    ctx2d.fill();
-
-    ctx2d.fillStyle = '#d96969';
-    ctx2d.beginPath();
-    ctx2d.ellipse(0, 7, 6 + mouthOpen * 4, 4 + mouthOpen * 5, 0, 0, Math.PI * 2);
-    ctx2d.fill();
-
-    // 좌/우 아기 앞발 (꾹꾹이)
-    const drawPaw = (sideX, pressAmt) => {
-      const liftY = -pressAmt * 18;
-      const squish = 1 + pressAmt * 0.14;
-      ctx2d.save();
-      ctx2d.translate(sideX, 52 + liftY);
-      ctx2d.scale(squish, 1 / squish);
-
-      ctx2d.fillStyle = '#fff5e4';
-      ctx2d.strokeStyle = '#7c5c42';
-      ctx2d.lineWidth = 2.5;
-      ctx2d.beginPath();
-      ctx2d.ellipse(0, 0, 22, 18, 0, 0, Math.PI * 2);
-      ctx2d.fill();
-      ctx2d.stroke();
-
-      // 핑크 젤리
-      ctx2d.fillStyle = '#ff9ea8';
-      ctx2d.beginPath();
-      ctx2d.arc(0, 3, 6, 0, Math.PI * 2);
-      ctx2d.arc(-8, -5, 3, 0, Math.PI * 2);
-      ctx2d.arc(0, -7, 3, 0, Math.PI * 2);
-      ctx2d.arc(8, -5, 3, 0, Math.PI * 2);
-      ctx2d.fill();
-      ctx2d.restore();
-    };
-    drawPaw(-34, leftPawPress);
-    drawPaw(34, rightPawPress);
-
-    ctx2d.restore();
-  };
-
-  const drawTimingRing = () => {
-    if (finished) return;
-
-    // 기준 원 (PERFECT 존)
-    ctx2d.save();
-    ctx2d.strokeStyle = 'rgba(240, 138, 36, 0.32)';
-    ctx2d.lineWidth = 10;
-    ctx2d.beginPath();
-    ctx2d.arc(TARGET_X, TARGET_Y, TARGET_RADIUS, 0, Math.PI * 2);
-    ctx2d.stroke();
-
-    ctx2d.strokeStyle = '#f08a24';
-    ctx2d.lineWidth = 2.5;
-    ctx2d.setLineDash([6, 4]);
-    ctx2d.beginPath();
-    ctx2d.arc(TARGET_X, TARGET_Y, TARGET_RADIUS, 0, Math.PI * 2);
-    ctx2d.stroke();
-    ctx2d.setLineDash([]);
-
-    // 줄어드는 리듬 링
-    const currentR = Math.max(12, START_RING_RADIUS + (TARGET_RADIUS - START_RING_RADIUS) * ringProgress);
-    const diff = Math.abs(1 - ringProgress);
-    const inPerfectZone = diff <= 0.14;
-    const inGoodZone = diff <= 0.30;
-
-    ctx2d.strokeStyle = inPerfectZone ? '#ff4d4f' : inGoodZone ? '#ff9f1c' : '#8ecae6';
-    ctx2d.lineWidth = inPerfectZone ? 5 : 4;
-    ctx2d.beginPath();
-    ctx2d.arc(TARGET_X, TARGET_Y, currentR, 0, Math.PI * 2);
-    ctx2d.stroke();
-    ctx2d.restore();
-  };
-
-  const render = (now) => {
-    if (destroyed) return;
-    const dt = Math.min(48, now - lastFrameTime);
-    lastFrameTime = now;
-
-    // 물리/애니메이션 감쇠
-    punchScale += (1 - punchScale) * 0.18;
-    bottleTargetTilt += (-0.22 - bottleTargetTilt) * 0.08;
-    bottleTilt += (bottleTargetTilt - bottleTilt) * 0.22;
-    displayMilkLevel += (milkLevel - displayMilkLevel) * 0.16;
-    leftPawPress *= 0.84;
-    rightPawPress *= 0.84;
-    mouthOpen *= 0.88;
-
-    // 링 수축 진행 (놓치면 자동 다음 모금으로 넘어감)
-    if (!finished) {
-      ringProgress += dt / ringDurationMs;
-      if (ringProgress >= 1.32) {
-        combo = 0;
-        vibrateSafe(8);
-        playSfx('miss');
-        pushFloatingText('놓쳤어요! 조금 천천히!', '#9a8775');
-        advanceSip(true);
-      }
-    }
-
-    // 캔버스 클리어 및 그리기
-    ctx2d.clearRect(0, 0, WIDTH, HEIGHT);
-
-    // 부드러운 배경 장식
-    ctx2d.fillStyle = 'rgba(255, 226, 179, 0.28)';
-    ctx2d.beginPath();
-    ctx2d.arc(WIDTH * 0.5, HEIGHT * 0.62, 132, 0, Math.PI * 2);
-    ctx2d.fill();
-
-    drawKittenAndPaws();
-    drawBottle();
-    drawTimingRing();
-
-    // 파티클 업데이트/렌더
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.type === 'drop') p.vy += 0.12;
-      p.life -= p.decay;
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-        continue;
-      }
-      if (p.type === 'heart') {
-        drawHeart(p.x, p.y, p.size, p.life);
-      } else {
-        ctx2d.save();
-        ctx2d.globalAlpha = p.life;
-        ctx2d.fillStyle = '#fff9e6';
-        ctx2d.strokeStyle = '#f2cfa0';
-        ctx2d.lineWidth = 1;
-        ctx2d.beginPath();
-        ctx2d.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx2d.fill();
-        ctx2d.stroke();
-        ctx2d.restore();
-      }
-    }
-
-    // 판정 플로팅 텍스트
-    for (let i = floatingTexts.length - 1; i >= 0; i--) {
-      const ft = floatingTexts[i];
-      ft.y += ft.vy;
-      ft.life -= 0.022;
-      if (ft.life <= 0) {
-        floatingTexts.splice(i, 1);
-        continue;
-      }
-      ctx2d.save();
-      ctx2d.globalAlpha = Math.min(1, ft.life * 1.4);
-      ctx2d.textAlign = 'center';
-      ctx2d.font = '800 18px sans-serif';
-      ctx2d.lineWidth = 4;
-      ctx2d.strokeStyle = '#fff';
-      ctx2d.strokeText(ft.text, ft.x, ft.y);
-      ctx2d.fillStyle = ft.color;
-      ctx2d.fillText(ft.text, ft.x, ft.y);
-
-      if (ft.subText) {
-        ctx2d.font = '800 13px sans-serif';
-        ctx2d.strokeText(ft.subText, ft.x, ft.y + 18);
-        ctx2d.fillStyle = '#e0583c';
-        ctx2d.fillText(ft.subText, ft.x, ft.y + 18);
-      }
-      ctx2d.restore();
-    }
-
-    rafId = requestAnimationFrame(render);
-  };
-
-  updateHud();
-  rafId = requestAnimationFrame(render);
+  ui.badgeEl.textContent = `박자 0/${TOTAL_BEATS} · 콤보 0`;
+  rafId = requestAnimationFrame(loop);
 
   return {
     unmount() {
-      destroyed = true;
-      if (rafId != null) cancelAnimationFrame(rafId);
-      if (finishTimer != null) clearTimeout(finishTimer);
-      canvas.removeEventListener('pointerdown', onCanvasPointerDown);
-      canvas.removeEventListener('pointerup', onCanvasPointerRelease);
-      canvas.removeEventListener('pointercancel', onCanvasPointerRelease);
-      tapBtn.removeEventListener('pointerdown', onBtnPointerDown);
-      tapBtn.removeEventListener('pointerup', onBtnPointerUp);
-      tapBtn.removeEventListener('pointercancel', onBtnPointerUp);
-      if (audioCtx && typeof audioCtx.close === 'function') {
-        audioCtx.close().catch(() => {});
-      }
+      finished = true;
+      cancelAnimationFrame(rafId);
+      unbindLeft();
+      unbindRight();
+      sfx.close();
+      container.innerHTML = '';
     },
   };
 }
@@ -1771,908 +1840,619 @@ export function mountBabyTouchMinigame(container, ctx = {}) {
 }
 
 /* =========================================================================
- * 3) 😴 자기 — 0.8초 자장가 리듬 링 · 졸음 게이지 100% (v3.6.1 전면 리메이크)
- *  · 대선(@daeseon9) 님 비서 리메이크 코드를 v2_rebuild 규격(great/good/miss · ctx · dataset)에 맞춰 통합
+ * 3) 👅 어미냥이 그루밍 재우기 — 손가락으로 직접 쓱쓱 문지르는 그루밍 스트로크 (v4.0.1 전면 리메이크)
+ *  · 좌/우 버튼·도형 고양이 제거 — 어미(_happy→_sleepy)·아기(_hungry→_happy→_sleepy, 과속 시 _angry)
+ *  · 수채화 스프라이트 + 분홍 그루밍 궤적 · 하트 · 별빛 · Zzz · 졸음 게이지 0→100%
  * ========================================================================= */
 
 export function mountBabySleepMinigame(container, ctx = {}) {
-  if (!container) return { unmount() {} };
+  const babyBreed = resolveSpriteBreed(ctx.breed || ctx.cat?.breed);
+  const motherBreed = pickMotherBreed(ctx, babyBreed);
+  const assets = createAssetLoader();
+  const sfx = createSoundFx(ctx);
 
-  const gradeWeights = BABY_CARE_GRADE_WEIGHTS;
-  const BEAT_MS = 800; // 약 0.8초 자장가 박자
-  const MAX_BEATS = 12;
-  const MIN_PATS = 8;
-  const MAX_SCORE = 1200;
+  const bgEntry = assets.bg('assets/art/bg/bg_azit_shelter_spring.webp');
+  const motherHappy = assets.sprite(motherBreed, 'happy');
+  const motherSleepy = assets.sprite(motherBreed, 'sleepy');
+  const babyHungry = assets.sprite(babyBreed, 'hungry');
+  const babyHappy = assets.sprite(babyBreed, 'happy');
+  const babySleepy = assets.sprite(babyBreed, 'sleepy');
+  const babyAngry = assets.sprite(babyBreed, 'angry');
 
-  let sleepPct = 0;
-  let pats = 0;
-  let goodPats = 0;
-  let perfectPats = 0;
-  let combo = 0;
-  let maxCombo = 0;
-  let score = 0;
-  let beatIndex = 0;
-  let lastJudgedBeat = -1;
+  const ui = buildShell(container, {
+    minigameId: 'baby_sleep',
+    careKey: 'sleep',
+    title: '👅 어미냥이 그루밍 재우기',
+    subtitle: '아기 고양이 머리·볼·등을 살살 쓸어 핥아주며 재워 주세요!',
+  });
+
+  const DURATION_MS = 14000;
+  const MAX_SCORE = 100;
+  ui.root.dataset.maxScore = String(MAX_SCORE);
+
+  let drowsiness = 0; // 0 ~ 100
+  let strokes = 0;
   let finished = false;
   let rafId = 0;
-  let doneTimer = 0;
-
-  // 시각 연출 상태
-  let cushionBounce = 0;
-  let catWiggle = 0;
-  let activeHand = 'left';
-  let handAnim = { left: 0, right: 0 };
-  let feedbackText = '달빛 링이 모일 때 토닥여 주세요';
-  let feedbackTone = 'idle'; // 'perfect' | 'good' | 'miss' | 'idle'
-  let feedbackAlpha = 1;
-  const particles = [];
-  const starBursts = [];
-  let audioCtx = null;
-
   const startTime = performance.now();
 
-  container.innerHTML = '';
+  let dragging = false;
+  let lastPt = null;
+  let lastMoveTime = 0;
+  let angryUntil = 0;
+  let shakeAmp = 0;
+  let purrCooldown = 0;
+  let babySway = 0;
 
-  const root = document.createElement('div');
-  root.className = 'baby-sleep-minigame v321-mg-root sc-baby-mg sc-baby-baby_sleep';
-  root.style.cssText = [
-    'position:relative',
-    'width:100%',
-    'max-width:420px',
-    'margin:0 auto',
-    'padding:14px 12px 16px',
-    'border-radius:20px',
-    'background:linear-gradient(180deg,#181c36 0%,#23294d 62%,#2d2446 100%)',
-    'color:#f6f1e7',
-    'font-family:inherit',
-    'user-select:none',
-    '-webkit-user-select:none',
-    'touch-action:none',
-    'box-sizing:border-box',
-    'overflow:hidden',
-  ].join(';');
+  const trail = [];
+  const sparkles = [];
+  const zzzList = [];
+  let statusText = '아기 머리·볼·등을 부드럽게 쓸어 주세요';
 
-  root.dataset.babyMg = 'baby_sleep';
-  root.dataset.minigame = 'baby_sleep';
-  root.dataset.pats = '0';
-  root.dataset.goodPats = '0';
-  root.dataset.sleepPhase = 'awake';
-  root.dataset.finished = '0';
-  root.dataset.grade = '';
-
-  const header = document.createElement('div');
-  header.style.cssText =
-    'display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px;gap:8px;';
-
-  const titleEl = document.createElement('div');
-  titleEl.style.cssText = 'font-weight:700;color:#ffe6a7;';
-  titleEl.textContent = '🌙 토닥토닥 자장가';
-
-  const statusEl = document.createElement('div');
-  statusEl.style.cssText = 'font-size:12px;color:#cfd6ff;';
-  statusEl.textContent = `박자 1 / ${MAX_BEATS} · 교감 0/${MIN_PATS}`;
-
-  header.append(titleEl, statusEl);
-
-  // 졸음 게이지 바
-  const gaugeWrap = document.createElement('div');
-  gaugeWrap.style.cssText =
-    'position:relative;width:100%;height:14px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;margin-bottom:10px;';
-
-  const gaugeFill = document.createElement('div');
-  gaugeFill.style.cssText =
-    'width:0%;height:100%;border-radius:999px;background:linear-gradient(90deg,#8ec5fc 0%,#b8a9ff 55%,#ffe29a 100%);transition:width 140ms ease-out;';
-
-  const gaugeLabel = document.createElement('div');
-  gaugeLabel.style.cssText =
-    'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#11162b;text-shadow:0 0 4px rgba(255,255,255,0.65);';
-  gaugeLabel.textContent = '졸음 0%';
-
-  gaugeWrap.append(gaugeFill, gaugeLabel);
-
-  // 캔버스 무대
-  const canvas = document.createElement('canvas');
-  canvas.className = 'v321-canvas sc-mg-canvas';
-  canvas.width = 360;
-  canvas.height = 250;
-  canvas.style.cssText =
-    'display:block;width:100%;height:auto;border-radius:16px;background:radial-gradient(circle at 50% 24%,rgba(255,236,179,0.18),rgba(17,21,42,0.85) 72%);touch-action:none;cursor:pointer;';
-  const c2d = canvas.getContext('2d');
-
-  // 하단 좌/우 토닥 버튼
-  const btnRow = document.createElement('div');
-  btnRow.style.cssText =
-    'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;touch-action:none;';
-
-  const makePatBtn = (side, label) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.side = side;
-    btn.dataset.mgAction = 'sleep';
-    btn.textContent = label;
-    btn.style.cssText = [
-      'min-height:44px',
-      'padding:12px 10px',
-      'border:1px solid rgba(255,230,167,0.35)',
-      'border-radius:14px',
-      'background:rgba(255,255,255,0.1)',
-      'color:#fff7e6',
-      'font-family:inherit',
-      'font-size:14px',
-      'font-weight:700',
-      'cursor:pointer',
-      'touch-action:none',
-      'transition:transform 80ms ease, background 120ms ease',
-    ].join(';');
-    return btn;
+  const babyZone = {
+    cx: ui.width * 0.56,
+    cy: ui.height * 0.61,
+    rx: 86,
+    ry: 72,
   };
 
-  const leftBtn = makePatBtn('left', '🐾 왼쪽 토닥');
-  const rightBtn = makePatBtn('right', '오른쪽 토닥 🐾');
-  btnRow.append(leftBtn, rightBtn);
+  const isInsideBaby = (x, y) => {
+    const dx = (x - babyZone.cx) / babyZone.rx;
+    const dy = (y - babyZone.cy) / babyZone.ry;
+    return dx * dx + dy * dy <= 1.15;
+  };
 
-  root.append(header, gaugeWrap, canvas, btnRow);
-  container.appendChild(root);
-
-  function getSleepPhase(pct) {
-    if (pct >= 100) return 'sleeping';
-    if (pct >= 70) return 'drowsy';
-    if (pct >= 35) return 'yawn';
+  const sleepPhase = () => {
+    if (drowsiness >= 100) return 'sleeping';
+    if (drowsiness >= 70) return 'drowsy';
+    if (drowsiness >= 35) return 'yawn';
     return 'awake';
-  }
+  };
 
-  function playSoftTone(kind) {
-    try {
-      if (ctx.muted) return;
-      const vol = typeof ctx.sfxVolume === 'number' ? Math.max(0, Math.min(1, ctx.sfxVolume / 100)) : 1;
-      if (vol <= 0) return;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  const getLocalPt = (e) => {
+    const rect = ui.canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * ui.width,
+      y: ((e.clientY - rect.top) / rect.height) * ui.height,
+    };
+  };
 
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = kind === 'miss' ? 'triangle' : 'sine';
+  const pushHud = () => {
+    const pct = Math.max(0, Math.min(100, Math.round(drowsiness)));
+    ui.root.dataset.score = String(pct);
+    ui.root.dataset.drowsiness = String(pct);
+    ui.root.dataset.strokes = String(strokes);
+    ui.root.dataset.sleepPhase = sleepPhase();
+    ui.barFill.style.width = `${pct}%`;
+    if (typeof ctx.onProgress === 'function') ctx.onProgress(pct / 100);
+  };
 
-      const freq =
-        kind === 'perfect' ? 523.25 : kind === 'good' ? 440 : kind === 'finish' ? 659.25 : 220;
-      osc.frequency.setValueAtTime(freq, now);
-      if (kind === 'perfect') {
-        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.12);
-      }
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime((kind === 'miss' ? 0.05 : 0.08) * vol, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.24);
-    } catch (_) {
-      // 오디오 미지원 환경 무시
-    }
-  }
-
-  function vibrateSoft(ms) {
-    try {
-      if (navigator && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(ms);
-      }
-    } catch (_) {}
-  }
-
-  function spawnParticles(count, color, burst = false) {
-    const cx = canvas.width * 0.5;
-    const cy = canvas.height * 0.56;
-    for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const speed = burst ? 1.8 + Math.random() * 2.4 : 0.7 + Math.random() * 1.3;
-      const list = burst ? starBursts : particles;
-      list.push({
-        x: cx + (Math.random() - 0.5) * 34,
-        y: cy + (Math.random() - 0.5) * 18,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - (burst ? 0.8 : 0.6),
-        life: 1,
-        size: burst ? 4 + Math.random() * 4 : 2.5 + Math.random() * 2.5,
-        color,
-      });
-    }
-  }
-
-  function computeGrade() {
-    // 리메이크 원안의 S/A/B/C 판정을 v2_rebuild 공통 등급(great/good/miss)으로 대응
-    if (sleepPct >= 100 && pats >= MIN_PATS && (perfectPats >= 5 || maxCombo >= 6)) {
-      return 'great';
-    }
-    if (sleepPct >= 90 && pats >= MIN_PATS) return 'great';
-    if (sleepPct >= 55) return 'good';
-    return 'miss';
-  }
-
-  function finishGame() {
+  const finishGame = () => {
     if (finished) return;
     finished = true;
+    cancelAnimationFrame(rafId);
+    const finalScore = Math.min(MAX_SCORE, Math.round(drowsiness));
+    const grade = computeGrade(finalScore, MAX_SCORE, 0.85, 0.5);
+    ui.root.dataset.grade = grade;
+    ui.root.dataset.score = String(finalScore);
+    ui.root.dataset.drowsiness = String(finalScore);
+    ui.root.dataset.sleepPhase = 'sleeping';
+    ui.root.dataset.finished = 'true';
+    ui.barFill.style.width = `${finalScore}%`;
+    if (typeof ctx.onProgress === 'function') ctx.onProgress(1);
+    sfx.finish();
+    ctx.done?.({
+      minigameId: 'baby_sleep',
+      careKey: 'sleep',
+      grade,
+      score: finalScore,
+      maxScore: MAX_SCORE,
+      careWeight: BABY_CARE_GRADE_WEIGHTS[grade] ?? 1.0,
+    });
+  };
 
-    const grade = computeGrade();
-    const careWeight = gradeWeights[grade] ?? 1.0;
+  const onPointerDown = (e) => {
+    if (finished) return;
+    e.preventDefault();
+    try {
+      ui.canvas.setPointerCapture(e.pointerId);
+    } catch (_) {}
+    dragging = true;
+    lastPt = getLocalPt(e);
+    lastMoveTime = performance.now();
+  };
 
-    root.dataset.finished = '1';
-    root.dataset.grade = grade;
-    root.dataset.sleepPhase = getSleepPhase(Math.max(0, Math.min(100, Math.round(sleepPct))));
+  const onPointerMove = (e) => {
+    if (!dragging || finished) return;
+    if (e.cancelable) e.preventDefault();
+    const now = performance.now();
+    const pt = getLocalPt(e);
+    const dt = Math.max(8, now - lastMoveTime);
+    const dist = lastPt ? Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) : 0;
+    const speed = (dist / dt) * 1000; // px/sec
 
-    if (sleepPct >= 100) {
-      feedbackText = '쿨쿨... 포근하게 잠들었어요! Zzz';
-      feedbackTone = 'perfect';
-      spawnParticles(18, '#ffe699', true);
-      playSoftTone('finish');
-    } else {
-      feedbackText = '자장가 시간이 끝났어요';
-      feedbackTone = 'good';
+    lastPt = pt;
+    lastMoveTime = now;
+
+    if (dist < 2) return;
+    trail.push({ x: pt.x, y: pt.y, alpha: 0.9, r: 9 });
+
+    if (!isInsideBaby(pt.x, pt.y)) return;
+
+    if (now < angryUntil) return;
+
+    if (speed > 920) {
+      angryUntil = now + 720;
+      shakeAmp = 7;
+      drowsiness = Math.max(0, drowsiness - 4);
+      ui.root.dataset.angry = '1';
+      statusText = '앗, 너무 빨라서 잠투정 중! 살살 쓸어 주세요';
+      navigator.vibrate?.([20, 30, 20]);
+      sfx.miss();
+      pushHud();
+      return;
     }
 
-    leftBtn.disabled = true;
-    rightBtn.disabled = true;
-    sayVoice(ctx, 'purr');
+    if (speed >= 35) {
+      const gain = Math.min(2.6, dist * 0.085);
+      drowsiness = Math.min(100, drowsiness + gain);
+      strokes += 1;
+      babySway = Math.sin(now * 0.015) * 0.06;
+      statusText =
+        drowsiness >= 60 ? '눈이 스르르... 골골송이 들려요 💤' : '따뜻한 혀로 그루밍 중...';
 
-    doneTimer = window.setTimeout(() => {
-      if (typeof ctx.done === 'function') {
-        ctx.done({
-          minigameId: 'baby_sleep',
-          careKey: 'sleep',
-          grade,
-          score: Math.min(MAX_SCORE, Math.round(score)),
-          maxScore: MAX_SCORE,
-          careWeight,
+      if (now - purrCooldown > 360) {
+        purrCooldown = now;
+        sfx.purr();
+        navigator.vibrate?.(8);
+      }
+
+      if (Math.random() < 0.55) {
+        sparkles.push({
+          x: pt.x + (Math.random() - 0.5) * 18,
+          y: pt.y + (Math.random() - 0.5) * 18,
+          vy: -0.6 - Math.random() * 0.6,
+          alpha: 1,
+          sym: Math.random() < 0.5 ? '♥' : '✦',
         });
       }
-    }, 680);
-  }
 
-  function updateDomState() {
-    const pctRounded = Math.max(0, Math.min(100, Math.round(sleepPct)));
-    const phase = getSleepPhase(pctRounded);
-
-    root.dataset.pats = String(pats);
-    root.dataset.goodPats = String(goodPats);
-    root.dataset.sleepPhase = phase;
-
-    gaugeFill.style.width = `${pctRounded}%`;
-    gaugeLabel.textContent = `졸음 ${pctRounded}%`;
-
-    const shownBeat = Math.min(MAX_BEATS, beatIndex + 1);
-    statusEl.textContent = `박자 ${shownBeat} / ${MAX_BEATS} · 교감 ${pats}/${MIN_PATS}`;
-    if (typeof ctx.onProgress === 'function') ctx.onProgress(Math.min(1, sleepPct / 100));
-  }
-
-  function handlePat(side, ev) {
-    if (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
+      pushHud();
+      if (drowsiness >= 100) {
+        finishGame();
+      }
     }
+  };
+
+  const onPointerUp = (e) => {
+    dragging = false;
+    lastPt = null;
+    try {
+      if (e && ui.canvas.hasPointerCapture?.(e.pointerId)) {
+        ui.canvas.releasePointerCapture(e.pointerId);
+      }
+    } catch (_) {}
+  };
+
+  ui.canvas.addEventListener('pointerdown', onPointerDown);
+  ui.canvas.addEventListener('pointermove', onPointerMove);
+  ui.canvas.addEventListener('pointerup', onPointerUp);
+  ui.canvas.addEventListener('pointercancel', onPointerUp);
+
+  const loop = (now) => {
     if (finished) return;
-
-    const now = performance.now();
     const elapsed = now - startTime;
-    const currentBeat = Math.floor(elapsed / BEAT_MS);
-    const beatProgress = (elapsed % BEAT_MS) / BEAT_MS; // 0 -> 1
+    const remainSec = Math.max(0, Math.ceil((DURATION_MS - elapsed) / 1000));
 
-    // 같은 박자 중복 연타 방지
-    if (currentBeat === lastJudgedBeat) return;
-    lastJudgedBeat = currentBeat;
-
-    pats += 1;
-    const chosenSide = side || (activeHand === 'left' ? 'right' : 'left');
-    activeHand = chosenSide;
-    handAnim[chosenSide] = 1;
-
-    // 링이 목표 원(progress 0.78 부근)에 모일 때 최고 판정
-    const targetProgress = 0.78;
-    const diff = Math.abs(beatProgress - targetProgress);
-
-    if (diff <= 0.14) {
-      // PERFECT
-      perfectPats += 1;
-      goodPats += 1;
-      combo += 1;
-      maxCombo = Math.max(maxCombo, combo);
-      sleepPct = Math.min(100, sleepPct + 14);
-      score += 110 + Math.min(40, combo * 5);
-      cushionBounce = 1;
-      feedbackText = combo >= 2 ? `포근! (PERFECT) ${combo} COMBO` : '포근! (PERFECT)';
-      feedbackTone = 'perfect';
-      feedbackAlpha = 1;
-      spawnParticles(8, '#ffe699', false);
-      vibrateSoft(18);
-      playSoftTone('perfect');
-      sayVoice(ctx, 'purr', 420);
-    } else if (diff <= 0.28) {
-      // GOOD
-      goodPats += 1;
-      combo += 1;
-      maxCombo = Math.max(maxCombo, combo);
-      sleepPct = Math.min(100, sleepPct + 10);
-      score += 80 + Math.min(25, combo * 3);
-      cushionBounce = 0.65;
-      feedbackText = combo >= 2 ? `새근새근 (GOOD) ${combo} COMBO` : '새근새근 (GOOD)';
-      feedbackTone = 'good';
-      feedbackAlpha = 1;
-      spawnParticles(5, '#b8d8ff', false);
-      vibrateSoft(12);
-      playSoftTone('good');
-      sayVoice(ctx, 'purr', 420);
-    } else {
-      // MISS
-      combo = 0;
-      sleepPct = Math.max(0, sleepPct - 6);
-      catWiggle = 1;
-      feedbackText = '앗, 뒤척였어요! (MISS)';
-      feedbackTone = 'miss';
-      feedbackAlpha = 1;
-      vibrateSoft([15, 25, 15]);
-      playSoftTone('miss');
-    }
-
-    // 최소 8회 이상 교감 보장: 8회 미만이면 99%에서 한 박자 더 교감 유도
-    if (sleepPct >= 100 && pats < MIN_PATS) {
-      sleepPct = 99;
-    }
-
-    updateDomState();
-
-    if (sleepPct >= 100 && pats >= MIN_PATS) {
+    if (elapsed >= DURATION_MS) {
       finishGame();
-    }
-  }
-
-  const onCanvasPointerDown = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-    handlePat(relX < 0.5 ? 'left' : 'right', e);
-  };
-  const onLeftDown = (e) => {
-    leftBtn.style.transform = 'scale(0.96)';
-    handlePat('left', e);
-  };
-  const onRightDown = (e) => {
-    rightBtn.style.transform = 'scale(0.96)';
-    handlePat('right', e);
-  };
-  const resetBtnScale = () => {
-    leftBtn.style.transform = 'scale(1)';
-    rightBtn.style.transform = 'scale(1)';
-  };
-
-  canvas.addEventListener('pointerdown', onCanvasPointerDown);
-  leftBtn.addEventListener('pointerdown', onLeftDown);
-  rightBtn.addEventListener('pointerdown', onRightDown);
-  window.addEventListener('pointerup', resetBtnScale);
-
-  function drawScene(now) {
-    const elapsed = now - startTime;
-    const nextBeat = Math.floor(elapsed / BEAT_MS);
-    if (nextBeat !== beatIndex) {
-      beatIndex = nextBeat;
-      if (!finished) updateDomState();
+      return;
     }
 
-    if (!finished && beatIndex >= MAX_BEATS) {
-      finishGame();
+    shakeAmp *= 0.85;
+    babySway *= 0.9;
+
+    if (drowsiness >= 50 && Math.random() < 0.04) {
+      zzzList.push({
+        x: babyZone.cx + 28 + (Math.random() - 0.5) * 18,
+        y: babyZone.cy - 44,
+        vy: -0.55,
+        alpha: 1,
+      });
     }
 
-    const beatProgress = (elapsed % BEAT_MS) / BEAT_MS;
-    const w = canvas.width;
-    const h = canvas.height;
-    const cx = w * 0.5;
-    const cy = h * 0.56;
+    const c = ui.c2d;
+    c.clearRect(0, 0, ui.width, ui.height);
 
-    cushionBounce *= 0.86;
-    catWiggle *= 0.85;
-    handAnim.left *= 0.84;
-    handAnim.right *= 0.84;
-    feedbackAlpha = Math.max(0.2, feedbackAlpha * 0.992);
-
-    c2d.clearRect(0, 0, w, h);
-
-    // 밤하늘 작은 별
-    for (let i = 0; i < 12; i += 1) {
-      const sx = ((i * 67 + 29) % (w - 20)) + 10;
-      const sy = ((i * 41 + 17) % 85) + 12;
-      const twinkle = 0.35 + 0.45 * Math.sin(now * 0.004 + i);
-      c2d.fillStyle = `rgba(255,244,200,${twinkle.toFixed(2)})`;
-      c2d.beginPath();
-      c2d.arc(sx, sy, 1.5, 0, Math.PI * 2);
-      c2d.fill();
+    // 1. 배경 + 밤하늘 포근 톤
+    if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.92)) {
+      c.fillStyle = '#e8e2f5';
+      c.fillRect(0, 0, ui.width, ui.height);
     }
+    const nightAlpha = 0.14 + (drowsiness / 100) * 0.28;
+    c.fillStyle = `rgba(38, 34, 68, ${nightAlpha.toFixed(3)})`;
+    c.fillRect(0, 0, ui.width, ui.height);
 
-    // 쿠션/이불 바운스 & 뒤척임 오프셋
-    const bounceY = Math.sin(cushionBounce * Math.PI) * 7;
-    const wiggleX = Math.sin(now * 0.06) * catWiggle * 7;
-    const phase = getSleepPhase(sleepPct);
+    // 2. 어미 고양이 스프라이트 (곁에서 지켜보며 핥아주는 구도)
+    const mEntry = drowsiness >= 65 ? motherSleepy : motherHappy;
+    drawSpriteCentered(c, mEntry, ui.width * 0.34, ui.height * 0.48, 176);
 
-    // 이불/방석
-    c2d.save();
-    c2d.translate(cx + wiggleX * 0.3, cy + 28 + bounceY * 0.7);
-    c2d.fillStyle = '#534b85';
-    c2d.beginPath();
-    c2d.ellipse(0, 0, 96, 36, 0, 0, Math.PI * 2);
-    c2d.fill();
-    c2d.fillStyle = '#7c70b8';
-    c2d.beginPath();
-    c2d.ellipse(0, -4, 84, 26, 0, 0, Math.PI * 2);
-    c2d.fill();
-    c2d.restore();
+    // 3. 아기 고양이 스프라이트
+    let bEntry = babyHungry;
+    if (now < angryUntil) bEntry = babyAngry;
+    else if (drowsiness >= 55) bEntry = babySleepy;
+    else if (drowsiness >= 20) bEntry = babyHappy;
 
-    // 아기 고양이
-    c2d.save();
-    c2d.translate(cx + wiggleX, cy + bounceY);
+    const shakeX = shakeAmp > 0.3 ? (Math.random() - 0.5) * shakeAmp : 0;
+    drawSpriteCentered(c, bEntry, babyZone.cx + shakeX, babyZone.cy, 126, {
+      rotation: babySway,
+    });
 
-    // 귀
-    c2d.fillStyle = '#f2c98a';
-    c2d.beginPath();
-    c2d.moveTo(-26, -16);
-    c2d.lineTo(-34, -40);
-    c2d.lineTo(-10, -28);
-    c2d.closePath();
-    c2d.fill();
+    // 그루밍 안내 하이라이트 링
+    c.save();
+    c.strokeStyle = 'rgba(255, 182, 203, 0.48)';
+    c.lineWidth = 2;
+    c.setLineDash([6, 6]);
+    c.beginPath();
+    c.ellipse(babyZone.cx, babyZone.cy, 62, 52, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
 
-    c2d.beginPath();
-    c2d.moveTo(26, -16);
-    c2d.lineTo(34, -40);
-    c2d.lineTo(10, -28);
-    c2d.closePath();
-    c2d.fill();
-
-    // 몸·얼굴
-    c2d.fillStyle = '#f7d8a4';
-    c2d.beginPath();
-    c2d.ellipse(0, 4, 42, 32, 0, 0, Math.PI * 2);
-    c2d.fill();
-    c2d.beginPath();
-    c2d.arc(0, -10, 28, 0, Math.PI * 2);
-    c2d.fill();
-
-    // 단계별 눈/입 연출
-    c2d.strokeStyle = '#3b2d23';
-    c2d.fillStyle = '#3b2d23';
-    c2d.lineWidth = 2.4;
-    c2d.lineCap = 'round';
-
-    if (phase === 'sleeping') {
-      // 깊은 잠: 편안한 U자 눈 + Zzz
-      c2d.beginPath();
-      c2d.arc(-10, -10, 5, 0.1 * Math.PI, 0.9 * Math.PI);
-      c2d.stroke();
-      c2d.beginPath();
-      c2d.arc(10, -10, 5, 0.1 * Math.PI, 0.9 * Math.PI);
-      c2d.stroke();
-
-      const zShift = (now * 0.02) % 18;
-      c2d.fillStyle = '#ffe699';
-      c2d.font = 'bold 15px sans-serif';
-      c2d.fillText('Zzz', 34, -34 - zShift);
-    } else if (phase === 'drowsy') {
-      // 70%~: 눈 스르르 반감김
-      c2d.beginPath();
-      c2d.moveTo(-15, -10);
-      c2d.quadraticCurveTo(-10, -7, -5, -10);
-      c2d.moveTo(5, -10);
-      c2d.quadraticCurveTo(10, -7, 15, -10);
-      c2d.stroke();
-    } else if (phase === 'yawn') {
-      // 35%~69%: 하품/눈 깜빡
-      const blink = Math.sin(now * 0.008) > 0.7;
-      if (blink) {
-        c2d.beginPath();
-        c2d.moveTo(-14, -10);
-        c2d.lineTo(-6, -10);
-        c2d.moveTo(6, -10);
-        c2d.lineTo(14, -10);
-        c2d.stroke();
-      } else {
-        c2d.beginPath();
-        c2d.arc(-10, -10, 3.2, 0, Math.PI * 2);
-        c2d.arc(10, -10, 3.2, 0, Math.PI * 2);
-        c2d.fill();
+    // 4. 분홍 그루밍 궤적
+    for (let i = trail.length - 1; i >= 0; i -= 1) {
+      const t = trail[i];
+      t.alpha -= 0.045;
+      t.r *= 0.97;
+      if (t.alpha <= 0) {
+        trail.splice(i, 1);
+        continue;
       }
-      c2d.fillStyle = '#e58a8a';
-      c2d.beginPath();
-      c2d.ellipse(0, -1, 4.5, 5.5, 0, 0, Math.PI * 2);
-      c2d.fill();
-    } else {
-      // 0%~34%: 초롱초롱
-      c2d.beginPath();
-      c2d.arc(-10, -10, 3.6, 0, Math.PI * 2);
-      c2d.arc(10, -10, 3.6, 0, Math.PI * 2);
-      c2d.fill();
+      c.save();
+      c.globalAlpha = t.alpha * 0.65;
+      c.fillStyle = '#ff9bb8';
+      c.beginPath();
+      c.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
     }
 
-    // 코
-    c2d.fillStyle = '#e58a8a';
-    c2d.beginPath();
-    c2d.arc(0, -5, 2.2, 0, Math.PI * 2);
-    c2d.fill();
-    c2d.restore();
-
-    // 자장가 리듬 파동 링 (수축 서클)
-    if (!finished) {
-      const targetR = 54;
-      const outerR = 112 - beatProgress * (112 - 38);
-      const inSweetSpot = Math.abs(beatProgress - 0.78) <= 0.14;
-
-      // 목표 기준 원
-      c2d.strokeStyle = 'rgba(255,230,167,0.38)';
-      c2d.lineWidth = 2;
-      c2d.setLineDash([5, 4]);
-      c2d.beginPath();
-      c2d.arc(cx, cy + 6, targetR, 0, Math.PI * 2);
-      c2d.stroke();
-      c2d.setLineDash([]);
-
-      // 수축하는 달빛/별빛 링
-      c2d.strokeStyle = inSweetSpot ? '#ffe680' : 'rgba(176,208,255,0.85)';
-      c2d.lineWidth = inSweetSpot ? 4 : 2.5;
-      c2d.beginPath();
-      c2d.arc(cx, cy + 6, outerR, 0, Math.PI * 2);
-      c2d.stroke();
-    }
-
-    // 좌/우 손바닥 이불 토닥 애니메이션
-    const drawHand = (side, progress) => {
-      if (progress <= 0.04) return;
-      const x = side === 'left' ? cx - 64 : cx + 64;
-      const y = cy + 12 + Math.sin(progress * Math.PI) * 14;
-      c2d.save();
-      c2d.globalAlpha = Math.min(1, progress * 1.2);
-      c2d.font = '26px sans-serif';
-      c2d.textAlign = 'center';
-      c2d.fillText('🖐️', x, y);
-      c2d.restore();
-    };
-    drawHand('left', handAnim.left);
-    drawHand('right', handAnim.right);
-
-    // 일반/버스트 파티클
-    const updateAndDrawParticles = (list) => {
-      for (let i = list.length - 1; i >= 0; i -= 1) {
-        const p = list[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= 0.025;
-        if (p.life <= 0) {
-          list.splice(i, 1);
-          continue;
-        }
-        c2d.save();
-        c2d.globalAlpha = p.life;
-        c2d.fillStyle = p.color;
-        c2d.beginPath();
-        c2d.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        c2d.fill();
-        c2d.restore();
+    // 5. 반짝 하트·별빛 & Zzz
+    for (let i = sparkles.length - 1; i >= 0; i -= 1) {
+      const s = sparkles[i];
+      s.y += s.vy;
+      s.alpha -= 0.025;
+      if (s.alpha <= 0) {
+        sparkles.splice(i, 1);
+        continue;
       }
-    };
-    updateAndDrawParticles(particles);
-    updateAndDrawParticles(starBursts);
+      c.save();
+      c.globalAlpha = s.alpha;
+      c.fillStyle = s.sym === '♥' ? '#ff7ea5' : '#ffe885';
+      c.font = '700 14px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(s.sym, s.x, s.y);
+      c.restore();
+    }
 
-    // 피드백 문구
-    c2d.save();
-    c2d.globalAlpha = feedbackAlpha;
-    c2d.textAlign = 'center';
-    c2d.font = 'bold 14px sans-serif';
-    c2d.fillStyle =
-      feedbackTone === 'perfect'
-        ? '#ffe680'
-        : feedbackTone === 'good'
-        ? '#b8e0ff'
-        : feedbackTone === 'miss'
-        ? '#ff9aa2'
-        : '#e6e8ff';
-    c2d.fillText(feedbackText, cx, 30);
-    c2d.restore();
+    for (let i = zzzList.length - 1; i >= 0; i -= 1) {
+      const z = zzzList[i];
+      z.y += z.vy;
+      z.alpha -= 0.018;
+      if (z.alpha <= 0) {
+        zzzList.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = z.alpha;
+      c.fillStyle = '#fff5c8';
+      c.font = '800 15px sans-serif';
+      c.fillText('Zzz', z.x, z.y);
+      c.restore();
+    }
 
-    rafId = window.requestAnimationFrame(drawScene);
-  }
+    // 하단 상태 문구
+    c.save();
+    c.fillStyle = 'rgba(255,250,242,0.88)';
+    c.beginPath();
+    c.roundRect(18, ui.height - 36, ui.width - 36, 26, 13);
+    c.fill();
+    c.fillStyle = now < angryUntil ? '#c64652' : '#5b3c28';
+    c.font = '700 12px sans-serif';
+    c.textAlign = 'center';
+    c.fillText(statusText, ui.width * 0.5, ui.height - 19);
+    c.restore();
 
-  updateDomState();
-  rafId = window.requestAnimationFrame(drawScene);
+    ui.badgeEl.textContent = `졸음 ${Math.round(drowsiness)}% · ${remainSec}초`;
+    ui.root.dataset.elapsed = String(Math.round(elapsed));
+    ui.root.dataset.timeLeft = String(remainSec);
+    ui.root.dataset.angry = now < angryUntil ? '1' : '0';
+    pushHud();
+    rafId = requestAnimationFrame(loop);
+  };
+
+  ui.badgeEl.textContent = '졸음 0% · 14초';
+  pushHud();
+  rafId = requestAnimationFrame(loop);
 
   return {
     unmount() {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (doneTimer) window.clearTimeout(doneTimer);
-      canvas.removeEventListener('pointerdown', onCanvasPointerDown);
-      leftBtn.removeEventListener('pointerdown', onLeftDown);
-      rightBtn.removeEventListener('pointerdown', onRightDown);
-      window.removeEventListener('pointerup', resetBtnScale);
-      if (audioCtx && typeof audioCtx.close === 'function') {
-        audioCtx.close().catch(() => {});
-      }
+      finished = true;
+      cancelAnimationFrame(rafId);
+      ui.canvas.removeEventListener('pointerdown', onPointerDown);
+      ui.canvas.removeEventListener('pointermove', onPointerMove);
+      ui.canvas.removeEventListener('pointerup', onPointerUp);
+      ui.canvas.removeEventListener('pointercancel', onPointerUp);
+      sfx.close();
       container.innerHTML = '';
     },
   };
 }
 
 /* =========================================================================
- * 4) 🐾 형제들이랑 놀기 (2~4주차 첫 개안 이후 해금 · minigame_fx_kit 호환 Canvas)
+ * 4) 🐾 형제들이랑 놀기 — 5개 풀숲 스팟 수채화 형제 스프라이트 터치 낚아채기 (v4.0.1 전면 리메이크)
+ *  · 도형 고양이 0건 — 내 아기(breed _jump/_happy) + 랜덤 3품종 형제(_jump/_hunt) 수채화 스프라이트
+ *  · bg_azit_shelter_spring 수채화 배경 · 5개 스팟에서 톡톡 튀어나오는 형제를 직접 터치
  * ========================================================================= */
 
 export function mountSiblingPlayMinigame(container, ctx = {}) {
-  const durationMs = 10000;
-  const targetScore = 8;
-  const base = createBase(
-    container,
-    'sibling_play',
-    '상자 주변에서 장난치는 아기 형제들이 💫 반짝일 때 톡톡 건드려 주세요!'
-  );
-  const { root, sub, canvas, c, status } = base;
-  root.dataset.score = '0';
-  root.dataset.timeLeft = '10.0';
+  const babyBreed = resolveSpriteBreed(ctx.breed || ctx.cat?.breed);
+  const siblingBreeds = pickSiblingBreeds(babyBreed, 3);
+  const assets = createAssetLoader();
+  const sfx = createSoundFx(ctx);
 
-  const mainSprite = { img: null };
-  const stopMain = attachSprite(root, ctx.breed || ctx.sprite || 'cheese', Number(ctx.week ?? 2) <= 1 ? 'happy' : 'hungry', mainSprite);
-
-  const siblingDefs = [
-    { name: '치즈', breed: 'cheese', x: 82, y: 178, vx: 52, vy: 30 },
-    { name: '고등어', breed: 'tabby', x: 204, y: 224, vx: -42, vy: 34 },
-    { name: '삼색', breed: 'calico', x: 284, y: 170, vx: 44, vy: -30 },
-  ];
-  const siblings = siblingDefs.map((d, i) => ({
-    ...d,
-    img: null,
-    phase: i * 2.1,
-    playfulUntil: 0,
-    bounce: 0,
+  const bgEntry = assets.bg('assets/art/bg/bg_azit_shelter_spring.webp');
+  const myJump = assets.sprite(babyBreed, 'jump');
+  const myHappy = assets.sprite(babyBreed, 'happy');
+  const siblingSprites = siblingBreeds.map((b) => ({
+    breed: b,
+    jump: assets.sprite(b, 'jump'),
+    hunt: assets.sprite(b, 'hunt'),
   }));
-  // 형제 스프라이트도 내 품종처럼 수채화 아기 고양이 이미지로
-  siblings.forEach((s) => {
-    loadBreedSprite(s.breed, 'happy').then((img) => {
-      if (img && img.naturalWidth > 0) s.img = img;
-    });
+
+  const ui = buildShell(container, {
+    minigameId: 'sibling_play',
+    careKey: 'touch', // 형제 놀이 = touch 70% + sleep 30% (ctx.done careKey 와 동일)
+    title: '🐾 형제들이랑 놀기',
+    subtitle: '풀숲 5곳에서 튀어나오는 형제들을 톡톡 터치해 놀아 주세요!',
   });
 
-  const fx = createFxController();
-  let rafId = 0;
-  let finished = false;
-  let doneTimer = 0;
+  const DURATION_MS = 14000;
+  const TARGET_SCORE = 12;
+  ui.root.dataset.maxScore = String(TARGET_SCORE);
+  ui.root.dataset.siblings = siblingBreeds.join(',');
+
+  const spots = [
+    { x: ui.width * 0.2, y: ui.height * 0.34 },
+    { x: ui.width * 0.5, y: ui.height * 0.28 },
+    { x: ui.width * 0.8, y: ui.height * 0.34 },
+    { x: ui.width * 0.26, y: ui.height * 0.62 },
+    { x: ui.width * 0.74, y: ui.height * 0.62 },
+  ];
+
   let score = 0;
-  let last = performance.now();
-  let startTime = performance.now();
-  let playfulCursor = 0;
-  let mainHop = 0;
-  let lastPurr = 0;
-  let sparkleTimer = 0;
+  let combo = 0;
+  let finished = false;
+  let rafId = 0;
+  const startTime = performance.now();
+  let lastSpawnTime = 0;
+  let myJumpUntil = 0;
 
-  function updateStatus(remainSec) {
-    status.textContent = `함께 논 횟수: ${score} · 남은 시간 ${remainSec.toFixed(1)}초`;
-    root.dataset.score = String(score);
-    root.dataset.timeLeft = remainSec.toFixed(1);
-    if (typeof ctx.onProgress === 'function') ctx.onProgress(Math.min(1, score / targetScore));
-  }
+  const activeSiblings = [];
+  const effects = [];
 
-  function finish() {
+  const getLocalPt = (e) => {
+    const rect = ui.canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * ui.width,
+      y: ((e.clientY - rect.top) / rect.height) * ui.height,
+    };
+  };
+
+  const siblingPos = (s, now) => {
+    const base = spots[s.spotIdx];
+    const age = now - s.bornAt;
+    const popT = Math.min(1, age / 170);
+    return {
+      x: base.x + Math.sin(age * 0.005) * 12 * s.rollDir,
+      y: base.y - Math.sin(popT * Math.PI * 0.5) * 14,
+      age,
+      popT,
+    };
+  };
+
+  const spawnSibling = (now) => {
+    const busyIdx = new Set(activeSiblings.map((s) => s.spotIdx));
+    const freeIdx = spots.map((_, i) => i).filter((i) => !busyIdx.has(i));
+    if (freeIdx.length === 0) return;
+
+    const spotIdx = freeIdx[Math.floor(Math.random() * freeIdx.length)];
+    const sib = siblingSprites[Math.floor(Math.random() * siblingSprites.length)];
+    const pose = Math.random() < 0.55 ? 'jump' : 'hunt';
+    activeSiblings.push({
+      spotIdx,
+      entry: sib[pose],
+      bornAt: now,
+      lifeMs: 1450,
+      rollDir: Math.random() < 0.5 ? -1 : 1,
+      caught: false,
+      flipX: Math.random() < 0.5,
+    });
+  };
+
+  const finishGame = () => {
     if (finished) return;
     finished = true;
     cancelAnimationFrame(rafId);
-    const { grade, label } = gradeFromRatio(score / targetScore);
-    const careWeight = BABY_CARE_GRADE_WEIGHTS[grade];
-    sub.textContent = `${label} 형제들과 뒹굴며 사회성과 호기심이 쑥 자랐어요!`;
-    status.textContent = `${label} 형제들과 뒹굴뒹굴 🐾`;
-    root.dataset.grade = grade;
-    root.dataset.finished = '1';
-    canvas.dataset.playful = '';
-    fx.spawnBurst(180, 180, 'heart', 18);
-    sayVoice(ctx, 'kitten_mew');
-    doneTimer = window.setTimeout(() => {
-      if (typeof ctx.done === 'function') {
-        ctx.done({ minigameId: 'sibling_play', careKey: 'touch', grade, score, maxScore: targetScore, careWeight });
-      }
-    }, 420);
-  }
+    const grade = computeGrade(score, TARGET_SCORE, 0.85, 0.5);
+    ui.root.dataset.grade = grade;
+    ui.root.dataset.score = String(score);
+    ui.root.dataset.finished = 'true';
+    ui.canvas.dataset.targets = '';
+    if (typeof ctx.onProgress === 'function') ctx.onProgress(1);
+    sfx.finish();
+    ctx.done?.({
+      minigameId: 'sibling_play',
+      careKey: 'touch',
+      grade,
+      score,
+      maxScore: TARGET_SCORE,
+      careWeight: BABY_CARE_GRADE_WEIGHTS[grade] ?? 1.0,
+    });
+  };
 
-  function hitCenter(s) {
-    return { x: s.x, y: s.y - 40 };
-  }
-
-  function onPointerDown(e) {
+  const onPointerDown = (e) => {
     if (finished) return;
-    if (typeof e.preventDefault === 'function') e.preventDefault();
-    const pt = canvasPoint(canvas, e);
+    e.preventDefault();
+    try {
+      ui.canvas.setPointerCapture(e.pointerId);
+    } catch (_) {}
+
     const now = performance.now();
-    for (const s of siblings) {
-      const hc = hitCenter(s);
-      const dist = Math.hypot(pt.x - hc.x, pt.y - hc.y);
-      if (dist <= 46) {
-        if (s.playfulUntil > now) {
-          score += 1;
-          s.playfulUntil = 0;
-          s.bounce = 1;
-          mainHop = 1;
-          sayVoice(ctx, 'kitten_mew', 180);
-          fx.spawnBurst(hc.x, hc.y, 'heart', 8);
-          fx.spawnFloatingText(hc.x, hc.y - 24, pickOne(['냐옹!', '냥냥!', '같이 놀자!', '톡톡!']), '#d9743a', 18);
-          fx.triggerFlash('rgba(255,236,200,0.5)', 0.16, 20);
-          updateStatus(Math.max(0, (durationMs - (now - startTime)) / 1000));
-          if (score >= targetScore + 2) finish();
-        } else {
-          sayVoice(ctx, 'purr', 450);
-          fx.spawnFloatingText(hc.x, hc.y - 24, '꼬물~', '#9a7d5c', 14);
-        }
+    const pt = getLocalPt(e);
+
+    for (let i = activeSiblings.length - 1; i >= 0; i -= 1) {
+      const s = activeSiblings[i];
+      if (s.caught) continue;
+      const pos = siblingPos(s, now);
+
+      if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 52) {
+        s.caught = true;
+        score += 1;
+        combo += 1;
+        myJumpUntil = now + 260;
+        navigator.vibrate?.(12);
+        sfx.pop();
+
+        effects.push({
+          x: pos.x,
+          y: pos.y,
+          alpha: 1,
+          text: combo >= 3 ? `나이스 x${combo}!` : '터치! ♥',
+        });
+
+        ui.root.dataset.score = String(score);
+        ui.root.dataset.combo = String(combo);
+        ui.barFill.style.width = `${Math.min(100, Math.round((score / TARGET_SCORE) * 100))}%`;
+        if (typeof ctx.onProgress === 'function') ctx.onProgress(Math.min(1, score / TARGET_SCORE));
+        activeSiblings.splice(i, 1);
         return;
       }
     }
-    // 허공 터치 — 작은 반짝임
-    fx.spawnBurst(pt.x, pt.y, 'star', 4);
-  }
 
-  canvas.addEventListener('pointerdown', onPointerDown);
+    combo = 0;
+    ui.root.dataset.combo = '0';
+  };
 
-  function frame(now) {
+  ui.canvas.addEventListener('pointerdown', onPointerDown);
+
+  const loop = (now) => {
     if (finished) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
     const elapsed = now - startTime;
-    const remainSec = Math.max(0, (durationMs - elapsed) / 1000);
+    const remainSec = Math.max(0, Math.ceil((DURATION_MS - elapsed) / 1000));
 
-    // 장난 타이밍 — 아무도 반짝이지 않으면 0.7초 안에 한 마리쯤 반짝이게 한다
-    if (Math.random() < 0.05) {
-      const pick = siblings[Math.floor(Math.random() * siblings.length)];
-      if (pick.playfulUntil < now) pick.playfulUntil = now + 1650;
-    }
-    if (elapsed > 120 && !siblings.some((s) => s.playfulUntil > now)) {
-      const pick = siblings[playfulCursor % siblings.length];
-      playfulCursor += 1;
-      pick.playfulUntil = now + 1650;
+    if (elapsed >= DURATION_MS) {
+      finishGame();
+      return;
     }
 
-    const playfulList = [];
-    for (const s of siblings) {
-      s.bounce = Math.max(0, s.bounce - dt * 4);
-      // 이동
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      if (s.x < 56 || s.x > W - 56) s.vx *= -1;
-      if (s.y < 150 || s.y > H - 58) s.vy *= -1;
-      s.x = Math.max(56, Math.min(W - 56, s.x));
-      s.y = Math.max(150, Math.min(H - 58, s.y));
-      // 상자 더미 쪽으로 살짝 끌리는 꼬물거림
-      s.phase += dt * 7;
-      if (s.playfulUntil > now) {
-        const hc = hitCenter(s);
-        playfulList.push(`${Math.round(hc.x)},${Math.round(hc.y)}`);
+    if (now - lastSpawnTime > 720 && activeSiblings.length < 3) {
+      lastSpawnTime = now;
+      spawnSibling(now);
+    }
+
+    for (let i = activeSiblings.length - 1; i >= 0; i -= 1) {
+      if (now - activeSiblings[i].bornAt >= activeSiblings[i].lifeMs) {
+        activeSiblings.splice(i, 1);
+        combo = 0;
       }
     }
-    canvas.dataset.playful = playfulList.join(';');
-    mainHop = Math.max(0, mainHop - dt * 3.5);
-    sparkleTimer += dt;
-    if (sparkleTimer > 0.9) {
-      sparkleTimer = 0;
-      const p = siblings[Math.floor(Math.random() * siblings.length)];
-      fx.spawnBurst(p.x, p.y - 46, 'star', 2);
+
+    const c = ui.c2d;
+    c.clearRect(0, 0, ui.width, ui.height);
+
+    // 1. 아지트 풀숲 수채화 배경
+    if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.96)) {
+      c.fillStyle = '#eaf4df';
+      c.fillRect(0, 0, ui.width, ui.height);
     }
-    fx.updateFx(dt);
 
-    // 한지 수채화 배경
-    drawHanjiBackdrop(c, W, H, 'warm');
-    // 골목 바닥 포근한 원
-    c.fillStyle = 'rgba(240, 214, 178, 0.45)';
-    c.beginPath();
-    c.ellipse(180, 256, 168, 44, 0, 0, Math.PI * 2);
-    c.fill();
-
-    // 종이상자 (아기 형제들의 아지트)
-    c.save();
-    // 상자 뒤쪽 플랩
-    c.fillStyle = '#e7c08e';
-    c.beginPath();
-    c.moveTo(112, 70);
-    c.lineTo(88, 44);
-    c.lineTo(142, 44);
-    c.lineTo(154, 70);
-    c.fill();
-    c.beginPath();
-    c.moveTo(248, 70);
-    c.lineTo(272, 44);
-    c.lineTo(218, 44);
-    c.lineTo(206, 70);
-    c.fill();
-    // 상자 몸통
-    c.fillStyle = '#dcae78';
-    roundRect(c, 104, 66, 152, 68, 8);
-    c.fill();
-    c.strokeStyle = 'rgba(160, 112, 64, 0.75)';
-    c.lineWidth = 2.2;
-    c.stroke();
-    // 상자 안쪽 어둠
-    c.fillStyle = 'rgba(146, 99, 52, 0.55)';
-    roundRect(c, 114, 74, 132, 20, 5);
-    c.fill();
-    // 테이프
-    c.fillStyle = 'rgba(255, 244, 220, 0.8)';
-    c.fillRect(174, 66, 12, 68);
-    // 작은 발자국 장식
-    c.fillStyle = 'rgba(146, 99, 52, 0.5)';
-    c.font = '16px sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('🐾', 132, 112);
-    c.fillText('🐾', 228, 112);
-    c.restore();
-
-    // 형제들
-    for (const s of siblings) {
-      const isPlayful = s.playfulUntil > now;
-      const hc = hitCenter(s);
+    // 2. 5개 풀숲 스팟 마커
+    for (const sp of spots) {
       c.save();
-      fx.applyShake(c);
-      if (isPlayful) {
-        // 반짝이는 금빛 고리
-        const pr = 1 + 0.08 * Math.sin(now * 0.012 + s.phase);
-        c.save();
-        c.strokeStyle = 'rgba(255, 150, 60, 0.85)';
-        c.lineWidth = 3;
-        c.setLineDash([7, 5]);
-        c.beginPath();
-        c.arc(hc.x, hc.y, 40 * pr, 0, Math.PI * 2);
-        c.stroke();
-        c.setLineDash([]);
-        c.fillStyle = 'rgba(255, 214, 140, 0.35)';
-        c.beginPath();
-        c.arc(hc.x, hc.y, 38 * pr, 0, Math.PI * 2);
-        c.fill();
-        c.restore();
-      }
-      const w = 66;
-      const bob = Math.sin(now * 0.008 + s.phase) * 3 + s.bounce * 8;
-      const drew = s.img
-        ? drawBreedSprite(c, s.img, s.x, s.y - bob, { width: w, bouncePhase: now * 0.006 + s.phase, bounceAmp: isPlayful ? 5 : 1.8, flipX: s.vx < 0, shadow: true })
-        : false;
-      if (!drew) {
-        const colors = { cheese: '#eda24d', tabby: '#97a0aa', calico: '#f3e5d2' };
-        drawFallbackCat(c, s.x, s.y - bob, w, colors[s.breed] || '#eda24d');
-      }
-      if (isPlayful) {
-        drawSpeechBubble(c, s.x, hc.y - 40, '냐옹!', { size: 11.5, bg: 'rgba(255, 248, 234, 0.97)' });
-      }
+      c.fillStyle = 'rgba(116, 158, 92, 0.28)';
+      c.beginPath();
+      c.ellipse(sp.x, sp.y + 30, 42, 13, 0, 0, Math.PI * 2);
+      c.fill();
       c.restore();
     }
 
-    // 내 아기 고양이 — 맨 앞에서 형제들과 어울린다
-    c.save();
-    const hop = mainHop * 9;
-    drawMainCat(c, mainSprite, 180, 288 - hop, 86, now, {
-      eyesClosed: Number(ctx.week ?? 2) <= 1,
-      bouncePhase: now * 0.006,
-      bounceAmp: 1.2 + mainHop * 3,
-      closedLabel: false,
-    });
-    c.restore();
+    // 3. 튀어나온 형제 수채화 스프라이트
+    const targetList = [];
+    for (const s of activeSiblings) {
+      const pos = siblingPos(s, now);
+      const fade = pos.age > s.lifeMs - 220 ? Math.max(0, (s.lifeMs - pos.age) / 220) : 1;
+      const tilt = Math.sin(pos.age * 0.008) * 0.12 * s.rollDir;
 
-    fx.renderFx(c, W, H);
-
-    status.textContent = `함께 논 횟수: ${score} · 남은 시간 ${remainSec.toFixed(1)}초`;
-    root.dataset.score = String(score);
-    root.dataset.timeLeft = remainSec.toFixed(1);
-    if (typeof ctx.onProgress === 'function') ctx.onProgress(Math.min(1, score / targetScore));
-
-    if (elapsed >= durationMs) {
-      finish();
-      return;
+      drawSpriteCentered(c, s.entry, pos.x, pos.y, 92, {
+        scaleX: 0.75 + pos.popT * 0.25,
+        scaleY: 0.75 + pos.popT * 0.25,
+        rotation: tilt,
+        alpha: fade,
+        flipX: s.flipX,
+      });
+      targetList.push(`${Math.round(pos.x)},${Math.round(pos.y)}`);
     }
-    rafId = requestAnimationFrame(frame);
-  }
-  rafId = requestAnimationFrame(frame);
+    // QA·접근성용: 현재 잡을 수 있는 형제 위치(내부 좌표) 노출
+    ui.canvas.dataset.targets = targetList.join(';');
+
+    // 4. 내 아기 고양이 수채화 스프라이트 (중앙 하단)
+    const isMyJump = now < myJumpUntil;
+    drawSpriteCentered(
+      c,
+      isMyJump ? myJump : myHappy,
+      ui.width * 0.5,
+      ui.height * 0.8 - (isMyJump ? 14 : 0),
+      96,
+      { scaleX: isMyJump ? 1.06 : 1, scaleY: isMyJump ? 0.96 : 1 }
+    );
+
+    // 5. 터치 핑크 발바닥 & 텍스트 이펙트
+    for (let i = effects.length - 1; i >= 0; i -= 1) {
+      const ef = effects[i];
+      ef.y -= 1.0;
+      ef.alpha -= 0.032;
+      if (ef.alpha <= 0) {
+        effects.splice(i, 1);
+        continue;
+      }
+      drawPawStamp(c, ef.x, ef.y + 10, 26, ef.alpha, '#ff7ca2');
+      c.save();
+      c.globalAlpha = ef.alpha;
+      c.fillStyle = '#e84d73';
+      c.font = '800 15px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(ef.text, ef.x, ef.y - 10);
+      c.restore();
+    }
+
+    ui.badgeEl.textContent = `잡은 횟수 ${score}/${TARGET_SCORE} · ${remainSec}초`;
+    ui.root.dataset.elapsed = String(Math.round(elapsed));
+    ui.root.dataset.timeLeft = String(remainSec);
+    ui.root.dataset.score = String(score);
+    ui.root.dataset.combo = String(combo);
+    rafId = requestAnimationFrame(loop);
+  };
+
+  ui.badgeEl.textContent = `잡은 횟수 0/${TARGET_SCORE} · 14초`;
+  rafId = requestAnimationFrame(loop);
 
   return {
     unmount() {
       finished = true;
       cancelAnimationFrame(rafId);
-      window.clearTimeout(doneTimer);
-      stopMain();
-      canvas.removeEventListener('pointerdown', onPointerDown);
+      ui.canvas.removeEventListener('pointerdown', onPointerDown);
+      sfx.close();
+      container.innerHTML = '';
     },
   };
 }
