@@ -11,6 +11,17 @@ export function mountAlbum(shell, root, opts = {}) {
   const e = shell.engine;
   // 8차 — 새 앨범 해금 직후 열면 그 컷으로 자동 포커스 + 반짝임 하이라이트 (피드백 3)
   let focusPending = Array.isArray(opts.focusIds) && opts.focusIds.length ? opts.focusIds.slice() : (e.state.recentAlbumIds || []).slice();
+  // v3.6.1 — 추억 앨범 상단에 크고 눈에 띄는 '← 아지트로' 버튼 (모바일 390×844 · 최소 44px 높이)
+  const backRow = el('div', { class: 'album-topbar' }, [
+    el('button', {
+      type: 'button',
+      class: 'album-back-btn',
+      'data-album-back': '1',
+      'aria-label': '아지트로 돌아가기',
+      text: '← 아지트로',
+      onclick: () => shell.mount('home'),
+    }),
+  ]);
   const head = el('div', { class: 'album-head' }, [
     el('h2', { text: '추억 앨범' }),
     el('span', { class: 'sub', text: '' }),
@@ -20,7 +31,7 @@ export function mountAlbum(shell, root, opts = {}) {
   const grid = el('div', { class: 'polaroids' });
   const specials = el('div', { class: 'special-scenes' });
   const hint = el('div', { class: 'hint-card' });
-  root.appendChild(el('div', { class: 'album' }, [head, focusBanner, specials, grid, hint]));
+  root.appendChild(el('div', { class: 'album' }, [backRow, head, focusBanner, specials, grid, hint]));
 
   function render() {
     const s = e.state;

@@ -216,11 +216,21 @@ export class Shell {
       clear(this.tabsEl);
       if (this.screen === 'home') {
         this.tabsEl.style.display = 'none';
+        this.tabsEl.classList.remove('subnav');
         return;
       }
       this.tabsEl.style.display = 'flex';
+      // v3.6.1 — 서브화면 하단 바에 subnav 클래스를 실제로 붙여 큰 '← 아지트로' 버튼 CSS 가 적용되게 한다
+      this.tabsEl.classList.add('subnav');
       this.tabsEl.appendChild(
-        el('button', { class: 'tab subnav-back', text: '← 아지트', onclick: () => this.mount('home') })
+        el('button', {
+          type: 'button',
+          class: 'tab subnav-back',
+          'data-back-to-azit': '1',
+          'aria-label': '아지트로 돌아가기',
+          text: '← 아지트로',
+          onclick: () => this.mount('home'),
+        })
       );
       const babyTitles = { album: '추억 앨범' };
       this.tabsEl.appendChild(el('span', { class: 'subnav-title', text: `🏠 ${babyTitles[this.screen] || ''}` }));
@@ -258,13 +268,23 @@ export class Shell {
     clear(this.tabsEl);
     if (this.screen === 'home') {
       this.tabsEl.style.display = 'none';
+      this.tabsEl.classList.remove('subnav');
       return;
     }
     this.tabsEl.style.display = 'flex';
+    // v3.6.1 — 서브화면 하단 바에 subnav 클래스를 실제로 붙여 큰 '← 아지트로' 버튼 CSS 가 적용되게 한다
+    this.tabsEl.classList.add('subnav');
     const titles = { town: 'menu.townMap', quests: 'menu.quests', album: 'menu.album' };
     const backLabel = t('menu.azit', this.lang);
     this.tabsEl.appendChild(
-      el('button', { class: 'tab subnav-back', text: `← ${backLabel === 'menu.azit' ? '아지트' : backLabel}`, onclick: () => this.mount('home') })
+      el('button', {
+        type: 'button',
+        class: 'tab subnav-back',
+        'data-back-to-azit': '1',
+        'aria-label': '아지트로 돌아가기',
+        text: `← ${backLabel === 'menu.azit' || backLabel === '아지트' ? '아지트로' : backLabel}`,
+        onclick: () => this.mount('home'),
+      })
     );
     const titleLabel = t(titles[this.screen] || '', this.lang);
     this.tabsEl.appendChild(el('span', { class: 'subnav-title', text: `🏠 ${titleLabel === (titles[this.screen] || '') ? ({ town: '동네', quests: '의뢰', album: '추억 앨범' })[this.screen] || '' : titleLabel}` }));

@@ -89,19 +89,23 @@ const BRIDGE_CSS = `
 }
 .v321-close {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 32px;
-  height: 32px;
-  border: none;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1.5px solid #b99a6e;
   border-radius: 999px;
-  background: rgba(92, 68, 51, 0.1);
-  color: #5c4433;
-  font-size: 15px;
+  background: rgba(255, 250, 240, 0.98);
+  color: #3a291e;
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(90, 65, 35, 0.22);
   cursor: pointer;
   z-index: 3;
 }
-.v321-play-head { padding: 0 26px 4px; }
+.v321-play-head { padding: 0 48px 4px; }
 .v321-badge {
   display: inline-block;
   margin-bottom: 4px;
@@ -322,7 +326,7 @@ export const BABY_CARE_META = Object.freeze({
     label: '🍼 우유 먹이기',
     sub: '쭙쭙 우유',
     minigameTitle: '따뜻한 우유 먹이기',
-    minigameGuide: '젖병 그림이 가운데 분홍 영역에 올 때 쭙쭙 눌러 주세요! (5모금)',
+    minigameGuide: '줄어드는 타이밍 링이 맞을 때 꾹꾹 눌러 10모금 우유를 먹여 주세요!',
     voiceKey: 'kitten_mew',
     fallbackVoice: 'kitten_mew',
     resultQuotes: [
@@ -337,7 +341,7 @@ export const BABY_CARE_META = Object.freeze({
     label: '✋ 쭙쭙이·쓰다듬기',
     sub: '골골송 쓰다듬기',
     minigameTitle: '쭙쭙이 · 부드럽게 쓰다듬기',
-    minigameGuide: '아기 고양이를 살살 문지르거나 톡톡 쓰다듬어 온기를 채워 주세요!',
+    minigameGuide: '반짝이는 하트 부위를 찾아 너무 빠르지 않게 살살 문질러 주세요!',
     voiceKey: 'purr',
     fallbackVoice: 'kitten_mew',
     resultQuotes: [
@@ -352,7 +356,7 @@ export const BABY_CARE_META = Object.freeze({
     label: '😴 토닥토닥 재우기',
     sub: '포대기 낮잠',
     minigameTitle: '포대기 토닥토닥 낮잠',
-    minigameGuide: '반짝이는 달빛 고리에 맞춰 0.8초 박자로 토닥여 주세요!',
+    minigameGuide: '달빛 링이 모일 때 0.8초 박자로 토닥여 졸음 게이지를 100%까지 채워 주세요!',
     voiceKey: 'purr',
     fallbackVoice: 'kitten_mew',
     resultQuotes: [

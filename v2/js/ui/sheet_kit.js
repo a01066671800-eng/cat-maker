@@ -25,16 +25,17 @@ export function injectSheetKitStyle() {
     .v2-sheet-panel > .jb-head { padding-right: 56px !important; }
     .sheet-x-btn {
       position: absolute !important;
-      top: 10px !important;
-      right: 10px !important;
-      width: 40px !important;
-      height: 40px !important;
-      min-width: 40px !important;
+      top: 8px !important;
+      right: 8px !important;
+      width: 44px !important;
+      height: 44px !important;
+      min-width: 44px !important;
+      min-height: 44px !important;
       border-radius: 50% !important;
-      border: 1.5px solid #d8c3a0 !important;
-      background: rgba(255, 250, 240, 0.96) !important;
-      color: #4e3a28 !important;
-      font-size: 21px !important;
+      border: 1.5px solid #b99a6e !important;
+      background: rgba(255, 250, 240, 0.98) !important;
+      color: #3a291e !important;
+      font-size: 22px !important;
       font-weight: 800 !important;
       line-height: 1 !important;
       display: flex !important;
@@ -56,7 +57,7 @@ export function injectSheetKitStyle() {
       background: #fdf8ee;
       flex-shrink: 0;
     }
-    .sheet-close-bottom { min-height: 40px; font-size: 13.5px; font-weight: 800; }
+    .sheet-close-bottom { min-height: 46px; font-size: 14px; font-weight: 800; }
     /* 새 앨범 자동 포커스 반짝임 하이라이트 (피드백 3) */
     @keyframes v2NewAlbumPulse {
       0% { box-shadow: 0 0 0 0 rgba(232, 138, 52, 0.85); transform: scale(1); }

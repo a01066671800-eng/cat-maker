@@ -667,3 +667,35 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 신규 `tools/qa_v2_v36.py` **ALL PASS 26/26** · 회귀 `tools/qa_v2_v35.py` **ALL PASS 60/60**.
 - 모바일 터치 드래그 실측: `쓰다듬기 교감` 대성공 · `빗질 손질` 대성공 · `밥 먹이기` 대성공 — 모두 `touch-action:none` · `pointercancel 0` · 진행도 상승 · 결과창 도달.
 - 상점 최고가 150엽전 · G/album_hint_guide 미노출 · 앨범 73/엔딩 12 일치 · 24주차 이름 `삼색이` 유지 · 이름 가드(세이브 누락 복원·패치 차단·트랩).
+
+## v3.6.1 (2026-12-21) — 1~4주차 아기 미니게임 3종 전면 리메이크 · 추억 앨범 '← 아지트로' 버튼 확대 · 5주차 이후 상태창 상시 노출
+
+`APP_VERSION = 'v3.6'` 유지(패치 배포). 알밤2호(@albam2ho9) 비서(우유 먹이기·쭙쌍이 쓰다듬기)와 대선(@daeseon9) 비서(토닥토닥 재우기)의 리메이크 코드를 `js/minigames/baby_minigames_v32.js` 에 v2_rebuild 규격(`great/good/miss` · `ctx` · `dataset`)으로 통합했습니다.
+
+### 1) 아기 미니게임 3종 리메이크 (`js/minigames/baby_minigames_v32.js`)
+- **🍼 `mountBabyFeedMinigame`(우유 먹이기)**: 10모금(우유 100%→0%) 원형 타이밍 링 · `PERFECT(완벽한 쭙쭙!)/GOOD(꿀꺽!)/조금 천천히!` 판정 · `COMBO xN` · `navigator.vibrate` · 캔버스 쫀득 펀치 스케일 · 좌/우 앞발 꾹꾹이 · 젖병 기울기·우유 잔량 감소 · 방울/하트 파티클 · WebAudio 쭙쭙 효과음. `root.dataset.round/hits/finished/grade`.
+- **✋ `mountBabyTouchMinigame`(쭙쌍이 쓰다듬기)**: 3개 부위(볼·턱 밑·배/등) 중 3.5초마다 바뀌는 반짝이는 하트 스팟 찾기 · 과속(>1.55px/ms) 시 "앗, 너무 세요!" 0.8초 삐짐 + 온기 -5 + 화면 셰이크 · 적정 속도 시 쭙쭙이 리플·COMBO·진동·하트/음표 파티클 · 14초 제한 · 100% 시 '쭙쭙! 골골송 대성공'. `root.dataset.warmth/finished/grade`.
+- **😴 `mountBabySleepMinigame`(토닥토닥 재우기)**: 0.8초 자장가 리듬 수축 링 + 졸음 게이지(0→100%) · 좌/우 토닥 버튼/캔버스 터치 · `포근!(PERFECT) +14%` / `새근새근(GOOD) +10%` / `앗, 뒤척였어요!(MISS) -6%` · 졸음 단계(0%→35% 하품→70% 눈 스르르→100% Zzz + 별빛 버스트) · 최소 8회 교감·최대 12박자. `root.dataset.pats/goodPats/sleepPhase/finished/grade`.
+- 공통: 기존 import(`drawHanjiBackdrop`·`createFxController`·`loadBreedSprite`·`drawBreedSprite`·`breedSpritePrefix`·`playCatVoice`·`drawBabyEyesClosedOverlay`) · `BABY_CARE_GRADE_WEIGHTS(great 1.5/good 1.0/miss 0.7)` · `BABY_MINIGAME_META` · `mountSiblingPlayMinigame` · `mountBabyMinigame` 유지. 세 게임 모두 `ctx.muted`/`sfxVolume`·`ctx.onProgress`·고양이 음성(`sayVoice`) 연동, `canvas.v321-canvas`·`data-baby-mg` 속성 유지.
+- 모달 닫기 `.v321-close` 44×44 터치 타깃으로 확대, 안내 문구 갱신.
+
+### 2) 추억 앨범 '← 아지트로' 버튼 확대 (`js/ui/album.js` · `js/ui/shell.js` · `css/style.css`)
+- **원인**: 하단 서브화면 바 CSS 가 `#tabs.subnav ...` 선택자인데 `#tabs` 에 `subnav` 클래스가 실제로 붙지 않아 스타일이 적용되지 않고 기본 탭(.tab, 11px·투명 배경) 크기로만 보였습니다.
+- `shell.js` `renderChrome` — 홈이 아닌 화면에서 `#tabs` 에 `subnav` 클래스 부여/해제. 하단 버튼 라벨 `← 아지트로` · `data-back-to-azit="1"` · `aria-label`.
+- `album.js` — 앨범 상단에 스크롤 중에도 고정(sticky)되는 `← 아지트로` 버튼(`.album-back-btn`, `data-album-back="1"`, 최소 높이 46px · 진한 갈색 #3a291e / 크림색 #fff8ec · 대비 13.1:1) 추가.
+- `css/style.css` — 하단 `.subnav-back` 46px 높이·15px 굵은 글씨·고대비 스타일, 서브화면 바 높이 60px. 모든 서브화면(앨범·동네·의뢰) 공통 적용.
+- 시트 공통 닫기(`sheet_kit.js` `.sheet-x-btn`/`.sheet-close-bottom`, `style.css` `.sheet-head .close`)도 최소 44px 터치 타깃으로 일관성 확대.
+
+### 3) 5주차 이후 아지트 상태창 상시 노출 (`js/ui/home.js` · `css/style.css`)
+- `home.js` — 접힘/펼침 토글 제거: 상단 바(`[data-hud-toggle]`)를 비대화형 `div`(`.azit-hud-static`)로 바꾸고 캐럿(▾) 삭제, `[data-hud-detail]` 상태창은 `hidden` 없이 항상 펼침. 1~4주차 아기 시절은 기존대로 `[data-baby-phase="true"]` CSS 가드로 수치 없는 `1주 · 봄 · 아기 시절` 한 줄만 유지.
+- `css/style.css` — `.azit-statcard` 를 컴팩트(패딩 6/7px, 간격 4px, 작은 폰트) · 반투명(`rgba(255,251,243,0.5)` + `blur(9px) saturate(1.12)`)으로 다듬어 고양이·소품을 덜 가리도록 배치. 390×844 실측 상단 HUD 전체 높이 132px(상세 카드 82px).
+
+### 4) QA 실측 (`tools/qa_v2_v361.py`, 390×844 · has_touch · CDP 실제 터치)
+- 로컬·라이브 **ALL PASS 24/24** · 콘솔 오류 0 · 페이지 예외 0 · 4xx/5xx 0.
+- 🍼 우유 먹이기: 원형 타이밍 링 10모금 터치 → hits 10/10 · `great` · feed 가중치 +1.5.
+- ✋ 쭙쌍이 쓰다듬기: 볼 스팟 → 3.5초 후 턱 밑 스팟 전환 감지·이동 → 온기 100% · `great` · touch 가중치 +1.5 · 과속 페널티 단위 실측(온기 상승→과속 시 감소) 통과.
+- 😴 토닥토닥 재우기: 0.8초 박자 좌/우 토닥 8회 연속 PERFECT → 졸음 100% · `great` · sleep 가중치 +1.5.
+- 추억 앨범: 상단·하단 `← 아지트로` 모두 높이 46px · 화면 내 노출 · 대비 13.12:1 · 터치 시 아지트(home) 복귀. 동네 서브화면 하단 버튼 동일 확인.
+- 5주차 아지트: 스탯 5·생활수치 4 상시 노출 · 상단 바/상태창 터치해도 접히지 않음 · 아기 시절(1주차) 수치 HUD 숨김 유지.
+- 회귀: `tools/qa_v2_v36.py` ALL PASS 26/26 · `tools/qa_v2_v35.py` ALL PASS 60/60.
+- 결과·스크린샷: `deliverables/길냥이메이커_v3_6_1_검증_2026-12-21/`(라이브) · `.../local/`(로컬) · `.../regression_v36`, `.../regression_v35`.

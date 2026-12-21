@@ -472,7 +472,11 @@ body { display: flex; justify-content: center; }
 
 /* ---------------------------------------------------------------- 앨범 */
 .album { padding: 12px 14px 26px; }
-.album-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+/* v3.6.1 — 추억 앨범 상단 '← 아지트로' 큰 고대비 버튼 (최소 44px · 스크롤 중에도 상단 고정) */
+.album-topbar { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; margin: -12px -14px 8px; padding: 8px 14px; background: linear-gradient(180deg, #fbf6ea 82%, rgba(251, 246, 234, 0)); }
+.album-back-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 46px; padding: 0 18px; border-radius: 14px; border: 2px solid #241710; background: #3a291e; color: #fff8ec; font-family: inherit; font-size: 15.5px; font-weight: 900; letter-spacing: -0.2px; cursor: pointer; box-shadow: 0 3px 0 #1d120c, 0 6px 12px rgba(36, 23, 16, 0.25); }
+.album-back-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d120c; }
+.album-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .album-head h2 { margin: 0; font-size: 16px; }
 .album-head .sub { font-size: 11px; color: var(--ink-3); }
 .polaroids { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -586,7 +590,7 @@ body { display: flex; justify-content: center; }
 }
 .sheet-head h3 { margin: 0; font-size: 15px; }
 .sheet-head .badge-type { font-size: 10px; padding: 3px 8px; border-radius: 999px; background: #fff2dc; color: #8a5a2b; border: 1px solid #e8c79a; }
-.sheet-head .close { margin-left: auto; border: 0; background: transparent; font-size: 18px; color: var(--ink-3); }
+.sheet-head .close { margin-left: auto; border: 0; background: transparent; font-size: 18px; color: var(--ink-3); min-width: 44px; min-height: 44px; }
 .sheet-body { padding: 15px 16px 18px; overflow-y: auto; }
 .sheet-foot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: flex; gap: 8px; background: #fdf8ee; }
 
@@ -1282,9 +1286,11 @@ body { display: flex; justify-content: center; }
 .home-ad-btn.is-low { width: 100%; padding: 11px 12px; font-size: 13px; font-weight: 800; color: #8a4a12; background: #fff3df; border-color: #e6b06a; box-shadow: 0 4px 12px rgba(201, 113, 63, 0.22); }
 .home-actions .home-go-town { padding: 15px 12px; font-size: 15.5px; }
 
-#tabs.subnav { height: calc(44px + env(safe-area-inset-bottom)); padding: 4px 12px; align-items: center; gap: 8px; justify-content: space-between; background: #fdf8ee; border-top: 1px solid var(--line); }
-#tabs.subnav .tab.subnav-back { flex: 0 0 auto; flex-direction: row; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 10px; background: #fff6e4; border: 1px solid #ecd8b4; color: var(--ink); }
-#tabs.subnav .subnav-title { font-size: 12px; color: var(--ink-3); font-weight: 700; }
+#tabs.subnav { height: calc(60px + env(safe-area-inset-bottom)); padding: 6px 12px; align-items: center; gap: 8px; justify-content: space-between; background: #fdf8ee; border-top: 1px solid var(--line); }
+/* v3.6.1 — 서브화면 하단 '← 아지트로' 버튼 확대: 최소 46px 높이 · 고대비 · 명확한 라벨 */
+#tabs .tab.subnav-back { flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 4px; min-height: 46px; padding: 0 16px; font-size: 15px; font-weight: 900; letter-spacing: -0.2px; border-radius: 14px; background: #3a291e; border: 2px solid #241710; color: #fff8ec; box-shadow: 0 3px 0 #1d120c; }
+#tabs .tab.subnav-back:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d120c; }
+#tabs .subnav-title { font-size: 12px; color: var(--ink-3); font-weight: 700; }
 
 .town-nav { display: flex; gap: 6px; margin-bottom: 8px; }
 .town-nav-btn { flex: 1; border: 1px solid var(--line); background: #fffdf8; border-radius: 12px; padding: 9px 4px; font-size: 12px; font-weight: 800; font-family: inherit; color: var(--ink-2); box-shadow: var(--shadow-soft); cursor: pointer; }
@@ -1332,13 +1338,13 @@ body { display: flex; justify-content: center; }
   color: #3b2f26;
 }
 .azit-headbar { display: flex; align-items: center; gap: 5px; padding: 5px 10px; min-height: 36px; }
-/* v2.5 — 1줄 컴팩트 바 토글: 1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 | ▾ */
+/* v2.5 — 1줄 컴팩트 바: 1주 · 봄 · 아침 · 맑음 | AP 3 | 엽전 12 (v3.6.1: 접힘 토글 제거 · 항상 펼침) */
 .azit-hud-toggle {
   width: 100%; appearance: none; -webkit-appearance: none;
-  font-family: inherit; text-align: left; cursor: pointer;
-  border-radius: 14px; min-height: 38px; padding: 6px 10px;
+  font-family: inherit; text-align: left; cursor: default;
+  border-radius: 14px; min-height: 36px; padding: 5px 10px;
 }
-.azit-hud-toggle:active { background: rgba(255, 251, 243, 0.78); }
+.azit-hud-static { cursor: default; }
 .azit-week { display: flex; align-items: baseline; gap: 4px; font-weight: 800; flex: 0 0 auto; }
 .azit-week .wk { font-size: 14.5px; letter-spacing: -0.3px; line-height: 1; }
 .azit-top .stage-chip { position: static; display: flex; gap: 0; align-items: center; z-index: auto; overflow: hidden; min-width: 0; pointer-events: none; }
@@ -1359,27 +1365,35 @@ body { display: flex; justify-content: center; }
 .azit-caret { margin-left: auto; flex: 0 0 auto; font-size: 12px; line-height: 1; color: #6b5a48; padding-left: 2px; }
 
 .azit-detail[hidden] { display: none !important; }
-.azit-statcard { display: flex; flex-direction: column; gap: 5px; padding: 7px 10px 8px; }
-.azit-statcard .cat-head { gap: 6px; min-height: 16px; }
-.azit-statcard .cat-head .name { font-size: 12.5px; font-weight: 800; letter-spacing: -0.2px; }
-.azit-statcard .cat-head .meta { font-size: 10px; color: #7a6653; }
-.azit-statcard .cat-head .trait { font-size: 9.5px; padding: 2px 7px; background: rgba(255, 246, 228, 0.88); border-color: rgba(236, 216, 180, 0.9); }
+/* v3.6.1 — 5주차 이후 상태창은 항상 펼침: 스테이지(고양이·소품)를 덜 가리도록 컴팩트·반투명 유리 */
+.azit-statcard {
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 7px;
+  background: rgba(255, 251, 243, 0.5);
+  -webkit-backdrop-filter: blur(9px) saturate(1.12);
+  backdrop-filter: blur(9px) saturate(1.12);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 3px 10px rgba(52, 36, 20, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.azit-statcard .cat-head { gap: 5px; min-height: 14px; }
+.azit-statcard .cat-head .name { font-size: 12px; font-weight: 800; letter-spacing: -0.2px; }
+.azit-statcard .cat-head .meta { font-size: 9.5px; color: #7a6653; }
+.azit-statcard .cat-head .trait { margin-left: auto; font-size: 8.5px; padding: 1px 6px; background: rgba(255, 246, 228, 0.78); border-color: rgba(236, 216, 180, 0.8); }
 .azit-cond-row { display: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
 .azit-cond-row.on { display: flex; }
 .azit-cond-row .weather-banner-host, .azit-cond-row .condition-badge-host { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .azit-cond-row .post-ending-host { margin-bottom: 0; flex: 1 1 100%; }
 .azit-cond-row .territory-badge { font-size: 9.5px; padding: 3px 8px; }
-.azit-statcard .stat-grid { gap: 5px; }
-.azit-statcard .stat-cell .lb { font-size: 8.5px; margin-bottom: 2px; color: #7a6653; }
+.azit-statcard .stat-grid { gap: 4px; }
+.azit-statcard .stat-cell .lb { font-size: 8px; margin-bottom: 1px; color: #7a6653; }
 .azit-statcard .stat-cell .bar { height: 4px; background: rgba(140, 112, 82, 0.22); }
-.azit-statcard .stat-cell .v { font-size: 9px; margin-top: 1px; }
+.azit-statcard .stat-cell .v { font-size: 8.5px; margin-top: 1px; }
 .azit-statcard .need-row { gap: 4px; }
 .azit-statcard .need-chip {
   display: flex; align-items: center; justify-content: center; gap: 2px;
-  font-size: 9px; padding: 3px; border-radius: 8px; line-height: 1.1;
-  background: rgba(255, 253, 247, 0.74); border: 1px solid rgba(226, 212, 190, 0.85);
+  font-size: 8.5px; padding: 2px 3px; border-radius: 7px; line-height: 1.1;
+  background: rgba(255, 253, 247, 0.66); border: 1px solid rgba(226, 212, 190, 0.7);
 }
-.azit-statcard .need-chip b { display: inline; font-size: 10px; }
+.azit-statcard .need-chip b { display: inline; font-size: 9.5px; }
 .azit-statcard .need-chip.low { background: rgba(253, 241, 234, 0.92); border-color: #e7b3a1; }
 
 /* ---- 하단 플로팅 버튼 ---- */

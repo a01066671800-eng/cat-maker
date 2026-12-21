@@ -126,23 +126,21 @@ export function mountHome(shell, root) {
   const weekEl = el('div', { class: 'azit-week' });
   const apDots = el('span', { class: 'ap-dots azit-ap-dots' });
   const coinsEl = el('div', { class: 'hud-coins azit-coins' });
-  const hudCaret = el('span', { class: 'azit-caret', 'aria-hidden': 'true', text: '▾' });
+  // v3.6.1 — 상태창은 5주차 이후 항상 펼침(접힘 토글 제거): 위아래로 눌러야 나오지 않고 그냥 계속 보인다
   const hudToggle = el(
-    'button',
+    'div',
     {
-      type: 'button',
-      class: 'azit-glass azit-headbar azit-hud-toggle',
+      class: 'azit-glass azit-headbar azit-hud-toggle azit-hud-static',
       'data-hud-toggle': '1',
-      'aria-expanded': 'false',
-      'aria-label': '상태 자세히 보기',
+      'data-hud-static': '1',
     },
-    [weekEl, chipHost, el('span', { class: 'azit-sep', text: '|' }), apDots, el('span', { class: 'azit-sep', text: '|' }), coinsEl, hudCaret]
+    [weekEl, chipHost, el('span', { class: 'azit-sep', text: '|' }), apDots, el('span', { class: 'azit-sep', text: '|' }), coinsEl]
   );
 
   const headEl = el('div', { class: 'cat-head azit-cat-head' });
   const barsHost = el('div', { class: 'azit-bars' });
   const needsHost = el('div', { class: 'azit-needs' });
-  const detailCard = el('div', { class: 'azit-glass azit-statcard azit-detail', 'data-hud-detail': '1', hidden: true }, [headEl, barsHost, needsHost]);
+  const detailCard = el('div', { class: 'azit-glass azit-statcard azit-detail', 'data-hud-detail': '1' }, [headEl, barsHost, needsHost]);
 
   // 8차 — 엔딩 후 자유 아지트 배너 · 특수 기상 특보 칩 · 상태이상 배지 호스트 (조건이 있을 때만 표시)
   const postEndingHost = el('div', { class: 'post-ending-host azit-cond' });
@@ -155,19 +153,10 @@ export function mountHome(shell, root) {
 
   const topBar = el('header', { class: 'azit-top' }, [babyHudLine, hudToggle, condRow, detailCard]);
 
-  let hudExpanded = false;
-  function setHudExpanded(open) {
-    hudExpanded = !!open;
-    detailCard.hidden = !hudExpanded;
-    hudToggle.setAttribute('aria-expanded', String(hudExpanded));
-    hudToggle.setAttribute('aria-label', hudExpanded ? '상태 요약 접기' : '상태 자세히 보기');
-    hudCaret.textContent = hudExpanded ? '▴' : '▾';
-    topBar.classList.toggle('is-open', hudExpanded);
-    // 무대 위 액세서리 배지가 헤더 아래에 붙도록 높이를 다시 맞춘다
-    const accBadge = stageWrap.querySelector('.azit-acc-badge');
-    if (accBadge) accBadge.style.top = `${topBar.offsetHeight + 8}px`;
-  }
-  hudToggle.addEventListener('click', () => setHudExpanded(!hudExpanded));
+  // v3.6.1 — 접힘/펼침 토글 없음: 5주차 이후 상태창(스탯·생활수치)은 기본으로 항상 펼쳐진다
+  //   (1~4주차 아기 시절에는 CSS 가드([data-baby-phase="true"] .azit-detail)가 이 상태창을 숨긴다)
+  detailCard.hidden = false;
+  hudToggle.classList.add('is-static');
 
   const bubble = el('div', { class: 'bubble' });
   // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성: 1터치 진입 버튼(스케줄·돌봄·앨범·메뉴 + 이번 주 마감)
@@ -564,7 +553,7 @@ export function mountHome(shell, root) {
     needsHost.appendChild(shell.needChips());
 
     // v3.0 — 메인 버튼: 📅 이번 주 스케줄 · 🎮 미니게임 (주간 루프의 핵심, 1터치 진입)
-    //   + 🥣 돌봄 · 📸 추억 앨범 · ☰ 메뉴 + 🗺 동네로 나가기(보조 탐험) · ⏭ 이번 주 마감 (+ HUD 토글 1) = 8개 (≤ 10)
+    //   + 🥣 돌봄 · 📸 추억 앨범 · ☰ 메뉴 + 🗺 동네로 나가기(보조 탐험) · ⏭ 이번 주 마감 = 7개 (≤ 10, v3.6.1 상태창 상시 노출로 HUD 토글 제거)
     const schedInfo = typeof e.scheduleInfo === 'function' ? e.scheduleInfo() : null;
     scheduleBtn.innerHTML = '';
     scheduleBtn.dataset.executed = st.scheduleExecuted ? '1' : '0';
