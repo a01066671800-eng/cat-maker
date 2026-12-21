@@ -1,5 +1,7 @@
 // baby_minigames_v32.js
-// 〈길냥이 메이커 v3.2.1 → v4.0.1〉 1~4주차 아기 시절 미니게임 4종
+// 〈길냥이 메이커 v3.2.1 → v4.0.2〉 1~4주차 아기 시절 미니게임 4종
+//  · v4.0.2 — 어미젖·그루밍 전용 수채화 14장(7품종 × 2장) 통합: mom_suckle_{breed}.webp / mom_groom_{breed}.webp 메인 씬
+//    + 어미젖 꾹꾹이 젤리 발바닥 리듬 노트·판정 틀·쫀득 스쿼시·별빛 스파크 팡팡 업그레이드
 //  · v4.0.1 — 알밤2호(@albam2ho9) 님 비서 리메이크: 어미·아기 수채화 감성 + 3종 조작 완전 분리 (도형 고양이 0건)
 //    - mountBabyFeedMinigame    : 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 · 왼발/오른발 패드 14박자 리듬 노트·수축 링 PERFECT/GOOD/MISS 판정
 //    - mountBabyTouchMinigame   : ✋ 쭙쌍이 쓰다듬기 — 3부위 좋아하는 스팟 찾기·과속 페널티·14초 (v3.6.1 레거시 · baby_touch 는 v4.0 양손 꾹꾹이 모듈)
@@ -641,10 +643,246 @@ function drawPawStamp(ctx, x, y, size, alpha, color = '#ff87a6') {
 }
 
 /* =========================================================================
- * 1) 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 고양이 리듬게임 (v4.0.1 전면 리메이크)
- *  · 젖병·도형 고양이 제거 — 어미/아기 수채화 스프라이트 + 수채화 아지트 배경
- *  · 하단 [🐾 왼발 꾹] / [🐾 오른발 꾹] 패드 · 14박자 리듬 노트 & 수축 링
- *    PERFECT / GOOD / MISS 판정 · 스쿼시&틸트 · 발바닥 도장 · 우유방울 · 진동
+ * v4.0.2 전용 수채화 장면 + 젤리 발바닥 리듬 헬퍼
+ *  · assets/art/baby_scenes/mom_suckle_{breed}.webp — 어미가 옆으로 누워 아기에게 젖을 먹이는 장면 (7품종)
+ *  · assets/art/baby_scenes/mom_groom_{breed}.webp  — 어미가 고개 숙여 아기 머리를 핥아 재우는 장면 (7품종)
+ *  · 발바닥 젤리 노트/판정 틀 · 별빛 스파크 · 우유방울 — 도형 고양이 0건
+ * ========================================================================= */
+
+const BABY_SCENE_BASE = 'assets/art/baby_scenes/';
+
+const JELLY_PAW_PALETTE = Object.freeze({
+  left: { hi: '#fff2f7', mid: '#ff7aa6', deep: '#e1467d', glow: 'rgba(255, 118, 164, 0.85)' },
+  right: { hi: '#fff4ee', mid: '#ff9b7e', deep: '#e2674f', glow: 'rgba(255, 150, 124, 0.85)' },
+});
+
+const PAW_TOE_SPECS = Object.freeze([
+  { x: -0.46, y: -0.44, rx: 0.155, ry: 0.205, rot: -0.42 },
+  { x: -0.17, y: -0.66, rx: 0.165, ry: 0.225, rot: -0.14 },
+  { x: 0.17, y: -0.66, rx: 0.165, ry: 0.225, rot: 0.14 },
+  { x: 0.46, y: -0.44, rx: 0.155, ry: 0.205, rot: 0.42 },
+]);
+
+function tracePawSilhouette(c, s) {
+  // 말랑한 고양이 발바닥 육구 실루엣
+  c.beginPath();
+  c.moveTo(0, s * 0.46);
+  c.bezierCurveTo(-s * 0.30, s * 0.46, -s * 0.66, s * 0.16, -s * 0.60, -s * 0.12);
+  c.bezierCurveTo(-s * 0.56, -s * 0.34, -s * 0.26, -s * 0.36, -s * 0.10, -s * 0.24);
+  c.bezierCurveTo(-s * 0.04, -s * 0.20, s * 0.04, -s * 0.20, s * 0.10, -s * 0.24);
+  c.bezierCurveTo(s * 0.26, -s * 0.36, s * 0.56, -s * 0.34, s * 0.60, -s * 0.12);
+  c.bezierCurveTo(s * 0.66, s * 0.16, s * 0.30, s * 0.46, 0, s * 0.46);
+  c.closePath();
+}
+
+function drawSpark(c, x, y, r, rot, alpha, color) {
+  // 사방으로 반짝 터지는 4꼭지 별빛 스파크
+  c.save();
+  c.globalAlpha = Math.max(0, Math.min(1, alpha));
+  c.translate(x, y);
+  c.rotate(rot || 0);
+  c.fillStyle = color || '#ffe38b';
+  c.beginPath();
+  const long = r;
+  const short = r * 0.36;
+  for (let i = 0; i < 8; i += 1) {
+    const rad = i % 2 === 0 ? long : short;
+    const ang = (Math.PI / 4) * i;
+    const px = Math.cos(ang) * rad;
+    const py = Math.sin(ang) * rad;
+    if (i === 0) c.moveTo(px, py);
+    else c.lineTo(px, py);
+  }
+  c.closePath();
+  c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.beginPath();
+  c.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+function drawMilkDrop(c, x, y, r, alpha) {
+  // 반짝이는 우유방울
+  c.save();
+  c.globalAlpha = Math.max(0, Math.min(1, alpha));
+  c.fillStyle = '#fffdf7';
+  c.strokeStyle = 'rgba(228, 174, 118, 0.55)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(x, y - r * 1.5);
+  c.bezierCurveTo(x + r * 0.95, y - r * 0.35, x + r, y + r * 0.7, x, y + r);
+  c.bezierCurveTo(x - r, y + r * 0.7, x - r * 0.95, y - r * 0.35, x, y - r * 1.5);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = 'rgba(255, 255, 255, 0.95)';
+  c.beginPath();
+  c.ellipse(x - r * 0.32, y + r * 0.05, r * 0.22, r * 0.32, -0.35, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+function drawPawJelly(c, cx, cy, s, opts = {}) {
+  // 내려오는 말랑 3D 핑크 고양이 발바닥 젤리 (큰 육구 + 발가락 젤리 4개 + 광택 하이라이트)
+  const pal = JELLY_PAW_PALETTE[opts.side] || JELLY_PAW_PALETTE.left;
+  const alpha = opts.alpha ?? 1;
+  const sx = opts.scaleX ?? 1;
+  const sy = opts.scaleY ?? 1;
+  const rot = opts.rotation || 0;
+  c.save();
+  c.globalAlpha = Math.max(0, Math.min(1, alpha));
+  c.translate(cx, cy);
+
+  // 젤리 아래 부드러운 그림자
+  c.save();
+  c.fillStyle = 'rgba(150, 72, 104, 0.20)';
+  c.beginPath();
+  c.ellipse(s * 0.05, s * 0.66, s * 0.58 * sx, s * 0.17 * sy, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+
+  c.rotate(rot);
+  c.scale(sx, sy);
+  if (opts.glow) {
+    c.shadowColor = pal.glow;
+    c.shadowBlur = opts.glow;
+  }
+
+  // 큰 육구 — 유백광 그라데이션
+  const main = c.createRadialGradient(-s * 0.2, -s * 0.18, s * 0.04, 0, s * 0.05, s * 0.8);
+  main.addColorStop(0, pal.hi);
+  main.addColorStop(0.42, pal.mid);
+  main.addColorStop(1, pal.deep);
+  c.fillStyle = main;
+  c.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  c.lineWidth = Math.max(1.1, s * 0.055);
+  tracePawSilhouette(c, s);
+  c.fill();
+  c.stroke();
+  c.shadowBlur = 0;
+
+  // 발가락 젤리 4개
+  for (const toe of PAW_TOE_SPECS) {
+    c.save();
+    c.translate(toe.x * s, toe.y * s);
+    c.rotate(toe.rot);
+    const tg = c.createRadialGradient(-s * 0.05, -s * 0.07, s * 0.01, 0, 0, s * 0.34);
+    tg.addColorStop(0, pal.hi);
+    tg.addColorStop(0.5, pal.mid);
+    tg.addColorStop(1, pal.deep);
+    c.fillStyle = tg;
+    c.beginPath();
+    c.ellipse(0, 0, toe.rx * s, toe.ry * s, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+    c.lineWidth = Math.max(0.9, s * 0.042);
+    c.stroke();
+    c.restore();
+  }
+
+  // 광택 하이라이트 (촉촉한 젤리 코팅)
+  c.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  c.beginPath();
+  c.ellipse(-s * 0.2, -s * 0.05, s * 0.16, s * 0.085, -0.5, 0, Math.PI * 2);
+  c.fill();
+  c.beginPath();
+  c.ellipse(-s * 0.21, -s * 0.64, s * 0.055, s * 0.078, -0.12, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  c.beginPath();
+  c.ellipse(s * 0.24, s * 0.18, s * 0.1, s * 0.05, 0.5, 0, Math.PI * 2);
+  c.fill();
+  // 아래쪽 림 라이트
+  c.strokeStyle = 'rgba(255, 196, 218, 0.58)';
+  c.lineWidth = Math.max(1, s * 0.045);
+  c.beginPath();
+  c.ellipse(0, s * 0.3, s * 0.34, s * 0.1, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+  c.stroke();
+  c.restore();
+}
+
+function drawPawJellyFrame(c, cx, cy, s, opts = {}) {
+  // 하단 발바닥 젤리 실루엣 판정 틀 (점선 테두리 · 타이밍 가까울수록 반짝)
+  const hot = Math.max(0, Math.min(1, opts.hot ?? 0));
+  const alpha = opts.alpha ?? 1;
+  const sx = opts.scaleX ?? 1;
+  const sy = opts.scaleY ?? 1;
+  const t = opts.timeMs || 0;
+  c.save();
+  c.globalAlpha = Math.max(0, Math.min(1, alpha));
+  c.translate(cx, cy);
+  c.scale(sx, sy);
+
+  // 바쁜 수채화 배경 위에서도 틀이 또렷하게 보이도록 크림빛 젤리 몸체 + 밝은 테두리 언더레이
+  c.fillStyle = `rgba(255, 247, 238, ${(0.56 + hot * 0.22).toFixed(3)})`;
+  tracePawSilhouette(c, s);
+  c.fill();
+  for (const toe of PAW_TOE_SPECS) {
+    c.save();
+    c.translate(toe.x * s, toe.y * s);
+    c.rotate(toe.rot);
+    c.beginPath();
+    c.ellipse(0, 0, toe.rx * s, toe.ry * s, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  if (hot > 0.3) {
+    c.shadowColor = `rgba(255, 170, 200, ${(0.3 + hot * 0.5).toFixed(3)})`;
+    c.shadowBlur = 8 + hot * 12;
+  }
+  c.strokeStyle = 'rgba(255, 251, 245, 0.92)';
+  c.lineWidth = 6.4 + hot * 0.8;
+  tracePawSilhouette(c, s);
+  c.stroke();
+  for (const toe of PAW_TOE_SPECS) {
+    c.save();
+    c.translate(toe.x * s, toe.y * s);
+    c.rotate(toe.rot);
+    c.beginPath();
+    c.ellipse(0, 0, toe.rx * s, toe.ry * s, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+  }
+  // 점선 핑크 테두리 (타이밍 가까울수록 진하고 반짝)
+  c.strokeStyle = hot > 0.55 ? 'rgba(255, 92, 148, 0.98)' : 'rgba(255, 132, 172, 0.92)';
+  c.lineWidth = 2.5 + hot * 1.3;
+  c.setLineDash([6, 4]);
+  c.lineDashOffset = -t * 0.014;
+  tracePawSilhouette(c, s);
+  c.stroke();
+  for (const toe of PAW_TOE_SPECS) {
+    c.save();
+    c.translate(toe.x * s, toe.y * s);
+    c.rotate(toe.rot);
+    c.beginPath();
+    c.ellipse(0, 0, toe.rx * s, toe.ry * s, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+  }
+  c.setLineDash([]);
+  c.shadowBlur = 0;
+
+  // 타이밍이 가까워질수록 틀 주위 별빛 반짝
+  if (hot > 0.2) {
+    for (let i = 0; i < 3; i += 1) {
+      const a = t * 0.005 + (i * Math.PI * 2) / 3;
+      const rx = Math.cos(a) * s * 0.98;
+      const ry = Math.sin(a) * s * 0.92 - s * 0.1;
+      const twinkle = 0.55 + 0.45 * Math.sin(t * 0.02 + i * 2.1);
+      drawSpark(c, rx, ry, s * (0.13 + hot * 0.1), a * 0.5, hot * twinkle, i % 2 === 0 ? '#ffe07a' : '#ffb3cd');
+    }
+  }
+  c.restore();
+}
+
+/* =========================================================================
+ * 1) 🤱 어미젖 꾹꾹이 — 어미 품에 파고든 아기 고양이 리듬게임 (v4.0.2 전용 수채화 장면 + 젤리 발바닥 리듬)
+ *  · v4.0.2 — 정면 스탠딩 스프라이트 합성 제거 · 품종별 전용 수채화 일러스트
+ *    assets/art/baby_scenes/mom_suckle_{breed}.webp (어미가 옆으로 누워 아기에게 젖을 먹이는 장면)를 메인 캔버스 씬으로 사용
+ *  · 내려오는 말랑 3D 핑크 발바닥 젤리 노트 → 하단 발바닥 젤리 실루엣 판정 틀에 딱 포개지는 순간 PERFECT/GOOD/MISS
+ *  · 적중 시 장면 전체 줌+스쿼시&틸트 반동 · 판정 틀 쫀득 스쿼시 · 분홍/금빛 이중 확산 링 · 별빛 스파크 · 하트 · 우유방울 · 발바닥 도장 팡팡
+ *  · 하단 [🐾 왼발 꾹] / [🐾 오른발 꾹] 젤리 패드 · 14박자 리듬 노트 & 수축 링 · root.dataset 규격 유지
  * ========================================================================= */
 
 export function mountBabyFeedMinigame(container, ctx = {}) {
@@ -654,6 +892,8 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
   const sfx = createSoundFx(ctx);
 
   const bgEntry = assets.bg('assets/art/bg/bg_azit_shelter_spring.webp');
+  // v4.0.2 메인 씬: 품종별 어미젖 수채화 일러스트 (장면 로드 전/실패 시에만 수채화 스프라이트로 폴백)
+  const sceneEntry = assets.load(`${BABY_SCENE_BASE}mom_suckle_${motherBreed}.webp`);
   const motherSleepy = assets.sprite(motherBreed, 'sleepy');
   const motherHappy = assets.sprite(motherBreed, 'happy');
   const babyHungry = assets.sprite(babyBreed, 'hungry');
@@ -665,8 +905,10 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
     title: '🤱 어미젖 꾹꾹이',
     subtitle: '어미 품에 파고들어 왼발·오른발 번갈아 꾹꾹!',
   });
+  ui.root.dataset.scene = `mom_suckle_${motherBreed}`;
+  ui.root.dataset.sceneReady = '0';
 
-  // 하단 양손 엄지 패드
+  // 하단 양손 엄지 젤리 패드
   const padBar = document.createElement('div');
   padBar.style.cssText = [
     'display:grid',
@@ -677,6 +919,15 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
     'border-top:1px solid rgba(154,116,78,0.16)',
     'touch-action:none',
   ].join(';');
+
+  const padRestShadow = (side) =>
+    side === 'left'
+      ? '0 5px 0 #d9557f, 0 9px 14px rgba(217,85,127,0.28), inset 0 2px 3px rgba(255,255,255,0.85)'
+      : '0 5px 0 #d95f56, 0 9px 14px rgba(217,95,86,0.28), inset 0 2px 3px rgba(255,255,255,0.85)';
+  const padPressShadow = (side) =>
+    side === 'left'
+      ? '0 1px 0 #d9557f, 0 3px 7px rgba(217,85,127,0.24), inset 0 2px 7px rgba(190,60,100,0.28)'
+      : '0 1px 0 #d95f56, 0 3px 7px rgba(217,95,86,0.24), inset 0 2px 7px rgba(190,70,60,0.28)';
 
   const makePad = (label, side) => {
     const btn = document.createElement('button');
@@ -689,12 +940,15 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
       'border-radius:16px',
       'font-size:15px',
       'font-weight:800',
-      'color:#5b3721',
-      'background:linear-gradient(180deg,#ffe8cf,#ffd2ad)',
-      'box-shadow:0 4px 0 #dfa97f',
+      'color:#6a2c45',
+      side === 'left'
+        ? 'background:radial-gradient(circle at 28% 20%, #fff7fb 0%, #ffd6e4 32%, #ff9cbd 70%, #f26d95 100%)'
+        : 'background:radial-gradient(circle at 28% 20%, #fff8f4 0%, #ffdcd2 32%, #ffab95 70%, #f27b6c 100%)',
+      `box-shadow:${padRestShadow(side)}`,
       'cursor:pointer',
       'touch-action:none',
-      'transition:transform 0.06s ease',
+      'transition:transform 0.05s ease, box-shadow 0.05s ease, filter 0.05s ease',
+      'text-shadow:0 1px 0 rgba(255,255,255,0.65)',
     ].join(';');
     return btn;
   };
@@ -731,14 +985,18 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
   let rafId = 0;
   const startTime = performance.now();
 
-  let babySquash = 0;
-  let babyTilt = 0;
+  let babySquash = 0; // 장면 전체(아기) 스쿼시 반동
+  let babyTilt = 0; // 장면 전체 틸트 반동
   let motherBounce = 0;
+  let sceneZoom = 0; // 적중 순간 장면 줌 펀치
+  const targetSquash = { left: 0, right: 0 }; // 판정 틀 젤리 쫀득 스쿼시
   let activeFlashSide = null;
   let activeFlashUntil = 0;
 
-  const particles = [];
-  const stamps = [];
+  const particles = []; // 하트 · 우유방울
+  const sparks = []; // 별빛 스파크
+  const rings = []; // 분홍/금빛 확산 링
+  const stamps = []; // 핑크 발바닥 도장
   const floatTexts = [];
 
   const laneX = {
@@ -747,40 +1005,173 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
   };
   const targetY = ui.height - 34;
 
-  const spawnFeedback = (side, label, color, strong = false) => {
+  const spawnFeedback = (side, label, color, strong = false, tier = 'good') => {
     const px = laneX[side];
-    const py = targetY - 12;
+    const py = targetY;
+    const isPerfect = tier === 'perfect';
+    const isGood = tier === 'good';
     floatTexts.push({
       text: label,
       x: px,
-      y: py - 18,
-      vy: -0.9,
+      y: py - 44,
+      vy: -0.95,
       alpha: 1,
       color,
-      size: strong ? 19 : 15,
+      size: isPerfect ? (strong ? 21 : 19) : 15,
     });
-    if (strong || label.startsWith('GOOD')) {
-      stamps.push({
-        x: px + (Math.random() - 0.5) * 26,
-        y: targetY - 6 + (Math.random() - 0.5) * 10,
-        size: strong ? 24 : 18,
-        alpha: 0.9,
+    if (!isPerfect && !isGood) return;
+
+    const comboScale = combo >= 10 ? 1.75 : combo >= 7 ? 1.45 : combo >= 5 ? 1.25 : combo >= 3 ? 1.1 : 1;
+    const power = isPerfect ? comboScale : 0.55 * Math.min(1.2, comboScale);
+
+    // 1) 분홍/금빛 이중 확산 링
+    rings.push({
+      x: px,
+      y: py,
+      r: 16,
+      vr: 3.4 + power,
+      life: 1,
+      decay: 0.04,
+      width: 7,
+      color: '255, 122, 166',
+      alpha: 0.9,
+      squash: 0.9,
+    });
+    if (isPerfect) {
+      rings.push({
+        x: px,
+        y: py,
+        r: 8,
+        vr: 2.6 + power * 0.8,
+        life: 1,
+        decay: 0.032,
+        width: 4.5,
+        color: '255, 206, 112',
+        alpha: 0.95,
+        squash: 0.9,
+        delay: 2,
       });
-      const count = strong ? 9 : 5;
-      for (let i = 0; i < count; i += 1) {
-        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
-        const spd = 1.4 + Math.random() * (strong ? 3.2 : 2.1);
-        particles.push({
-          x: ui.width * 0.5 + (Math.random() - 0.5) * 44,
-          y: ui.height * 0.56,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 0.8,
-          r: strong ? 4.5 : 3.5,
-          alpha: 1,
-          kind: i % 3 === 0 ? 'heart' : 'milk',
+      if (combo >= 5) {
+        rings.push({
+          x: px,
+          y: py,
+          r: 4,
+          vr: 4.2 + power,
+          life: 1,
+          decay: 0.03,
+          width: 3,
+          color: '255, 236, 176',
+          alpha: 0.85,
+          squash: 0.9,
+          delay: 5,
         });
       }
     }
+
+    // 2) 사방으로 팡 튀는 별빛 스파크
+    const sparkCount = Math.round((isPerfect ? 9 : 4) * power);
+    for (let i = 0; i < sparkCount; i += 1) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (1.5 + Math.random() * (isPerfect ? 3.4 : 2.0)) * (0.8 + power * 0.5);
+      sparks.push({
+        x: px + (Math.random() - 0.5) * 10,
+        y: py + (Math.random() - 0.5) * 10,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.6,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.26,
+        size: (isPerfect ? 5 : 3.5) + Math.random() * 3.5 * Math.min(1.4, power),
+        life: 1,
+        decay: 0.024 + Math.random() * 0.012,
+        color: i % 3 === 0 ? '#ffe38b' : i % 3 === 1 ? '#ff8fb5' : '#fff6cf',
+      });
+    }
+
+    // 3) 하트 + 우유방울 파티클
+    const dropCount = Math.round((isPerfect ? 11 : 5) * power);
+    for (let i = 0; i < dropCount; i += 1) {
+      const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+      const spd = 1.3 + Math.random() * (isPerfect ? 3.1 : 2.0);
+      particles.push({
+        x: px + (Math.random() - 0.5) * 26,
+        y: py - 8 + (Math.random() - 0.5) * 12,
+        vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 0.9,
+        vy: Math.sin(ang) * spd - 0.9,
+        r: (isPerfect ? 3.4 : 2.8) + Math.random() * 1.8,
+        alpha: 1,
+        kind: i % 3 === 1 ? 'milk' : 'heart',
+      });
+    }
+
+    // 4) 핑크 발바닥 도장
+    const stampCount = isPerfect ? (combo >= 7 ? 3 : 2) : 1;
+    for (let i = 0; i < stampCount; i += 1) {
+      stamps.push({
+        x: px + (i === 0 ? 0 : (Math.random() - 0.5) * 46),
+        y: py - 4 + (i === 0 ? 0 : (Math.random() - 0.5) * 24),
+        size: isPerfect ? (i === 0 ? 30 : 20) : 18,
+        alpha: 0.95,
+        rot: (Math.random() - 0.5) * 0.5,
+      });
+    }
+  };
+
+  // 5콤보·10콤보 이상에서 화면 가운데 한 번 더 팡! 터지는 콤보 버스트
+  const comboBurst = (n) => {
+    const cx = ui.width * 0.5;
+    const cy = ui.height * 0.44;
+    const big = n >= 10 ? 1.5 : 1.15;
+    rings.push({
+      x: cx,
+      y: cy,
+      r: 24,
+      vr: 4.6 * big,
+      life: 1,
+      decay: 0.036,
+      width: 8,
+      color: '255, 120, 165',
+      alpha: 0.85,
+      squash: 0.72,
+    });
+    rings.push({
+      x: cx,
+      y: cy,
+      r: 12,
+      vr: 3.4 * big,
+      life: 1,
+      decay: 0.03,
+      width: 5,
+      color: '255, 208, 120',
+      alpha: 0.9,
+      squash: 0.72,
+      delay: 3,
+    });
+    const count = Math.round((n >= 10 ? 16 : 10) * big);
+    for (let i = 0; i < count; i += 1) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = (1.8 + Math.random() * 2.8) * big;
+      sparks.push({
+        x: cx + Math.cos(ang) * 12,
+        y: cy + Math.sin(ang) * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.4,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.24,
+        size: 5 + Math.random() * 5 * big,
+        life: 1,
+        decay: 0.022 + Math.random() * 0.012,
+        color: i % 3 === 0 ? '#ffe38b' : i % 3 === 1 ? '#ff8fb5' : '#fff3c4',
+      });
+    }
+    floatTexts.push({
+      text: `${n} COMBO! ✨`,
+      x: ui.width * 0.5,
+      y: ui.height * 0.3,
+      vy: -0.7,
+      alpha: 1,
+      color: '#e8587f',
+      size: 20,
+    });
   };
 
   const finishGame = () => {
@@ -817,7 +1208,7 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
       combo = 0;
       babyTilt = side === 'left' ? -0.14 : 0.14;
       sfx.miss();
-      spawnFeedback(side, 'MISS', '#9b7c68', false);
+      spawnFeedback(side, 'MISS', '#9b7c68', false, 'miss');
       ui.root.dataset.combo = String(combo);
       return;
     }
@@ -828,7 +1219,7 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
       combo = 0;
       babyTilt = side === 'left' ? -0.16 : 0.16;
       sfx.miss();
-      spawnFeedback(side, '엇박 MISS', '#c76565', false);
+      spawnFeedback(side, '엇박 MISS', '#c76565', false, 'miss');
       ui.root.dataset.combo = String(combo);
       return;
     }
@@ -842,29 +1233,34 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
       hits += 1;
       combo += 1;
       milkGauge = Math.min(100, milkGauge + 100 / TOTAL_BEATS + 1.8);
-      babySquash = 0.24;
+      babySquash = 0.26;
       babyTilt = side === 'left' ? -0.15 : 0.15;
       motherBounce = 0.08;
+      sceneZoom = 0.05;
+      targetSquash[side] = 1;
       navigator.vibrate?.(16);
       sfx.perfect();
-      spawnFeedback(side, combo >= 3 ? `PERFECT x${combo}` : 'PERFECT!', '#e85d75', true);
+      spawnFeedback(side, combo >= 3 ? `PERFECT x${combo}` : 'PERFECT!', '#e85d75', true, 'perfect');
+      if (combo >= 5 && combo % 5 === 0) comboBurst(combo);
     } else if (diff <= GOOD_MS) {
       candidate.result = 'good';
       score += 1;
       hits += 1;
       combo += 1;
       milkGauge = Math.min(100, milkGauge + (100 / TOTAL_BEATS) * 0.72);
-      babySquash = 0.15;
+      babySquash = 0.16;
       babyTilt = side === 'left' ? -0.1 : 0.1;
       motherBounce = 0.05;
+      sceneZoom = 0.03;
+      targetSquash[side] = 0.62;
       navigator.vibrate?.(10);
       sfx.good();
-      spawnFeedback(side, 'GOOD!', '#eb8c42', false);
+      spawnFeedback(side, 'GOOD!', '#eb8c42', false, 'good');
     } else {
       candidate.result = 'miss';
       combo = 0;
       sfx.miss();
-      spawnFeedback(side, 'MISS', '#9b7c68', false);
+      spawnFeedback(side, 'MISS', '#9b7c68', false, 'miss');
     }
 
     ui.root.dataset.score = String(score);
@@ -881,11 +1277,16 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
       try {
         btn.setPointerCapture(e.pointerId);
       } catch (_) {}
-      btn.style.transform = 'translateY(3px) scale(0.97)';
+      // 젤리를 꾹 누르는 쫀득한 반응
+      btn.style.transform = 'translateY(4px) scale(0.96, 0.9)';
+      btn.style.boxShadow = padPressShadow(side);
+      btn.style.filter = 'brightness(1.06) saturate(1.08)';
       judgePress(side, performance.now() - startTime);
     };
     const onUp = () => {
       btn.style.transform = 'translateY(0) scale(1)';
+      btn.style.boxShadow = padRestShadow(side);
+      btn.style.filter = '';
     };
     btn.addEventListener('pointerdown', onDown);
     btn.addEventListener('pointerup', onUp);
@@ -910,7 +1311,7 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
         n.judged = true;
         n.result = 'miss';
         combo = 0;
-        spawnFeedback(n.side, 'MISS', '#9b7c68', false);
+        spawnFeedback(n.side, 'MISS', '#9b7c68', false, 'miss');
       }
     }
 
@@ -918,128 +1319,148 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
     babySquash *= 0.84;
     babyTilt *= 0.84;
     motherBounce *= 0.86;
+    sceneZoom *= 0.86;
+    targetSquash.left *= 0.82;
+    targetSquash.right *= 0.82;
 
     const c = ui.c2d;
     c.clearRect(0, 0, ui.width, ui.height);
 
-    // 1. 수채화 아지트 배경
-    if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.95)) {
-      c.fillStyle = '#faeedc';
-      c.fillRect(0, 0, ui.width, ui.height);
+    // 1. 품종 전용 수채화 장면 (어미가 옆으로 누워 아기에게 젖을 먹이는 mom_suckle_{breed})
+    //    적중 반동: 장면 전체 줌 + 스쿼시 + 틸트
+    let sceneDrawn = false;
+    if (sceneEntry.loaded && sceneEntry.img.naturalWidth > 0) {
+      const iw = sceneEntry.img.naturalWidth;
+      const ih = sceneEntry.img.naturalHeight;
+      const cover = Math.max((ui.width + 28) / iw, (ui.height + 28) / ih);
+      const zoom = 1 + sceneZoom;
+      const sx = zoom * (1 + babySquash * 0.42);
+      const sy = zoom * (1 - babySquash * 0.36);
+      const dw = iw * cover;
+      const dh = ih * cover;
+      c.save();
+      c.translate(ui.width * 0.5, ui.height * 0.5);
+      c.rotate(babyTilt * 0.12);
+      c.scale(sx, sy);
+      c.drawImage(sceneEntry.img, -dw * 0.5, -dh * 0.5, dw, dh);
+      c.restore();
+      sceneDrawn = true;
+      ui.root.dataset.sceneReady = '1';
     }
-    c.fillStyle = 'rgba(255, 249, 238, 0.32)';
-    c.fillRect(0, 0, ui.width, ui.height);
-
-    // 포근한 둥지 담요
-    c.save();
-    c.fillStyle = 'rgba(255, 232, 206, 0.88)';
-    c.beginPath();
-    c.ellipse(ui.width * 0.5, ui.height * 0.62, 138, 48, 0, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-
-    // 2. 어미 고양이 수채화 스프라이트 (큼직하게)
-    const mEntry = combo >= 3 ? motherHappy : motherSleepy;
-    const mDrawn = drawSpriteCentered(c, mEntry, ui.width * 0.5, ui.height * 0.44, 178, {
-      scaleX: 1 + motherBounce * 0.5,
-      scaleY: 1 - motherBounce * 0.35,
-    });
-
-    // 3. 어미 품에 파고든 아기 고양이 수채화 스프라이트 (작게)
-    const bEntry = milkGauge >= 35 || combo >= 2 ? babyHappy : babyHungry;
-    const bDrawn = drawSpriteCentered(
-      c,
-      bEntry,
-      ui.width * 0.5 + babyTilt * 36,
-      ui.height * 0.56,
-      96,
-      {
+    if (!sceneDrawn) {
+      // 폴백: 장면 로드 전/실패 시에만 수채화 아지트 배경 + 어미/아기 스프라이트
+      if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.95)) {
+        c.fillStyle = '#faeedc';
+        c.fillRect(0, 0, ui.width, ui.height);
+      }
+      const mEntry = combo >= 3 ? motherHappy : motherSleepy;
+      drawSpriteCentered(c, mEntry, ui.width * 0.5, ui.height * 0.44, 178, {
+        scaleX: 1 + motherBounce * 0.5,
+        scaleY: 1 - motherBounce * 0.35,
+      });
+      const bEntry = milkGauge >= 35 || combo >= 2 ? babyHappy : babyHungry;
+      drawSpriteCentered(c, bEntry, ui.width * 0.5 + babyTilt * 36, ui.height * 0.56, 96, {
         scaleX: 1 + babySquash,
         scaleY: 1 - babySquash * 0.72,
         rotation: babyTilt,
-      }
-    );
-
-    if (!mDrawn && !bDrawn) {
-      c.fillStyle = '#7c5234';
-      c.font = '700 13px sans-serif';
-      c.textAlign = 'center';
-      c.fillText('수채화 스프라이트 불러오는 중...', ui.width * 0.5, ui.height * 0.5);
+      });
     }
 
-    // 4. 리듬 레인 & 타겟 링 (왼발 / 오른발)
+    // 리듬 레인·젤리가 또렷하게 보이도록 은은한 크림 베일
+    c.fillStyle = 'rgba(255, 248, 236, 0.14)';
+    c.fillRect(0, 0, ui.width, ui.height);
+
+    // 2. 리듬 레인 & 하단 발바닥 젤리 실루엣 판정 틀 (왼발 / 오른발)
     for (const side of ['left', 'right']) {
       const lx = laneX[side];
       const isFlash = activeFlashSide === side && elapsed < activeFlashUntil;
 
       c.save();
-      c.strokeStyle = 'rgba(199, 138, 92, 0.25)';
+      c.strokeStyle = isFlash ? 'rgba(239, 111, 130, 0.42)' : 'rgba(199, 138, 92, 0.26)';
       c.lineWidth = 2;
       c.setLineDash([5, 5]);
       c.beginPath();
-      c.moveTo(lx, 18);
-      c.lineTo(lx, targetY - 22);
+      c.moveTo(lx, 14);
+      c.lineTo(lx, targetY - 34);
       c.stroke();
       c.restore();
 
-      c.save();
-      c.fillStyle = isFlash ? 'rgba(255, 165, 188, 0.45)' : 'rgba(255, 250, 242, 0.78)';
-      c.strokeStyle = isFlash ? '#ef6f82' : '#d29a6c';
-      c.lineWidth = isFlash ? 3.5 : 2.5;
-      c.beginPath();
-      c.arc(lx, targetY, 22, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.restore();
+      // 다음 노트와의 거리로 타이밍 임박도 계산 (가까울수록 틀 반짝)
+      let nearest = Infinity;
+      for (const n of notes) {
+        if (n.judged || n.side !== side) continue;
+        const rem = n.hitTime - elapsed;
+        if (rem >= -GOOD_MS && rem < nearest) nearest = rem;
+      }
+      const hot = nearest === Infinity ? 0 : Math.max(0, Math.min(1, 1 - nearest / 520));
+
+      const sq = targetSquash[side];
+      drawPawJellyFrame(c, lx, targetY, 32, {
+        hot: isFlash ? 1 : hot,
+        timeMs: elapsed,
+        alpha: 0.95,
+        scaleX: 1 + sq * 0.34 + (isFlash ? 0.05 : 0),
+        scaleY: 1 - sq * 0.3,
+      });
     }
 
-    // 다가오는 리듬 노트 & 수축 가이드 링
+    // 3. 내려오는 리듬 노트 — 말랑 3D 핑크 발바닥 젤리 (틀 안에 딱 포개져 쏙 들어온다)
     for (const n of notes) {
       if (n.judged) continue;
       const remain = n.hitTime - elapsed;
       if (remain > TRAVEL_MS || remain < -GOOD_MS - 40) continue;
 
       const progress = 1 - remain / TRAVEL_MS;
-      const ny = 18 + progress * (targetY - 18);
+      const eased = progress * 0.65 + progress * progress * (3 - 2 * progress) * 0.35;
+      const ny = 4 + eased * (targetY - 4);
       const lx = laneX[n.side];
+      const noteSize = 19 + progress * 5.5;
+      const wobble = Math.sin(elapsed * 0.012 + n.id) * 0.06 * (1 - progress * 0.6);
+      const hot = Math.max(0, Math.min(1, 1 - remain / 360));
 
-      // 타겟 수축 링
-      if (remain > -60 && remain < 520) {
-        const ringR = 22 + Math.max(0, remain / 520) * 24;
-        c.save();
-        c.strokeStyle = n.side === 'left' ? 'rgba(240,120,145,0.7)' : 'rgba(240,155,90,0.7)';
-        c.lineWidth = 2.5;
-        c.beginPath();
-        c.arc(lx, targetY, ringR, 0, Math.PI * 2);
-        c.stroke();
-        c.restore();
-      }
-
-      // 떨어지는 박자 노트 (발바닥 모양)
-      c.save();
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(lx, ny, 16, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-      drawPawStamp(
-        c,
-        lx,
-        ny,
-        22,
-        0.95,
-        n.side === 'left' ? '#ef6f82' : '#f0944d'
-      );
+      drawPawJelly(c, lx, ny, noteSize, {
+        side: n.side,
+        rotation: wobble,
+        alpha: remain < 0 ? 0.85 : 1,
+        glow: 4 + hot * 12,
+      });
     }
 
-    // 5. 발바닥 도장 / 우유방울 / 하트 / 판정 텍스트
+    // 4. 확산 링 (분홍/금빛 파동)
+    for (let i = rings.length - 1; i >= 0; i -= 1) {
+      const r = rings[i];
+      if (r.delay > 0) {
+        r.delay -= 1;
+        continue;
+      }
+      r.r += r.vr;
+      r.life -= r.decay;
+      if (r.life <= 0) {
+        rings.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = Math.max(0, r.life);
+      c.strokeStyle = `rgba(${r.color}, ${(r.life * r.alpha).toFixed(3)})`;
+      c.lineWidth = Math.max(0.8, r.width * r.life);
+      c.beginPath();
+      c.ellipse(r.x, r.y, r.r, r.r * (r.squash ?? 1), 0, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+
+    // 5. 발바닥 도장 / 우유방울 · 하트 · 별빛 스파크 / 판정 텍스트
     for (let i = stamps.length - 1; i >= 0; i -= 1) {
       const s = stamps[i];
       s.alpha -= 0.02;
       if (s.alpha <= 0) {
         stamps.splice(i, 1);
       } else {
-        drawPawStamp(c, s.x, s.y, s.size, s.alpha, '#ff7e9d');
+        c.save();
+        c.translate(s.x, s.y);
+        c.rotate(s.rot || 0);
+        drawPawStamp(c, 0, 0, s.size, s.alpha, '#ff7e9d');
+        c.restore();
       }
     }
 
@@ -1053,20 +1474,32 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
         particles.splice(i, 1);
         continue;
       }
-      c.save();
-      c.globalAlpha = p.alpha;
       if (p.kind === 'heart') {
+        c.save();
+        c.globalAlpha = p.alpha;
         c.fillStyle = '#ff6f91';
         c.font = '700 13px sans-serif';
         c.textAlign = 'center';
         c.fillText('♥', p.x, p.y);
+        c.restore();
       } else {
-        c.fillStyle = '#ffffff';
-        c.beginPath();
-        c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        c.fill();
+        drawMilkDrop(c, p.x, p.y, p.r, p.alpha);
       }
-      c.restore();
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i -= 1) {
+      const sp = sparks[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vx *= 0.985;
+      sp.vy = sp.vy * 0.985 + 0.045;
+      sp.rot += sp.vrot;
+      sp.life -= sp.decay;
+      if (sp.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      drawSpark(c, sp.x, sp.y, sp.size * (0.6 + sp.life * 0.7), sp.rot, Math.min(1, sp.life * 1.2), sp.color);
     }
 
     for (let i = floatTexts.length - 1; i >= 0; i -= 1) {
@@ -1079,9 +1512,12 @@ export function mountBabyFeedMinigame(container, ctx = {}) {
       }
       c.save();
       c.globalAlpha = f.alpha;
-      c.fillStyle = f.color;
+      c.lineWidth = 4;
+      c.strokeStyle = 'rgba(255,255,255,0.88)';
       c.font = `800 ${f.size}px sans-serif`;
       c.textAlign = 'center';
+      c.strokeText(f.text, f.x, f.y);
+      c.fillStyle = f.color;
       c.fillText(f.text, f.x, f.y);
       c.restore();
     }
@@ -1840,9 +2276,10 @@ export function mountBabyTouchMinigame(container, ctx = {}) {
 }
 
 /* =========================================================================
- * 3) 👅 어미냥이 그루밍 재우기 — 손가락으로 직접 쓱쓱 문지르는 그루밍 스트로크 (v4.0.1 전면 리메이크)
- *  · 좌/우 버튼·도형 고양이 제거 — 어미(_happy→_sleepy)·아기(_hungry→_happy→_sleepy, 과속 시 _angry)
- *  · 수채화 스프라이트 + 분홍 그루밍 궤적 · 하트 · 별빛 · Zzz · 졸음 게이지 0→100%
+ * 3) 👅 어미냥이 그루밍 재우기 — 손가락으로 직접 쓱쓱 문지르는 그루밍 스트로크 (v4.0.2 전용 수채화 장면)
+ *  · v4.0.2 — 정면 스탠딩 스프라이트 합성 제거 · 품종별 전용 수채화 일러스트
+ *    assets/art/baby_scenes/mom_groom_{breed}.webp (어미가 고개 숙여 아기 머리·볼을 핥아 재우는 장면)를 메인 캔버스 씬으로 사용
+ *  · 손가락 그루밍 스트로크(분홍 궤적·하트·별빛·Zzz) · 과속 시 잠투정 흔들림+쿨다운 · 졸음 0→100% · root.dataset 규격 유지
  * ========================================================================= */
 
 export function mountBabySleepMinigame(container, ctx = {}) {
@@ -1852,6 +2289,8 @@ export function mountBabySleepMinigame(container, ctx = {}) {
   const sfx = createSoundFx(ctx);
 
   const bgEntry = assets.bg('assets/art/bg/bg_azit_shelter_spring.webp');
+  // v4.0.2 메인 씬: 품종별 어미 그루밍 수채화 일러스트 (장면 로드 전/실패 시에만 수채화 스프라이트로 폴백)
+  const sceneEntry = assets.load(`${BABY_SCENE_BASE}mom_groom_${motherBreed}.webp`);
   const motherHappy = assets.sprite(motherBreed, 'happy');
   const motherSleepy = assets.sprite(motherBreed, 'sleepy');
   const babyHungry = assets.sprite(babyBreed, 'hungry');
@@ -1865,6 +2304,8 @@ export function mountBabySleepMinigame(container, ctx = {}) {
     title: '👅 어미냥이 그루밍 재우기',
     subtitle: '아기 고양이 머리·볼·등을 살살 쓸어 핥아주며 재워 주세요!',
   });
+  ui.root.dataset.scene = `mom_groom_${motherBreed}`;
+  ui.root.dataset.sceneReady = '0';
 
   const DURATION_MS = 14000;
   const MAX_SCORE = 100;
@@ -2064,33 +2505,61 @@ export function mountBabySleepMinigame(container, ctx = {}) {
     const c = ui.c2d;
     c.clearRect(0, 0, ui.width, ui.height);
 
-    // 1. 배경 + 밤하늘 포근 톤
-    if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.92)) {
-      c.fillStyle = '#e8e2f5';
-      c.fillRect(0, 0, ui.width, ui.height);
+    const shaking = shakeAmp > 0.3;
+    const shakeX = shaking ? (Math.random() - 0.5) * shakeAmp * 1.6 : 0;
+    const shakeY = shaking ? (Math.random() - 0.5) * shakeAmp * 1.1 : 0;
+    const breathing = Math.sin(now * 0.0028) * 0.012;
+    const sleepZoom = 1 + (drowsiness / 100) * 0.035;
+
+    // 1. 품종 전용 수채화 장면 (어미가 고개 숙여 아기 머리·볼을 핥아 재우는 mom_groom_{breed})
+    let sceneDrawn = false;
+    if (sceneEntry.loaded && sceneEntry.img.naturalWidth > 0) {
+      const iw = sceneEntry.img.naturalWidth;
+      const ih = sceneEntry.img.naturalHeight;
+      const cover = Math.max((ui.width + 28) / iw, (ui.height + 28) / ih);
+      const dw = iw * cover;
+      const dh = ih * cover;
+      c.save();
+      c.translate(ui.width * 0.5 + shakeX, ui.height * 0.5 + shakeY);
+      c.rotate(babySway * 0.35 + breathing);
+      c.scale(sleepZoom, sleepZoom);
+      c.drawImage(sceneEntry.img, -dw * 0.5, -dh * 0.5, dw, dh);
+      c.restore();
+      sceneDrawn = true;
+      ui.root.dataset.sceneReady = '1';
     }
-    const nightAlpha = 0.14 + (drowsiness / 100) * 0.28;
+    if (!sceneDrawn) {
+      // 폴백: 장면 로드 전/실패 시에만 수채화 아지트 배경 + 어미/아기 스프라이트
+      if (!drawCoverImage(c, bgEntry, ui.width, ui.height, 0.92)) {
+        c.fillStyle = '#e8e2f5';
+        c.fillRect(0, 0, ui.width, ui.height);
+      }
+      const mEntry = drowsiness >= 65 ? motherSleepy : motherHappy;
+      drawSpriteCentered(c, mEntry, ui.width * 0.34 + shakeX, ui.height * 0.48 + shakeY, 176);
+      let bEntry = babyHungry;
+      if (now < angryUntil) bEntry = babyAngry;
+      else if (drowsiness >= 55) bEntry = babySleepy;
+      else if (drowsiness >= 20) bEntry = babyHappy;
+      drawSpriteCentered(c, bEntry, babyZone.cx + shakeX, babyZone.cy + shakeY, 126, {
+        rotation: babySway,
+      });
+    }
+
+    // 2. 밤하늘 포근 톤 (졸음이 오를수록 은은하게 잠드는 색 · 잠투정 순간 붉은 기)
+    const nightAlpha = 0.05 + (drowsiness / 100) * 0.24;
     c.fillStyle = `rgba(38, 34, 68, ${nightAlpha.toFixed(3)})`;
     c.fillRect(0, 0, ui.width, ui.height);
+    if (now < angryUntil) {
+      c.fillStyle = 'rgba(210, 84, 92, 0.12)';
+      c.fillRect(0, 0, ui.width, ui.height);
+    }
 
-    // 2. 어미 고양이 스프라이트 (곁에서 지켜보며 핥아주는 구도)
-    const mEntry = drowsiness >= 65 ? motherSleepy : motherHappy;
-    drawSpriteCentered(c, mEntry, ui.width * 0.34, ui.height * 0.48, 176);
-
-    // 3. 아기 고양이 스프라이트
-    let bEntry = babyHungry;
-    if (now < angryUntil) bEntry = babyAngry;
-    else if (drowsiness >= 55) bEntry = babySleepy;
-    else if (drowsiness >= 20) bEntry = babyHappy;
-
-    const shakeX = shakeAmp > 0.3 ? (Math.random() - 0.5) * shakeAmp : 0;
-    drawSpriteCentered(c, bEntry, babyZone.cx + shakeX, babyZone.cy, 126, {
-      rotation: babySway,
-    });
-
-    // 그루밍 안내 하이라이트 링
+    // 3. 그루밍 안내 하이라이트 링 (아기 머리·볼 위치)
     c.save();
-    c.strokeStyle = 'rgba(255, 182, 203, 0.48)';
+    const ringPulse = 0.5 + 0.5 * Math.sin(now * 0.005);
+    c.strokeStyle = now < angryUntil
+      ? 'rgba(235, 108, 120, 0.62)'
+      : `rgba(255, 176, 202, ${(0.36 + ringPulse * 0.26).toFixed(3)})`;
     c.lineWidth = 2;
     c.setLineDash([6, 6]);
     c.beginPath();
