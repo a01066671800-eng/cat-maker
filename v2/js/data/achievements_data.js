@@ -96,18 +96,18 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_rich_butler',
     title: '간식 재벌',
-    description: '보유 골드 10,000G 이상을 모았습니다.',
+    description: '보유 엽전을 상한(150엽전)까지 모았습니다.',
     rewardTitle: '츄르 백만장자',
     rewardHint: '고급 아지트 소품 조기 해금 힌트',
-    condition: (s) => (s.gold ?? 0) >= 10000,
+    condition: (s) => (s.coins ?? 0) >= 150,
   },
   {
     id: 'ach_minimalist',
     title: '소박한 행복',
-    description: '보유 골드 100G 이하로 52주를 따뜻하게 마쳤습니다.',
+    description: '보유 엽전 100 이하로 52주를 따뜻하게 마쳤습니다.',
     rewardTitle: '마음이 부자인 길냥이',
     rewardHint: '감동 엔딩 대사 추가 해금',
-    condition: (s) => (s.week ?? 0) >= 52 && (s.gold ?? 999) <= 100,
+    condition: (s) => (s.week ?? 0) >= 52 && (s.coins ?? 999) <= 100,
   },
 
   // --- 3. 탐험 / 관계 / 상호작용 ---
@@ -170,7 +170,7 @@ export const ACHIEVEMENTS = [
     title: '첫 번째 1년',
     description: '무사히 첫 회차(52주) 엔딩을 맞이했습니다.',
     rewardTitle: '초보 골목 탐험가',
-    rewardHint: '다회차 도감 가이드(album_hint_guide) 활성화',
+    rewardHint: '다회차 앨범 수집 길라잡이 활성화',
     condition: (s) => (s.meta?.totalClears ?? 0) >= 1,
   },
   {
@@ -237,7 +237,7 @@ export const ACHIEVEMENTS = [
     title: '미니게임의 제왕',
     description: '아지트/산책 미니게임에서 1,000점 이상을 기록했습니다.',
     rewardTitle: '신의 손',
-    rewardHint: '미니게임 보상 골드 +20% 힌트',
+    rewardHint: '미니게임 보상 엽전 +20% 힌트',
     condition: (s) => Object.values(s.miniGameHighScores || {}).some((score) => score >= 1000),
   },
   {

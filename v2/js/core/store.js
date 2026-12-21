@@ -2,6 +2,8 @@
 //   핵심 5스탯  : obedience(순응) wild(야생) curiosity(호기심) bond(유대감) stamina(체력)
 //   생활 게이지 : mood(기분) full(배부름) clean(청결) health(건강)  ← v12의 기분/배부름/청결/건강
 //   경제        : coins
+// v3.6 — 플레이 중 고양이 이름 덮어쓰기 가드
+import { DEFAULT_FALLBACK_CAT_NAME, normalizeCatName, lockInitialCatName, restoreCatNameIfCorrupted, readCurrentCatName } from './cat_name_guard_v36.js';
 export const STAT_KEYS = ['obedience', 'wild', 'curiosity', 'bond', 'stamina'];
 export const NEED_KEYS = ['full', 'clean', 'health'];
 
@@ -90,12 +92,15 @@ export function legacyView(state) {
 }
 
 /** 새 게임 상태 */
-export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}) {
+export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
+  // v3.6 — 이름은 회차 시작 시 _lockedCatName 에 잠근다. 빈 값·누락일 때만 기본 이름을 쓴다.
+  const resolvedCatName = normalizeCatName(catName) || DEFAULT_FALLBACK_CAT_NAME;
   return {
     version: 2,
     statScale: STAT_SCALE,
     createdAt: Date.now(),
-    catName,
+    catName: resolvedCatName,
+    _lockedCatName: resolvedCatName,
     breed,
     week,
     maxWeeks: 52,
@@ -230,6 +235,7 @@ export function newState({ catName = '나비', breed = 'cheese', week = 1 } = {}
     pacing: null, // 강제 서사 3주 간격 가드 상태 { lastForcedStoryWeek, forcedStoryHistory, usedStoryIds }
     /* --- v3.3 생활 수치 밸런스 · 아기 같은 돌봄 제한 · 강제 서사 가드 --- */
     neglectWeeks: 0, // 결핍 방치 주 수 (v33_life_stat_balance)
+    consecutiveNeglectWeeks: 0, // v3.6 — 연속 결핍 방치 주 수 (방치 루트 판정 기준)
     lifeStats: null, // 원문 모듈 미러 { fullness, cleanliness, health, stamina } — 실제 수치는 needs/stats 가 단일 원본
     lifeEfficiencyMultiplier: 1, // 저체력·저건강 시 활동 효율 배율(1.0 / 0.7)
     babyWeeklyActionCounts: { feed: 0, touch: 0, sleep: 0, sibling_play: 0 }, // v3.3 1~4주 같은 돌봄 주당 최대 2회
@@ -279,9 +285,15 @@ export function loadState() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.version !== 2) return null;
+    // v3.6 — 옛 세이브·복원 백업에 catName 이 빠져 있어도 '나비' 기본값으로 덮어쓰지 않는다.
+    //        잠근 이름(_lockedCatName) → cat.name → name 순으로 찾아 복원한다.
+    const incomingName = normalizeCatName(parsed.catName) || readCurrentCatName(parsed) || undefined;
     // 새 필드가 늘어도 옛 세이브가 깨지지 않게 기본값 위에 덮는다
-    const fresh = newState({ catName: parsed.catName, breed: parsed.breed });
+    const fresh = newState({ catName: incomingName, breed: parsed.breed });
     const merged = Object.assign(fresh, parsed);
+    merged._lockedCatName = normalizeCatName(parsed._lockedCatName) || normalizeCatName(incomingName) || normalizeCatName(parsed.catName) || merged._lockedCatName;
+    lockInitialCatName(merged);
+    restoreCatNameIfCorrupted(merged);
     // 중첩 객체에 새로 생긴 키(신규 NPC·지역 등) 보정
     merged.npcBond = { ...fresh.npcBond, ...(parsed.npcBond || {}) };
     merged.placeVisits = { ...fresh.placeVisits, ...(parsed.placeVisits || {}) };
@@ -359,6 +371,7 @@ export function loadState() {
     if (!Array.isArray(merged.recentVisualKeys)) merged.recentVisualKeys = [];
     // v3.3 필드 보정(옛 세이브 호환)
     if (typeof merged.neglectWeeks !== 'number') merged.neglectWeeks = 0;
+    if (typeof merged.consecutiveNeglectWeeks !== 'number') merged.consecutiveNeglectWeeks = 0;
     if (typeof merged.lifeEfficiencyMultiplier !== 'number') merged.lifeEfficiencyMultiplier = 1;
     if (!merged.lifeStats || typeof merged.lifeStats !== 'object') merged.lifeStats = null;
     if (!merged.babyWeeklyActionCounts || typeof merged.babyWeeklyActionCounts !== 'object') {

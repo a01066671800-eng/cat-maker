@@ -10,6 +10,9 @@ import { getUnlockedChallengeModes, CHALLENGE_MODES } from '../data/challenge_mo
 import { hasPreservedProgress, collectionCounts } from '../core/collection.js';
 import { openResetConfirmModal } from './confirm_reset_ui.js';
 import { APP_VERSION } from '../core/version.js';
+// v3.6 — 이름 가드(기본값 '나비' 덮어쓰기 방지) ·총 개수 단일 소스
+import { normalizeCatName, DEFAULT_FALLBACK_CAT_NAME } from '../core/cat_name_guard_v36.js';
+import { resolveCollectionCounts } from '../core/v36_balance_and_cleanup.js';
 
 /**
  * cat_names_data.js 의 품종 키(cheese_tabby · mackerel_tabby · tortoiseshell · all_black · cream_white …)를
@@ -48,7 +51,7 @@ export function renderOnboard(shell) {
   screen.innerHTML = '';
 
   let breed = localStorage.getItem('catmaker.v2.lastBreed') || 'cheese';
-  let name = localStorage.getItem('catmaker.v2.lastName') || '나비';
+  let name = normalizeCatName(localStorage.getItem('catmaker.v2.lastName') || '') || DEFAULT_FALLBACK_CAT_NAME;
 
   const nameInput = el('input', { type: 'text', maxlength: '8', value: name, placeholder: '고양이 이름' });
   const recNote = el('div', { class: 'note name-suggest-note' });
@@ -146,7 +149,7 @@ export function renderOnboard(shell) {
     class: 'btn primary onboard-start-btn',
     text: '이 아이와 52주를 시작하기',
     onclick: () => {
-      const n = (nameInput.value || '나비').trim().slice(0, 8) || '나비';
+      const n = normalizeCatName(nameInput.value) || normalizeCatName(localStorage.getItem('catmaker.v2.lastName') || '') || DEFAULT_FALLBACK_CAT_NAME;
       localStorage.setItem('catmaker.v2.lastName', n);
       localStorage.setItem('catmaker.v2.lastBreed', breed);
       const begin = () => {
@@ -199,7 +202,10 @@ export function renderOnboard(shell) {
       el('div', {}, [el('label', { text: '품종' }), grid, note]),
       challengeHost,
       startBtn,
-      el('div', { class: 'note', text: `봄·여름·가을·겨울 1년 동안 아지트 돌봄 · 동네 탐험(7개 지역) · 주간 의뢰 · 연속 서사 8세트로 12종 엔딩과 72장 앨범 · 업적 24종 · 도감 30종을 모읍니다. (${APP_VERSION})` }),
+      (() => {
+        const cc = resolveCollectionCounts();
+        return el('div', { class: 'note', 'data-collection-counts': '1', text: `봄·여름·가을·겨울 1년 동안 아지트 돌봄 · 동네 탐험(7개 지역) · 주간 의뢰 · 연속 서사 8세트로 ${cc.endingTotal}종 엔딩과 ${cc.albumTotal}장 앨범 · 업적 ${cc.achievementTotal}종 · 도감 ${cc.codexTotal}종을 모읍니다. (${APP_VERSION})` });
+      })(),
       ngPlusNote ? el('div', { class: 'note ngp-note', text: ngPlusNote }) : null,
     ])
   );

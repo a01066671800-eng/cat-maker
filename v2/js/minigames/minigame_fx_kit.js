@@ -565,7 +565,10 @@ export function playCountdown(container, opts = {}) {
     "backdrop-filter:blur(2px)",
     "border-radius:16px",
     "z-index:50",
-    "pointer-events:auto"
+    "pointer-events:auto",
+    "touch-action:none",
+    "user-select:none",
+    "-webkit-user-select:none"
   ].join(";");
 
   const label = document.createElement("div");

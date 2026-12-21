@@ -20,7 +20,7 @@ export const COIN_INCOME_TABLE = Object.freeze({
   rewardedAdWeeklyCap: 3, // 주당 최대 3회
 });
 
-/** v2.5 선택 지출처 가격표 (상점 단일 소스 SHOP_PRICE_TABLE 과 같은 값) */
+/** v2.5 선택 지출처 가격표 — v3.6: 상점 단일 소스(SHOP_PRICE_TABLE · COIN_CAP 150)와 같은 값을 유지한다 */
 export const OPTIONAL_SINK_PRICES = Object.freeze({
   // 특별 간식 · 장난감 (반복 구매)
   item_goat_milk: 35,
@@ -37,7 +37,7 @@ export const OPTIONAL_SINK_PRICES = Object.freeze({
   acc_maple_brooch: 100,
   acc_pompom_beanie: 110,
   acc_starlight_scarf: 140,
-  acc_golden_crown: 170,
+  acc_golden_crown: 150,
   // 앨범 프레임 (영구)
   frame_hanji_gold: 75,
   frame_polaroid_star: 115,
@@ -46,8 +46,8 @@ export const OPTIONAL_SINK_PRICES = Object.freeze({
   decor_knitted_rug: 65,
   decor_wind_chime: 85,
   decor_hanji_lamp: 130,
-  decor_ceramic_fountain: 165,
-  decor_cat_tower_mini: 210,
+  decor_ceramic_fountain: 145,
+  decor_cat_tower_mini: 150,
 });
 
 /** 웹 테스트 단계에는 광고 SDK 가 연결돼 있지 않다 — 앱 패키징 단계에서 true 로 전환 */

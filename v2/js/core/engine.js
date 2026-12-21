@@ -108,6 +108,10 @@ import {
   feedOrBuyInCareSheet,
 } from './food_and_sink_economy.js';
 import { initRunBreedLock, guardBreedOnPatch, purchasePropSafely, getLockedBreed } from './breed_lock_guard.js';
+// v3.6 — 플레이 중 고양이 이름 덮어쓰기 방지 가드
+import { readCurrentCatName, lockInitialCatName, restoreCatNameIfCorrupted } from './cat_name_guard_v36.js';
+// v3.6 — 방치 루트 판정 기준 명확화 · 총 개수 단일 소스
+import { evaluateNeglectRouteV36, resolveCollectionCounts } from './v36_balance_and_cleanup.js';
 import { ensureRunEventTracker, markEventUsed, polishGameText, polishSceneTexts, buildVariantScene } from './polish_and_unique_events.js';
 // v3.0 — 프린세스 메이커식 주간 3칸 스케줄 육성 루프 + 계절 품평회
 import {
@@ -302,16 +306,22 @@ export function scaleDreamEffects(effects = {}) {
 
 export class Engine extends GameLoopStateMachine {
   constructor(state) {
+    // v3.6 — 고양이 이름 가드: 잠근 이름(_lockedCatName)을 우선 복원해 '나비' 기본값 덮어쓰기를 막는다
+    const incomingName = readCurrentCatName(state) || '';
     super({
       catBreed: state?.breed,
-      catName: state?.catName,
+      catName: incomingName,
       stats: state?.stats,
       storyFlags: state?.storyFlags,
       inventory: state?.inventory,
       iap: state?.iap,
     });
     const base = this.state;
-    const s = Object.assign(newState({ catName: base.catName, breed: state?.breed }), state || {});
+    const s = Object.assign(newState({ catName: base.catName || incomingName, breed: state?.breed }), state || {});
+    // v3.6 — 이름 잠금을 복원(세이브에 catName 이 없거나 다르면 잠근 이름으로 되돌림)
+    if (state && state._lockedCatName) lockInitialCatName(s, state._lockedCatName);
+    lockInitialCatName(s);
+    restoreCatNameIfCorrupted(s);
     // 상태머신이 직접 쓰는 필드는 base 것을 그대로 쓴다(상속 메서드가 이 객체를 본다)
     s.week = state?.week ?? 1;
     s.phaseIndex = state?.phaseIndex ?? 0;
@@ -916,6 +926,8 @@ export class Engine extends GameLoopStateMachine {
 
   save() {
     const s = this.state;
+    // v3.6 — 저장 직전 이름 무결성 복구(잠근 이름과 다르면 되돌림)
+    restoreCatNameIfCorrupted(s);
     // v2.6 P1 — 저장 직전에도 고정 품종을 강제 복원한다 (소품 구매·이벤트 보상이 품종을 덮어쓰지 못함)
     s.lockedBreed = getLockedBreed(s);
     // v2.3 — 체력은 저장 시점에도 0~100 으로 고정
@@ -2921,7 +2933,7 @@ export class Engine extends GameLoopStateMachine {
       albumUnlocked: (s.albumUnlocked || []).length,
       albumTotal: ALBUM_CATALOG.length,
       achievementsUnlocked: ach,
-      achievementsTotal: 24,
+      achievementsTotal: resolveCollectionCounts().achievementTotal,
       rareSnapsUnlocked: (s.rareMomentsUnlocked || []).length,
       rareSnapsTotal: 12,
     };
@@ -3074,10 +3086,13 @@ export class Engine extends GameLoopStateMachine {
     if (coinLedger.quests) ledgerItems.push({ label: '주간 의뢰 보상', amount: coinLedger.quests });
 
     // v3.0 — 계절 품평회(봄·여름·가을·겨울): 12·24·36·48주 결산 때 점수·등급·보상을 확정한다
+    // v3.6 — 번개 건너뛰기만으로 진행한 주차는 최대 동상(bronze)까지만 인정
     let contestResult = null;
     const contestDef = contestForWeek(s.week);
     if (contestDef) {
-      contestResult = evaluateContest(s, contestDef.season);
+      const skippedWeek = scheduleSummary.length > 0 && scheduleSummary.every((l) => !!l.skippedWithLightning);
+      contestResult = evaluateContest(s, contestDef.season, { skippedWeek });
+      contestResult.skippedWeek = skippedWeek;
       s.coins += contestResult.rewardCoins;
       coinLedger.contest = contestResult.rewardCoins;
       s.contestHistory = Array.isArray(s.contestHistory) ? s.contestHistory : [];
@@ -3184,12 +3199,21 @@ export class Engine extends GameLoopStateMachine {
 
     if (s.week >= s.maxWeeks) {
       // v3.3 — 생활 수치 방치/건강 상태 분기도 함께 기록한다(기존 judgeEnding 엔딩과 함께 방치 시 나쁜 엔딩으로 수렴)
+      // v3.6 — 방치 루트 판정 기준을 명시적으로 계산해 이유에 함께 남긴다
+      const neglectRoute = evaluateNeglectRouteV36(s);
+      s.neglectRoute = neglectRoute;
       const lifeBranch = evaluateLifeHealthEndingBranch(s);
       s.lifeEndingBranch = lifeBranch.branch;
       s.ending = judgeEnding(s);
       if (lifeBranch.branch === 'neglected_weak_ending' && s.ending.kind !== 'bad') {
         const badDef = ENDINGS_TABLE?.bad_sick || null;
         if (badDef) {
+          const neglectReasonText = {
+            cumulative_neglect_10_weeks: '누적 방치 10주 이상',
+            consecutive_unattended_3_weeks: '연속 방치 3주 이상',
+            low_health_after_neglect: '방치 후 건강 35 미만',
+            low_bond_after_neglect: '방치 후 유대감 20 미만',
+          }[neglectRoute.reason] || '생활 수치 방치';
           s.ending = {
             id: 'bad_sick',
             title: badDef.title,
@@ -3197,7 +3221,7 @@ export class Engine extends GameLoopStateMachine {
             hint: badDef.hint,
             kind: badDef.kind,
             reason: '생활 수치 방치로 건강이 무너진 채 1년이 지났다.',
-            reasons: ['생활 수치 방치', `방치 ${s.neglectWeeks || 0}주`, `건강 ${Math.round(s.needs.health)}/100`],
+            reasons: [neglectReasonText, `방치 ${s.neglectWeeks || 0}주`, `건강 ${Math.round(s.needs.health)}/100`],
           };
         }
       }

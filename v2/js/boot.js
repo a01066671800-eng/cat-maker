@@ -11,10 +11,13 @@ import { openEnding } from './ui/ending.js';
 import { installUnifiedCloseUI } from './core/v3_bridge_and_polish.js';
 // v3.5 — 동적으로 뜨는 모달·오버레이까지 개발용 문구/깨진 글리프 전수 정리
 import { observeDevTextCleanup } from './core/v35_narrative_cleanup.js';
+// v3.6 — G 표기·내부 모듈 ID 노출 일괄 정리
+import { scrubV36Dom } from './core/v36_balance_and_cleanup.js';
 
 // v3.0 — 모든 모달·상점·도감·팝업 닫기(✕) 버튼을 우상단 동일 위치(12px·12px)로 통일
 installUnifiedCloseUI(document);
 observeDevTextCleanup(document.body);
+scrubV36Dom(document.body);
 
 const shell = new Shell(document.getElementById('app'));
 shell.register('home', mountHome);

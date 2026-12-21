@@ -28,7 +28,10 @@ export const SHOP_TABS = Object.freeze([
   { id: 'frame', label: '🖼️ 앨범 프레임' },
 ]);
 
-/** P1-1 재설계 가격표 — 모든 상점 품목 가격의 유일한 원본 (엽전) */
+/** v3.6 — 엽전 보유 상한(단일 소스). 상점 모든 상품 가격은 이 상한 이하여야 산다는 모순이 없다 */
+export const COIN_CAP = 150;
+
+/** P1-1 재설계 가격표 — 모든 상점 품목 가격의 유일한 원본 (엽전) · v3.6: 전 품목 COIN_CAP(150) 이하로 재조정 */
 export const SHOP_PRICE_TABLE = Object.freeze({
   // 생존 필수재
   dryFood: 4,
@@ -42,14 +45,14 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   toy_wool_mouse: 45,
   toy_pheasant_wand: 70,
   toy_laser_pointer: 110,
-  // 아지트 소품 (영구 해금)
+  // 아지트 소품 (영구 해금) — v3.6: 급수기 165→145 · 전망대 210→150 (상한 150 이내)
   decor_catgrass_pot: 45,
   decor_knitted_rug: 65,
   decor_wind_chime: 85,
   decor_hanji_lamp: 130,
-  decor_ceramic_fountain: 165,
-  decor_cat_tower_mini: 210,
-  // 고양이 꾸미기 (영구 해금)
+  decor_ceramic_fountain: 145,
+  decor_cat_tower_mini: 150,
+  // 고양이 꾸미기 (영구 해금) — v3.6: 황금 왕관 170→150 (상한 150 이내)
   acc_bell_ribbon: 45,
   acc_red_scarf: 60,
   acc_cherry_pin: 75,
@@ -57,7 +60,7 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   acc_maple_brooch: 100,
   acc_pompom_beanie: 110,
   acc_starlight_scarf: 140,
-  acc_golden_crown: 170,
+  acc_golden_crown: 150,
   // 앨범 프레임 (영구 해금)
   frame_hanji_gold: 75,
   frame_polaroid_star: 115,
@@ -185,12 +188,12 @@ export function getItemDef(itemId) {
  * 최종 가격 (엽전) — UI 표시와 실제 차감이 둘 다 이 함수만 부른다.
  *  · 사료/츄르: 뉴게임+ 상점 할인 없음(필수재), 벨라 무료 사료·사료 자리 할인은 여기서만 계산.
  *  · 확장 상점(소품·간식·장난감): 뉴게임+ 상점 할인율(s.modifiers.shopDiscountRate) 적용.
- *  · 꾸미기·프레임: 정가.
+ *  · 꾸미기·프레임: 정가.  · v3.6: 모든 품목은 보유 상한 COIN_CAP(150) 이하로 고정된다.
  */
 export function getItemPrice(itemId, state = {}) {
   const def = SHOP_CATALOG[itemId];
   if (!def) return Infinity;
-  const base = Number(SHOP_PRICE_TABLE[itemId]) || 0;
+  const base = Math.min(COIN_CAP, Number(SHOP_PRICE_TABLE[itemId]) || 0);
 
   if (def.source === 'goods') {
     // 벨라의 '4주간 사료비 0엽전' — 사료·츄르 모두 무료
@@ -205,7 +208,7 @@ export function getItemPrice(itemId, state = {}) {
   }
   if (def.source === 'extra') {
     const discount = state?.modifiers?.shopDiscountRate || 0;
-    return Math.max(0, Math.round(base * (1 - discount)));
+    return Math.max(0, Math.min(COIN_CAP, Math.round(base * (1 - discount))));
   }
   // v2.6 반복 소비처는 정가 (영양 사료 22 · 수제 츄르 16 · 황태 트릿 26 · 계절 소모품 36~42 · 선물 키트 30)
   return base;
@@ -269,6 +272,7 @@ export default {
   SHOP_TABS,
   SHOP_CATALOG,
   SHOP_PRICE_TABLE,
+  COIN_CAP,
   getItemDef,
   getItemPrice,
   isItemOwned,

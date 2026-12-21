@@ -7,7 +7,9 @@
 //  5) 갈색 태비·어린 고양이(성장 단계) 등 모든 품종에서 다른 품종 그림으로 넘어가는 fallback 을 막고,
 //     전용 컷이 없으면 내 품종 스프라이트 + 계절 배경 합성으로 표시한다.
 import { BREEDS, breedById } from '../data/breeds.js';
-import { ENDINGS } from '../data/endings_data.js';
+import { ENDINGS, ENDING_IDS } from '../data/endings_data.js';
+// v3.6 — 앨범/엔딩 총 개수 단일 소스 (하드코딩 72/12 제거)
+import { ALBUM_CATALOG } from '../data/album_catalog.js';
 
 /* 1) 도감·업적 해금 조건 개발용 ID → 자연스러운 한글 라벨 */
 export const UNLOCK_CONDITION_LABELS = Object.freeze({
@@ -169,10 +171,11 @@ export function getResetPreservationSummary(countsOrState = {}, mode = 'new_cat'
   const n = (v) => Math.max(0, Math.round(Number(v) || 0));
   const full = {
     albumCount: n(src.albumCount),
-    albumTotal: n(src.albumTotal || 72),
+    albumTotal: n(src.albumTotal || ALBUM_CATALOG.length),
     codexCount: n(src.codexCount),
     codexTotal: n(src.codexTotal || 30),
     endingCount: n(src.endingCount),
+    endingTotal: n(src.endingTotal || ENDING_IDS.length),
     achievementCount: n(src.achievementCount),
     titleCount: n(src.titleCount),
     currentWeek: n(src.currentWeek || 1),

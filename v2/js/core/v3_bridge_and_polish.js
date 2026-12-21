@@ -11,6 +11,8 @@ import { seasonOf } from './store.js';
 import { BREED_SPRITE_PREFIX, getLockedBreed as guardLockedBreed, normalizeSeasonKey } from './breed_lock_guard.js';
 import { polishGameText, showSafeToast } from './polish_and_unique_events.js';
 import { breedById } from '../data/breeds.js';
+// v3.6 — 품평회 등급 규칙(동상 추가 · 번개 건너뛰기 최대 동상) 단일 소스
+import { evaluateContestResultV36, CONTEST_RULES_V36 } from './v36_balance_and_cleanup.js';
 
 /* =========================================================================
  * 1. 자산 매니페스트 브리지 (v2_rebuild 실제 파일 경로)
@@ -90,8 +92,8 @@ export function contestForSeason(season = 'spring') {
 
 const CONTEST_STAT_LABEL = { obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력' };
 
-/** 품평회 점수·등급·보상 계산(순수 함수) */
-export function evaluateContest(state, season = null) {
+/** 품평회 점수·등급·보상 계산(순수 함수) — v3.6: 동상 추가 · 번개 건너뛰기(skippedWeek) 주차는 최대 동상 */
+export function evaluateContest(state, season = null, options = {}) {
   const seasonKey = normalizeSeasonKey(season || seasonOf(state?.week || 1).id);
   const contest = SEASON_CONTESTS[seasonKey];
   const stats = state?.stats || {};
@@ -102,8 +104,10 @@ export function evaluateContest(state, season = null) {
     return { key, label: CONTEST_STAT_LABEL[key] || key, raw: Math.round(raw), weighted: Math.round(weighted) };
   });
   const score = parts.reduce((sum, p) => sum + p.weighted, 0);
-  const rank = score >= 520 ? '금상' : score >= 300 ? '은상' : '참가상';
-  const rewardCoins = rank === '금상' ? 20 : rank === '은상' ? 12 : 6;
+  const skippedWeek = Boolean(options && (options.skippedWeek || options.skipped || options.lightningSkipped));
+  const graded = evaluateContestResultV36({ rawScore: score, skipped: skippedWeek });
+  const rank = graded.rankLabel;
+  const rewardCoins = rank === '금상' ? 20 : rank === '은상' ? 12 : rank === '동상' ? 9 : 6;
   const title = {
     id: `title_contest_${seasonKey}`,
     name: `${contest.title} ${rank}`,
@@ -118,6 +122,10 @@ export function evaluateContest(state, season = null) {
     parts,
     score,
     rank,
+    rankKey: graded.rank,
+    skippedWeek,
+    cappedBySkip: graded.cappedBySkip,
+    bronzeMinScore: CONTEST_RULES_V36.bronzeMinScore,
     rewardCoins,
     titleReward: rank === '금상' ? title : null,
     rankTitle: title,

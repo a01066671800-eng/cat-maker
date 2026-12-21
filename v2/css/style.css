@@ -810,6 +810,11 @@ body { display: flex; justify-content: center; }
   background: #1d1712;
   display: flex;
   flex-direction: column;
+  /* v3.6 — 미니게임 레이어에서는 브라우저 스크롤·줌·당겨서 새로고침 제스처를 막는다 */
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .game-layer[hidden] { display: none; }
 .game-top {
@@ -823,8 +828,8 @@ body { display: flex; justify-content: center; }
 .game-top .g-name { font-weight: 800; }
 .game-top .g-step { color: #bda98d; font-size: 11px; }
 .game-top .g-quit { margin-left: auto; border: 1px solid rgba(255, 240, 220, 0.35); background: rgba(30, 22, 16, 0.5); color: #f2e5d3; border-radius: 999px; padding: 5px 12px; font-family: inherit; font-size: 11px; }
-.game-frame { flex: 1; display: grid; place-items: center; padding: 6px 10px; min-height: 0; }
-.game-frame canvas { height: min(100%, 693px); aspect-ratio: 9 / 16; width: auto; max-width: 100%; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); background: #14100c; }
+.game-frame { flex: 1; display: grid; place-items: center; padding: 6px 10px; min-height: 0; touch-action: none; }
+.game-frame canvas { height: min(100%, 693px); aspect-ratio: 9 / 16; width: auto; max-width: 100%; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); background: #14100c; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .game-tip { padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); color: #cbb79a; font-size: 11px; text-align: center; min-height: 42px; }
 
 /* ---------------------------------------------------------------- 토스트 */

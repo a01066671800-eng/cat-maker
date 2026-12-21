@@ -56,9 +56,9 @@
       );
     }
 
-    function serve() {
+    function serve(force) {
       if (served || done) return;
-      if (poured <= 0.2) {
+      if (poured <= 0.2 && !force) {
         // 붓지 않고 손을 뗀 경우 그냥 돌려보낸다
         bag.x = bagHome.x;
         bag.y = bagHome.y;
@@ -198,6 +198,20 @@
     }
 
     const game = {
+      /* QA·검증용 읽기 훅 — 진행도까지 알려 준다(게임 동작에는 영향 없음) */
+      get stats() {
+        return {
+          t: Math.round(t * 100) / 100,
+          fill: Math.round(fill * 10) / 10,
+          poured: Math.round(poured * 100) / 100,
+          held: bag.held,
+          pouring,
+          served,
+          done,
+          bag: { x: Math.round(bag.x), y: Math.round(bag.y) },
+          bowl: { x: bowl.x, y: bowl.y, rx: bowl.rx, ry: bowl.ry },
+        };
+      },
       start() {
         layout();
         host.tip('사료 봉투를 그릇 위로 끌어다 놓고, 손을 떼면 급식!', 3200);
@@ -205,7 +219,12 @@
       update(dt) {
         t += dt;
         guideT += dt;
-        if (!served && t >= TUNING.DURATION) serve();
+        // 드래그 중 포인터가 사라졌는데 held 가 남아 있으면(일부 웹뷰의 pointerup 누락) 안전하게 급식 처리
+        if (bag.held && host.state && host.state.pointer && !host.state.pointer.down) {
+          serve(true);
+        }
+        // 시간 초과: 아무것도 붓지 않았어도 반드시 결과로 빠져나간다(이전엔 serve() 조기 반환으로 무한 대기=멈춤)
+        if (!served && t >= TUNING.DURATION) serve(true);
         if (nudge > 0) nudge = Math.max(0, nudge - dt * 0.8);
         const inBand = fill >= TUNING.TARGET_MIN && fill <= TUNING.TARGET_MAX;
         inBandGlow = U.lerp(inBandGlow, inBand ? 1 : 0, Math.min(1, dt * 8));
@@ -229,7 +248,8 @@
       },
       down(p) {
         if (served) return;
-        if (Math.hypot(p.x - bag.x, p.y - bag.y) < TUNING.GRAB_RADIUS) {
+        // 모바일 손가락 오차 보정(hitPadding 18) — 봉투 주변을 살짝 벗어나도 집힌다
+        if (Math.hypot(p.x - bag.x, p.y - bag.y) < TUNING.GRAB_RADIUS + 18) {
           bag.held = true;
           host.audio.play('click');
           U.vibrate(10);

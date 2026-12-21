@@ -10,6 +10,8 @@ import { isBabyPrologueWeek } from '../core/baby_prologue_loop.js';
 import { scrubDevStringsFromDom } from '../core/v33_polish_and_ledger_fix.js';
 // v3.5 — 개발용 문구·영문 스탯 키·깨진 글리프 전수 정리
 import { scrubDevTextFromDom } from '../core/v35_narrative_cleanup.js';
+// v3.6 — G 표기·내부 모듈 ID(album_hint_guide 등) 렌더 후 일괄 정리
+import { scrubV36Dom } from '../core/v36_balance_and_cleanup.js';
 
 const AMBIENT_ICON = { rain: '🌧️', waves: '🌊', night: '🦗' };
 
@@ -116,6 +118,7 @@ export class Shell {
       const overlayEl = document.getElementById('overlay');
       if (overlayEl) scrubDevStringsFromDom(overlayEl, week);
       scrubDevTextFromDom(document.body);
+      scrubV36Dom(document.body);
     } catch (e) {
       /* 정리 실패 무시 */
     }
@@ -247,6 +250,7 @@ export class Shell {
     try {
       scrubDevStringsFromDom(this.root, s.week || 1);
       scrubDevTextFromDom(document.body);
+      scrubV36Dom(document.body);
     } catch (e) {
       /* 정리 실패 무시 */
     }

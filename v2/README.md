@@ -639,3 +639,31 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
   - **브라우저 UI 실플레이**: 5주차 스케줄 3칸 ⚡ 번개 건너뛰기 → 결과 카드 `보상 70%` · 엔진 기록 0.70 · 결산 ledgerDiff 0 · 6주차. 17주차 의뢰 화면 목표/특별 의뢰/마일스톤 → 결산에서 특별 의뢰·성장 목표 달성(+185, 칭호 「골목의 기대주」, ledgerDiff 0). 20주차 평가전 카드 → 도전 승리 결과(칭호 「지붕 질주자」·wild 168·bond 150·rivalWins 1). 35주차 어른냥 목표/특별 의뢰 카드. 메뉴 드로어 `수첩 꿈 2` 배지(항목 22개 유지) → 수첩 꿈 아카이브 3편·읽지 않음 2·모두 읽음 0. 연속 서사 X 닫기·1탭 건너뛰기 즉시 종료·같은 주 재노출 0. 아지트·스케줄·의뢰·동네 화면 개발용 문구 0건.
 - 결과 `deliverables/길냥이메이커_v3_5_검증_2026-12-21/qa_v35_result.json` · 스크린샷 12장 동일 폴더.
 - `verify_live_v2.py` — v3.5 라이브 동선(버전 v3.5 · v3.5 모듈/꿈 4주 간격 · 20주차 후반 의뢰 화면 · 개발용 문구 0건)으로 갱신 · `/v2/` 재배포(루트 `index.html`·루트 `assets/` 무변경).
+
+## v3.6 (2026-12-21) — 모바일 터치·드래그 3종 수정 / 밥 먹이기 멈춤 / 고양이 이름 가드 / 엽전 상한 150·문구·카운트 통일
+
+알밤2호(@albam2ho9) 비서 모듈(`setupMobilePointerCanvas`·`createDragInteractionGuard`·`cat_name_guard_v36.js`)과 대선(@daeseon9) 비서 모듈(`v36_balance_and_cleanup.js`)을 v2_rebuild 실제 구조에 맞춰 적용했습니다. `APP_VERSION = 'v3.6'`.
+
+### 1) 모바일 터치/드래그 (근본 원인 수정)
+- **원인**: `legacy/minigames/base.js` 캔버스에 `touch-action:none`·`setPointerCapture`가 없어 브라우저가 스크롤 제스처로 가로채며 `pointercancel`을 발생 → `pointer.down=false` 로 드래그가 끊김. `feed.js` 는 시간 초과(12초) 시 `serve()` 가 `poured<=0.2` 에서 조기 반환되어 **영구 정지(멈춤)** 했고, 포인터가 사라져도 `bag.held` 가 남았습니다.
+- `legacy/minigames/base.js` — 캔버스 `touch-action:none`/userSelect/touchCallout 가드, `pointerdown` setPointerCapture · `pointerup`/`pointercancel`/`lostpointercapture`/`blur`/`visibilitychange` 해제·상태 초기화, 첫 손가락(activePointerId)만 추적, `touchstart`/`touchmove` non-passive `preventDefault` 이중 방어.
+- `legacy/minigames/feed.js` — `serve(force)` 로 시간 초과에도 반드시 결과('그릇이 텅 비었다…' 실패) 도달, `bag.held && !pointer.down` 안전 급식, 봉투 집기 `hitPadding +18`, QA 읽기 훅 `stats`.
+- `legacy/minigames/pet.js` — QA 읽기 훅 `stats`(zones·accumulated·successes).
+- `css/style.css` — `.game-layer`/`.game-frame`/canvas `touch-action:none` · `overscroll-behavior:contain` · user-select none. `js/minigames/*.js` 전수 확인(드래그 게임 `sunbeam_spot`·`star_walk`·아기 `v321-canvas` 는 이미 none, `minigame_fx_kit` 카운트다운 오버레이에 none 추가).
+
+### 2) 고양이 이름(`삼색이` → `나비`) 덮어쓰기
+- **원인**: `'나비'` 는 `store.newState({catName='나비'})`, `game_loop_fsm` `initialState.catName || "나비"`, 온보딩 `value || '나비'` 기본값에서만 나오며 플레이 중 이름을 바꾸는 코드는 없었습니다. 다만 `catName` 이 빠지거나 빈 세이브/백업 복원/상태 재생성 시 `newState` 기본값 `'나비'` 가 조용히 들어가고 `Engine.save()` 가 그것을 다시 저장해 **영구 덮어씀** (누가·언제 바꿨는지 아무 기록도 없음).
+- 신규 `js/core/cat_name_guard_v36.js` — `lockInitialCatName`(회차 시작 `_lockedCatName` 잠금) · `restoreCatNameIfCorrupted` · `safeApplyCatPatch`(비명시 패치 차단) · `installCatNameMutationTrap`(QA).
+- `store.js` — `newState` 가 `catName`·`_lockedCatName` 을 잠그고, `loadState` 는 `catName → _lockedCatName → cat.name → name` 순으로 이름을 찾아 복원. `engine.js` 생성자·`save()` 에서 잠근 이름 복구. `game_loop_fsm.js` 의 `"나비"` 하드코딩 제거. `onboard.js` 공백 입력 시 기본값 처리.
+
+### 3) 엽전 상한 150 · 문구/카운트 단일 소스 · 판정 보정
+- 신규 `js/core/v36_balance_and_cleanup.js` — `COIN_CAP`·`clampCoin`·`normalizeShopCatalog`·`resolveCollectionCounts`·`sanitizeUiTextV36`·`scrubV36Dom`·`evaluateNeglectRouteV36`·`evaluateContestResultV36`.
+- `shop_single_source.js` — `COIN_CAP = 150` 단일 소스, 최고가 재조정 `decor_ceramic_fountain 165→145` · `decor_cat_tower_mini 210→150` · `acc_golden_crown 170→150`(전 품목 ≤150), `getItemPrice` 상한 클램프. `coin_economy_rebalance.js` · `economy_and_pacing_v31.js`(`maxCoinCap: COIN_CAP`) · `accessories_data.js`·`shop_npc_extra_data.js` 원본 가격 동기화.
+- `ng_plus_data.js` — `+200G(또는 +20 엽전)` → 상한 150엽전 설명, `ng_plus.js` 초기 엽전을 `COIN_CAP` 에서 클램프. `achievements_data.js` — `album_hint_guide`/골드/G 문구 정리(`10,000G`·`100G` → 엽전 기준 재작성).
+- `onboard.js`·`display_consistency_fix.js`·`engine.profileStats` — 앨범 73장·엔딩 12종·업적 24종·도감 30종을 실제 배열 길이 단일 소스로 표기(72장/구표기 제거). `shell.js`·`boot.js` 렌더 후 `scrubV36Dom`.
+- `v3_bridge_and_polish.js` `evaluateContest` — 동상 추가(180점) · 번개 건너뛰기 주차(`skippedWeek`)는 은상 이상 차단 → 최대 동상. `v33_life_stat_balance.js` — `consecutiveNeglectWeeks` 누적, 방치 루트 기준(6주차 이후 · 누적 10주 · 연속 3주 · 저건강+방치)을 `evaluateNeglectRouteV36` 로 명시, 엔딩 이유 문구에 기준 표기.
+
+### 4) QA 실측 (390×844 · hasTouch · CDP 실제 터치)
+- 신규 `tools/qa_v2_v36.py` **ALL PASS 26/26** · 회귀 `tools/qa_v2_v35.py` **ALL PASS 60/60**.
+- 모바일 터치 드래그 실측: `쓰다듬기 교감` 대성공 · `빗질 손질` 대성공 · `밥 먹이기` 대성공 — 모두 `touch-action:none` · `pointercancel 0` · 진행도 상승 · 결과창 도달.
+- 상점 최고가 150엽전 · G/album_hint_guide 미노출 · 앨범 73/엔딩 12 일치 · 24주차 이름 `삼색이` 유지 · 이름 가드(세이브 누락 복원·패치 차단·트랩).

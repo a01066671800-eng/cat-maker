@@ -1,3 +1,5 @@
+// v3.6 — 이름 기본값 '나비' 하드코딩 제거 (cat_name_guard_v36 이 잠근 이름을 읽는다)
+import { readCurrentCatName } from './cat_name_guard_v36.js';
 export const AD_COIN_REWARD = 25; // v2.2 — 보상형 광고 1회 엽전 보상
 export const AD_COIN_WEEKLY_LIMIT = 3; // 주 3회까지
 // game_loop_fsm.js — 9점대 코어 루프 상태머신 (알밤2호(@albam2ho9)님 비서 모듈 원문)
@@ -28,7 +30,7 @@ export class GameLoopStateMachine {
       ap: 3,
       maxAp: 3,
       catBreed: initialState.catBreed || "cheese_tabby",
-      catName: initialState.catName || "나비",
+      catName: initialState.catName || readCurrentCatName(initialState) || "",
       stats: {
         obedience: 10,
         wild: 10,

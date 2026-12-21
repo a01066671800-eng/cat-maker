@@ -12,6 +12,8 @@
 //     · resolveForcedStoryChoice() — 선택 효과를 v2 상태(stats·coins·needs·mood·territoryBuff)에 반영
 
 import { seasonOf } from './store.js';
+// v3.6 — 엽전 보유 상한은 상점 단일 소스(COIN_CAP)와 같은 값이어야 한다
+import { COIN_CAP } from './shop_single_source.js';
 
 /* =========================================================================
  * 1. 스케줄별 엽전 수익 테이블
@@ -23,7 +25,7 @@ export const ECONOMY_CONFIG = Object.freeze({
   startingCoins: 12,
   softTargetMin: 50,
   softTargetMax: 100,
-  maxCoinCap: 150, // 예외적 극단 축적 방지 상한
+  maxCoinCap: COIN_CAP, // v3.6 — 상점 단일 소스(COIN_CAP = 150)와 같은 상한
   periodicConsumableEveryWeeks: 4, // 소모품 순환 주기
   periodicConsumableCost: 8, // 4주마다 소모품(간식·장난감·위생용품) 순환 지출
   weeklyFeedRecover: 22, // 주간 사료·돌봄비에 포함된 사료 급여(결산 시 배부름 회복)

@@ -13,6 +13,8 @@
 // ============================================================================
 // P0-1. 5주차 이후 생활 수치(fullness / cleanliness / health / stamina) 밸런스
 // ============================================================================
+// v3.6 — 방지 루트 판정 기준(6주차 이후 · 연속/누적 방지 주) 단일 소스
+import { evaluateNeglectRouteV36 } from './v36_balance_and_cleanup.js';
 
 export const LIFE_STAT_MIN = 0;
 export const LIFE_STAT_MAX = 100;
@@ -220,9 +222,15 @@ export function applyWeeklyLifeBalance(state, scheduleSlots = []) {
     life.health = clampLifeStat(life.health + healthDrop);
     delta.health += healthDrop;
     state.neglectWeeks = (Number(state.neglectWeeks) || 0) + 1;
-  } else if (life.fullness >= 65 && life.cleanliness >= 65 && life.stamina >= 60) {
-    life.health = clampLifeStat(life.health + 3);
-    delta.health += 3;
+    // v3.6 — 연속 결핍 방치 주 수도 함께 센다(방치 루트 판정 기준)
+    state.consecutiveNeglectWeeks = (Number(state.consecutiveNeglectWeeks) || 0) + 1;
+  } else {
+    // 결핍이 없는 주는 연속 방치 카운터를 끊는다
+    state.consecutiveNeglectWeeks = 0;
+    if (life.fullness >= 65 && life.cleanliness >= 65 && life.stamina >= 60) {
+      life.health = clampLifeStat(life.health + 3);
+      delta.health += 3;
+    }
   }
 
   // 4) 저체력·저청결·저포만 패널티 플래그 (활동 효율 및 엔딩 분기용)
@@ -274,13 +282,16 @@ export function evaluateLifeHealthEndingBranch(state) {
   const life = ensureLifeStats(state);
   const avgLife = (life.fullness + life.cleanliness + life.health + life.stamina) / 4;
   const neglectWeeks = Number(state?.neglectWeeks) || 0;
+  // v3.6 — 1회차 방지 루트 판정 기준을 명시적으로 계산(6주차 이후 · 누적 10주 · 연속 3주 · 저건강+방지)
+  const neglectRoute = evaluateNeglectRouteV36(state);
 
-  if (life.health < 35 || neglectWeeks >= 10) {
+  if (life.health < 35 || neglectWeeks >= 10 || neglectRoute.isNeglect) {
     return {
       branch: 'neglected_weak_ending',
-      label: '방치·쇠약 분기 (관리 부족)',
+      label: '방지·쇠약 분기 (관리 부족)',
       health: life.health,
       neglectWeeks,
+      neglectRoute,
     };
   }
   if (life.health >= 80 && avgLife >= 72 && neglectWeeks <= 2) {
@@ -289,6 +300,7 @@ export function evaluateLifeHealthEndingBranch(state) {
       label: '최상 컨디션 · 황금 엔딩 분기',
       health: life.health,
       neglectWeeks,
+      neglectRoute,
     };
   }
   return {
@@ -296,6 +308,7 @@ export function evaluateLifeHealthEndingBranch(state) {
     label: '일반 육성 엔딩 분기',
     health: life.health,
     neglectWeeks,
+    neglectRoute,
   };
 }
 

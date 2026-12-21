@@ -356,10 +356,57 @@
       ctx.restore();
     }
 
-    /* ---- 입력 ---- */
+    /* ---- 입력 (v3.6 모바일 터치/드래그 고착 수정) ----
+       · 캔버스에 touch-action:none + non-passive touchstart/touchmove preventDefault 이중 방어
+         → 브라우저가 스크롤 제스처로 가로채며 pointercancel 을 내는 현상 차단
+       · pointerdown 에서 setPointerCapture, up/cancel/lostpointercapture/blur/visibilitychange 에서 해제·상태 초기화
+       · 멀티터치는 첫 손가락(activePointerId)만 추적해 드래그 튐·멈춤 방지 */
+    let activePointerId = null;
+
+    function applyTouchGuards() {
+      if (!canvas || !canvas.style) return;
+      canvas.style.touchAction = 'none';
+      canvas.style.userSelect = 'none';
+      canvas.style.webkitUserSelect = 'none';
+      canvas.style.webkitTouchCallout = 'none';
+      canvas.style.msTouchAction = 'none';
+    }
+    applyTouchGuards();
+
+    function hasCapture(pid) {
+      try {
+        return typeof canvas.hasPointerCapture === 'function' ? canvas.hasPointerCapture(pid) : false;
+      } catch (_) {
+        return false;
+      }
+    }
+    function capturePointer(pid) {
+      try {
+        if (typeof canvas.setPointerCapture === 'function') canvas.setPointerCapture(pid);
+      } catch (_) {
+        /* 일부 안드로이드 웹뷰는 캡처를 거부할 수 있다 — 터치 이중 방어로 계속 동작 */
+      }
+    }
+    function releasePointer(pid) {
+      if (pid == null) return;
+      try {
+        if (typeof canvas.releasePointerCapture === 'function' && hasCapture(pid)) canvas.releasePointerCapture(pid);
+      } catch (_) {
+        /* 이미 해제된 포인터 무시 */
+      }
+    }
+
     function handleDown(e) {
       if (destroyed) return;
+      // 앞선 드래그가 비정상 종료되어 포인터만 남아 있으면 정리한다
+      if (activePointerId !== null && !state.pointer.down) activePointerId = null;
+      // 이미 다른 손가락으로 누르고 있으면 두 번째 손가락은 무시(멀티터치 드래그 튐 방지)
+      if (activePointerId !== null && e.pointerId != null && e.pointerId !== activePointerId) return;
+      if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
       if (e.cancelable) e.preventDefault();
+      applyTouchGuards();
+      activePointerId = e.pointerId != null ? e.pointerId : 'primary';
+      capturePointer(e.pointerId);
       const p = surface.toLogical(e.clientX, e.clientY);
       state.pointer.down = true;
       state.pointer.x = p.x;
@@ -372,7 +419,9 @@
       if (game && game.down) game.down(p, state.pointer);
     }
     function handleMove(e) {
-      if (destroyed || !state.pointer.down) {
+      if (destroyed) return;
+      if (activePointerId !== null && e.pointerId != null && e.pointerId !== activePointerId) return;
+      if (!state.pointer.down) {
         if (game && game.hover && e.pointerType !== 'touch') {
           const p = surface.toLogical(e.clientX, e.clientY);
           game.hover(p);
@@ -400,10 +449,39 @@
     }
     function handleUp(e) {
       if (destroyed) return;
+      if (activePointerId !== null && e && e.pointerId != null && e.pointerId !== activePointerId) return;
+      const wasDown = state.pointer.down;
+      const pid = activePointerId;
+      activePointerId = null;
+      releasePointer(pid);
       state.pointer.down = false;
       state.pointer.speed = 0;
       state.pointer.samples = [];
-      if (game && game.up) game.up(state.pointer);
+      if (wasDown && game && game.up) game.up(state.pointer);
+    }
+    // 화면 전환·앱 백그라운드·캡처 상실 시 드래그 상태가 영구 고착되지 않게 정리
+    function handleLostCapture(e) {
+      if (destroyed) return;
+      if (activePointerId !== null && e && e.pointerId != null && e.pointerId !== activePointerId) return;
+      handleUp(e || { pointerId: null });
+    }
+    function handleInterrupt() {
+      if (destroyed) return;
+      handleUp({ pointerId: null });
+    }
+    function handleVisibility() {
+      if (dispatchedDocumentHidden()) handleInterrupt();
+    }
+    function dispatchedDocumentHidden() {
+      try {
+        return typeof document !== 'undefined' && document.hidden;
+      } catch (_) {
+        return false;
+      }
+    }
+    // 안드로이드 구형 웹뷰/크롬 스크롤 가로채기 이중 방어
+    function preventTouchScroll(e) {
+      if (e.cancelable) e.preventDefault();
     }
 
     function loop(ts) {
@@ -426,10 +504,18 @@
 
     function start() {
       surface.resize();
+      applyTouchGuards();
       canvas.addEventListener('pointerdown', handleDown, { passive: false });
       canvas.addEventListener('pointermove', handleMove, { passive: false });
+      canvas.addEventListener('pointerup', handleUp);
+      canvas.addEventListener('pointercancel', handleUp);
+      canvas.addEventListener('lostpointercapture', handleLostCapture);
       window.addEventListener('pointerup', handleUp);
       window.addEventListener('pointercancel', handleUp);
+      window.addEventListener('blur', handleInterrupt);
+      document.addEventListener('visibilitychange', handleVisibility);
+      canvas.addEventListener('touchstart', preventTouchScroll, { passive: false });
+      canvas.addEventListener('touchmove', preventTouchScroll, { passive: false });
       window.addEventListener('resize', surface.resize);
       lastTs = 0;
       raf = requestAnimationFrame(loop);
@@ -454,10 +540,20 @@
       destroyed = true;
       if (raf) cancelAnimationFrame(raf);
       raf = null;
+      releasePointer(activePointerId);
+      activePointerId = null;
+      state.pointer.down = false;
       canvas.removeEventListener('pointerdown', handleDown);
       canvas.removeEventListener('pointermove', handleMove);
+      canvas.removeEventListener('pointerup', handleUp);
+      canvas.removeEventListener('pointercancel', handleUp);
+      canvas.removeEventListener('lostpointercapture', handleLostCapture);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('blur', handleInterrupt);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      canvas.removeEventListener('touchstart', preventTouchScroll);
+      canvas.removeEventListener('touchmove', preventTouchScroll);
       window.removeEventListener('resize', surface.resize);
       if (audio) audio.purr(false);
     }

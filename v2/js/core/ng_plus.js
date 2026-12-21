@@ -1,5 +1,7 @@
 // 뉴게임+ 특전 6종 — ng_plus_data.js 의 판정(누적 엔딩/업적/품종)을 v2 상태에 맞게 적용한다.
 import { NG_PLUS_PERKS, evaluateNgPlusPerks } from '../data/ng_plus_data.js';
+// v3.6 — 엽전 보유 상한 단일 소스
+import { COIN_CAP } from './shop_single_source.js';
 
 export { NG_PLUS_PERKS, evaluateNgPlusPerks };
 
@@ -11,9 +13,10 @@ function uniquePush(arr, v) {
 function applyToV2State(perkId, state) {
   switch (perkId) {
     case 'ngp_starter_coin': {
-      // 모듈: coin +20, gold +200 → v2 화폐는 엽전(coins) 하나이므로 +200 적용
-      state.coins = (state.coins || 0) + 200;
-      return '엽전 +200';
+      // 모듈: coin +20, gold +200 → v2 화폐는 엽전(coins) 하나이고 보유 상한은 COIN_CAP(150)
+      const before = Number(state.coins) || 0;
+      state.coins = Math.min(COIN_CAP, before + 200);
+      return `엽전 +${Math.max(0, state.coins - before)} (상한 ${COIN_CAP})`;
     }
     case 'ngp_special_prop': {
       state.decor = Array.isArray(state.decor) ? state.decor : [];

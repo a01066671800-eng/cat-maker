@@ -105,6 +105,30 @@
 
     /* ---------- 게임 훅 ---------- */
     const game = {
+      /* QA·검증용 읽기 훅 — 진행도까지 알려 준다(게임 동작에는 영향 없음) */
+      get stats() {
+        const p = host.state.pointer;
+        return {
+          t: Math.round(t * 100) / 100,
+          successes,
+          mood: Math.round(mood),
+          accumulated: Math.round(accumulated * 100) / 100,
+          activeZone,
+          pointerDown: !!p.down,
+          pointerX: Math.round(p.x),
+          pointerY: Math.round(p.y),
+          speed: Math.round(p.speed),
+          done,
+          catRect: { x: Math.round(catRect.x), y: Math.round(catRect.y), w: Math.round(catRect.w), h: Math.round(catRect.h) },
+          zones: zones.map((z) => ({
+            id: z.id,
+            x: Math.round(catRect.x + catRect.w * z.cx),
+            y: Math.round(catRect.y + catRect.h * z.cy),
+            rx: Math.round(catRect.w * z.rx),
+            ry: Math.round(catRect.h * z.ry),
+          })),
+        };
+      },
       start() {
         layout();
         host.tip('고양이의 머리·턱·등·배를 살살 문질러 보세요', 2600);
