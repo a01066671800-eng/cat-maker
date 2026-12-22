@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#e8b98c">
+<title>담요 꾹꾹이</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- warm cozy glow layers -->
+    <div id="fxGlow" class="fx-glow"></div>
+    <div id="fxFever" class="fx-fever"></div>
+    <div id="fxFlash" class="fx-flash"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-score">
+        <span class="hud-lbl">점수</span>
+        <span id="scoreVal">0</span>
+      </div>
+      <div class="hud-timer">
+        <div class="hud-timer-top"><span id="timeVal">30.0</span><span class="hud-sec">초</span></div>
+        <div class="hud-bar"><div id="timeBar"></div></div>
+      </div>
+      <div class="hud-right">
+        <div id="comboBadge" class="combo-badge">콤보 0</div>
+        <button id="muteBtn" class="icon-btn" aria-label="소리 켜기/끄기"></button>
+      </div>
+    </div>
+
+    <!-- Purr gauge -->
+    <div id="purrPanel" class="purr-panel hidden">
+      <div class="purr-top">
+        <span class="purr-title"><span class="purr-ico">🎵</span> 골골송 게이지 <b id="purrPct">0%</b></span>
+        <span id="waveTag" class="wave-tag">1단계</span>
+      </div>
+      <div class="purr-bar">
+        <div id="purrFill"></div>
+        <div class="purr-shine"></div>
+      </div>
+    </div>
+
+    <div id="feverTag" class="fever-tag hidden">골골송 피버! <b>3단계</b></div>
+    <div id="finTag" class="fin-tag hidden">마지막 5초!</div>
+
+    <!-- Phase A pads (multi-touch aware) -->
+    <div id="pads" class="pads hidden">
+      <button id="padL" class="pad pad-L" type="button" aria-label="왼발 꾹꾹">
+        <svg class="pad-paw" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="43" rx="14.5" ry="11.5"/><ellipse cx="13.5" cy="31" rx="6.2" ry="8.2" transform="rotate(-24 13.5 31)"/><ellipse cx="24.5" cy="17.5" rx="6.2" ry="8.6" transform="rotate(-8 24.5 17.5)"/><ellipse cx="40" cy="17.5" rx="6.2" ry="8.6" transform="rotate(8 40 17.5)"/><ellipse cx="50.5" cy="31" rx="6.2" ry="8.2" transform="rotate(24 50.5 31)"/></svg>
+        <span class="pad-lbl">왼발</span>
+      </button>
+      <button id="padR" class="pad pad-R" type="button" aria-label="오른발 꾹꾹">
+        <svg class="pad-paw" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="43" rx="14.5" ry="11.5"/><ellipse cx="13.5" cy="31" rx="6.2" ry="8.2" transform="rotate(-24 13.5 31)"/><ellipse cx="24.5" cy="17.5" rx="6.2" ry="8.6" transform="rotate(-8 24.5 17.5)"/><ellipse cx="40" cy="17.5" rx="6.2" ry="8.6" transform="rotate(8 40 17.5)"/><ellipse cx="50.5" cy="31" rx="6.2" ry="8.2" transform="rotate(24 50.5 31)"/></svg>
+        <span class="pad-lbl">오른발</span>
+      </button>
+    </div>
+
+    <!-- Phase B: 골골송 폭발! 쓰담쓰담 보너스 (big center target + bottom 쓰담쓰담 pad, tappable anywhere) -->
+    <div id="petWrap" class="pet-wrap hidden">
+      <button id="petPad" class="pet-pad" type="button" aria-label="쓰담쓰담 — 화면 아래 아무 곳이나 연타하거나 꾹 누르세요">
+        <span class="pet-zone" aria-hidden="true">
+          <span class="pet-ripples"><i></i><i></i></span>
+          <span class="pet-ring-wrap">
+            <svg class="pet-ring" viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="petRingGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#fff3a8"/>
+                  <stop offset="0.5" stop-color="#ffb23a"/>
+                  <stop offset="1" stop-color="#ff7a8c"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="60" cy="60" r="52"/>
+              <circle id="petRingFill" class="ring-fill" cx="60" cy="60" r="52"/>
+            </svg>
+            <span class="pet-heart">💛</span>
+            <span class="pet-pct" id="petPct">0%</span>
+            <span class="pet-tap-badge" id="petTapBadge">TAP!</span>
+          </span>
+          <span class="pet-guide"><span class="guide-hand">👇</span> 여기 연타! · 꾹 눌러!</span>
+        </span>
+        <span class="pet-pad-face">
+          <span class="pet-top"><span class="pet-ico">💛</span><span class="pet-txt">쓰담쓰담!</span></span>
+          <span class="pet-sub">연타하거나 꾹 누르세요!</span>
+          <span class="pet-bar"><span id="petFill"></span></span>
+        </span>
+      </button>
+    </div>
+
+    <!-- Countdown -->
+    <div id="countOverlay" class="count-overlay hidden"><div id="countNum" class="count-num">3</div></div>
+
+    <!-- Start overlay -->
+    <div id="startOverlay" class="overlay start-overlay">
+      <div class="start-inner">
+        <div class="hero-frame"><img id="heroCat" alt="" draggable="false"></div>
+        <h1 class="title">담요 꾹꾹이</h1>
+
+        <div class="panel legend-panel">
+          <div class="legend-grid">
+            <div class="legend-chip chip-single">
+              <span class="chip-art art-dots"><i class="dot dot-l"></i><i class="dot dot-r"></i></span>
+              <span class="chip-txt"><b>싱글·더블</b><small>왼-왼-오 리듬!</small></span>
+            </div>
+            <div class="legend-chip chip-dual">
+              <span class="chip-art art-dual"><i class="dot dot-g"></i><i class="link"></i><i class="dot dot-g"></i></span>
+              <span class="chip-txt"><b>양발 동시 꾹!</b><small>두 패드를 함께!</small></span>
+            </div>
+            <div class="legend-chip chip-hold">
+              <span class="chip-art art-ribbon"><i class="ribbon"></i></span>
+              <span class="chip-txt"><b>꾹~ 홀드</b><small>끝까지 누르기!</small></span>
+            </div>
+            <div class="legend-chip chip-purr">
+              <span class="chip-art art-purr"><i class="heart">💛</i></span>
+              <span class="chip-txt"><b>골골송 보상!</b><small>100% → 쓰담쓰담!</small></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel breed-panel">
+          <div class="panel-cap">고양이 고르기</div>
+          <div id="breedRow" class="breed-row"></div>
+        </div>
+
+        <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 시작하기</button>
+        <div class="tiny-note">30초 한 판 · 골골송 100% → 쓰담쓰담 보너스!</div>
+      </div>
+    </div>
+
+    <!-- Result overlay -->
+    <div id="resultOverlay" class="overlay result-overlay hidden">
+      <div class="result-card">
+        <div class="rank-wrap">
+          <div id="rankBadge" class="rank-badge">S</div>
+          <div class="rank-text">
+            <div class="rank-cap">이번 판 등급</div>
+            <div id="rankTitle" class="rank-title">골골송 마스터</div>
+          </div>
+        </div>
+        <div class="score-block">
+          <div class="score-cap">최종 점수</div>
+          <div id="finalScore" class="final-score">0</div>
+          <div class="max-combo">최고 콤보 <b id="maxCombo">0</b></div>
+        </div>
+        <div class="purr-result">
+          <span class="purr-result-ico">🎵</span>
+          <span>골골송 <b id="purrCount">0</b>회</span>
+          <span class="purr-result-sub">(간식 츄르 <b id="snackCount">0</b>개)</span>
+        </div>
+        <div class="stat-row">
+          <div class="stat stat-perfect"><span class="stat-cap">PERFECT</span><b id="perfectCount">0</b></div>
+          <div class="stat stat-good"><span class="stat-cap">GOOD</span><b id="goodCount">0</b></div>
+          <div class="stat stat-miss"><span class="stat-cap">MISS</span><b id="missCount">0</b></div>
+        </div>
+        <button id="againBtn" class="big-btn again-btn" type="button">↻ 한 판 더</button>
+        <button id="titleBtn" class="link-btn" type="button">고양이 바꾸기</button>
+        <div class="feedback-hint">어떠셨나요? 느낌 그대로 알려주세요</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
