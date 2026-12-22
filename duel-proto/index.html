@@ -21,7 +21,7 @@
     <div id="hud" class="hud hidden">
       <div class="hud-row1">
         <div id="heartsCard" class="hearts-card">
-          <span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span>
+          <span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span>
         </div>
         <div class="hud-right">
           <div id="comboBadge" class="combo-badge">콤보 0</div>
@@ -61,24 +61,26 @@
     <div id="startOverlay" class="overlay start-overlay">
       <div class="start-inner">
         <h1 class="title">영역 다툼</h1>
-        <p class="rule">번쩍! 신호가 뜨면 맞는 버튼을 눌러 반격!</p>
+        <p class="rule">큰 글씨 행동이 뜨면 그 버튼만! ✋ 기다려! 땐 손 떼기!</p>
 
         <div class="panel rule-panel">
+          <div class="panel-cap">큰 글씨 = 눌러야 할 행동</div>
           <div class="rule-row">
             <div class="rule-item">
-              <span class="rule-ring sig-attack">!</span>
-              <span class="rule-arrow">→</span>
-              <span class="rule-act ra-block">🛡️ 막기</span>
+              <span class="rule-act ra-block">🛡️ 막기!</span>
+              <span class="rule-cue">상대 공격!</span>
             </div>
             <div class="rule-item">
-              <span class="rule-ring sig-opening">틈!</span>
-              <span class="rule-arrow">→</span>
-              <span class="rule-act ra-punch">🐾 냥펀치</span>
+              <span class="rule-act ra-punch">🐾 냥펀치!</span>
+              <span class="rule-cue">빈틈 발견!</span>
             </div>
             <div class="rule-item">
-              <span class="rule-ring sig-rush">돌진!</span>
-              <span class="rule-arrow">→</span>
-              <span class="rule-act ra-dodge">⚡ 회피</span>
+              <span class="rule-act ra-dodge">⚡ 회피!</span>
+              <span class="rule-cue">필살 돌진!</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-act ra-wait">✋ 기다려!</span>
+              <span class="rule-cue">손 떼세요!</span>
             </div>
           </div>
         </div>
@@ -94,7 +96,7 @@
         </div>
 
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 대결 시작</button>
-        <div class="tiny-note">청기백기 한 판 · 하트 4개 · 링이 닫힐 때 누르면 퍼펙트!</div>
+        <div class="tiny-note">청기백기 한 판 · 하트 5개 · 링이 닫힐 때 누르면 퍼펙트!</div>
       </div>
     </div>
 

@@ -18,23 +18,33 @@ const BREEDS = [
 const POSES = ['happy', 'hunt', 'jump', 'angry'];
 
 const STAGES = [
-  { id: 'calico', breed: 'calico', name: '삼색이', title: '동네 떠돌이 삼색이', tag: '입문', hp: 4,
+  { id: 'calico', breed: 'calico', name: '삼색이', title: '동네 떠돌이 삼색이', tag: '입문', hp: 8,
     win: [0.98, 1.28], gap: [0.62, 0.92], feint: 0, feintFinale: 0.6,
+    waitFrom: 0.75, waitChance: 0.24, rushHits: 2, rushWin: [0.82, 1.02],
     weights: { attack: 0.42, opening: 0.34, rush: 0.24 } },
-  { id: 'tabby', breed: 'tabby', name: '고등어', title: '날쌘 고등어', tag: '중급', hp: 5,
+  { id: 'tabby', breed: 'tabby', name: '고등어', title: '날쌘 고등어', tag: '중급', hp: 11,
     win: [0.84, 1.08], gap: [0.50, 0.78], feint: 0.24, feintFinale: 0.30,
+    waitFrom: 1.0, waitChance: 0.28, rushHits: 2, rushWin: [0.74, 0.92],
     weights: { attack: 0.36, opening: 0.32, rush: 0.32 } },
-  { id: 'black', breed: 'black', name: '까망이', title: '골목 대장 까망이', tag: '고급', hp: 6,
+  { id: 'black', breed: 'black', name: '까망이', title: '골목 대장 까망이', tag: '고급', hp: 14,
     win: [0.74, 0.96], gap: [0.42, 0.66], feint: 0.34, feintFinale: 0.38,
+    waitFrom: 1.0, waitChance: 0.32, rushHits: 3, rushWin: [0.66, 0.82],
     weights: { attack: 0.34, opening: 0.30, rush: 0.36 } },
 ];
 
+// big = PRIMARY GIANT CALLOUT (the action to press), sub = small secondary cue label
 const SIGNALS = {
-  attack:  { label: '! 공격',    act: 'block', actLabel: '🛡️ 막기',   color: '#e23b2e', hi: '#ff9a80', dark: '#5c120c', edge: 'sig-attack' },
-  opening: { label: '틈! 기회',  act: 'punch', actLabel: '🐾 냥펀치', color: '#f2a51a', hi: '#ffe066', dark: '#5e3a00', edge: 'sig-opening' },
-  rush:    { label: '돌진! 회피', act: 'dodge', actLabel: '⚡ 회피',   color: '#7b4bd6', hi: '#c9b0ff', dark: '#2a125e', edge: 'sig-rush' },
+  attack:  { sub: '상대 공격!', big: '막기!',     act: 'block', actLabel: '🛡️ 막기',   color: '#e23b2e', hi: '#ff9a80', dark: '#5c120c', edge: 'sig-attack' },
+  opening: { sub: '빈틈 발견!', big: '냥펀치!',   act: 'punch', actLabel: '🐾 냥펀치', color: '#f2a51a', hi: '#ffe066', dark: '#5e3a00', edge: 'sig-opening' },
+  rush:    { sub: '필살 돌진!', big: '회피!',     act: 'dodge', actLabel: '⚡ 회피',   color: '#7b4bd6', hi: '#c9b0ff', dark: '#2a125e', edge: 'sig-rush' },
+  wait:    { sub: '손 떼세요!', big: '✋ 기다려!', act: 'wait',  actLabel: '✋ 기다려!', color: '#1a9d98', hi: '#9ff0e6', dark: '#0a3d3b', edge: 'sig-wait' },
 };
-const SIGNAL_KEYS = ['attack', 'opening', 'rush'];
+const SIGNAL_KEYS = ['attack', 'opening', 'rush', 'wait'];
+const ACTION_KEYS = ['attack', 'opening', 'rush'];
+const MAX_HEARTS = 5;
+const WAIT_WINDOW = 1.1;
+const FINISHER_DUR = 2.2;
+const FINISHER_HITS = 5;
 
 const PERFECT_AT = 0.68;
 const COUNT_STEPS = 4;
@@ -202,6 +212,11 @@ const sfx = {
       beep({ freq: 780, slide: 1180, type: 'triangle', dur: 0.11, vol: 0.16 });
       beep({ freq: 1180, slide: 860, type: 'triangle', t: 0.1, dur: 0.15, vol: 0.15 });
       beep({ freq: 1568, type: 'sine', dur: 0.13, vol: 0.07, t: 0.02 });
+    } else if (type === 'wait') {
+      // soft hiss — hold still, do not press
+      beep({ freq: 420, slide: 320, type: 'sine', dur: 0.24, vol: 0.10 });
+      beep({ freq: 210, slide: 160, type: 'triangle', dur: 0.2, vol: 0.06 });
+      noise({ dur: 0.26, vol: 0.055, type: 'bandpass', f0: 2600, f1: 1100, q: 0.8 });
     } else {
       // rising zip — rush!
       beep({ freq: 380, slide: 1150, type: 'sawtooth', dur: 0.2, vol: 0.10 });
@@ -259,6 +274,36 @@ const sfx = {
     beep({ freq: 98, slide: 55, type: 'sine', t: 0.15, dur: 0.5, vol: 0.16 });
   },
   blip() { beep({ freq: 520, type: 'sine', dur: 0.045, vol: 0.06 }); },
+  holdSuccess() {
+    [659.25, 880, 1174.66].forEach((f, i) => beep({ freq: f, type: 'triangle', t: i * 0.06, dur: 0.3, vol: 0.14 }));
+    beep({ freq: 1567.98, type: 'sine', t: 0.12, dur: 0.34, vol: 0.06 });
+    noise({ dur: 0.22, vol: 0.03, type: 'highpass', f0: 5200, q: 0.5 });
+  },
+  tricked() {
+    [392, 311.13, 246.94].forEach((f, i) => beep({ freq: f, type: 'square', t: i * 0.07, dur: 0.16, vol: 0.06 }));
+  },
+  rushBell(n) {
+    const f = [783.99, 987.77, 1174.66][Math.min(2, Math.max(0, n - 1))];
+    beep({ freq: f, type: 'triangle', dur: 0.34, vol: 0.16 });
+    beep({ freq: f * 2, type: 'sine', dur: 0.24, vol: 0.065 });
+    beep({ freq: f * 3, type: 'sine', dur: 0.16, vol: 0.028 });
+    noise({ dur: 0.12, vol: 0.03, type: 'highpass', f0: 5200, q: 0.6 });
+  },
+  finisherStart() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => beep({ freq: f, type: 'triangle', t: i * 0.045, dur: 0.22, vol: 0.13 }));
+    noise({ dur: 0.3, vol: 0.05, type: 'bandpass', f0: 900, f1: 4200, q: 1.1 });
+  },
+  mash(n) {
+    const f = PENTA[Math.min(PENTA.length - 1, (n - 1) % PENTA.length)];
+    beep({ freq: f, type: 'triangle', dur: 0.14, vol: 0.15 });
+    beep({ freq: f * 2, type: 'sine', dur: 0.09, vol: 0.05 });
+    noise({ dur: 0.07, vol: 0.10, type: 'bandpass', f0: 2600, f1: 1400, q: 1.1 });
+  },
+  heal() {
+    beep({ freq: 659.25, type: 'sine', dur: 0.22, vol: 0.12 });
+    beep({ freq: 987.77, type: 'sine', t: 0.1, dur: 0.32, vol: 0.12 });
+    beep({ freq: 1318.51, type: 'sine', t: 0.2, dur: 0.3, vol: 0.06 });
+  },
 };
 
 // ---------------------------------------------------------------- state
@@ -269,7 +314,7 @@ let stageIdx = 0;
 let time = 0;              // animation clock (slow-mo aware; frozen during hitstop)
 let lastTs = 0;
 
-let hearts = 4, rivalHp = 0, rivalMaxHp = 0;
+let hearts = MAX_HEARTS, rivalHp = 0, rivalMaxHp = 0;
 let combo = 0, maxCombo = 0, perfects = 0, hitsTaken = 0, successes = 0, moves = 0, moveIdx = 0;
 let roundT = 0, gapT = 0, lastType = null;
 let hitstop = 0;
@@ -282,6 +327,11 @@ let ko = null;         // KO finishing-pounce sequence
 let defeat = null;     // defeat sequence
 let resultInfo = null;
 let forcedNext = null; // QA hook
+
+// v2 mechanics: rush (연속 공격!) · finisher (필살 냥냥 연타!) · button-cue DOM cache
+let rushActive = false, rushDone = false, rushIdx = 0, rushTotal = 0, rushFailed = false, pendingRush = 0;
+let pendingFinisher = false, finisherUsed = false, finisher = null;
+let cueKey = '';
 
 let particles = [], popups = [], impacts = [], ambient = [];
 let edgeKey = '';
@@ -299,7 +349,7 @@ const easeOutBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Ma
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function weightedPick(w) {
   let r = Math.random(), acc = 0;
-  for (const k of SIGNAL_KEYS) { acc += w[k] || 0; if (r <= acc) return k; }
+  for (const k of ACTION_KEYS) { acc += w[k] || 0; if (r <= acc) return k; }
   return 'attack';
 }
 
@@ -390,16 +440,45 @@ function flashFx(strength) {
 }
 function updateEdge() {
   let cls = '';
-  if (state === 'play' && tele && !ko && !defeat) {
-    if (tele.phase === 'open') {
+  if (state === 'play' && !ko && !defeat) {
+    if (tele && tele.phase === 'open') {
       const p = tele.t / tele.window;
-      cls = p >= PERFECT_AT ? 'sig-perfect' : SIGNALS[tele.type].edge;
+      cls = (tele.type !== 'wait' && p >= PERFECT_AT) ? 'sig-perfect' : SIGNALS[tele.type].edge;
+    } else if (finisher) {
+      cls = 'sig-finisher';
     }
   }
   if (cls !== edgeKey) {
     edgeKey = cls;
     elEdge.className = 'fx-edge' + (cls ? ' ' + cls : '');
   }
+}
+function resetCueUi() {
+  cueKey = '';
+  dockBtns.forEach((b) => b.classList.remove('cue', 'cuehot', 'mash'));
+  elDock.classList.remove('hold', 'mash-on');
+}
+function updateCueDom() {
+  let key = '', hot = false;
+  if (state === 'play' && !ko && !defeat) {
+    if (finisher) {
+      key = 'mash';
+    } else if (tele && tele.phase === 'open') {
+      key = SIGNALS[tele.type].act;
+      hot = key !== 'wait' && (tele.t / tele.window) >= PERFECT_AT;
+    }
+  }
+  const ck = key + (hot ? '|h' : '');
+  if (ck === cueKey) return;
+  cueKey = ck;
+  dockBtns.forEach((b) => {
+    const on = (key === 'block' || key === 'punch' || key === 'dodge') && b.dataset.act === key;
+    b.classList.toggle('cue', on);
+    b.classList.toggle('cuehot', on && hot);
+    b.classList.toggle('mash', key === 'mash');
+  });
+  elDock.classList.toggle('hold', key === 'wait');
+  elDock.classList.toggle('mash-on', key === 'mash');
 }
 
 // ---------------------------------------------------------------- FX spawning
@@ -408,6 +487,7 @@ const PAL = {
   red: ['#ff8a6e', '#e23b2e', '#ffd257', '#fff1d0'],
   purple: ['#c9b0ff', '#7b4bd6', '#e6dcff', '#a98af5'],
   blue: ['#cdeeff', '#9ed8ff', '#ffffff', '#7fc4f2'],
+  teal: ['#9ff0e6', '#1a9d98', '#e6fffb', '#4fc9c2'],
   cream: ['#fff8e2', '#ffe9b0', '#ffd66b', '#ffffff'],
   dust: ['#e8d7b0', '#cbb68a', '#fff3d6', '#b89a72'],
 };
@@ -485,8 +565,10 @@ function updateAmbient(dt) {
 // ---------------------------------------------------------------- game flow
 function showTitle() {
   state = 'title';
-  tele = null; ko = null; defeat = null; resultInfo = null; forcedNext = null;
-  clearFX();
+  tele = null; ko = null; defeat = null; resultInfo = null; forcedNext = null; finisher = null;
+  rushActive = false; rushDone = false; rushIdx = 0; rushTotal = 0; rushFailed = false; pendingRush = 0;
+  pendingFinisher = false; finisherUsed = false;
+  clearFX(); resetCueUi();
   P.mode = 'idle'; P.t = 0; R.mode = 'idle'; R.t = 0;
   hitstop = 0; shakeT = 0; camPunch = 0;
   elResult.classList.add('hidden');
@@ -501,12 +583,16 @@ function startCountdown() {
   initAudio(); resumeAudio();
   const st = STAGES[stageIdx];
   state = 'countdown';
-  clearFX();
+  clearFX(); resetCueUi();
   P.mode = 'idle'; P.t = 0; R.mode = 'idle'; R.t = 0;
-  hearts = 4; rivalMaxHp = st.hp; rivalHp = st.hp;
+  hearts = MAX_HEARTS; rivalMaxHp = st.hp; rivalHp = st.hp;
   combo = 0; maxCombo = 0; perfects = 0; hitsTaken = 0; successes = 0; moves = 0; moveIdx = 0; lastType = null;
-  tele = null; ko = null; defeat = null; resultInfo = null; forcedNext = null;
+  tele = null; ko = null; defeat = null; resultInfo = null; forcedNext = null; finisher = null;
+  rushActive = false; rushDone = false; rushIdx = 0; rushTotal = 0; rushFailed = false; pendingRush = 0;
+  pendingFinisher = false; finisherUsed = false;
   roundT = 0; gapT = 0.45; hitstop = 0; shakeT = 0; camPunch = 0;
+  elDock.classList.remove('cue-strong', 'cue-mid', 'cue-min');
+  elDock.classList.add(['cue-strong', 'cue-mid', 'cue-min'][stageIdx] || 'cue-strong');
   updateHud();
   elResult.classList.add('hidden');
   elStart.classList.add('hidden');
@@ -538,29 +624,48 @@ function updateCountdown(dt) {
 // ---------------------------------------------------------------- telegraph logic (청기백기)
 function beginTelegraph() {
   const st = STAGES[stageIdx];
-  let type, feint = false, win = 0;
+  let type, feint = false, win = 0, counter = false, rushTag = null;
   const force = forcedNext; forcedNext = null;
+  const hpFrac = rivalHp / rivalMaxHp;
+  const isRushHit = rushActive && rushIdx < rushTotal;
+
   if (force) {
     type = SIGNALS[force.type] ? force.type : 'attack';
-    feint = !!force.feint;
-    win = force.window || rand(st.win[0], st.win[1]);
+    feint = !!force.feint && type !== 'wait';
+    counter = !!force.counter;
+    win = force.window || (type === 'wait' ? WAIT_WINDOW : rand(st.win[0], st.win[1]));
+    if (isRushHit) { rushIdx++; rushTag = { idx: rushIdx, total: rushTotal }; }
+  } else if (isRushHit) {
+    rushIdx++;
+    rushTag = { idx: rushIdx, total: rushTotal };
+    type = pick(ACTION_KEYS);
+    win = rand(st.rushWin[0], st.rushWin[1]);
   } else {
-    type = weightedPick(st.weights);
-    win = rand(st.win[0], st.win[1]);
-    const hpFrac = rivalHp / rivalMaxHp;
-    let fp = st.feint;
-    if (stageIdx === 0) fp = hpFrac <= 0.5 ? st.feintFinale : 0;   // stage 1: lightly, only in the finale
-    if (moveIdx === 0) fp = 0;                                        // first move is always honest
-    feint = Math.random() < fp;
+    // 기다려! — stage 1 lightly once rival HP <= 6 (waitFrom 0.75), regularly in stage 2 & 3
+    const canWait = moveIdx > 0 && lastType !== 'wait' && hpFrac <= st.waitFrom;
+    if (canWait && Math.random() < st.waitChance) {
+      type = 'wait';
+      win = WAIT_WINDOW;
+    } else {
+      type = weightedPick(st.weights);
+      win = rand(st.win[0], st.win[1]);
+      let fp = st.feint;
+      if (stageIdx === 0) fp = hpFrac <= 0.5 ? st.feintFinale : 0;   // stage 1: lightly, only in the finale
+      if (moveIdx === 0) fp = 0;                                        // first move is always honest
+      feint = Math.random() < fp;
+    }
   }
+  if (type === 'wait') feint = false;
   moveIdx++; lastType = type; moves++;
   if (feint) {
-    const falseType = pick(SIGNAL_KEYS.filter((k) => k !== type));
-    tele = { type: falseType, trueType: type, phase: 'flash', t: 0, flashDur: 0.42, window: Math.max(0.6, win * 0.92), feint: true, after: 0, result: null };
+    const falseType = pick(ACTION_KEYS.filter((k) => k !== type));
+    tele = { type: falseType, trueType: type, phase: 'flash', t: 0, flashDur: 0.42, window: Math.max(0.6, win * 0.92), feint: true, after: 0, result: null, counter: false, rush: rushTag };
   } else {
-    tele = { type, trueType: type, phase: 'open', t: 0, window: win, feint: false, after: 0, result: null };
+    tele = { type, trueType: type, phase: 'open', t: 0, window: win, feint: false, after: 0, result: null, counter, rush: rushTag };
     sfx.cue(type);
+    if (rushTag) sfx.rushBell(rushTag.idx);
   }
+  updateCueDom();
 }
 function swapFeint() {
   const m = metrics(); const s = m.s;
@@ -576,8 +681,10 @@ function swapFeint() {
 
 function press(act) {
   if (state !== 'play' || ko || defeat) return;
+  if (finisher) { mashHit(); return; }
   if (!tele || tele.phase === 'flash') { sfx.blip(); return; }
   if (tele.phase !== 'open') return;
+  if (tele.type === 'wait') { resolveMove('tricked'); return; }   // panic-tap during 기다려! → 속았다!
   if (SIGNALS[tele.type].act !== act) { resolveMove('wrong'); return; }
   const p = tele.t / tele.window;
   resolveMove(p >= PERFECT_AT ? 'perfect' : 'good');
@@ -586,10 +693,29 @@ function press(act) {
 function resolveMove(outcome) {
   if (!tele || tele.phase === 'resolve') return;
   const m = metrics(); const s = m.s;
-  const perfect = outcome === 'perfect';
   tele.phase = 'resolve'; tele.t = 0; tele.result = outcome;
 
+  if (outcome === 'hold') {
+    // ✋ 기다려! 성공 — 참았다! 반격 찬스! (bonus dmg 1 + combo 1 + guaranteed counter opening)
+    successes++; combo++; if (combo > maxCombo) maxCombo = combo;
+    rivalHp = Math.max(0, rivalHp - 1);
+    updateHud(); popCombo(); plateHurt();
+    camPunch = Math.max(camPunch, 0.5);
+    R.mode = 'stagger'; R.t = 0; R.dur = 0.62;
+    popup('참았다! 반격 찬스!', lerp(m.rx, m.px, 0.35), m.rcy - 66 * s, { color: '#9ff0e6', stroke: '#0a3d3b', size: 30 * s, dur: 1.0, vy: 42 });
+    spawnParticles('spark', m.rx, m.rcy, 16, { colors: PAL.teal, sMin: 5, sMax: 11, up: 60, g: 120, dMax: 0.6 });
+    sfx.holdSuccess(); sfx.combo(combo);
+    if (combo === 5 && !finisherUsed) { finisherUsed = true; pendingFinisher = true; }
+    checkRushTrigger();
+    if (rivalHp <= 0) { startKO(); return; }
+    forcedNext = { type: 'opening', feint: false, window: 1.15, counter: true };
+    tele.after = 0.5;
+    updateEdge(); updateCueDom();
+    return;
+  }
+
   if (outcome === 'good' || outcome === 'perfect') {
+    const perfect = outcome === 'perfect';
     const type = tele.type;
     successes++; combo++; if (combo > maxCombo) maxCombo = combo; if (perfect) perfects++;
     rivalHp = Math.max(0, rivalHp - (perfect ? 2 : 1));
@@ -632,31 +758,102 @@ function resolveMove(outcome) {
       shakeIt(perfect ? 4 : 2.2, 0.14);
     }
     sfx.combo(combo);
-    if (combo === 3 || combo === 5 || combo === 8 || combo === 12) {
+    if (combo === 3 || combo === 8 || combo === 12) {
       popup(`${combo} 콤보!`, lerp(m.rx, m.px, 0.4), m.rcy - 96 * s, { color: '#ff8a1e', stroke: '#fff6d8', size: 28 * s, dur: 1.05, vy: 44 });
     }
+    if (combo === 5 && !finisherUsed && rivalHp > 0) {
+      finisherUsed = true; pendingFinisher = true;
+      popup('필살 냥냥 연타 찬스!', lerp(m.rx, m.px, 0.35), m.rcy - 100 * s, { color: '#ffe066', stroke: '#7a3a00', size: 27 * s, dur: 0.95, vy: 36 });
+    }
+    checkRushTrigger();
     if (rivalHp <= 0) { startKO(); return; }
   } else {
-    // wrong button or too late → claw swipe
+    // wrong button / too late / tricked (기다려! panic-tap) → claw swipe
+    const tricked = outcome === 'tricked';
+    if (tele.rush) rushFailed = true;
     hearts = Math.max(0, hearts - 1); hitsTaken++; combo = 0;
     updateHud(); heartBreak(hearts);
     P.mode = 'hit'; P.t = 0; P.dur = 0.62; P.hitFlash = 0.09;
     R.mode = 'swipe'; R.t = 0; R.dur = 0.52;
     addImpact('fx_claw', m.px + 4 * s, m.pcy - 4 * s, { size: 195 * s, dur: 0.44, rot: rand(-0.32, 0.08) });
-    spawnParticles('spark', m.px, m.pcy, 12, { colors: PAL.red, sMin: 5, sMax: 10, up: 60, g: 220, dMax: 0.55 });
-    popup(outcome === 'late' ? '늦었다!' : '틀렸다!', m.px, m.pcy - 62 * s, { color: '#ff5347', stroke: '#fff3d6', size: 29 * s });
-    sfx.swipe(); sfx.wrong();
+    spawnParticles('spark', m.px, m.pcy, 12, { colors: tricked ? PAL.teal : PAL.red, sMin: 5, sMax: 10, up: 60, g: 220, dMax: 0.55 });
+    popup(tricked ? '앗, 속았다!' : (outcome === 'late' ? '늦었다!' : '틀렸다!'), m.px, m.pcy - 62 * s, { color: tricked ? '#9ff0e6' : '#ff5347', stroke: tricked ? '#0a3d3b' : '#fff3d6', size: 31 * s });
+    sfx.swipe(); if (tricked) sfx.tricked(); else sfx.wrong();
     shakeIt(9.5, 0.32); camPunch = Math.max(camPunch, 0.2);
     damageFlash();
     tele.after = 1.0;   // generous recovery invulnerability
     if (hearts <= 0) startDefeat();
   }
+  updateEdge(); updateCueDom();
+}
+
+function checkRushTrigger() {
+  if (rushDone || rushActive || pendingRush > 0) return;
+  if (rivalHp > 0 && rivalHp <= rivalMaxHp * 0.5) pendingRush = STAGES[stageIdx].rushHits;
+}
+function finishRush() {
+  if (!rushActive) return;
+  rushActive = false; rushDone = true;
+  const m = metrics(); const s = m.s;
+  if (!rushFailed) {
+    popup('연속 공격 돌파!', lerp(m.rx, m.px, 0.4), m.rcy - 104 * s, { color: '#ffe066', stroke: '#7a3a00', size: 28 * s, dur: 1.0, vy: 40 });
+    if (hearts < MAX_HEARTS) {
+      hearts++;
+      updateHud();
+      const h = heartEls[hearts - 1];
+      if (h) { h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop'); }
+      popup('♥ +1', m.px, m.pcy - 76 * s, { color: '#ff8a7a', stroke: '#6a150c', size: 26 * s, dur: 0.9, vy: 46 });
+      sfx.heal();
+    }
+  }
+}
+function afterTele() {
+  if (rushActive && rushIdx >= rushTotal) finishRush();
+  if (pendingFinisher) { pendingFinisher = false; startFinisher(); return; }
+  if (!forcedNext && pendingRush > 0) {
+    rushActive = true; rushTotal = pendingRush; pendingRush = 0; rushIdx = 0; rushFailed = false;
+  }
+  const st = STAGES[stageIdx];
+  if (rushActive) { gapT = forcedNext ? 0.4 : 0.3; return; }
+  gapT = forcedNext ? 0.34 : rand(st.gap[0], st.gap[1]);
+}
+function startFinisher() {
+  finisher = { t: 0, dur: FINISHER_DUR, hits: 0, maxHits: FINISHER_HITS, tapCd: 0 };
+  tele = null;
+  sfx.finisherStart();
+  updateCueDom(); updateEdge();
+}
+function mashHit() {
+  if (!finisher || finisher.tapCd > 0) return;
+  finisher.tapCd = 0.08;
+  finisher.hits++;
+  const m = metrics(); const s = m.s;
+  combo++; if (combo > maxCombo) maxCombo = combo;
+  rivalHp = Math.max(0, rivalHp - 1);
+  updateHud(); popCombo(); plateHurt();
+  const fx = m.rx - 4 * s + rand(-14, 14) * s, fy = m.rcy + rand(-10, 10) * s;
+  addImpact('fx_paw', fx, fy, { size: (118 + finisher.hits * 8) * s, dur: 0.34, rot: rand(-0.35, 0.35) });
+  addImpact('fx_burst', fx, fy, { size: (90 + finisher.hits * 10) * s, dur: 0.28 });
+  spawnParticles('spark', fx, fy, 10, { colors: PAL.gold, sMin: 4, sMax: 10, up: 60, g: 180, dMax: 0.45 });
+  R.mode = 'recoil'; R.t = 0; R.dur = 0.18; R.hitFlash = 0.06;
+  camPunch = Math.max(camPunch, 0.32); shakeIt(2.4 + finisher.hits * 0.4, 0.1);
+  sfx.mash(finisher.hits); sfx.combo(combo);
+  if (finisher.hits >= finisher.maxHits) finisher.dur = Math.min(finisher.dur, finisher.t + 0.28);
+  checkRushTrigger();
+  if (rivalHp <= 0) finisher.dur = Math.min(finisher.dur, finisher.t + 0.26);
+}
+function endFinisher() {
+  finisher = null;
+  updateCueDom();
+  if (rivalHp <= 0) { startKO(); return; }
+  afterTele();
 }
 
 function startKO() {
   ko = { t: 0, dur: 1.6, impactAt: 0.42, landed: false };
-  tele.phase = 'resolve'; tele.after = 999;
-  updateEdge();
+  if (tele) { tele.phase = 'resolve'; tele.after = 999; }
+  finisher = null; forcedNext = null; pendingFinisher = false; pendingRush = 0;
+  updateEdge(); updateCueDom();
 }
 function updateKO(dt) {
   ko.t += dt;
@@ -694,8 +891,8 @@ function computeRank(won) {
 }
 function showResult(won) {
   state = 'result';
-  ko = null; defeat = null; tele = null;
-  updateEdge();
+  ko = null; defeat = null; tele = null; finisher = null; forcedNext = null;
+  updateEdge(); resetCueUi();
   elDamage.classList.remove('on');
   elKoBanner.classList.add('hidden');
   elHud.classList.add('hidden');
@@ -716,7 +913,7 @@ function showResult(won) {
   elResultRivalText.parentElement.className = 'rival-line ' + (won ? 'win' : 'lose');
   elStatMaxCombo.textContent = String(maxCombo);
   elStatPerfect.textContent = String(perfects);
-  elStatHearts.innerHTML = hearts + '<small> / 4</small>';
+  elStatHearts.innerHTML = hearts + '<small> / ' + MAX_HEARTS + '</small>';
   const hasNext = won && stageIdx < STAGES.length - 1;
   elNextBtn.classList.toggle('hidden', !hasNext);
   elAgainBtn.classList.toggle('secondary', hasNext);
@@ -728,19 +925,25 @@ function showResult(won) {
 function updatePlay(dt) {
   if (ko) { updateKO(dt); return; }
   if (defeat) { updateDefeat(dt); return; }
+  if (finisher) {
+    finisher.t += dt;
+    if (finisher.tapCd > 0) finisher.tapCd -= dt;
+    if (finisher.t >= finisher.dur) endFinisher();
+    updateEdge(); updateCueDom();
+    return;
+  }
   roundT += dt;
   if (tele) {
     tele.t += dt;
     if (tele.phase === 'flash') {
       if (tele.t >= tele.flashDur) swapFeint();
     } else if (tele.phase === 'open') {
-      if (tele.t >= tele.window) resolveMove('late');
+      if (tele.t >= tele.window) resolveMove(tele.type === 'wait' ? 'hold' : 'late');
     } else if (tele.phase === 'resolve') {
       tele.after -= dt;
       if (tele.after <= 0) {
         tele = null;
-        const st = STAGES[stageIdx];
-        gapT = rand(st.gap[0], st.gap[1]);
+        afterTele();
       }
     }
   } else {
@@ -748,6 +951,7 @@ function updatePlay(dt) {
     if (gapT <= 0) beginTelegraph();
   }
   updateEdge();
+  updateCueDom();
 }
 
 function updateFX(dt, rdt) {
@@ -885,7 +1089,8 @@ function drawTelegraph(m) {
   const inResolve = tele.phase === 'resolve';
   let p = 0;
   if (tele.phase === 'open') p = clamp(tele.t / tele.window, 0, 1);
-  const hot = tele.phase === 'open' && p >= PERFECT_AT;
+  const isWait = tele.type === 'wait';
+  const hot = tele.phase === 'open' && p >= PERFECT_AT && !isWait;
   const fade = inResolve ? clamp(1 - tele.t / 0.16, 0, 1) : 1;
   if (fade <= 0) return;
 
@@ -903,6 +1108,49 @@ function drawTelegraph(m) {
     ctx.lineDashOffset = -time * 70;
     ctx.beginPath(); ctx.arc(cx + Math.sin(time * 70) * 2 * s, cy, Rr, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
+    ctx.restore();
+    return;
+  }
+
+  if (isWait) {
+    // ✋ 기다려! — cool teal dashed octagon stop ring + gray inner ring + hold-progress arc
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = hi; ctx.shadowBlur = 16 * s;
+    ctx.strokeStyle = hi;
+    ctx.lineWidth = 6.5 * s;
+    ctx.setLineDash([14 * s, 10 * s]);
+    ctx.lineDashOffset = -time * 22;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + (i / 8) * Math.PI * 2;
+      const x = Math.cos(a) * (Rr + 4 * s), y = Math.sin(a) * (Rr + 4 * s);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(214,228,228,.7)';
+    ctx.lineWidth = 3.5 * s;
+    ctx.beginPath(); ctx.arc(0, 0, Rr - 14 * s, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(232,255,251,.9)'; ctx.lineWidth = 5 * s;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (Rr - 24 * s), Math.sin(a) * (Rr - 24 * s));
+      ctx.lineTo(Math.cos(a) * (Rr - 8 * s), Math.sin(a) * (Rr - 8 * s));
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (tele.phase === 'open') {
+      ctx.save();
+      ctx.shadowColor = '#9ff0e6'; ctx.shadowBlur = 20 * s;
+      ctx.strokeStyle = '#e8fffb'; ctx.lineWidth = 8 * s;
+      ctx.beginPath(); ctx.arc(cx, cy, Rr + 28 * s, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); ctx.stroke();
+      ctx.strokeStyle = sig.hi; ctx.lineWidth = 3 * s;
+      ctx.beginPath(); ctx.arc(cx, cy, Rr + 36 * s, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
     return;
   }
@@ -981,66 +1229,83 @@ function drawBadge(m) {
   const s = m.s, sig = SIGNALS[tele.type];
   const flash = tele.phase === 'flash';
   const p = tele.phase === 'open' ? clamp(tele.t / tele.window, 0, 1) : 0;
-  const hot = tele.phase === 'open' && p >= PERFECT_AT;
-  const mainTxt = flash ? sig.label + ' ?' : sig.label;
-  const mainSize = Math.round(25.5 * s);
+  const isWait = tele.type === 'wait';
+  const hot = tele.phase === 'open' && p >= PERFECT_AT && !isWait;
+  const bigTxt = flash ? sig.big + '?' : sig.big;
+  let subTxt = sig.sub;
+  if (tele.counter) subTxt = '반격 찬스!';
+  else if (tele.rush) subTxt = `연속 공격! ${tele.rush.idx}/${tele.rush.total}`;
+
+  const mainSize = Math.round(44 * s);
   ctx.save();
   ctx.font = `900 ${mainSize}px ${FONT}`;
-  const tw = ctx.measureText(mainTxt).width;
-  const bw = tw + 28 * s, bh = 38 * s;
-  const cx = clamp(m.rx, bw / 2 + 6, vw - bw / 2 - 6);
-  const cy = m.ry - 160 * s - 48 * s;
-  const pop = easeOutBack(clamp(tele.t / 0.2, 0, 1));
-  const sc = (0.55 + 0.45 * pop) * (hot ? 1 + 0.05 * Math.sin(time * 30) : 1);
+  const tw = ctx.measureText(bigTxt).width;
+  const bw = Math.max(tw + 44 * s, 126 * s), bh = 66 * s;
+  const cx = clamp(m.rx, bw / 2 + 8, vw - bw / 2 - 8);
+  const cyBase = m.rcy - 128 * s;
+  const pop = easeOutBack(clamp(tele.t / 0.22, 0, 1));
+  const sc = (0.5 + 0.5 * pop) * (hot ? 1 + 0.055 * Math.sin(time * 30) : 1) * (isWait ? 1 + 0.02 * Math.sin(time * 6) : 1);
   const jx = flash ? Math.sin(time * 70) * 2.5 * s : 0;
 
-  ctx.translate(cx + jx, cy);
+  ctx.translate(cx + jx, cyBase);
   ctx.scale(sc, sc);
-  ctx.globalAlpha = flash ? 0.82 + 0.14 * Math.sin(time * 40) : 1;
-  ctx.lineJoin = 'round';
+  ctx.globalAlpha = flash ? 0.86 + 0.1 * Math.sin(time * 40) : 1;
+  ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
-  // main pill
-  const rr = 15 * s;
-  ctx.save();
-  ctx.shadowColor = hot ? '#ffe066' : 'rgba(40,20,8,.45)';
-  ctx.shadowBlur = hot ? 22 * s : 10 * s;
-  ctx.shadowOffsetY = hot ? 0 : 3 * s;
-  ctx.fillStyle = sig.color;
-  ctx.beginPath();
-  roundRect(-bw / 2, -bh / 2, bw, bh, rr);
-  ctx.fill();
-  ctx.restore();
-  // inner highlight + border
-  ctx.lineWidth = 3 * s; ctx.strokeStyle = hot ? '#fffbe6' : '#fff3d9';
-  ctx.beginPath(); roundRect(-bw / 2, -bh / 2, bw, bh, rr); ctx.stroke();
-
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 5.5 * s; ctx.strokeStyle = sig.dark;
-  ctx.strokeText(mainTxt, 0, 1 * s);
-  ctx.fillStyle = '#fff8e2';
-  ctx.fillText(mainTxt, 0, 1 * s);
-
-  // sub pill (action cue) — color-blind friendly word cue (hidden during feint flash)
+  // --- small secondary ribbon above the giant callout
   if (!flash) {
-    const subSize = Math.round(13.5 * s);
+    const subSize = Math.round(14 * s);
     ctx.font = `900 ${subSize}px ${FONT}`;
-    const sw = ctx.measureText(sig.actLabel).width + 20 * s, sh = 24 * s;
-    const sy = bh / 2 + 15 * s;
-    ctx.fillStyle = 'rgba(255,248,232,.96)';
-    ctx.strokeStyle = sig.color; ctx.lineWidth = 2 * s;
-    ctx.beginPath(); roundRect(-sw / 2, sy - sh / 2, sw, sh, sh / 2); ctx.fill(); ctx.stroke();
+    const sw = ctx.measureText(subTxt).width + 24 * s, sh = 25 * s;
+    const sy = -bh / 2 - 17 * s;
+    ctx.save();
+    ctx.shadowColor = 'rgba(20,10,4,.45)'; ctx.shadowBlur = 6 * s; ctx.shadowOffsetY = 2 * s;
+    ctx.fillStyle = '#fff8e2';
+    ctx.beginPath(); roundRect(-sw / 2, sy - sh / 2, sw, sh, sh / 2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = sig.color; ctx.lineWidth = 2.4 * s;
+    ctx.beginPath(); roundRect(-sw / 2, sy - sh / 2, sw, sh, sh / 2); ctx.stroke();
     ctx.fillStyle = sig.dark;
-    ctx.fillText(sig.actLabel, 0, sy + 0.5 * s);
+    ctx.fillText(subTxt, 0, sy + 0.5 * s);
   }
 
-  // '지금!' chip in the perfect zone
+  // --- PRIMARY GIANT ACTION CALLOUT card
+  const rr = 22 * s;
+  ctx.save();
+  ctx.shadowColor = hot ? '#ffe066' : sig.hi;
+  ctx.shadowBlur = hot ? 30 * s : 18 * s;
+  ctx.shadowOffsetY = 4 * s;
+  ctx.fillStyle = sig.color;
+  ctx.beginPath(); roundRect(-bw / 2, -bh / 2, bw, bh, rr); ctx.fill();
+  ctx.restore();
+  // top gloss
+  ctx.save();
+  ctx.beginPath(); roundRect(-bw / 2 + 4 * s, -bh / 2 + 4 * s, bw - 8 * s, bh * 0.42, rr - 4 * s); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,.20)';
+  ctx.fillRect(-bw / 2, -bh / 2, bw, bh * 0.46);
+  ctx.restore();
+  // thick cream border + dark outer outline
+  ctx.lineWidth = 5 * s; ctx.strokeStyle = '#fff8e2';
+  ctx.beginPath(); roundRect(-bw / 2, -bh / 2, bw, bh, rr); ctx.stroke();
+  ctx.lineWidth = 2 * s; ctx.strokeStyle = 'rgba(30,14,6,.6)';
+  ctx.beginPath(); roundRect(-bw / 2 - 2 * s, -bh / 2 - 2 * s, bw + 4 * s, bh + 4 * s, rr + 2 * s); ctx.stroke();
+
+  // giant action word with thick dark outline
+  ctx.font = `900 ${mainSize}px ${FONT}`;
+  ctx.lineWidth = 9 * s; ctx.strokeStyle = sig.dark;
+  ctx.strokeText(bigTxt, 0, 2 * s);
+  ctx.fillStyle = '#fffdf2';
+  ctx.fillText(bigTxt, 0, 2 * s);
+
+  // '지금!' chip on the top-right corner in the perfect zone
   if (hot) {
     const k = 1 + 0.08 * Math.sin(time * 34);
-    const cy2 = -bh / 2 - 17 * s;
     ctx.save();
-    ctx.translate(0, cy2); ctx.scale(k, k);
+    ctx.translate(bw / 2 - 2 * s, -bh / 2 - 4 * s);
+    ctx.rotate(0.1);
+    ctx.scale(k, k);
     ctx.font = `900 ${Math.round(16 * s)}px ${FONT}`;
-    const gw = ctx.measureText('지금!').width + 22 * s, gh = 25 * s;
+    const gw = ctx.measureText('지금!').width + 22 * s, gh = 26 * s;
     ctx.fillStyle = '#ffd83d';
     ctx.strokeStyle = '#fffbe6'; ctx.lineWidth = 2.5 * s;
     ctx.shadowColor = 'rgba(255,210,60,.95)'; ctx.shadowBlur = 14 * s;
@@ -1172,6 +1437,16 @@ function drawRival(m) {
     drawActor(base + 'angry', rx + 28 * s * e, cy0 - 4 * s * e, 144 * s, 160 * s, { rot: 0.16 * e + Math.sin(time * 50) * 0.03 * (1 - k), sx: 1 - 0.05 * e, flash: R.hitFlash });
     return;
   }
+  if (R.mode === 'stagger' && R.t < R.dur) {
+    const k = clamp(R.t / R.dur, 0, 1);
+    const wob = Math.sin(k * Math.PI * 5) * 0.2 * (1 - k * 0.35);
+    drawActor(base + 'happy', rx + Math.sin(time * 42) * 3 * s, cy0 + 6 * s, 112 * s, 140 * s, { rot: wob, alpha: 0.96 });
+    for (let i = 0; i < 3; i++) {
+      const a = time * 9 + i * 2.094;
+      drawStar(rx + Math.cos(a) * 36 * s, cy0 - 78 * s + Math.sin(a) * 8 * s, 7.5 * s, '#9ff0e6', 0.95);
+    }
+    return;
+  }
   if (R.mode === 'swipe' && R.t < R.dur) {
     const k = clamp(R.t / R.dur, 0, 1);
     let q;
@@ -1215,6 +1490,12 @@ function drawRival(m) {
     if (sig === 'opening') {
       const bob = Math.abs(Math.sin(time * 7)) * 10 * s;
       drawActor(base + 'happy', rx - 4 * s + jx, cy0 + 4 * s - bob, 106 * s, 136 * s, { rot: Math.sin(time * 6) * 0.09 });
+      return;
+    }
+    if (sig === 'wait') {
+      // bait pose: bristling stare/hiss — player must keep hands off
+      const vib = Math.sin(time * 34) * 1.8 * s;
+      drawActor(base + 'angry', rx + 8 * s + vib, cy0 - 2 * s, 148 * s, 162 * s, { rot: 0.045 + Math.sin(time * 6) * 0.015, sy: 1 + Math.sin(time * 5) * 0.028 });
       return;
     }
     const vib = Math.sin(time * 54) * (hot ? 3.2 : 1.8) * s;
@@ -1284,6 +1565,68 @@ function drawParticles() {
     ctx.restore();
   }
 }
+function drawFinisher(m) {
+  if (!finisher || state !== 'play' || ko || defeat) return;
+  const s = m.s;
+  const k = clamp(finisher.t / finisher.dur, 0, 1);
+  const rem = 1 - k;
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  // top banner
+  const by = 132 * s;
+  const inK = easeOutBack(clamp(finisher.t / 0.22, 0, 1));
+  ctx.save();
+  ctx.translate(vw / 2, by);
+  ctx.scale(0.6 + 0.4 * inK, 0.6 + 0.4 * inK);
+  ctx.font = `900 ${Math.round(29 * s)}px ${FONT}`;
+  ctx.lineWidth = 8 * s; ctx.strokeStyle = '#7a3a00';
+  ctx.strokeText('필살 냥냥 연타!', 0, 0);
+  ctx.fillStyle = '#ffe066';
+  ctx.fillText('필살 냥냥 연타!', 0, 0);
+  ctx.restore();
+  // timer bar
+  const bw = 230 * s, bh = 14 * s, bx = vw / 2 - bw / 2, byy = 156 * s;
+  ctx.fillStyle = 'rgba(40,22,10,.65)';
+  ctx.beginPath(); roundRect(bx, byy, bw, bh, bh / 2); ctx.fill();
+  const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+  grad.addColorStop(0, '#ffe066'); grad.addColorStop(1, '#ff8a1e');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  roundRect(bx + 2 * s, byy + 2 * s, Math.max(bh - 4 * s, (bw - 4 * s) * rem), bh - 4 * s, (bh - 4 * s) / 2);
+  ctx.fill();
+  // big mash callout
+  const cy = m.rcy - 136 * s;
+  const pulse = 1 + 0.09 * Math.sin(time * 22);
+  ctx.save();
+  ctx.translate(vw / 2, cy);
+  ctx.scale(pulse, pulse);
+  ctx.font = `900 ${Math.round(54 * s)}px ${FONT}`;
+  ctx.shadowColor = 'rgba(255,210,60,.95)'; ctx.shadowBlur = 24 * s;
+  ctx.lineWidth = 12 * s; ctx.strokeStyle = '#7a3a00';
+  ctx.strokeText('🐾 연타!', 0, 0);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fffbe6';
+  ctx.fillText('🐾 연타!', 0, 0);
+  ctx.restore();
+  // hit pips
+  const pipY = cy + 56 * s, pipGap = 34 * s, pipStart = vw / 2 - pipGap * (finisher.maxHits - 1) / 2;
+  for (let i = 0; i < finisher.maxHits; i++) {
+    const on = i < finisher.hits;
+    ctx.beginPath();
+    ctx.arc(pipStart + i * pipGap, pipY, 11 * s, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#ffe066' : 'rgba(60,34,14,.45)';
+    ctx.fill();
+    ctx.lineWidth = 2.5 * s; ctx.strokeStyle = on ? '#7a3a00' : 'rgba(255,248,226,.75)';
+    ctx.stroke();
+  }
+  ctx.font = `900 ${Math.round(18 * s)}px ${FONT}`;
+  ctx.lineWidth = 5 * s; ctx.strokeStyle = '#5a2c00';
+  ctx.strokeText(`${finisher.hits} / ${finisher.maxHits}`, vw / 2, pipY + 30 * s);
+  ctx.fillStyle = '#fff8e2';
+  ctx.fillText(`${finisher.hits} / ${finisher.maxHits}`, vw / 2, pipY + 30 * s);
+  ctx.restore();
+}
+
 function drawPopups() {
   for (const p of popups) {
     const k = p.t / p.dur;
@@ -1332,6 +1675,7 @@ function render() {
   drawImpacts();
   drawParticles();
   drawBadge(m);
+  drawFinisher(m);
   drawPopups();
   ctx.restore();
 }
@@ -1438,12 +1782,37 @@ window.__duel = {
   get ko() { return ko ? { t: ko.t, landed: ko.landed } : null; },
   get defeat() { return defeat ? { t: defeat.t } : null; },
   get lastResult() { return resultInfo ? Object.assign({}, resultInfo) : null; },
+  get maxHearts() { return MAX_HEARTS; },
+  get finisherUsed() { return finisherUsed; },
+  get finisher() {
+    if (!finisher) return null;
+    return { t: finisher.t, dur: finisher.dur, hits: finisher.hits, maxHits: finisher.maxHits, tapCd: finisher.tapCd };
+  },
+  get rush() { return { active: rushActive, done: rushDone, idx: rushIdx, total: rushTotal, failed: rushFailed, pending: pendingRush }; },
+  get cueUi() {
+    return {
+      dock: elDock.className,
+      hold: elDock.classList.contains('hold'),
+      mashOn: elDock.classList.contains('mash-on'),
+      buttons: dockBtns.map((b) => ({ act: b.dataset.act, cls: b.className })),
+    };
+  },
+  get badgeInfo() {
+    if (!tele) return null;
+    const sig = SIGNALS[tele.type];
+    return { big: sig.big, sub: sig.sub, act: sig.act, actLabel: sig.actLabel, color: sig.color, text: tele.phase === 'flash' ? sig.big + '?' : sig.big };
+  },
+  get waitRule() {
+    const st = STAGES[stageIdx];
+    return { waitFrom: st.waitFrom, waitChance: st.waitChance, hpFrac: rivalMaxHp ? rivalHp / rivalMaxHp : 0, rushHits: st.rushHits };
+  },
   get tele() {
     if (!tele) return null;
     return {
       type: tele.type, trueType: tele.trueType, phase: tele.phase, t: tele.t, window: tele.window,
       flashDur: tele.flashDur, progress: tele.phase === 'open' ? clamp(tele.t / tele.window, 0, 1) : 0,
-      feint: tele.feint, result: tele.result, after: tele.after,
+      feint: tele.feint, result: tele.result, after: tele.after, counter: !!tele.counter,
+      rush: tele.rush ? { idx: tele.rush.idx, total: tele.rush.total } : null,
     };
   },
   get fxCounts() { return { particles: particles.length, popups: popups.length, impacts: impacts.length }; },
