@@ -60,12 +60,34 @@
       </button>
     </div>
 
-    <!-- Phase B drinking pad -->
+    <!-- Phase B drinking zone : big center target + bottom 쪽쪽 pad, tappable anywhere -->
     <div id="drinkWrap" class="drink-wrap hidden">
-      <button id="drinkPad" class="drink-pad" type="button" aria-label="쪽쪽 마시기">
-        <div class="drink-top"><span class="drink-ico">🥛</span><span class="drink-txt">쪽쪽!</span></div>
-        <div class="drink-sub">꾹 누르거나 연타!</div>
-        <div class="drink-bar"><div id="drinkFill"></div></div>
+      <button id="drinkPad" class="drink-pad" type="button" aria-label="쪽쪽 마시기 — 화면 아래 아무 곳이나 연타하거나 꾹 누르세요">
+        <span class="drink-zone" aria-hidden="true">
+          <span class="drink-ripples"><i></i><i></i></span>
+          <span class="drink-ring-wrap">
+            <svg class="drink-ring" viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="drinkRingGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#fff3a8"/>
+                  <stop offset="0.5" stop-color="#ffb23a"/>
+                  <stop offset="1" stop-color="#ff7a5c"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="60" cy="60" r="52"/>
+              <circle id="drinkRingFill" class="ring-fill" cx="60" cy="60" r="52"/>
+            </svg>
+            <span class="drink-bottle">🥛</span>
+            <span class="drink-pct" id="drinkPct">0%</span>
+            <span class="drink-tap-badge" id="drinkTapBadge">TAP!</span>
+          </span>
+          <span class="drink-guide"><span class="guide-hand">👇</span> 여기 연타! · 꾹 눌러!</span>
+        </span>
+        <span class="drink-pad-face">
+          <span class="drink-top"><span class="drink-ico">🥛</span><span class="drink-txt">쪽쪽!</span></span>
+          <span class="drink-sub">연타하거나 꾹 누르세요!</span>
+          <span class="drink-bar"><span id="drinkFill"></span></span>
+        </span>
       </button>
     </div>
 

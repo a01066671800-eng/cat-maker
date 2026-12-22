@@ -73,6 +73,8 @@ const elFeverTag = $('feverTag'), elFinTag = $('finTag');
 const elMilkPanel = $('milkPanel'), elMilkFill = $('milkFill'), elMilkPct = $('milkPct'), elWaveTag = $('waveTag');
 const elPads = $('pads'), elPadL = $('padL'), elPadR = $('padR');
 const elDrinkWrap = $('drinkWrap'), elDrinkPad = $('drinkPad'), elDrinkFill = $('drinkFill');
+const elDrinkRingFill = $('drinkRingFill'), elDrinkPct = $('drinkPct');
+const DRINK_RING_C = 2 * Math.PI * 52;
 const elCountOverlay = $('countOverlay'), elCountNum = $('countNum');
 const elStart = $('startOverlay'), elResult = $('resultOverlay');
 const elBreedRow = $('breedRow'), elHeroCat = $('heroCat');
@@ -145,6 +147,7 @@ function resize() {
   L.laneTop = sceneY + s + 12;
   L.hitY = padTop - 42;
   L.padTop = padTop; L.padBottom = padBottom;
+  stage.style.setProperty('--drink-top', Math.round(L.laneTop - 8) + 'px');
   const pw = (vw - 24 - 12) / 2;
   L.laneX = [12 + pw / 2, 12 + pw + 12 + pw / 2];
 }
@@ -436,6 +439,7 @@ function showTitle() {
   elMilkPanel.classList.add('hidden');
   elPads.classList.add('hidden');
   elDrinkWrap.classList.add('hidden');
+  resetDrinkUI();
   elFeverTag.classList.add('hidden');
   elFinTag.classList.add('hidden');
   elFxGlow.classList.remove('drink');
@@ -462,6 +466,7 @@ function startCountdown() {
   elMilkPanel.classList.remove('hidden');
   elMilkPanel.classList.remove('drink-mode');
   elDrinkWrap.classList.add('hidden');
+  resetDrinkUI();
   elPads.classList.add('hidden');
   elCountOverlay.classList.remove('hidden');
   countT = 0; countIdx = -1;
@@ -522,6 +527,7 @@ function playingCleanup() {
   elMilkPanel.classList.add('hidden');
   elPads.classList.add('hidden');
   elDrinkWrap.classList.add('hidden');
+  resetDrinkUI();
   elFeverTag.classList.add('hidden');
   elFinTag.classList.add('hidden');
   elFxGlow.classList.remove('drink');
@@ -679,22 +685,33 @@ function updateKnead(dt) {
 }
 
 // ---------------------------------------------------------------- Phase B : 우유 퐁 → 쪽쪽
+function applyDrinkProgress(p) {
+  drinkProgress = p;
+  elDrinkFill.style.width = p.toFixed(1) + '%';
+  elDrinkRingFill.style.strokeDashoffset = (DRINK_RING_C * (1 - p / 100)).toFixed(2);
+  elDrinkPct.textContent = Math.round(p) + '%';
+}
+function resetDrinkUI() {
+  elDrinkWrap.classList.remove('started');
+  elDrinkPad.classList.remove('gulp', 'pressed');
+  applyDrinkProgress(0);
+}
 function startDrink() {
   if (playPhase !== 'knead') return;
   playPhase = 'drink';
   setMilk(100, true);
   notes = [];
-  drinkT = 0; drinkFillVal = 0; drinkProgress = 0; gulps = 0; holding = false; holdTimer = 0;
+  drinkT = 0; drinkFillVal = 0; gulps = 0; holding = false; holdTimer = 0;
   drained = false; drainedAt = 0; drinkDoneT = 0;
   burstT = 0; splashT = 0;
   hitstop = Math.max(hitstop, 0.045);
   shakeIt(7.5, 0.28);
   elPads.classList.add('hidden');
+  resetDrinkUI();
   elDrinkWrap.classList.remove('hidden');
   elDrinkWrap.style.animation = 'none'; void elDrinkWrap.offsetWidth; elDrinkWrap.style.animation = '';
   elFxGlow.classList.add('drink');
   elMilkPanel.classList.add('drink-mode');
-  elDrinkFill.style.width = '0%';
   elFeverTag.classList.add('hidden');
   elWaveTag.textContent = '쪽쪽 마시기!';
   elWaveTag.className = 'wave-tag w3';
@@ -702,7 +719,8 @@ function startDrink() {
   sfx.milkPop();
   if (navigator.vibrate) { try { navigator.vibrate([18, 30, 26]); } catch (e) {} }
   const S = L.scene;
-  popup('우유가 퐁! 🥛', S.cx, S.cy - 6, { color: '#fff8d8', stroke: '#a3550a', size: 38, dur: 1.35, vy: 16 });
+  // clear fast (~0.8s) and high on the scene, above the kitten & mom's face
+  popup('우유가 퐁! 🥛', S.cx, S.y + S.h * 0.16, { color: '#fff8d8', stroke: '#a3550a', size: 36, dur: 0.8, vy: 20 });
   // burst particles
   spawnParticles('drop', S.cx, S.cy, 26, { colors: PAL.milk, sMin: 6, sMax: 12, spMin: 150, spMax: 380, up: 60, g: 520, drag: 1.4, dMax: 0.85 });
   spawnParticles('spark', S.cx, S.cy, 20, { colors: PAL.gold, sMin: 6, sMax: 13, spMin: 120, spMax: 340, up: 40, g: 120, drag: 1.6, dMax: 0.9 });
@@ -713,17 +731,17 @@ function gulp() {
   gulps++; milkDrops++;
   drinkFillVal = Math.min(130, drinkFillVal + GULP_FILL);
   const auto = DRINK_AUTO * clamp(drinkT / DRINK_DUR, 0, 1);
-  drinkProgress = clamp(Math.max(auto, drinkFillVal), 0, 100);
-  elDrinkFill.style.width = drinkProgress.toFixed(1) + '%';
+  applyDrinkProgress(clamp(Math.max(auto, drinkFillVal), 0, 100));
+  elDrinkWrap.classList.add('started');
   addScore(120, true);
   gulpKick = 1; splashT = 0;
   const S = L.scene;
   const m = mouthPoint();
-  // popups (tagged so fast taps replace each other cleanly)
+  // popups (tagged so fast taps replace each other cleanly) — flank the center ring
   const line = GULP_LINES[(gulps - 1) % GULP_LINES.length];
   popups = popups.filter((p) => !(p.kind === 'gulp' && p.t > 0.16));
-  const gx = [vw * 0.26, vw * 0.5, vw * 0.74][(gulps - 1) % 3];
-  popups.push({ kind: 'gulp', text: line, x: gx, y: L.padTop - 30 - (gulps % 2) * 20, t: 0, dur: 0.62, color: '#fff8e2', stroke: '#a3550a', size: 24, vy: 34 });
+  const gx = gulps % 2 ? vw * 0.2 : vw * 0.8;
+  popups.push({ kind: 'gulp', text: line, x: gx, y: L.scene.y + L.scene.h + 44 + (gulps % 2) * 30, t: 0, dur: 0.62, color: '#fff8e2', stroke: '#a3550a', size: 21, vy: 26 });
   if (gulps > 0 && gulps % 4 === 0) {
     popups.push({ text: pick(['꿀꺽꿀꺽~', '냠냠냠!', '쪽쪽쪽!']), x: S.cx + rand(-40, 40), y: S.cy - S.h * 0.34, t: 0, dur: 0.7, color: '#ffe066', stroke: '#8a4300', size: 22, vy: 30 });
   }
@@ -756,8 +774,7 @@ function updateDrink(dt) {
     const auto = DRINK_AUTO * clamp(drinkT / DRINK_DUR, 0, 1);
     const autoP = clamp(auto, 0, 100);
     if (autoP > drinkProgress) {
-      drinkProgress = clamp(Math.max(drinkFillVal, autoP), 0, 100);
-      elDrinkFill.style.width = drinkProgress.toFixed(1) + '%';
+      applyDrinkProgress(clamp(Math.max(drinkFillVal, autoP), 0, 100));
     }
   }
   // ambient hearts + milk rain during drink
@@ -806,7 +823,7 @@ function endDrink() {
   elMilkPanel.classList.remove('drink-mode');
   elFxGlow.classList.remove('drink');
   elFeverTag.classList.toggle('hidden', wave < WAVES.length);
-  elDrinkFill.style.width = '0%';
+  resetDrinkUI();
 
   // restart Phase A smoothly
   rhythmT = 0; noteIdx = 0; lastLane = 1; nextHitT = TRAVEL + 0.8; beatTickT = nextHitT;
