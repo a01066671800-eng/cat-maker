@@ -197,16 +197,29 @@ function statPreviewParts(activity, slotIndex, state, boost = 1) {
     parts.push(`${STAT_LABEL[k] || k} ${n > 0 ? '+' : ''}${n}`);
   }
   // v3.3 P0-1 — 배부름·청결·건강·체력 생활 수치 변화를 함께 보여 준다 (배율 대상 아님)
+  // v4.1.1 — 100 상한에 닿은 생활 수치·기분의 증가 예고는 숨긴다 (남은 만큼만)
+  const lifeCap = (key, val) => {
+    if (!val || val <= 0) return val;
+    const cap = capOfStatV411(key);
+    const cur = currentOfStatV411(state, key);
+    if (cur >= cap) return 0;
+    return Math.min(val, cap - cur);
+  };
   const life = getActivityLifeDelta(activity.id) || {};
-  if (life.fullness) parts.push(`배부름 ${life.fullness > 0 ? '+' : ''}${life.fullness}`);
-  if (life.cleanliness) parts.push(`청결 ${life.cleanliness > 0 ? '+' : ''}${life.cleanliness}`);
-  if (life.health) parts.push(`건강 ${life.health > 0 ? '+' : ''}${life.health}`);
-  if (life.stamina) parts.push(`체력 ${life.stamina > 0 ? '+' : ''}${life.stamina}`);
+  const lifeFull = lifeCap('full', life.fullness);
+  const lifeClean = lifeCap('clean', life.cleanliness);
+  const lifeHealth = lifeCap('health', life.health);
+  const lifeStamina = lifeCap('stamina', life.stamina);
+  if (lifeFull) parts.push(`배부름 ${lifeFull > 0 ? '+' : ''}${lifeFull}`);
+  if (lifeClean) parts.push(`청결 ${lifeClean > 0 ? '+' : ''}${lifeClean}`);
+  if (lifeHealth) parts.push(`건강 ${lifeHealth > 0 ? '+' : ''}${lifeHealth}`);
+  if (lifeStamina) parts.push(`체력 ${lifeStamina > 0 ? '+' : ''}${lifeStamina}`);
   let coins = Math.round(Number(g.coinGain) || 0);
   if (boost > 1 && coins > 0) coins = Math.round(coins * boost);
   if (coins) parts.push(`엽전 +${coins}`);
   if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
-  if (g.moodDelta) parts.push(`기분 +${g.moodDelta}`);
+  const moodShown = lifeCap('mood', g.moodDelta || 0);
+  if (moodShown) parts.push(`기분 +${moodShown}`);
   return parts.join(' · ');
 }
 
@@ -666,12 +679,28 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       planParts.push(`엽전 +${rewardsPreview.coins}`);
     }
     if (preview.foodGain) planParts.push(`사료 +${Math.round(Number(preview.foodGain))}`);
-    if (preview.moodDelta) planParts.push(`기분 ${preview.moodDelta > 0 ? '+' : ''}${Math.round(Number(preview.moodDelta))}`);
+    const capClamp = (key, val) => {
+      const n = Math.round(Number(val) || 0);
+      if (!n) return 0;
+      if (n > 0) {
+        const cap = capOfStatV411(key);
+        const cur = currentOfStatV411(st, key);
+        if (cur >= cap) return 0;
+        return Math.min(n, cap - cur);
+      }
+      return n;
+    };
+    const moodShown = capClamp('mood', preview.moodDelta);
+    if (moodShown) planParts.push(`기분 ${moodShown > 0 ? '+' : ''}${moodShown}`);
     const life = getActivityLifeDelta(activity.id) || {};
-    if (life.fullness) planParts.push(`배부름 ${life.fullness > 0 ? '+' : ''}${life.fullness}`);
-    if (life.cleanliness) planParts.push(`청결 ${life.cleanliness > 0 ? '+' : ''}${life.cleanliness}`);
-    if (life.health) planParts.push(`건강 ${life.health > 0 ? '+' : ''}${life.health}`);
-    if (life.stamina) planParts.push(`체력 ${life.stamina > 0 ? '+' : ''}${life.stamina}`);
+    const lifeFull = capClamp('full', life.fullness);
+    const lifeClean = capClamp('clean', life.cleanliness);
+    const lifeHealth = capClamp('health', life.health);
+    const lifeStamina = capClamp('stamina', life.stamina);
+    if (lifeFull) planParts.push(`배부름 ${lifeFull > 0 ? '+' : ''}${lifeFull}`);
+    if (lifeClean) planParts.push(`청결 ${lifeClean > 0 ? '+' : ''}${lifeClean}`);
+    if (lifeHealth) planParts.push(`건강 ${lifeHealth > 0 ? '+' : ''}${lifeHealth}`);
+    if (lifeStamina) planParts.push(`체력 ${lifeStamina > 0 ? '+' : ''}${lifeStamina}`);
 
     const gameMeta = KIND_TO_GAME[plan.minigameId] || { bg: 'bg_alley' };
     const bgKey = activityStageBgKey(activity.id, plan.minigameId, gameMeta, seasonNow);
