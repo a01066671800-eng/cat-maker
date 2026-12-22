@@ -307,6 +307,8 @@ body{
   color:#8a6238;text-decoration:underline;cursor:pointer;padding:2px 10px;
 }
 .feedback-hint{font-size:12px;font-weight:700;color:#a1855f;line-height:1.3;text-align:center;}
+.grade-table-line{font-size:11px;font-weight:800;color:#5a3d24;background:rgba(255,248,232,.94);border:1.5px dashed #c79a5e;border-radius:12px;padding:5px 9px;text-align:center;line-height:1.35;max-width:100%;word-break:keep-all;}
+.grade-table-line[hidden]{display:none !important;}
 `;
 const GAME_HTML = `<div id="app">
   <div id="stage">
@@ -360,6 +362,7 @@ const GAME_HTML = `<div id="app">
           </div>
         </div>
 
+        <div class="grade-table-line" id="gradeTableLine" data-grade-table="1" hidden></div>
         <button id="startBtn" class="big-btn start-btn"><span class="play-tri">▶</span> 사냥 시작</button>
         <div class="tiny-note">20초 한 판 · 콤보 5부터 피버 타임 x2</div>
       </div>
@@ -1747,6 +1750,16 @@ function bindUI() {
 function onAssetsReady() {
   ready = true;
   buildStartUI();
+  // v4.2.1 — 등급별 지급표 한 줄 (실제 지급 계산과 같은 값 · schedule_ui 가 넘겨준다)
+  {
+    const gt = root.getElementById('gradeTableLine');
+    if (gt) {
+      const txt = mctx.gradeTable || '등급 지급표 · S·A·B(성공 130%) → 성장·엽전 130% ／ C(실패) → 성장·엽전 0';
+      gt.textContent = txt;
+      gt.hidden = false;
+      container.dataset.gradeTable = txt;
+    }
+  }
   resetHud();
   resize();
   makeAmbient();

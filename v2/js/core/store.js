@@ -241,8 +241,11 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     activePreset: null, // 마지막으로 적용한 스케줄 프리셋 id
     pacing: null, // 강제 서사 3주 간격 가드 상태 { lastForcedStoryWeek, forcedStoryHistory, usedStoryIds }
     /* --- v3.3 생활 수치 밸런스 · 아기 같은 돌봄 제한 · 강제 서사 가드 --- */
-    neglectWeeks: 0, // 결핍 방치 주 수 (v33_life_stat_balance)
-    consecutiveNeglectWeeks: 0, // v3.6 — 연속 결핍 방치 주 수 (방치 루트 판정 기준)
+    neglectWeeks: 0, // v4.2.1 — '진짜 방치 주'(스케줄도 돌봄도 없이 넘긴 무행동 주) 누적 수
+    consecutiveNeglectWeeks: 0, // v3.6 — 연속 방치 주 수 (방치 루트 판정 기준)
+    deficitWeeks: 0, // v4.2.1 — 스케줄은 실행했지만 생활 수치가 낮았던 '결핍 주' 수 (방치로 세지 않음)
+    neglectRecoveredTotal: 0, // v4.2.1 — 잘 돌본 주로 회복(차감)한 방치 주 누적
+    lastLifeWeekKind: null, // v4.2.1 — 지난 주 판정('good' | 'deficit' | 'neglect') — 정산·메인 표시용
     lifeStats: null, // 원문 모듈 미러 { fullness, cleanliness, health, stamina } — 실제 수치는 needs/stats 가 단일 원본
     lifeEfficiencyMultiplier: 1, // 저체력·저건강 시 활동 효율 배율(1.0 / 0.7)
     babyWeeklyActionCounts: { feed: 0, touch: 0, sleep: 0, sibling_play: 0 }, // v3.3 1~4주 같은 돌봄 주당 최대 2회
@@ -388,6 +391,9 @@ export function loadState() {
     // v3.3 필드 보정(옛 세이브 호환)
     if (typeof merged.neglectWeeks !== 'number') merged.neglectWeeks = 0;
     if (typeof merged.consecutiveNeglectWeeks !== 'number') merged.consecutiveNeglectWeeks = 0;
+    if (typeof merged.deficitWeeks !== 'number') merged.deficitWeeks = 0;
+    if (typeof merged.neglectRecoveredTotal !== 'number') merged.neglectRecoveredTotal = 0;
+    if (!('lastLifeWeekKind' in merged)) merged.lastLifeWeekKind = null;
     if (typeof merged.lifeEfficiencyMultiplier !== 'number') merged.lifeEfficiencyMultiplier = 1;
     if (!merged.lifeStats || typeof merged.lifeStats !== 'object') merged.lifeStats = null;
     if (!merged.babyWeeklyActionCounts || typeof merged.babyWeeklyActionCounts !== 'object') {

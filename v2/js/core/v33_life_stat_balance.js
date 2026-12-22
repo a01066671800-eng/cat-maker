@@ -19,6 +19,52 @@ import { evaluateNeglectRouteV36 } from './v36_balance_and_cleanup.js';
 export const LIFE_STAT_MIN = 0;
 export const LIFE_STAT_MAX = 100;
 
+/* ---- v4.2.1 — 방치 누적 단일 기준 (주간 결산·메인·엔딩 판정이 모두 이 값 하나를 읽는다) ----
+ *  · '방치 주' = 그 주에 스케줄(3칸)도, 돌봄(🥣)도 하지 않고 그냥 넘긴 '무행동 주'
+ *  · 스케줄을 실행한 주는 생활 수치가 낮아도 '결핍 주'로만 세고 방치로 누적하지 않는다
+ *  · '잘 돌본 주'(스케줄 3칸 실행 + 주말 기준 배부름·청결 30 이상, 체력 25 이상) 1주마다 방치 -1주 회복 */
+export const NEGLECT_CUMULATIVE_LIMIT = 10; // v3.6 evaluateNeglectRouteV36 의 cumulativeNeglectWeeks 와 같은 값
+export const NEGLECT_WARN_RATIO_CAUTION = 0.5;
+export const NEGLECT_WARN_RATIO_DANGER = 0.8;
+export const NEGLECT_RECOVERY_PER_GOOD_WEEK = 1;
+export const NEGLECT_RECOVERY_RULE_TEXT = '잘 돌본 주(스케줄 3칸 실행 + 배부름·청결 30 이상 · 체력 25 이상) 1주마다 방치 -1주';
+export const DEFICIT_LIFE_THRESHOLDS = Object.freeze({ fullness: 30, cleanliness: 30, stamina: 25 });
+
+/** 방치 현재치·위험 구간·회복법 요약 (단일 출처) */
+export function neglectStatus(state = {}) {
+  const weeks = Math.max(0, Number(state?.neglectWeeks) || 0);
+  const limit = NEGLECT_CUMULATIVE_LIMIT;
+  const ratio = limit > 0 ? weeks / limit : 0;
+  const pct = Math.min(100, Math.round(ratio * 100));
+  let level = 'safe';
+  if (weeks >= limit) level = 'critical';
+  else if (ratio >= NEGLECT_WARN_RATIO_DANGER) level = 'danger';
+  else if (ratio >= NEGLECT_WARN_RATIO_CAUTION) level = 'caution';
+  const labels = { safe: '안전', caution: '주의 구간 (50%↑)', danger: '위험 구간 (80%↑)', critical: '임계 도달' };
+  const remaining = Math.max(0, limit - weeks);
+  return {
+    weeks,
+    limit,
+    pct,
+    level,
+    label: labels[level],
+    warn50: ratio >= NEGLECT_WARN_RATIO_CAUTION,
+    warn80: ratio >= NEGLECT_WARN_RATIO_DANGER,
+    remaining,
+    needGoodWeeks: weeks, // 잘 돌본 주 1주당 -1주 → 0주까지 필요한 주 수
+    deficitWeeks: Math.max(0, Number(state?.deficitWeeks) || 0),
+    consecutive: Math.max(0, Number(state?.consecutiveNeglectWeeks) || 0),
+    lastKind: state?.lastLifeWeekKind || null,
+    recoveryRule: NEGLECT_RECOVERY_RULE_TEXT,
+    definition: '방치 주 = 스케줄(3칸)도 돌봄(🥣)도 하지 않고 넘긴 무행동 주 (스케줄을 실행한 주는 결핍 주로만 셈)',
+  };
+}
+
+export function formatNeglectCounter(state = {}) {
+  const st = neglectStatus(state);
+  return `방치 ${st.weeks} / ${st.limit}주 (${st.pct}%)`;
+}
+
 export const WEEKLY_BASE_DRAIN = Object.freeze({
   fullness: -11,
   cleanliness: -9,
@@ -191,9 +237,14 @@ export function applyActivityLifeDelta(state, slotKey) {
  * @param {object} state
  * @param {string[]} scheduleSlots 예: ['hunt_forage', 'patrol_clash', 'rest_walk']
  */
-export function applyWeeklyLifeBalance(state, scheduleSlots = []) {
+export function applyWeeklyLifeBalance(state, scheduleSlots = [], opts = {}) {
   const life = ensureLifeStats(state);
   const delta = { fullness: 0, cleanliness: 0, health: 0, stamina: 0 };
+  // v4.2.1 — 그 주에 무언가 했는지(스케줄 실행·돌봄·외출·미니게임). false 일 때만 '진짜 방치 주'로 센다
+  const acted = opts.acted !== false;
+  const prevNeglect = Math.max(0, Number(state.neglectWeeks) || 0);
+  let weekKind = 'good';
+  let recoveredNeglect = 0;
 
   // 1) 주간 기본 소모
   for (const [k, v] of Object.entries(WEEKLY_BASE_DRAIN)) {
@@ -221,27 +272,42 @@ export function applyWeeklyLifeBalance(state, scheduleSlots = []) {
     }
   }
 
-  // 3) 결핍 방치 시 건강 저하 / 양호 시 건강 자연 회복
+  // 3) v4.2.1 — 결핍 주 / 진짜 방치 주 분리 + 잘 돌본 주 회복
   let deficitCount = 0;
-  if (life.fullness < 30) deficitCount += 1;
-  if (life.cleanliness < 30) deficitCount += 1;
-  if (life.stamina < 25) deficitCount += 1;
+  if (life.fullness < DEFICIT_LIFE_THRESHOLDS.fullness) deficitCount += 1;
+  if (life.cleanliness < DEFICIT_LIFE_THRESHOLDS.cleanliness) deficitCount += 1;
+  if (life.stamina < DEFICIT_LIFE_THRESHOLDS.stamina) deficitCount += 1;
 
-  if (deficitCount > 0) {
-    const healthDrop = -(deficitCount * 6);
-    life.health = clampLifeStat(life.health + healthDrop);
-    delta.health += healthDrop;
-    state.neglectWeeks = (Number(state.neglectWeeks) || 0) + 1;
-    // v3.6 — 연속 결핍 방치 주 수도 함께 센다(방치 루트 판정 기준)
+  if (!acted) {
+    // 진짜 방치 주 — 스케줄도 돌봄도 외출도 없이 넘긴 주. 생활 수치가 낮으면 건강도 내려간다
+    weekKind = 'neglect';
+    if (deficitCount > 0) {
+      const healthDrop = -(deficitCount * 6);
+      life.health = clampLifeStat(life.health + healthDrop);
+      delta.health += healthDrop;
+    }
+    state.neglectWeeks = prevNeglect + 1;
     state.consecutiveNeglectWeeks = (Number(state.consecutiveNeglectWeeks) || 0) + 1;
-  } else {
-    // 결핍이 없는 주는 연속 방치 카운터를 끊는다
+  } else if (deficitCount > 0) {
+    // 결핍 주 — 스케줄을 실행한 주는 방치로 세지 않는다(건강 저하 없음 · 활동 효율 0.7 페널티만)
+    weekKind = 'deficit';
+    state.deficitWeeks = (Number(state.deficitWeeks) || 0) + 1;
     state.consecutiveNeglectWeeks = 0;
+  } else {
+    // 잘 돌본 주 — 연속 방치 리셋 + 누적 방치 1주 회복(차감) + 생활 수치 양호 시 건강 자연 회복
+    weekKind = 'good';
+    state.consecutiveNeglectWeeks = 0;
+    if (prevNeglect > 0) {
+      recoveredNeglect = Math.min(prevNeglect, NEGLECT_RECOVERY_PER_GOOD_WEEK);
+      state.neglectWeeks = prevNeglect - recoveredNeglect;
+      state.neglectRecoveredTotal = (Number(state.neglectRecoveredTotal) || 0) + recoveredNeglect;
+    }
     if (life.fullness >= 65 && life.cleanliness >= 65 && life.stamina >= 60) {
       life.health = clampLifeStat(life.health + 3);
       delta.health += 3;
     }
   }
+  state.lastLifeWeekKind = weekKind;
 
   // 4) 저체력·저청결·저포만 패널티 플래그 (활동 효율 및 엔딩 분기용)
   const warnings = [];
@@ -256,7 +322,12 @@ export function applyWeeklyLifeBalance(state, scheduleSlots = []) {
     lifeStats: { ...life },
     delta,
     deficitCount,
+    acted,
+    weekKind,
+    recoveredNeglect,
+    deficitWeeks: Number(state.deficitWeeks) || 0,
     neglectWeeks: Number(state.neglectWeeks) || 0,
+    neglect: neglectStatus(state),
     warnings,
     efficiencyMultiplier: life.health <= 35 || life.stamina <= 15 ? 0.7 : 1.0,
   };
@@ -368,7 +439,8 @@ export function simulate52WeeksLifeBalance(strategy = 'balanced') {
       }
     }
 
-    const res = applyWeeklyLifeBalance(state, slots);
+    // v4.2.1 — 'neglect' 전략은 무행동(진짜 방치) 주, 나머지는 스케줄 실행 주로 시뮬레이션한다
+    const res = applyWeeklyLifeBalance(state, slots, { acted: strategy !== 'neglect' });
     for (const k of ['fullness', 'cleanliness', 'health', 'stamina']) {
       minSeen[k] = Math.min(minSeen[k], res.lifeStats[k]);
       maxSeen[k] = Math.max(maxSeen[k], res.lifeStats[k]);
@@ -629,6 +701,10 @@ export function attachBabySkipButton(modalContainer, minigameId, onComplete, onU
 export default {
   LIFE_STAT_MIN,
   LIFE_STAT_MAX,
+  NEGLECT_CUMULATIVE_LIMIT,
+  NEGLECT_RECOVERY_RULE_TEXT,
+  neglectStatus,
+  formatNeglectCounter,
   WEEKLY_BASE_DRAIN,
   ACTIVITY_LIFE_DELTAS,
   LIFE_ACTIVITY_ALIAS,

@@ -289,12 +289,15 @@ body{
 .start-overlay{
   background:linear-gradient(180deg, rgba(255,250,235,.46) 0%, rgba(255,247,225,.26) 46%, rgba(255,244,214,0) 78%);
   overflow-y:auto;
-  align-items:flex-start;
-  padding-top:calc(20px + env(safe-area-inset-top,0px));
+  /* v4.2.1 — 시작 화면 레이아웃 균형: 넘치는 경우만 스크롤되고, 남으면 위·아래 여백이 균등하도록 가운데 정렬 */
+  align-items:center;
+  justify-content:center;
+  padding-top:calc(10px + env(safe-area-inset-top,0px));
+  padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
 }
 .start-inner{
   width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center;gap:8px;
-  margin:0 auto;
+  margin:auto 0;
 }
 .title{
   margin:0;font-size:52px;font-weight:900;letter-spacing:3px;line-height:1.05;
@@ -453,6 +456,8 @@ body{
   color:#8a6238;text-decoration:underline;cursor:pointer;padding:1px 10px;
 }
 .feedback-hint{font-size:11.5px;font-weight:700;color:#a1855f;line-height:1.3;text-align:center;}
+.grade-table-line{font-size:11px;font-weight:800;color:#5a3d24;background:rgba(255,248,232,.94);border:1.5px dashed #c79a5e;border-radius:12px;padding:5px 9px;text-align:center;line-height:1.35;max-width:100%;word-break:keep-all;}
+.grade-table-line[hidden]{display:none !important;}
 `;
 const GAME_HTML = `<div id="app">
   <div id="stage">
@@ -541,6 +546,7 @@ const GAME_HTML = `<div id="app">
           <div id="rivalRow" class="rival-row"></div>
         </div>
 
+        <div class="grade-table-line" id="gradeTableLine" data-grade-table="1" hidden></div>
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 대결 시작</button>
         <div class="tiny-note">청기백기 한 판 · 하트 5개 · 링이 닫힐 때 누르면 퍼펙트!</div>
       </div>
@@ -646,6 +652,27 @@ const STAGES = [
     waitFrom: 1.0, waitChance: 0.32, rushHits: 3, rushWin: [0.66, 0.82],
     weights: { attack: 0.34, opening: 0.30, rush: 0.36 } },
 ];
+
+// v4.2.1 — 내 고양이 이름과 라이벌 이름이 같으면(기본 이름 '삼색이' 등) 다른 라이벌 이름으로 자동 교체
+{
+  const myName = String(mctx.catName || '').trim();
+  const ALT_NAMES = {
+    calico: { name: '얼룩이', title: '동네 떠돌이 얼룩이' },
+    tabby: { name: '참치', title: '날쌘 참치' },
+    black: { name: '흑돌이', title: '골목 대장 흑돌이' },
+  };
+  if (myName) {
+    for (const stg of STAGES) {
+      if (stg.name === myName || stg.title === myName) {
+        const alt = ALT_NAMES[stg.id];
+        if (alt && alt.name !== myName) {
+          stg.name = alt.name;
+          stg.title = alt.title;
+        }
+      }
+    }
+  }
+}
 
 // big = PRIMARY GIANT CALLOUT (the action to press), sub = small secondary cue label
 const SIGNALS = {
@@ -2400,6 +2427,16 @@ function onAssetsReady() {
 }
 function boot() {
   root.querySelectorAll('.breed-panel, .rival-panel').forEach((n) => { n.style.display = 'none'; });
+  // v4.2.1 — 등급별 지급표 한 줄 (schedule_ui 가 넘겨준 실제 지급 계산)
+  {
+    const gt = root.getElementById('gradeTableLine');
+    if (gt) {
+      const txt = mctx.gradeTable || '등급 지급표 · S(대성공)·A·B(성공) → 성장·엽전 130% ／ C(패배) → 성장·엽전 0';
+      gt.textContent = txt;
+      gt.hidden = false;
+      container.dataset.gradeTable = txt;
+    }
+  }
   container.dataset.v42Phase = 'loading';
   /* v4.2 — 품종은 게임 상태(mctx)에서 고정 */
   resize();

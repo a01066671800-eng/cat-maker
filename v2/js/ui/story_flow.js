@@ -40,8 +40,17 @@ export async function runPending(shell) {
         e.state.activeFestival = null;
       }
     }
+    // v4.2.1 — 강제 중단(서사·축제·품평회·조우·꿈·꾹꾹이) 주 1회 중재:
+    //  이번 주 슬롯 주인 1개만 남기고 나머지는 접힌 선택 보기(수첩·정산 접힘 목록)로 미룬다.
+    const skippedNow = !!(e.state.weeklyPacing && e.state.weeklyPacing.skippedThisWeek);
+    const forcedKey = skippedNow ? null : typeof e.arbitrateWeeklyForced === 'function' ? e.arbitrateWeeklyForced() : null;
     // 0-1) 8차 — 꾹꾹이 · 눈키스 특별 이벤트 모달 (쓰다듬기 순간 조건을 채우면 발동)
-    if (e.state.pendingKneading && !shell.overlayOpen && !document.querySelector('.kd-backdrop')) {
+    if (
+      e.state.pendingKneading &&
+      forcedKey === `kneading:${e.state.pendingKneading.id}` &&
+      !shell.overlayOpen &&
+      !document.querySelector('.kd-backdrop')
+    ) {
       const kev = e.pendingKneadingEvent();
       if (kev) {
         openKneadingModal({
@@ -75,7 +84,12 @@ export async function runPending(shell) {
 
     // 0) 7차 — 고양이의 꿈 이벤트 모달 (아지트 방석 휴식 · 주간 정산에서 확률 발동)
     //    선택하면 다음 날 아침 스탯 보너스를 적용하고, 아침을 맞이하면 이어서 다른 대기 화면을 처리한다.
-    if (e.state.pendingDream && !shell.overlayOpen && !document.querySelector('.drm-backdrop')) {
+    if (
+      e.state.pendingDream &&
+      forcedKey === `dream:${e.state.pendingDream.id}` &&
+      !shell.overlayOpen &&
+      !document.querySelector('.drm-backdrop')
+    ) {
       const dream = e.pendingDreamEvent();
       if (dream) {
         openDreamModal({
@@ -101,7 +115,12 @@ export async function runPending(shell) {
     }
 
     // 0b) 9차 — 전설의 길고양이 '은빛 갈기' & 귀족 집냥이 '벨라' 돌발 조우 모달
-    if (e.state.pendingLegendary && !shell.overlayOpen && !document.querySelector('.le-overlay')) {
+    if (
+      e.state.pendingLegendary &&
+      forcedKey === `encounter:${(e.state.pendingLegendary.encounter && e.state.pendingLegendary.encounter.id) || 'unknown'}` &&
+      !shell.overlayOpen &&
+      !document.querySelector('.le-overlay')
+    ) {
       const encState = e.state.pendingLegendary;
       openLegendaryEncounterSheet({
         state: e.state,
@@ -120,23 +139,17 @@ export async function runPending(shell) {
       return;
     }
 
-    // 1) 컷신 (기존 6종 + 추가 4종 = 10종)
+    // 1) 컷신 (기존 6종 + 추가 4종 = 10종) — v4.2.1: 이번 주 슬롯 주인일 때만 강제 재생
     const cut = cutsceneFor(e.state, e.meta);
-    if (cut && !shell.overlayOpen && !document.querySelector('.cutscene')) {
-      const pending = e.state.pendingCutscene === cut;
-      // v2.5 P1 — 주당 강제 화면 1개 엄격 가드: 주 시작에 예약된 컷신이 아니면 이번 주 예산을 확인한다
-      const guard = pending ? { allowed: true } : canTriggerForcedChain(e.state, e.state.week);
-      if (guard.allowed) {
-        if (!pending) recordForcedChain(e.state, `cutscene:${cut}`, e.state.week);
-        e.state.pendingCutscene = cut;
-        await playCutscene(shell, cut);
-        if (!e.state.seenCutscenes.includes(cut)) e.state.seenCutscenes.push(cut);
-        e.state.pendingCutscene = null;
-        const fresh = evaluateAlbum(e.state);
-        e.save();
-        shell.announceAlbum(fresh);
-        shell.refresh();
-      }
+    if (cut && forcedKey === `cutscene:${cut}` && !shell.overlayOpen && !document.querySelector('.cutscene')) {
+      e.state.pendingCutscene = cut;
+      await playCutscene(shell, cut);
+      if (!e.state.seenCutscenes.includes(cut)) e.state.seenCutscenes.push(cut);
+      e.state.pendingCutscene = null;
+      const fresh = evaluateAlbum(e.state);
+      e.save();
+      shell.announceAlbum(fresh);
+      shell.refresh();
     }
 
     // v2.5 — 컷신을 건너뛰어 이번 주 스킵이 켜졌으면 이어지는 강제 연쇄·축제도 열지 않는다
@@ -153,8 +166,9 @@ export async function runPending(shell) {
       }
     }
 
-    // 1a) v3.2 — 2주차 첫 개안 심쿵 컷신 (아기 시절 1회)
+    // 1a) v3.2 — 2주차 첫 개안 심쿵 컷신 (아기 시절 1회) — 이번 주 슬롯 주인일 때만
     if (
+      forcedKey === 'milestone:first_eyes' &&
       Number(e.state.week || 1) >= 2 &&
       !(e.state.storyFlags && e.state.storyFlags.openedEyesCutsceneShown) &&
       !document.querySelector('[data-v32-open-eyes]')
@@ -163,8 +177,9 @@ export async function runPending(shell) {
       if (typeof shell.refresh === 'function') shell.refresh();
     }
 
-    // 1b) v3.2 — 5주차 성장 전환 축하 리포트 모달 (아기 시절을 보낸 회차 1회)
+    // 1b) v3.2 — 5주차 성장 전환 축하 리포트 모달 (아기 시절을 보낸 회차 1회) — 이번 주 슬롯 주인일 때만
     if (
+      forcedKey === 'milestone:week5_graduation' &&
       Number(e.state.week || 1) >= 5 &&
       e.state.babyGraduated &&
       !(e.state.storyFlags && e.state.storyFlags.week5GraduatedShown) &&
@@ -174,8 +189,8 @@ export async function runPending(shell) {
       if (typeof shell.refresh === 'function') shell.refresh();
     }
 
-    // 2) 연속 서사 단계
-    if (e.state.pendingChain && !shell.overlayOpen) {
+    // 2) 연속 서사 단계 — 이번 주 슬롯 주인일 때만
+    if (forcedKey && forcedKey.startsWith('chain:') && e.state.pendingChain && !shell.overlayOpen) {
       const { chainId, stepId } = e.state.pendingChain;
       const chain = STORY_EVENT_CHAINS.find((c) => c.chainId === chainId);
       const step = chain && chain.steps.find((s) => s.id === stepId);
@@ -186,13 +201,13 @@ export async function runPending(shell) {
       e.state.pendingChain = null;
     }
 
-    // 2b) 4계절 특별 축제 (11·23·35·47주)
-    if ((e.state.pendingFestival || e.state.activeFestival) && !shell.overlayOpen) {
+    // 2b) 4계절 특별 축제 (11·23·35·47주) — 이번 주 슬롯 주인일 때만
+    if (forcedKey && forcedKey.startsWith('festival:') && (e.state.pendingFestival || e.state.activeFestival) && !shell.overlayOpen) {
       if (openFestivalSheet(shell)) return;
     }
 
-    // 2c) v3.0 계절 품평회 (12·24·36·48주 결산 후 — 봄/여름/가을/겨울)
-    if (e.state.pendingContest && !shell.overlayOpen && !document.querySelector('.v3-contest-sheet')) {
+    // 2c) v3.0 계절 품평회 (12·24·36·48주 결산 후 — 봄/여름/가을/겨울) — 이번 주 슬롯 주인일 때만
+    if (forcedKey && forcedKey.startsWith('contest:') && e.state.pendingContest && !shell.overlayOpen && !document.querySelector('.v3-contest-sheet')) {
       const sched = await import('./schedule_ui.js');
       if (sched.openSeasonalContestModal(shell)) return;
       e.state.pendingContest = null;

@@ -104,7 +104,7 @@ export function openV35JournalSheet(shell) {
         list.appendChild(
           el('div', { class: 'v35-narrative-item', 'data-narrative-id': n.id, 'data-week': String(n.week || '') }, [
             el('div', { class: 'v35-journal-item-head' }, [
-              el('span', { class: 'v35-journal-item-title', text: n.title || '동네 이야기' }),
+              el('span', { class: 'v35-journal-item-title', text: `${n.deferred ? '⏳ ' : ''}${n.title || '동네 이야기'}` }),
               el('span', { class: 'v35-journal-item-meta', text: n.week ? `${n.week}주차` : '이야기' }),
             ]),
             n.body ? el('p', { class: 'v35-journal-item-body', text: n.body }) : null,

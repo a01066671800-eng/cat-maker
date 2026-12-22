@@ -5,7 +5,7 @@ import { endingArt, ENDING_ALBUM_KEY, warmBlanketArt } from '../data/art_map.js'
 import { ALBUM_CATALOG } from '../data/album_catalog.js';
 import { ENDING_EPILOGUES } from '../data/ending_epilogues_data.js';
 import { scaledStat, seasonName } from '../core/store.js';
-import { getEndingReasons } from '../core/endings_rule.js';
+import { getEndingReasons, endingStatsSnapshot } from '../core/endings_rule.js';
 import { analyzeAlbumAndNextRun } from '../util/album_hint_guide.js';
 import { openCreditsOverlay } from './credits_ui.js';
 import { playCutscene } from './cutscene.js';
@@ -21,8 +21,17 @@ export function openEnding(shell, ending) {
   const got = new Set(s.albumUnlocked || []);
   const isWarm = ending.id === 'happy';
   const warmArt = isWarm ? warmBlanketArt(e.breed.artSuffix) : null;
-  const art = warmArt || endingArt(ENDING_ALBUM_KEY[ending.id] || '', e.breed.artSuffix);
-  const reasons = Array.isArray(ending.reasons) && ending.reasons.length ? ending.reasons : getEndingReasons(ending.id, s);
+  const art = warmArt || endingArt(ENDING_ALBUM_KEY[ending.id] || '', e.breed.artSuffix) || endingArt(ENDING_ALBUM_KEY[ending.id] || '', 'cheese');
+  // v4.2.1 — 엔딩 카드 숫자·이유 문구가 같은 최종 스냅샷(ending.finalStats) 하나만 읽는다 (445 vs 449 불일치 제거)
+  const finalStats = ending.finalStats || endingStatsSnapshot(s);
+  const bondShown = Number(finalStats.bond ?? Math.round(Number(s.stats.bond) || 0));
+  const rawReasons = Array.isArray(ending.reasons) && ending.reasons.length ? ending.reasons.slice() : getEndingReasons(ending.id, s);
+  const reasons = rawReasons.map((r) =>
+    String(r)
+      .replace(/(유대감?\s*)(\d+)(\s*\/\s*500)/g, (m, a, _n, b) => `${a}${bondShown}${b}`)
+      .replace(/(유대감?\s*)(\d+)(\s*\/\s*500)/g, (m, a, _n, b) => `${a}${bondShown}${b}`)
+  );
+  const reasonText = String(ending.reason || '').replace(/(유대감?\s*)(\d+)(\s*\/\s*500)/g, (m, a, _n, b) => `${a}${bondShown}${b}`);
   const body = el('div', { class: 'sheet-body' });
   const shareHost = el('div', { class: 'share-preview' });
   const epilogueHost = el('div', { class: 'epilogue-host' });
@@ -95,15 +104,22 @@ export function openEnding(shell, ending) {
     movedAwaySection,
     el('div', { class: 'frame', 'data-ending-art': isWarm ? 'warm_blanket' : ending.id }, [
       art
-        ? el('img', { src: assetUrl(art), alt: ending.title })
+        ? el('img', { src: assetUrl(art), alt: ending.title, loading: 'eager', decoding: 'async', onerror: (ev) => {
+            // v4.2.1 — 품종별 파일이 없거나 로드 실패해도 빈 칸 대신 대표 수채화로 대체
+            const img = ev && ev.currentTarget;
+            if (img && !img.dataset.fallbackTried) {
+              img.dataset.fallbackTried = '1';
+              img.src = assetUrl(endingArt(ENDING_ALBUM_KEY[ending.id] || '', 'cheese') || 'assets/art/ending/end_normal_local__cheese.webp');
+            }
+          } })
         : el('div', { style: { aspectRatio: '4/3', display: 'grid', placeItems: 'center', fontSize: '40px', background: 'linear-gradient(150deg,#f4dcc9,#d9e4d4)' } }, ['🐾']),
     ]),
     reasonsBox,
     warmSection,
-    el('div', { class: 'stats' }, [
+    el('div', { class: 'stats', 'data-ending-stats': '1', 'data-ending-bond': String(bondShown) }, [
       el('div', {}, [el('b', { text: `${got.size}` }), '앨범']),
-      el('div', {}, [el('b', { text: `${s.stats.bond}` }), '유대감']),
-      el('div', {}, [el('b', { text: `${s.coins}` }), '엽전']),
+      el('div', {}, [el('b', { text: `${bondShown}` }), '유대감']),
+      el('div', {}, [el('b', { text: `${Math.round(Number(finalStats.coins ?? s.coins) || 0)}` }), '엽전']),
     ]),
     epilogueHost,
     shareHost,

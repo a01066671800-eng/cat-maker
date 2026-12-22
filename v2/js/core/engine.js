@@ -19,7 +19,7 @@ import { syncCollection, applyArchiveToState } from './collection.js';
 import { buildWeeklySettleMessage } from '../data/settle_messages.js';
 import { generateWeeklyQuests, bumpQuests, bumpQuestsAmount } from '../data/weekly_quests.js';
 import { evaluateAlbum } from './album_rules.js';
-import { judgeEnding, updateBadWeeks } from './endings_rule.js';
+import { judgeEnding, updateBadWeeks, endingStatsSnapshot } from './endings_rule.js';
 import { ENDINGS as ENDINGS_TABLE } from '../data/endings_data.js';
 import { TOWN_NODES, NODE_META, rollNodeEvent, npcLine } from '../data/town_map.js';
 import { dueChainStep, dueChainSteps } from '../data/story_chains.js';
@@ -129,7 +129,7 @@ import {
   getStagePaceScale,
   rememberLastWeekSchedule,
 } from './pm_schedule_loop.js';
-import { clearLastWeekScheduleMemory } from './pm_balance_v31.js';
+import { clearLastWeekScheduleMemory, boostRewardDelta } from './pm_balance_v31.js';
 import { evaluateContest, contestForWeek } from './v3_bridge_and_polish.js';
 // v3.1 — 엽전 폭증 억제(주간 유지비·소모품 순환) · 강제 서사 3주 간격 가드
 import {
@@ -795,6 +795,164 @@ export class Engine extends GameLoopStateMachine {
     recordSkip(s, s.week);
     this.save();
     return { ok: true, skipped: true, skippedThisWeek: true, skippedIds: skipped.skippedIds };
+  }
+
+  /* ---------------------------------------------------------------- v4.2.1 — 강제 중단 주 1회 중재 */
+  /** 이번 주 강제 중단(닫아야 진행되는 서사·축제·품평회·조우·꿈·꾹꾹이) 슬롯 상태 */
+  weeklyForcedSlot() {
+    const p = ensureWeeklyPacingState(this.state, this.state.week);
+    const ids = Array.isArray(p.forcedChainIds) ? p.forcedChainIds : [];
+    return { used: (Number(p.forcedChainCount) || 0) >= 1, count: Number(p.forcedChainCount) || 0, ids: ids.slice(), owner: ids[0] || null };
+  }
+
+  /** 이번 주 슬롯이 비어 있으면 key 를 주인으로 등록하고 true, 이미 다른 주인이 차지했으면 false */
+  claimWeeklyForcedSlot(key) {
+    const p = ensureWeeklyPacingState(this.state, this.state.week);
+    if ((Number(p.forcedChainCount) || 0) >= 1) {
+      return !!(Array.isArray(p.forcedChainIds) && p.forcedChainIds.includes(key));
+    }
+    if (!key) return false;
+    recordForcedChain(this.state, key, this.state.week);
+    return true;
+  }
+
+  /** 강제 화면을 '접힌 선택 보기'(수첩·정산 접힘 목록)로 보관 */
+  archiveDeferredChronicle(entry = {}) {
+    const s = this.state;
+    const ns = ensureV35NarrativeState(s);
+    const week = Number(entry.week ?? s.week) || s.week;
+    const id = String(entry.id || `deferred_${week}_${ns.narrativeArchive.length + 1}`);
+    if (!ns.narrativeArchive.some((n) => n && n.id === id && n.week === week)) {
+      ns.narrativeArchive.unshift({
+        id,
+        week,
+        title: replaceDevKeywords(entry.title || '동네 이야기'),
+        body: replaceDevKeywords(entry.body || ''),
+        isMilestone: false,
+        deferred: true,
+      });
+      if (ns.narrativeArchive.length > 60) ns.narrativeArchive = ns.narrativeArchive.slice(0, 60);
+    }
+    return { id, week };
+  }
+
+  /**
+   * v4.2.1 — 이번 주 강제 중단 후보 우선순위(높을수록 먼저):
+   *  아기 마일스톤(개안·성장 전환) > 컷신 > 계절 축제 > 계절 품평회 > 연속 서사 > 전설 조우 > 꿈 > 꾹꾹이
+   *  · 이번 주 슬롯 주인이 있으면 그 후보 1개만 남기고, 나머지는 접힌 선택 보기로 미룬다.
+   *  · 슬롯이 비어 있으면 가장 중요한 1개가 슬롯을 차지하고 나머지는 미룬다.
+   * 반환: 남긴 후보의 key (없으면 null)
+   */
+  arbitrateWeeklyForced() {
+    const s = this.state;
+    const week = s.week || 1;
+    const flags = s.storyFlags || {};
+    const candidates = [];
+    if (week >= 2 && !flags.openedEyesCutsceneShown) candidates.push({ key: 'milestone:first_eyes', priority: 100, kind: 'eyes', defer: 'keep' });
+    if (week >= 5 && s.babyGraduated && !flags.week5GraduatedShown) candidates.push({ key: 'milestone:week5_graduation', priority: 100, kind: 'graduation', defer: 'keep' });
+    if (s.pendingCutscene) candidates.push({ key: `cutscene:${s.pendingCutscene}`, priority: 90, kind: 'cutscene', defer: 'cutscene' });
+    if (s.pendingFestival || s.activeFestival) {
+      const fid = s.pendingFestival || (s.activeFestival && s.activeFestival.id) || s.activeFestival;
+      candidates.push({ key: `festival:${fid}`, priority: 80, kind: 'festival', defer: 'festival' });
+    }
+    if (s.pendingContest) candidates.push({ key: `contest:${s.pendingContest.id}`, priority: 75, kind: 'contest', defer: 'contest' });
+    if (s.pendingChain) candidates.push({ key: `chain:${s.pendingChain.chainId}:${s.pendingChain.stepId}`, priority: 70, kind: 'chain', defer: 'chain' });
+    if (s.pendingLegendary) candidates.push({ key: `encounter:${(s.pendingLegendary.encounter && s.pendingLegendary.encounter.id) || 'unknown'}`, priority: 60, kind: 'legendary', defer: 'legendary' });
+    if (s.pendingDream) candidates.push({ key: `dream:${s.pendingDream.id}`, priority: 50, kind: 'dream', defer: 'dream' });
+    if (s.pendingKneading) candidates.push({ key: `kneading:${s.pendingKneading.id}`, priority: 40, kind: 'kneading', defer: 'kneading' });
+    // 주중 조건 도달 컷신(주 시작 예약 없이 조건만 맞은 경우) — 슬롯이 빈 경우에만 가장 낮은 우선순위로
+    if (!s.pendingCutscene) {
+      let midCut = null;
+      try {
+        midCut = cutsceneFor(s, this.meta);
+      } catch (e) {
+        midCut = null;
+      }
+      if (midCut) candidates.push({ key: `cutscene:${midCut}`, priority: 30, kind: 'cutscene', defer: 'cutscene' });
+    }
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => b.priority - a.priority);
+    const slot = this.weeklyForcedSlot();
+    let keptKey = null;
+    if (slot.used) {
+      const owned = candidates.find((c) => c.key === slot.owner);
+      keptKey = owned ? owned.key : null;
+    } else {
+      keptKey = candidates[0].key;
+      recordForcedChain(s, keptKey, week);
+    }
+    for (const c of candidates) {
+      if (c.key === keptKey) continue;
+      this._deferForcedCandidate(c);
+    }
+    this.save();
+    return keptKey;
+  }
+
+  /** 슬롯을 차지하지 못한 강제 중단 후보를 접힌 선택 보기로 미룬다 */
+  _deferForcedCandidate(c = {}) {
+    const s = this.state;
+    const week = s.week || 1;
+    try {
+      if (c.kind === 'festival') {
+        const id = s.pendingFestival || (s.activeFestival && s.activeFestival.id);
+        if (id) s.deferredFestival = id; // 다음 주에 다시 (beginWeek 가 집어 간다)
+        s.pendingFestival = null;
+        s.activeFestival = null;
+      } else if (c.kind === 'contest') {
+        const pc = s.pendingContest;
+        const r = pc && pc.result ? pc.result : null;
+        this.archiveDeferredChronicle({
+          id: c.key,
+          week,
+          title: r ? `${r.emoji || '🏆'} ${r.title} — ${r.rank}` : '계절 품평회',
+          body: r ? `${r.score}점 · 엽전 +${r.rewardCoins} (정산 반영) · 이번 주 강제 화면 한도(주 1회)라 접힌 선택 보기로 미뤘어요.` : '',
+        });
+        s.pendingContest = null;
+      } else if (c.kind === 'chain') {
+        const pc = s.pendingChain;
+        const chain = pc ? this.chainOf(pc.chainId) : null;
+        const step = chain && pc ? chain.steps.find((x) => x.id === pc.stepId) : null;
+        this.archiveDeferredChronicle({
+          id: c.key,
+          week,
+          title: chain ? chain.chainTitle : '연속 서사',
+          body: step ? `${step.title} — 이번 주 강제 화면 한도(주 1회)라 접힌 선택 보기로 미뤘어요. 다음 빈 주에 이어서 열려요.` : '',
+        });
+        s.pendingChain = null;
+        s.chainQueue = [];
+      } else if (c.kind === 'legendary') {
+        const enc = s.pendingLegendary && s.pendingLegendary.encounter;
+        this.archiveDeferredChronicle({
+          id: c.key,
+          week,
+          title: enc ? `전설의 조우 — ${enc.name || enc.title || enc.id}` : '전설의 조우',
+          body: enc && enc.intro ? String(enc.intro).slice(0, 180) : '이번 주 강제 화면 한도(주 1회)라 접힌 선택 보기로 미뤘어요.',
+        });
+        this.dismissLegendary();
+      } else if (c.kind === 'dream') {
+        const p = s.pendingDream;
+        const ns = ensureV35NarrativeState(s);
+        if (p && p.id && !ns.unreadDreamIds.includes(p.id)) ns.unreadDreamIds.push(p.id);
+        s.dreamLog = Array.isArray(s.dreamLog) ? s.dreamLog : [];
+        if (p) s.dreamLog.push({ week: p.week || week, id: p.id, choice: 'journal' });
+        if (s.dreamLog.length > 60) s.dreamLog = s.dreamLog.slice(-60);
+        s.pendingDream = null;
+      } else if (c.kind === 'kneading') {
+        const p = s.pendingKneading;
+        if (p && p.id) {
+          s.kneadingSeen = Array.isArray(s.kneadingSeen) ? s.kneadingSeen : [];
+          if (!s.kneadingSeen.includes(p.id)) s.kneadingSeen.push(p.id);
+        }
+        this.archiveDeferredChronicle({ id: c.key, week, title: '꾹꾹이 · 눈키스 순간', body: '이번 주 강제 화면 한도(주 1회)라 접힌 선택 보기로 미뤘어요.' });
+        s.pendingKneading = null;
+      } else if (c.kind === 'cutscene') {
+        if (s.pendingCutscene) s.pendingCutscene = null;
+      }
+      // eyes / graduation: 플래그를 지우지 않고 다음 기회에 다시 시도한다
+    } catch (e) {
+      /* 무시 */
+    }
   }
 
   /* ---------------------------------------------------------------- 주차 시작 */
@@ -1815,10 +1973,11 @@ export class Engine extends GameLoopStateMachine {
     // v4.0 — 프메 실행창 [✋ 직접 해서 130% 받기]: 직접 클리어 보상 1.3배(양수 성장·엽전에만, 음수 트레이드오프·생활 수치는 유지)
     const boost = Math.min(2, Math.max(1, Number(directPlayBoost) || 1));
     if (boost > 1) {
+      // v4.2.1 — 반올림으로 증가가 사라지는 경우(+2 × 1.2 등) 최소 +1 보정 — 예고·실제가 같은 boostRewardDelta 를 쓴다
       for (const k of Object.keys(g.statDelta || {})) {
-        if (Number(g.statDelta[k]) > 0) g.statDelta[k] = Math.round(g.statDelta[k] * boost);
+        if (Number(g.statDelta[k]) > 0) g.statDelta[k] = boostRewardDelta(g.statDelta[k], boost);
       }
-      if (Number(g.coinGain) > 0) g.coinGain = Math.round(g.coinGain * boost);
+      if (Number(g.coinGain) > 0) g.coinGain = boostRewardDelta(g.coinGain, boost);
       g.rewardRatio = Number(((Number(g.rewardRatio) || 1) * boost).toFixed(2));
     }
     this._capNotes = [];
@@ -3401,8 +3560,11 @@ export class Engine extends GameLoopStateMachine {
       s.stats.stamina = clamp(s.stats.stamina + (winter ? WEEKLY_CARE_DECAY.staminaRecoverWinter : WEEKLY_CARE_DECAY.staminaRecover));
     } else {
       // v3.3 P0-1 — 5주차 이후 생활 수치 100 포화 해소:
-      //  · 스케줄 활동 소모는 applyScheduleSlot 에서 즉시 반영됨 → 여기서는 주간 기본 소모 + 결핍 방치 시 건강 저하/양호 시 회복
-      lifeBalance = applyV33WeeklyLifeBalance(s, []);
+      //  · 스케줄 활동 소모는 applyScheduleSlot 에서 즉시 반영됨 → 여기서는 주간 기본 소모 + 결핍/방치 판정
+      // v4.2.1 — 그 주에 스케줄(3칸)을 실행했거나 돌봄(🥣)을 1회라도 했으면 '스케줄 실행 주'로 보고 방치로 세지 않는다
+      //          둘 다 없이 외출·마감으로만 주를 넘겼을 때만 '진짜 방치 주'(무행동 주) +1
+      const actedThisWeek = !!scheduleWasExecuted || (Number(s.weekCareCount) || 0) > 0;
+      lifeBalance = applyV33WeeklyLifeBalance(s, [], { acted: actedThisWeek });
       s.mood = clamp((Number(s.mood) || 0) - 5, 0, 100);
       s.lifeEfficiencyMultiplier = lifeBalance.efficiencyMultiplier;
     }
@@ -3580,6 +3742,7 @@ export class Engine extends GameLoopStateMachine {
     if (householdStrain.warning) s.lastHouseholdStrainWarning = { ...householdStrain.warning };
     if (householdStrain.status === 'moved_away') {
       s.ending = buildMovedAwayEnding(s);
+      s.ending.finalStats = endingStatsSnapshot(s);
       s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
       s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
       if (!this._sim) {
@@ -3652,6 +3815,8 @@ export class Engine extends GameLoopStateMachine {
           };
         }
       }
+      // v4.2.1 — 엔딩 카드 숫자와 '왜 이 엔딩' 문구가 같은 스냅샷을 읽는다(단일 출처)
+      s.ending.finalStats = s.ending.finalStats || endingStatsSnapshot(s);
       s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
       s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
       // 8차 — 다회차 챌린지 클리어 판정 (1회차 이후 선택한 모드)
@@ -3749,8 +3914,23 @@ export class Engine extends GameLoopStateMachine {
     const started = this.beginWeek();
     // v3.0 — 다음 주에 새로 열리는 미니게임(4주 간격 순차 해금) + 계절 품평회 모달 대기
     const nextUnlockInfo = getPmUnlockedMinigames(s.week);
+    // v4.2.1 — 강제 중단 주 1회: 새 주 슬롯이 비어 있을 때만 품평회 모달이 그 주의 1회를 차지한다.
+    //          이미 컷신·축제·연속 서사·조우가 슬롯을 썼으면 품평회는 접힌 선택 보기(수첩·정산 접힘 목록)로 미룬다.
     if (contestResult) {
-      s.pendingContest = { id: contestResult.contestId, season: contestResult.season, week: finishedWeek, result: contestResult };
+      const contestKey = `contest:${contestResult.contestId}`;
+      const pNext = ensureWeeklyPacingState(s, s.week);
+      if ((Number(pNext.forcedChainCount) || 0) < 1) {
+        recordForcedChain(s, contestKey, s.week);
+        s.pendingContest = { id: contestResult.contestId, season: contestResult.season, week: finishedWeek, result: contestResult };
+      } else {
+        s.pendingContest = null;
+        this.archiveDeferredChronicle({
+          id: contestKey,
+          week: s.week,
+          title: `${contestResult.emoji || '🏆'} ${contestResult.title} — ${contestResult.rank}`,
+          body: `${contestResult.score}점 · 엽전 +${contestResult.rewardCoins} (정산 반영) · 이번 주 강제 화면 한도(주 1회)라 접힌 선택 보기로 미뤘어요.`,
+        });
+      }
     }
     // 7차 — 주간 정산(새 주를 시작하던 밤)에 가끔 꿈이 찾아온다 → 다음 날 아침 스탯 보너스
     const dream = this.rollDream('settle', DREAM_SETTLE_CHANCE);

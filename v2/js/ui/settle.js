@@ -9,6 +9,10 @@ import { closeAllOverlaySheets, syncCoinsImmediate } from '../core/touch_budget_
 import { polishGameText } from '../core/polish_and_unique_events.js';
 // v4.0 — 엽전 상한 9999 표기
 import { COIN_CAP } from '../core/shop_single_source.js';
+// v4.2.1 — 방치 누적 단일 출처(주간 정산 상시 표시·50/80% 경고·회복법)
+import { neglectStatus } from '../core/v33_life_stat_balance.js';
+// v4.2.1 — 피로(컨디션) 경고를 정산 시트 안 배너로도 보여 준다(토스트가 제목을 가리지 않게)
+import { evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 
 export function openSettle(shell) {
   const engine = shell.engine;
@@ -111,10 +115,63 @@ export function openSettle(shell) {
       ])
     : null;
 
+  // v4.2.1 — 방치 누적 상시 표시(정의·현재치·회복법) + 50%/80% 위험 구간 경고 (단일 출처: v33 neglectStatus)
+  const lb421 = res.lifeBalance || {};
+  const neglect421 = lb421.neglect || neglectStatus(s);
+  const weekKind421 = lb421.weekKind || null;
+  const neglectWarnLevel421 = neglect421.warn80 ? '80' : neglect421.warn50 ? '50' : 'none';
+  const neglectBox421 = el('div', {
+    class: `v421-neglect-box is-${neglect421.level}`,
+    'data-neglect-weeks': String(neglect421.weeks),
+    'data-neglect-limit': String(neglect421.limit),
+    'data-neglect-pct': String(neglect421.pct),
+    'data-neglect-level': neglect421.level,
+    'data-neglect-week-kind': weekKind421 || '',
+    'data-neglect-recovered': String(lb421.recoveredNeglect || 0),
+  }, [
+    el('div', { class: 'v421-neglect-head', 'data-neglect-counter': '1', text: `🕯️ 방치 누적 ${neglect421.weeks} / ${neglect421.limit}주 (${neglect421.pct}%) — ${neglect421.label}` }),
+    el('div', { class: 'v421-neglect-def', 'data-neglect-definition': '1', text: `방치 주 = 스케줄(3칸)도 돌봄(🥣)도 하지 않고 넘긴 무행동 주 · 스케줄을 실행한 주는 방치로 세지 않아요(결핍 주).` }),
+    el('div', {
+      class: 'v421-neglect-week',
+      'data-neglect-week-line': '1',
+      text: weekKind421 === 'neglect'
+        ? `이번 주: 무행동 → 방치 +1주 (누적 ${neglect421.weeks}주${neglect421.warn50 ? '' : '·생활 수치 결핍 시 건강 하락'})`
+        : weekKind421 === 'deficit'
+          ? `이번 주: 스케줄 실행(방치 아님) · 생활 수치 결핍 주 +1 (누적 결핍 ${neglect421.deficitWeeks}주)`
+          : `이번 주: 잘 돌본 주 ✓${lb421.recoveredNeglect ? ` → 방치 -${lb421.recoveredNeglect}주 회복` : ''}`,
+    }),
+    el('div', {
+      class: 'v421-neglect-recovery',
+      'data-neglect-recovery': '1',
+      text: `회복법: ${neglect421.recoveryRule}${neglect421.weeks > 0 ? ` · 지금 ${neglect421.weeks}주 → 잘 돌본 주 ${neglect421.needGoodWeeks}번이면 0주` : ''}`,
+    }),
+    neglect421.warn50
+      ? el('div', {
+          class: `v421-neglect-warning is-${neglectWarnLevel421}`,
+          'data-neglect-warning': neglectWarnLevel421,
+          text: neglect421.warn80
+            ? `🚨 방치 누적 ${neglect421.weeks}/${neglect421.limit}주 (${neglect421.pct}%, 80% 구간 돌파) — 임계까지 ${neglect421.remaining}주! 이대로면 '차가운 밤' 엔딩으로 이어져요. 회복: 잘 돌본 주 1번 = 방치 -1주 → 잘 돌본 주 ${neglect421.needGoodWeeks}번이면 0주.`
+            : `⚠️ 방치 누적 ${neglect421.weeks}/${neglect421.limit}주 (${neglect421.pct}%, 50% 구간 진입) — 방치가 ${neglect421.limit}주에 닿으면 '차가운 밤' 엔딩. 회복: 잘 돌본 주 1번 = 방치 -1주 → 잘 돌본 주 ${neglect421.needGoodWeeks}번이면 0주.`,
+        })
+      : null,
+  ]);
+
+  // v4.2.1 — 피로(컨디션) 경고 배너: 토스트가 정산 제목을 가리지 않게 시트 안에서 한 번 더 보여 준다
+  const tension421 = evaluateConditionTension(s);
+  const tensionBanner421 = tension421.level !== 'normal'
+    ? el('div', {
+        class: `v40-tension-banner is-${tension421.level}`,
+        'data-settle-tension': tension421.level,
+        text: `${tension421.level === 'crisis' ? '🚨' : '⚠️'} [${tension421.label}] ${tension421.message}`,
+      })
+    : null;
+
   const body = el('div', { class: 'sheet-body' }, [
     el('div', { class: 'settle' }, [
       catArt,
       strainBanner,
+      tensionBanner421,
+      neglectBox421,
       el('div', { class: 'wk', text: `${res.finishedWeek}주차 마감 · 다음은 ${res.nextWeek}주차` }),
       el('h2', { text: `${res.finishedWeek}주를 함께 보냈어요` }),
       settleVerify.text
@@ -219,7 +276,7 @@ export function openSettle(shell) {
         const total = dreams.length + stories.length;
         if (!total) return null;
         return el('details', { class: 'settle-archive', 'data-settle-archive': String(total) }, [
-          el('summary', { text: `📖 이번 주에 미뤄 둔 이야기 ${total}편 (원할 때 펼쳐 보기)` }),
+          el('summary', { text: `📖 이번 주에 미뤄 둔 이야기 ${total}편 (접힌 선택 보기)` }),
           ...dreams.map((d) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'dream', text: `🌙 ${d.title || '꿈'}` })),
           ...stories.map((n) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'story', text: `📖 ${n.title || '이야기'}` })),
           el('button', {

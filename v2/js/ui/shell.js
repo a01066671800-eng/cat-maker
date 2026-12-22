@@ -320,6 +320,11 @@ export class Shell {
 
   /* ---------------------------------------------------------------- 오버레이 */
   open(contents, { center = false, dismissible = true, onClose = null, kit = true } = {}) {
+    // v4.2.1 — 시트를 열 때 남아 있던 토스트(피로 경고 등)가 새 시트 제목을 가리지 않게 바로 내린다
+    if (this.toastEl) {
+      this.toastEl.classList.remove('show');
+      clearTimeout(this._toastTimer);
+    }
     clear(this.overlayEl);
     this.overlayEl.classList.toggle('center', center);
     this.overlayEl.hidden = false;

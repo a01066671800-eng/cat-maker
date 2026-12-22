@@ -324,6 +324,9 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
             week,
             breed: st.breed,
             sprite: e.breed && e.breed.sprite,
+            // v4.2.1 — 내 고양이 이름(라이벌 이름 중복 회피) · 시작 화면 등급별 지급표 한 줄
+            catName: st.catName || '',
+            gradeTable: opts.gradeTable || '',
             muted,
             sfxVolume: sfxVol,
             onMuteChange: (m) => { lastMute = !!m; },

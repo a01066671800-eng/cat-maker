@@ -135,6 +135,15 @@ export function clampStat(value, min = 0, max = STAT_CAP) {
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
+/** v4.2.1 — 직접 플레이·상황 선택 보너스 배율 적용(양수 성장·엽전만).
+ *  반올림 때문에 증가가 사라지는 경우(+2 × 1.2 → 2) 최소 +1 보정을 넣어 130%/120% 체감이 생기게 한다. */
+export function boostRewardDelta(base, boost) {
+  const b = Number(base) || 0;
+  const m = Number(boost) || 1;
+  if (!(m > 1) || b <= 0) return b;
+  return Math.max(b + 1, Math.round(b * m));
+}
+
 export function getStagePaceScale(week = 1) {
   const w = Math.max(1, Math.min(TOTAL_WEEKS, Number(week) || 1));
   if (w >= 35) return PACE_SCALE_BY_STAGE.adult;
@@ -406,6 +415,7 @@ export default {
   SCHEDULE_PRESETS_V31,
   PRESET_IDS,
   clampStat,
+  boostRewardDelta,
   getStagePaceScale,
   resolvePlayRewardRatio,
   skipMinigameWithLightningV31,

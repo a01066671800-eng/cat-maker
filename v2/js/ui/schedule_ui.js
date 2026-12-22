@@ -36,6 +36,8 @@ import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 // v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
 import { scheduleGameInfo, choiceEventFor, openV42ScheduleGame } from './schedule_minigames_v42.js';
+// v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
+import { boostRewardDelta } from '../core/pm_balance_v31.js';
 
 const STYLE_ID = 'v3-schedule-style';
 
@@ -185,7 +187,7 @@ function statPreviewParts(activity, slotIndex, state, boost = 1) {
     if (!v) continue;
     if (k === 'stamina') continue; // v3.3 — 체력은 ACTIVITY_LIFE_DELTAS 로 표시
     let n = Math.round(Number(v) || 0);
-    if (boost > 1 && n > 0) n = Math.round(n * boost);
+    if (boost > 1 && n > 0) n = boostRewardDelta(n, boost);
     if (n > 0) {
       // v4.1.1 — 상한(500·체력 100)에 닿은 능력치는 증가 예고를 숨긴다 (남은 만큼만)
       const cap = capOfStatV411(k);
@@ -217,7 +219,7 @@ function statPreviewParts(activity, slotIndex, state, boost = 1) {
   if (lifeHealth) parts.push(`건강 ${lifeHealth > 0 ? '+' : ''}${lifeHealth}`);
   if (lifeStamina) parts.push(`체력 ${lifeStamina > 0 ? '+' : ''}${lifeStamina}`);
   let coins = Math.round(Number(g.coinGain) || 0);
-  if (boost > 1 && coins > 0) coins = Math.round(coins * boost);
+  if (boost > 1 && coins > 0) coins = boostRewardDelta(coins, boost);
   if (coins) parts.push(`엽전 +${coins}`);
   if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
   const moodShown = lifeCap('mood', g.moodDelta || 0);
@@ -229,8 +231,35 @@ function statPreviewLine(activity, slotIndex, state) {
   return statPreviewParts(activity, slotIndex, state, 1);
 }
 
-function statPreviewLineDirect(activity, slotIndex, state) {
-  return statPreviewParts(activity, slotIndex, state, 1.3);
+function statPreviewLineDirect(activity, slotIndex, state, boost = 1.3) {
+  return statPreviewParts(activity, slotIndex, state, boost);
+}
+
+/** v4.2.1 — 상황 선택 이벤트의 실제 보너스 배율(1.2~1.3)을 주차·칸으로 결정 */
+function choiceBonusMultAt(activityId, week, slotIndex) {
+  const ev = choiceEventFor(activityId, week, slotIndex);
+  return Math.max(1.2, Math.min(1.3, Number(ev && ev.bonusMult) || 1.3));
+}
+
+/** v4.2.1 — 통합 미니게임 시작 화면에 넣을 '등급별 지급표 한 줄' 문구 (실제 지급과 같은 계산) */
+export function buildGradeTableLine(activity, slotIndex, state, rng = () => 0.5) {
+  const fmt = (g, boost) => {
+    const parts = [];
+    for (const [k, v] of Object.entries(g.statDelta || {})) {
+      if (k === 'stamina' || !v) continue;
+      let n = Math.round(Number(v) || 0);
+      if (boost > 1 && n > 0) n = boostRewardDelta(n, boost);
+      if (n) parts.push(`${STAT_LABEL[k] || k} ${n > 0 ? '+' : ''}${n}`);
+    }
+    let coins = Math.round(Number(g.coinGain) || 0);
+    if (boost > 1 && coins > 0) coins = boostRewardDelta(coins, boost);
+    if (coins) parts.push(`엽전 +${coins}`);
+    if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
+    return parts.join(' · ') || '변화 없음';
+  };
+  const ok = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공', rng });
+  const fail = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '아쉬움', rng });
+  return `등급 지급표 · S·A·B(성공 130%) → ${fmt(ok, 1.3)} ／ C(실패) → ${fmt(fail, 1)}`;
 }
 
 /* =========================================================================
@@ -420,7 +449,18 @@ export function openScheduleModal(shell) {
               `${vg.emoji} ${vg.title}${vg.choice ? ' · 2택 보너스' : ''}`,
             ]),
             el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLine(a, p.slotIndex, s), text: `🤖 자동 100%: ${statPreviewLine(a, p.slotIndex, s)}` }),
-            el('span', { class: 'v3-slot-statline v3-slot-statline--direct', 'data-slot-direct-preview': statPreviewLineDirect(a, p.slotIndex, s), text: vg.choice ? `💬 알맞은 선택 최대 130%: ${statPreviewLineDirect(a, p.slotIndex, s)}` : `✋ 직접 130%: ${statPreviewLineDirect(a, p.slotIndex, s)}` }),
+            (() => {
+              // v4.2.1 — 상황 선택은 그 주차·칸의 실제 이벤트 배율(120% 또는 130%)로 예고를 맞춘다
+              const directMult = vg.choice ? choiceBonusMultAt(a.id, s.week, p.slotIndex) : 1.3;
+              const directPct = Math.round(directMult * 100);
+              const directLine = statPreviewLineDirect(a, p.slotIndex, s, directMult);
+              return el('span', {
+                class: 'v3-slot-statline v3-slot-statline--direct',
+                'data-slot-direct-preview': directLine,
+                'data-slot-direct-pct': String(directPct),
+                text: vg.choice ? `💬 알맞은 선택 ${directPct}%: ${directLine}` : `✋ 직접 130%: ${directLine}`,
+              });
+            })(),
           ]),
           el('span', { class: 'v3-slot-edit', text: editingSlot === p.slotIndex ? '접기 ▴' : '변경 ▾' }),
         ]
@@ -708,7 +748,9 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       zzz: !!profile.zzz,
       catLines: profile.lines || [],
       planText: planParts.join(' · '),
-      directText: vg.choice ? '' : statPreviewLineDirect(activity, i, st),
+      directText: statPreviewLineDirect(activity, i, st, vg.choice ? choiceBonusMultAt(activity.id, st.week, i) : 1.3),
+      // v4.2.1 — 통합 미니게임 시작 화면용 '등급별 지급표 한 줄' (실제 지급 계산과 같은 함수·같은 rng)
+      gradeTable: buildGradeTableLine(activity, i, st, slotRng),
       planStats,
       planCoins: rewardsPreview.coins || 0,
       rewards: rewardsPreview,
@@ -749,6 +791,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           difficulty: slot._stage.difficulty,
           week: st.week,
           scaleWrap: true,
+          gradeTable: slot.gradeTable || '',
         });
         if (!payload || payload.cancelled) {
           return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };

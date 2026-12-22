@@ -198,9 +198,17 @@ export const ENDING_ART = {
   ending_moved_away: 'end_depart', // 다른 동네로 떠난 길냥이 (v4.2 — 떠난 발자국 일러스트 재사용)
 };
 
-/** 엔딩 그림 — 없으면 null */
+/** v4.2.1 — 품종 변형이 없거나 접미사가 어긋나도 빈 칸 대신 대표 수채화 1장을 돌려준다 */
+function endingFallbackArt(base) {
+  const list = (ART_DIRS.ending || {})[base];
+  if (!list || !list.length) return null;
+  const rep = list.includes('cheese') ? 'cheese' : list[0];
+  return `assets/art/ending/${base}__${rep}.webp`;
+}
+
+/** 엔딩 그림 — 없으면 null (v4.2.1: 품종 변형 누락 시 대표 변형으로 대체 → 빈 칸 0) */
 export function endingArt(endingAlbumKey, artSuffix) {
-  return artPath(ENDING_ART[endingAlbumKey], artSuffix, 'ending');
+  return artPath(ENDING_ART[endingAlbumKey], artSuffix, 'ending') || endingFallbackArt(ENDING_ART[endingAlbumKey]);
 }
 
 /** 엔딩 id 를 바로 넘겨도 되게 하는 편의 함수 */
@@ -211,7 +219,7 @@ export function endingArtById(endingId, artSuffix) {
 /** v2.3 — '따뜻한 이불' 엔딩 전용 컷신 삽화 (골목 → 집 안 → 이불 위, 7품종 전부) */
 export const WARM_BLANKET_ART = 'end_warm_blanket';
 export function warmBlanketArt(artSuffix) {
-  return artPath(WARM_BLANKET_ART, artSuffix, 'ending');
+  return artPath(WARM_BLANKET_ART, artSuffix, 'ending') || endingFallbackArt(WARM_BLANKET_ART);
 }
 
 /** 전용 컷이 없는 엔딩 (파스텔 폴백으로 그려지는 것들) */

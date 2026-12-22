@@ -78,7 +78,7 @@ import {
 // v4.2 — 아기 시절(1~4주): 어미젖 꾹꾹이(knead_proto 통합)만 미니게임 유지 · 나머지 돌봄은 짧은 수채화 선택 순간으로 교체
 import { launchIntegratedGame, openBabyStoryChoice } from './schedule_minigames_v42.js';
 // v3.3 — 1~4주 같은 돌봄 주 2회 제한 · 아지트 고양이 톡톡 반응 무제한(카운트·시드 제외)
-import { canPerformBabyCareAction, triggerHideoutPetReaction } from '../core/v33_life_stat_balance.js';
+import { canPerformBabyCareAction, triggerHideoutPetReaction, neglectStatus } from '../core/v33_life_stat_balance.js';
 // v3.4 — 아지트 꾸미기(구매 소품 배치 모달) · 4계절 육아 비밀 쉼터 배경 연동
 import {
   openAzitDecorModal,
@@ -607,6 +607,22 @@ export function mountHome(shell, root) {
     if (st.specialWeather) mountWeatherBanner(weatherHost, { weatherId: st.specialWeather, week: st.week });
     else weatherHost.innerHTML = '';
     renderConditionBadge(conditionHost, st.activeCondition, () => openCare(shell));
+    // v4.2.1 — 방치 누적 상시 표시: 정의·현재치·회복법을 메인에서 바로 확인 (스케줄 실행 주는 방치로 세지 않음)
+    {
+      const ng = neglectStatus(st);
+      const ngCls = ng.level === 'critical' || ng.level === 'danger' ? ' is-danger' : ng.level === 'caution' ? ' is-caution' : '';
+      conditionHost.appendChild(
+        el('div', {
+          class: `territory-badge v421-neglect-badge${ngCls}`,
+          'data-neglect-badge': '1',
+          'data-neglect-weeks': String(ng.weeks),
+          'data-neglect-limit': String(ng.limit),
+          'data-neglect-pct': String(ng.pct),
+          'data-neglect-level': ng.level,
+          text: `🕯️ 방치 ${ng.weeks}/${ng.limit}주 (${ng.pct}%) · 무행동 주만 누적 · 잘 돌본 주 1번=방치 -1주`,
+        })
+      );
+    }
     // v4.2 — 살림 위기 배지: 1/3주 살림이 빠듯해요! · 2/3주 이대로면 떠나갈지 몰라요! (사냥놀이·구역 민원으로 회복)
     if (st.householdStrain && (st.householdStrain.level === 'tight' || st.householdStrain.level === 'danger')) {
       const sw = st.householdStrain;

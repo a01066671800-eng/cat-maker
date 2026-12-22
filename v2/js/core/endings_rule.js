@@ -137,9 +137,27 @@ export function getEndingReasons(endingId, state = {}) {
   }
 }
 
+/** v4.2.1 — 엔딩 시점의 최종 수치 스냅샷(단일 출처). 엔딩 카드 숫자와 '왜 이 엔딩이 나왔나요' 문구가 같은 값을 읽는다. */
+export function endingStatsSnapshot(state = {}) {
+  const s = state.stats || {};
+  const n = state.needs || {};
+  return {
+    bond: Math.round(Number(s.bond) || 0),
+    obedience: Math.round(Number(s.obedience) || 0),
+    wild: Math.round(Number(s.wild) || 0),
+    curiosity: Math.round(Number(s.curiosity) || 0),
+    stamina: Math.round(Number(s.stamina) || 0),
+    health: Math.round(Number(n.health) || 0),
+    full: Math.round(Number(n.full) || 0),
+    clean: Math.round(Number(n.clean) || 0),
+    mood: Math.round(Number(state.mood) || 0),
+    coins: Math.round(Number(state.coins) || 0),
+  };
+}
+
 /**
  * @param {object} state
- * @returns {{id:string,title:string,line:string,hint:string,kind:string,reason:string,reasons:string[]}}
+ * @returns {{id:string,title:string,line:string,hint:string,kind:string,reason:string,reasons:string[],finalStats:object}}
  */
 export function judgeEnding(state) {
   const s = state.stats;
@@ -156,6 +174,7 @@ export function judgeEnding(state) {
     kind: ENDINGS[id].kind,
     reason,
     reasons: getEndingReasons(id, state),
+    finalStats: endingStatsSnapshot(state),
   });
 
   /* 1) 나쁜 엔딩 — 무너진 게이지가 가장 심한 쪽 하나 */

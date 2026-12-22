@@ -1254,9 +1254,14 @@ export function openPmStageRunner(options = {}) {
     planLineEl.dataset.planStats = JSON.stringify(slot.planStats || slot.rewards || {});
     planLineEl.dataset.planCoins = String(slot.planCoins != null ? slot.planCoins : (slot.rewards && slot.rewards.coins) || 0);
     // v4.1.1 — 직접 플레이 130% 숫자 예고 (schedule_ui 가 계산해 넘긴 directText)
+    // v4.2.1 — 상황 선택 칸은 그 이벤트의 실제 배율(120%/130%)로 안내한다
     const directText = slot.directText || '';
-    planDirectEl.textContent = directText ? `✋ 직접 130%면: ${directText}` : '';
+    const directPct = slot.v42Choice && slot.choiceEvent
+      ? Math.round(Math.max(1.2, Math.min(1.3, Number(slot.choiceEvent.bonusMult) || 1.3)) * 100)
+      : 130;
+    planDirectEl.textContent = directText ? `${slot.v42Choice ? `💬 알맞은 선택 ${directPct}%면` : `✋ 직접 ${directPct}%면`}: ${directText}` : '';
     planDirectEl.dataset.planDirect = directText;
+    planDirectEl.dataset.planDirectPct = String(directPct);
     planDirectEl.hidden = !directText;
 
     updateCountdown();

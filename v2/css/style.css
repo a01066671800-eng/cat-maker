@@ -1874,3 +1874,46 @@ body { display: flex; justify-content: center; }
   text-align: right;
 }
 .v42-strain-badge { font-weight: 900; }
+
+/* ============================================================================
+   v4.2.1 — 방치 누적 상시 표시 · 피로 배너 · 엔딩 스크롤 · 겹침/잘림 마감
+   ============================================================================ */
+.v421-neglect-box {
+  margin: 8px 0 10px; padding: 9px 11px; border-radius: 12px;
+  background: #f8f3e6; border: 1px solid #e2d6bd; text-align: left;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.v421-neglect-head { font-size: 12px; font-weight: 900; color: #5d4a36; }
+.v421-neglect-def { font-size: 10px; line-height: 1.4; color: #8a7660; word-break: keep-all; }
+.v421-neglect-week { font-size: 11px; font-weight: 800; color: #6b543c; line-height: 1.4; }
+.v421-neglect-recovery { font-size: 10.5px; font-weight: 700; color: #5f7350; line-height: 1.4; word-break: keep-all; }
+.v421-neglect-box.is-caution { background: #fef6e0; border-color: #f0c25c; }
+.v421-neglect-box.is-caution .v421-neglect-head { color: #8a4a0e; }
+.v421-neglect-box.is-danger, .v421-neglect-box.is-critical { background: #fdeaea; border-color: #e79a9a; }
+.v421-neglect-box.is-danger .v421-neglect-head, .v421-neglect-box.is-critical .v421-neglect-head { color: #9b1c1c; }
+.v421-neglect-warning {
+  margin-top: 3px; padding: 7px 9px; border-radius: 9px; font-size: 11px; font-weight: 900; line-height: 1.45; word-break: keep-all;
+}
+.v421-neglect-warning.is-50 { background: #fff3c4; color: #7a4306; border: 1px solid #edc25b; }
+.v421-neglect-warning.is-80 { background: #fde2e2; color: #8f1717; border: 1px solid #e58e8e; }
+.v40-tension-banner {
+  margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 1.4; text-align: left;
+  background: #fef3c7; color: #8a4a0e; border: 1px solid #fcd34d;
+}
+.v40-tension-banner.is-crisis { background: #fde8e8; color: #9b1c1c; border-color: #f0a3a3; }
+/* v4.2.1 — 엔딩 시트: 페이지가 sheet-body 밖이라 스크롤이 막혀 선택지·버튼이 화면 아래로 잘리던 문제 수정 */
+.sheet > .ending {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+}
+/* v4.2.1 — 토스트가 열린 시트의 제목(.sheet-head)을 가리지 않게: 시트 위 여백에 2줄 이내로만 */
+#overlay:not([hidden]) ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 6px); font-size: 11px; line-height: 1.35; padding: 5px 10px; max-height: 56px; overflow: hidden; }
+/* v4.2.1 — 서사 본문 왼쪽 잘림 방지: 텍스트 컨테이너가 가로로 넘치거나 밀려 나가지 않게 */
+.sheet-body { overflow-x: hidden; }
+.sheet-body > *, .sheet-body * { min-width: 0; }
+.ev-desc, .result-box .reply, .festival-prompt, .festival-intro, .v40-serial-body, .ending .line, .drm-body, .le-dialogue, .kd-desc, .pm40-choice-prompt, .v42-baby-story-text {
+  overflow-wrap: anywhere; word-break: normal; max-width: 100%;
+}
+.ev-desc, .v40-serial-body { text-align: left; }
+.v421-neglect-badge.is-caution { background: #fef3c7; border-color: #f0c25c; color: #8a4a0e; }
+.v421-neglect-badge.is-danger { background: #fde8e8; border-color: #f0a3a3; color: #9b1c1c; }

@@ -491,6 +491,8 @@ body{
 @keyframes btnGlow{from{filter:brightness(.97);}to{filter:brightness(1.09);}}
 .play-tri{display:inline-block;font-size:22px;margin-right:4px;transform:translateY(-1px);}
 .tiny-note{font-size:11.5px;font-weight:700;color:#6b4c2c;text-shadow:0 1px 0 rgba(255,250,235,.85);text-align:center;}
+.grade-table-line{font-size:11px;font-weight:800;color:#5a3d24;background:rgba(255,248,232,.94);border:1.5px dashed #c79a5e;border-radius:12px;padding:5px 9px;text-align:center;line-height:1.35;max-width:100%;word-break:keep-all;}
+.grade-table-line[hidden]{display:none !important;}
 
 /* ---------- Result ---------- */
 .result-overlay{background:rgba(70,42,20,.5);backdrop-filter:blur(2px);}
@@ -688,6 +690,7 @@ const GAME_HTML = `<div id="app">
           <div id="breedRow" class="breed-row"></div>
         </div>
 
+        <div class="grade-table-line" id="gradeTableLine" data-grade-table="1" hidden></div>
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 시작하기</button>
         <div class="tiny-note">30초 한 판 · 골골송 100% → 쓰담쓰담 보너스!</div>
       </div>
@@ -2708,6 +2711,16 @@ function bindUI() {
 function onAssetsReady() {
   ready = true;
   buildStartUI();
+  // v4.2.1 — 등급별 지급표 한 줄 (schedule_ui 가 넘겨준 실제 지급 계산)
+  {
+    const gt = root.getElementById('gradeTableLine');
+    if (gt) {
+      const txt = mctx.gradeTable || '등급 지급표 · S(대성공)·A·B(성공) → 성장·엽전 130% ／ C(실패) → 성장·엽전 0';
+      gt.textContent = txt;
+      gt.hidden = false;
+      container.dataset.gradeTable = txt;
+    }
+  }
   resetHud();
   resize();
   makeAmbient();
