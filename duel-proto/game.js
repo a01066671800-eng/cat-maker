@@ -166,33 +166,46 @@ function initAudio() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch (e) { AC = null; }
 }
-function resumeAudio() { if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); }
+function resumeAudio() {
+  if (!AC || AC.state !== 'suspended') return;
+  try {
+    const pr = AC.resume();
+    if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+  } catch (e) {}
+}
 function beep({ freq = 440, type = 'sine', t = 0, dur = 0.2, vol = 0.15, slide = null, attack = 0.006 }) {
   if (!AC || muted || !master) return;
-  const t0 = AC.currentTime + t;
-  const o = AC.createOscillator(), g = AC.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(master);
-  o.start(t0); o.stop(t0 + dur + 0.03);
+  try {
+    const f = Math.max(1, Number(freq) || 440);
+    const d = Math.max(0.02, dur);
+    const t0 = AC.currentTime + t;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t0 + d);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + Math.min(attack, d * 0.5));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(master);
+    o.start(t0); o.stop(t0 + d + 0.03);
+  } catch (e) {}
 }
 function noise({ t = 0, dur = 0.15, vol = 0.12, type = 'bandpass', f0 = 1000, f1 = null, q = 1, attack = 0.005 }) {
   if (!AC || muted || !master || !noiseBuf) return;
-  const t0 = AC.currentTime + t;
-  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-  const flt = AC.createBiquadFilter(); flt.type = type; flt.Q.value = q;
-  flt.frequency.setValueAtTime(f0, t0);
-  if (f1) flt.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-  const g = AC.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(flt); flt.connect(g); g.connect(master);
-  src.start(t0); src.stop(t0 + dur + 0.04);
+  try {
+    const d = Math.max(0.02, dur);
+    const t0 = AC.currentTime + t;
+    const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const flt = AC.createBiquadFilter(); flt.type = type; flt.Q.value = q;
+    flt.frequency.setValueAtTime(Math.max(1, f0), t0);
+    if (f1) flt.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + d);
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + Math.min(attack, d * 0.5));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    src.connect(flt); flt.connect(g); g.connect(master);
+    src.start(t0); src.stop(t0 + d + 0.04);
+  } catch (e) {}
 }
 const sfx = {
   tick() { beep({ freq: 660, type: 'sine', dur: 0.09, vol: 0.16 }); beep({ freq: 1320, type: 'sine', dur: 0.05, vol: 0.045 }); },
@@ -675,8 +688,8 @@ function swapFeint() {
   popup('페이크!', lerp(m.px, m.rx, 0.5), m.rcy - 44 * s, { color: '#e6dcff', stroke: '#371a78', size: 34 * s, dur: 0.85, vy: 42 });
   spawnParticles('spark', m.rx, m.rcy, 12, { colors: PAL.purple, sMin: 5, sMax: 10, up: 60, g: 140, dMax: 0.5 });
   sfx.feint();
-  const tType = tele.type;
-  setTimeout(() => { if (state === 'play' && tele && tele.phase === 'open' && tele.type === tType) sfx.cue(tType); }, 120);
+  const tType = tele.type; const ref = tele;
+  setTimeout(() => { if (state === 'play' && tele === ref && tele.phase === 'open' && tele.type === tType) sfx.cue(tType); }, 120);
 }
 
 function press(act) {
@@ -809,7 +822,8 @@ function finishRush() {
 }
 function afterTele() {
   if (rushActive && rushIdx >= rushTotal) finishRush();
-  if (pendingFinisher) { pendingFinisher = false; startFinisher(); return; }
+  // never start the finisher mid-rush: let the remaining rush hits play out first
+  if (pendingFinisher && !rushActive) { pendingFinisher = false; startFinisher(); return; }
   if (!forcedNext && pendingRush > 0) {
     rushActive = true; rushTotal = pendingRush; pendingRush = 0; rushIdx = 0; rushFailed = false;
   }
@@ -818,13 +832,13 @@ function afterTele() {
   gapT = forcedNext ? 0.34 : rand(st.gap[0], st.gap[1]);
 }
 function startFinisher() {
-  finisher = { t: 0, dur: FINISHER_DUR, hits: 0, maxHits: FINISHER_HITS, tapCd: 0 };
+  finisher = { t: 0, dur: FINISHER_DUR, hits: 0, maxHits: FINISHER_HITS, tapCd: 0, over: false };
   tele = null;
   sfx.finisherStart();
   updateCueDom(); updateEdge();
 }
 function mashHit() {
-  if (!finisher || finisher.tapCd > 0) return;
+  if (!finisher || finisher.tapCd > 0 || finisher.over || finisher.hits >= finisher.maxHits) return;
   finisher.tapCd = 0.08;
   finisher.hits++;
   const m = metrics(); const s = m.s;
@@ -838,9 +852,9 @@ function mashHit() {
   R.mode = 'recoil'; R.t = 0; R.dur = 0.18; R.hitFlash = 0.06;
   camPunch = Math.max(camPunch, 0.32); shakeIt(2.4 + finisher.hits * 0.4, 0.1);
   sfx.mash(finisher.hits); sfx.combo(combo);
-  if (finisher.hits >= finisher.maxHits) finisher.dur = Math.min(finisher.dur, finisher.t + 0.28);
   checkRushTrigger();
-  if (rivalHp <= 0) finisher.dur = Math.min(finisher.dur, finisher.t + 0.26);
+  if (rivalHp <= 0) { finisher.over = true; finisher.dur = Math.min(finisher.dur, finisher.t + 0.26); }
+  else if (finisher.hits >= finisher.maxHits) finisher.dur = Math.min(finisher.dur, finisher.t + 0.28);
 }
 function endFinisher() {
   finisher = null;
@@ -892,6 +906,8 @@ function computeRank(won) {
 function showResult(won) {
   state = 'result';
   ko = null; defeat = null; tele = null; finisher = null; forcedNext = null;
+  rushActive = false; rushDone = false; rushIdx = 0; rushTotal = 0; rushFailed = false; pendingRush = 0;
+  pendingFinisher = false;
   updateEdge(); resetCueUi();
   elDamage.classList.remove('on');
   elKoBanner.classList.add('hidden');
@@ -1721,6 +1737,7 @@ dockBtns.forEach((btn) => {
 canvas.addEventListener('pointerdown', (ev) => { ev.preventDefault(); initAudio(); resumeAudio(); }, { passive: false });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('keydown', (ev) => {
+  if (ev.repeat) return;
   if (state !== 'play' || ko || defeat) return;
   const k = ev.key.toLowerCase();
   let act = null;
@@ -1731,9 +1748,10 @@ document.addEventListener('keydown', (ev) => {
 });
 
 function bindUI() {
-  elStartBtn.addEventListener('click', () => { if (!ready) return; initAudio(); resumeAudio(); startCountdown(); });
-  elAgainBtn.addEventListener('click', () => { initAudio(); resumeAudio(); startCountdown(); });
+  elStartBtn.addEventListener('click', () => { if (!ready || state !== 'title') return; initAudio(); resumeAudio(); startCountdown(); });
+  elAgainBtn.addEventListener('click', () => { if (state !== 'result') return; initAudio(); resumeAudio(); startCountdown(); });
   elNextBtn.addEventListener('click', () => {
+    if (state !== 'result') return;
     initAudio(); resumeAudio();
     if (stageIdx < STAGES.length - 1) { selectStage(stageIdx + 1); startCountdown(); }
   });
@@ -1786,7 +1804,7 @@ window.__duel = {
   get finisherUsed() { return finisherUsed; },
   get finisher() {
     if (!finisher) return null;
-    return { t: finisher.t, dur: finisher.dur, hits: finisher.hits, maxHits: finisher.maxHits, tapCd: finisher.tapCd };
+    return { t: finisher.t, dur: finisher.dur, hits: finisher.hits, maxHits: finisher.maxHits, tapCd: finisher.tapCd, over: !!finisher.over };
   },
   get rush() { return { active: rushActive, done: rushDone, idx: rushIdx, total: rushTotal, failed: rushFailed, pending: pendingRush }; },
   get cueUi() {
