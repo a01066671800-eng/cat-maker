@@ -110,7 +110,7 @@ export const DEFAULT_ACTIVITY_THEMES = {
   hunt_forage: { label: '사냥 / 먹이수급', bgGradient: 'linear-gradient(180deg,#e4f0dc 0%,#c7dec0 100%)', motion: 'run', accent: '#4d8a4b' },
   patrol_clash: { label: '영역순찰 / 다툼', bgGradient: 'linear-gradient(180deg,#f3e2d8 0%,#dfc0ae 100%)', motion: 'prowl', accent: '#b5654a' },
   train_groom: { label: '훈련 / 그루밍', bgGradient: 'linear-gradient(180deg,#efe9fb 0%,#d8cff0 100%)', motion: 'hop', accent: '#8a7ab8' },
-  social_parttime: { label: '동네인사 / 알바', bgGradient: 'linear-gradient(180deg,#fff3d6 0%,#f2d79c 100%)', motion: 'hop', accent: '#c99a3e' },
+  social_parttime: { label: '동네 인사', bgGradient: 'linear-gradient(180deg,#fff3d6 0%,#f2d79c 100%)', motion: 'hop', accent: '#c99a3e' },
   rest_walk: { label: '휴식 / 산책', bgGradient: 'linear-gradient(180deg,#dce3f5 0%,#b8c5e3 100%)', motion: 'rest', accent: '#5f86ad' },
   // 기존 키 호환
   sunbeam: { label: '햇볕 쬐기', bgGradient: 'linear-gradient(180deg,#fff3d6 0%,#f7d9a8 100%)', motion: 'walk', accent: '#e88b3a' },
@@ -148,7 +148,40 @@ function ensureRunnerStyles() {
       display: flex; flex-direction: column; gap: 8px;
       font-family: inherit; color: #4d3826;
       user-select: none; -webkit-user-select: none;
+      position: relative;
     }
+    /* v4.2 — 상황 선택 보너스 이벤트(동네 인사 · 훈련) */
+    .pm40-choice-layer {
+      position: absolute; inset: 0; z-index: 30; border-radius: 22px;
+      background: linear-gradient(180deg, rgba(255, 250, 241, 0.98) 0%, rgba(255, 243, 224, 0.98) 100%);
+      display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box;
+      animation: pm40ChoiceIn 0.22s ease-out both;
+    }
+    .pm40-choice-layer[hidden] { display: none !important; }
+    @keyframes pm40ChoiceIn { 0% { opacity: 0; transform: scale(0.95); } 100% { opacity: 1; transform: scale(1); } }
+    .pm40-choice-card { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+    .pm40-choice-cap { align-self: center; padding: 4px 12px; border-radius: 999px; background: #ffe9c2; border: 1.5px solid #eab26c; font-size: 12px; font-weight: 900; color: #8a4a12; }
+    .pm40-choice-prompt { margin: 2px 0 0; font-size: 15px; font-weight: 900; color: #4d3826; line-height: 1.4; text-align: center; word-break: keep-all; }
+    .pm40-choice-hint { font-size: 11px; font-weight: 800; color: #8a6a48; text-align: center; }
+    .pm40-choice-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+    .pm40-choice-opt {
+      width: 100%; padding: 13px 12px; border-radius: 15px; border: 1.5px solid #e2be84; text-align: left;
+      background: linear-gradient(180deg, #fffdf8 0%, #ffefd8 100%); color: #5b3d20; font-family: inherit;
+      font-size: 13.5px; font-weight: 900; line-height: 1.35; cursor: pointer; touch-action: manipulation;
+      box-shadow: 0 3px 0 rgba(180, 130, 70, 0.22);
+    }
+    .pm40-choice-opt:active { transform: translateY(1px); }
+    .pm40-choice-timer { height: 8px; border-radius: 999px; background: #f0dfc4; overflow: hidden; margin-top: 4px; }
+    .pm40-choice-timer-fill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffc16b, #f08a24); transition: width 0.08s linear; }
+    .pm40-choice-note { font-size: 10.5px; font-weight: 800; color: #8a6a48; text-align: center; line-height: 1.3; }
+    .pm40-choice-reply {
+      padding: 8px 10px; border-radius: 12px; font-size: 11.5px; font-weight: 800; line-height: 1.35;
+      background: #eef7ec; border: 1px solid #bcd9b4; color: #2a6a43;
+    }
+    .pm40-choice-reply[data-choice-outcome="other"], .pm40-choice-reply[data-choice-outcome="timeout"] {
+      background: #fdf3e3; border-color: #e8c99a; color: #7a5216;
+    }
+    .pm40-choice-reply[hidden] { display: none !important; }
     .pm40-header {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
@@ -857,6 +890,11 @@ export function openPmStageRunner(options = {}) {
   let fxState = createStageFxState();
   let fxDomSpawned = 0;
   const pendingTimers = new Set();
+  // v4.2 — 상황 선택 보너스 이벤트 상태 (동네 인사 · 훈련 칸)
+  let choiceShown = false;
+  let choiceResolved = null;
+  const CHOICE_SHOW_RATIO = 0.1;
+  const CHOICE_DEADLINE_RATIO = 0.86;
   // v4.1 — 실행창 고양이 액세서리·성장 배율
   const equippedAccessories = Array.isArray(options.equippedAccessories) ? options.equippedAccessories.filter(Boolean) : [];
   const growthScale = Math.max(0.5, Math.min(1.2, Number(options.growthScale) || 1));
@@ -929,6 +967,8 @@ export function openPmStageRunner(options = {}) {
     pill.dataset.state = idx === 0 ? 'active' : 'pending';
     pill.dataset.activityId = s.activityId || s.id || '';
     pill.dataset.minigameId = s.minigameId || '';
+    pill.dataset.v42Game = s.v42GameId || '';
+    if (s.choiceEvent) pill.dataset.choice = '1';
     pill.dataset.catPose = t.pose;
     pill.dataset.poseSeq = t.poses.join('>');
     pill.dataset.bgKey = s.bgKey || '';
@@ -1048,6 +1088,18 @@ export function openPmStageRunner(options = {}) {
   lastResultEl.dataset.lastResult = '1';
   lastResultEl.hidden = true;
 
+  // v4.2 — 상황 선택 결과 한 줄 (선택 직후 카드 대신 표시)
+  const choiceReplyEl = document.createElement('div');
+  choiceReplyEl.className = 'pm40-choice-reply';
+  choiceReplyEl.dataset.choiceReply = '1';
+  choiceReplyEl.hidden = true;
+
+  // v4.2 — 상황 선택 카드 레이어 (모달 전체 덮음)
+  const choiceLayer = document.createElement('div');
+  choiceLayer.className = 'pm40-choice-layer';
+  choiceLayer.dataset.pm40ChoiceLayer = '1';
+  choiceLayer.hidden = true;
+
   const manualBtn = document.createElement('button');
   manualBtn.type = 'button';
   manualBtn.className = 'pm40-manual-btn';
@@ -1057,7 +1109,7 @@ export function openPmStageRunner(options = {}) {
   manualHint.className = 'pm40-manual-hint';
   manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
 
-  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, planDirectEl, lastResultEl, manualBtn, manualHint);
+  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, planDirectEl, choiceReplyEl, lastResultEl, manualBtn, manualHint, choiceLayer);
   backdrop.appendChild(modal);
   host.appendChild(backdrop);
 
@@ -1208,7 +1260,30 @@ export function openPmStageRunner(options = {}) {
     planDirectEl.hidden = !directText;
 
     updateCountdown();
-    manualBtn.disabled = !options.launchManualMinigame && !slot.onManual;
+    // v4.2 — 상황 선택 이벤트 칸: 직접 플레이 버튼 대신 선택 카드가 칸 진행 중에 뜬다
+    choiceShown = false;
+    choiceResolved = null;
+    choiceLayer.hidden = true;
+    choiceLayer.innerHTML = '';
+    choiceLayer._timerFill = null;
+    choiceReplyEl.hidden = true;
+    delete modal.dataset.choiceOutcome;
+    delete modal.dataset.choiceBonus;
+    delete stage.dataset.choiceOutcome;
+    delete stage.dataset.choicePrompt;
+    if (slot.choiceEvent) {
+      manualBtn.hidden = true;
+      manualBtn.disabled = true;
+      const cpct = Math.round((Math.max(1.2, Math.min(1.3, Number(slot.choiceEvent.bonusMult) || 1.3))) * 100);
+      manualHint.textContent = `💬 상황 선택: 알맞게 고르면 ${cpct}% 보너스 · 그냥 두면 자동 100%`;
+      stage.dataset.choiceEvent = '1';
+      slotPills[idx].dataset.choice = '1';
+    } else {
+      manualBtn.hidden = false;
+      manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
+      manualBtn.disabled = !options.launchManualMinigame && !slot.onManual;
+      delete stage.dataset.choiceEvent;
+    }
   };
 
   const showBonusBanner = (res) => {
@@ -1218,10 +1293,88 @@ export function openPmStageRunner(options = {}) {
     bonusBanner.dataset.bonusPercent = String(pct);
     bonusBanner.dataset.bonusSlot = String(res.slotIndex);
     bonusBanner.dataset.bonusCount = String(bonusCount);
-    modal.dataset.directBonus = String(pct);
+    const isChoice = res.mode === 'choice';
+    modal.dataset.directBonus = isChoice ? '' : String(pct);
+    if (isChoice) modal.dataset.choiceBonus = String(pct);
+    bonusMain.textContent = isChoice
+      ? `💬 좋은 선택! ${pct}% 보너스 적용! (+${pct - 100}% 추가)`
+      : `🔥 직접 플레이 ${pct}% 보너스 적용! (+${pct - 100}% 추가)`;
     bonusSub.textContent = `${res.slotIndex + 1}칸 · ${resolveTheme(res.slot).label} — 기본 100% 대비 +${pct - 100}% 성장·엽전 보너스가 반영됐어요!`;
     const pill = slotPills[res.slotIndex];
     if (pill) pill.dataset.bonus = String(pct);
+  };
+
+  /* ---- v4.2 — 상황 선택 이벤트 카드(동네 인사 · 훈련) ---- */
+  const buildChoiceLayer = (slot) => {
+    const ev = slot.choiceEvent;
+    if (!ev) return;
+    choiceLayer.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'pm40-choice-card';
+    const cap = document.createElement('div');
+    cap.className = 'pm40-choice-cap';
+    cap.textContent = `💬 상황 선택 보너스 ${ev.icon || ''}`.trim();
+    const prompt = document.createElement('p');
+    prompt.className = 'pm40-choice-prompt';
+    prompt.textContent = ev.prompt || '';
+    const hint = document.createElement('div');
+    hint.className = 'pm40-choice-hint';
+    hint.textContent = ev.hint || '어떻게 할까요?';
+    const optBox = document.createElement('div');
+    optBox.className = 'pm40-choice-opts';
+    const timerTrack = document.createElement('div');
+    timerTrack.className = 'pm40-choice-timer';
+    const timerFill = document.createElement('div');
+    timerFill.className = 'pm40-choice-timer-fill';
+    timerFill.dataset.choiceTimerFill = '1';
+    timerTrack.appendChild(timerFill);
+    const note = document.createElement('div');
+    note.className = 'pm40-choice-note';
+    const pct = Math.round((Math.max(1.2, Math.min(1.3, Number(ev.bonusMult) || 1.3))) * 100);
+    note.textContent = `알맞은 선택 = 보상 ${pct}% · 무시/시간초과 = 자동 100%`;
+    (ev.options || []).forEach((o, oi) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pm40-choice-opt';
+      b.dataset.choiceOpt = String(oi);
+      b.dataset.choiceCorrect = o.correct ? '1' : '0';
+      b.textContent = o.label;
+      b.addEventListener('click', () => {
+        if (choiceResolved || closed) return;
+        resolveChoice(slot, o, false);
+      });
+      optBox.appendChild(b);
+    });
+    card.append(cap, prompt, hint, optBox, timerTrack, note);
+    choiceLayer.appendChild(card);
+    choiceLayer._timerFill = timerFill;
+  };
+
+  const resolveChoice = (slot, option, timedOut) => {
+    const ev = slot.choiceEvent || {};
+    const isCorrect = !timedOut && !!(option && option.correct);
+    const rawMult = Number(ev.bonusMult) || 1.3;
+    const mult = isCorrect ? Math.max(1.2, Math.min(1.3, rawMult)) : AUTO_REWARD_MULT;
+    choiceResolved = {
+      eventId: ev.id || '',
+      correct: isCorrect,
+      timedOut: !!timedOut,
+      mult,
+      optionLabel: option ? option.label : '',
+      reply: option ? (option.reply || '') : ''
+    };
+    const outcome = isCorrect ? 'correct' : timedOut ? 'timeout' : 'other';
+    modal.dataset.choiceOutcome = outcome;
+    stage.dataset.choiceOutcome = outcome;
+    choiceLayer.hidden = true;
+    choiceLayer._timerFill = null;
+    choiceReplyEl.hidden = false;
+    choiceReplyEl.dataset.choiceOutcome = outcome;
+    choiceReplyEl.dataset.choiceMult = String(mult);
+    const pct = Math.round(mult * 100);
+    if (isCorrect) choiceReplyEl.textContent = `✨ 좋은 선택! (${pct}%) — ${choiceResolved.reply}`;
+    else if (timedOut) choiceReplyEl.textContent = '⏳ 시간이 지나 자동으로 진행됐어요. (보상 100%)';
+    else choiceReplyEl.textContent = `💬 ${choiceResolved.reply || '다음엔 더 알맞은 선택을 해 봐요!'} (보상 100%)`;
   };
 
   const commitSlotResult = (idx, mode, mult, extra = {}) => {
@@ -1355,6 +1508,21 @@ export function openPmStageRunner(options = {}) {
         progressFill.style.width = `${Math.round(ratio * 100)}%`;
         updateCountdown();
 
+        // v4.2 — 상황 선택 보너스 이벤트: 칸 10% 시점에 카드 팝업 → 86%까지 미해결 시 자동 100%
+        if (slots[currentIdx].choiceEvent) {
+          if (!choiceShown && ratio >= CHOICE_SHOW_RATIO) {
+            choiceShown = true;
+            buildChoiceLayer(slots[currentIdx]);
+            choiceLayer.hidden = false;
+            stage.dataset.choicePrompt = '1';
+          }
+          if (choiceShown && !choiceResolved) {
+            const cp = Math.min(1, Math.max(0, (ratio - CHOICE_SHOW_RATIO) / (CHOICE_DEADLINE_RATIO - CHOICE_SHOW_RATIO)));
+            if (choiceLayer._timerFill) choiceLayer._timerFill.style.width = `${Math.round((1 - cp) * 100)}%`;
+            if (ratio >= CHOICE_DEADLINE_RATIO) resolveChoice(slots[currentIdx], null, true);
+          }
+        }
+
         const theme = currentTheme || resolveTheme(slots[currentIdx]);
 
         // v4.0.6 — 페이즈별 포즈·움직임 전환 (10초 동안 생동감 있게)
@@ -1438,7 +1606,14 @@ export function openPmStageRunner(options = {}) {
         }
 
         if (slotElapsedMs >= SLOT_DURATION_MS) {
-          commitSlotResult(currentIdx, 'auto', AUTO_REWARD_MULT);
+          const curSlot = slots[currentIdx];
+          if (curSlot && curSlot.choiceEvent) {
+            if (!choiceResolved) resolveChoice(curSlot, null, true);
+            const committed = commitSlotResult(currentIdx, 'choice', choiceResolved.mult, { choiceOutcome: choiceResolved });
+            if (choiceResolved.correct && committed.rewardMultiplier >= 1.2) showBonusBanner(committed);
+          } else {
+            commitSlotResult(currentIdx, 'auto', AUTO_REWARD_MULT);
+          }
           advanceSlot();
         }
       }

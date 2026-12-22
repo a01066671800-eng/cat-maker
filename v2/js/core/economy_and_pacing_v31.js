@@ -2,7 +2,7 @@
 // (대선(@daeseon9) 님 비서 모듈 economy_and_pacing_v31.js 원문을 v2_rebuild 실제 스케줄 키·상태에 맞춰 적용)
 //
 //  1) 엽전 밸런스 (12주 60~100 · 52주 50~100 유지)
-//     · SCHEDULE_COIN_TABLE — 사냥·훈련·휴식 등 일반 스케줄은 0~2엽전, 동네인사/알바 중심 +6~8엽전
+//     · SCHEDULE_COIN_TABLE — 사냥·훈련·휴식 등 일반 스케줄은 0~2엽전, 동네 인사 중심 +6~8엽전
 //     · calcWeeklyUpkeep() — 주간 사료·돌봄 유지비(초반 5 / 중반 6 / 후반 7 · 겨울 +1 · 영역 버프 -1 · 잔고 80/95 이상 소모품 +1/+2)
 //     · applyWeeklySettlement() — 주간 결산에서 유지비(+4주마다 소모품 순환비)를 빼고, 그 대가로 주간 사료를 급여한다
 //     · simulateEconomyCheck() — 12주·52주 잔고 검증 시뮬레이터
@@ -18,7 +18,7 @@ import { COIN_CAP } from './shop_single_source.js';
 /* =========================================================================
  * 1. 스케줄별 엽전 수익 테이블
  *    - 일반 스케줄(사냥·훈련·순찰·휴식 등): 0~2엽전
- *    - 동네인사 / 알바 계열: +6~8엽전 (핵심 수입원)
+ *    - 동네 인사 계열: +6~8엽전 (핵심 수입원)
  * ========================================================================= */
 
 export const ECONOMY_CONFIG = Object.freeze({
@@ -35,9 +35,9 @@ export const ECONOMY_CONFIG = Object.freeze({
 
 export const SCHEDULE_COIN_TABLE = Object.freeze({
   // 핵심 수익 스케줄 (+6~8)
-  social_parttime: { label: '동네인사 / 알바', min: 6, max: 8, category: 'income' },
+  social_parttime: { label: '동네 인사', min: 6, max: 8, category: 'income' },
   neighborhood_greet: { label: '동네 인사 돌기', min: 6, max: 8, category: 'income' },
-  part_time_errand: { label: '동네 심부름 알바', min: 6, max: 8, category: 'income' },
+  part_time_errand: { label: '동네 인사 도움', min: 6, max: 8, category: 'income' },
   fish_market_help: { label: '생선가게 앞 반기기', min: 7, max: 8, category: 'income' },
   // 일반 육성 스케줄 (0~2)
   hunt_forage: { label: '사냥 / 먹이수급', min: 2, max: 2, category: 'normal' },
@@ -422,7 +422,7 @@ export function simulateEconomyCheck(totalWeeks = 52) {
     simState.week = w;
     simState.season = seasonOf(w).id;
 
-    // 주 3칸 중 평균: 알바/동네인사 1칸 + 일반 2칸 가정
+    // 주 3칸 중 평균: 동네 인사 1칸 + 일반 2칸 가정
     const slots = [
       { coinsEarned: rollScheduleCoins('social_parttime') },
       { coinsEarned: rollScheduleCoins('hunt_forage') },

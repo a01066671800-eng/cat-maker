@@ -7,7 +7,7 @@
 //     - 음수 트레이드오프(시소 감소)는 배율을 곱하지 않아 100% 유지
 //  2. 순응 ↔ 야생 시소 트레이드오프 & 52주 성장 페이스
 //     - 사냥/먹이수급 → 야생↑ · 순응↓ / 영역순찰/다툼 → 야생↑↑ · 순응↓
-//     - 훈련/그루밍 → 순응↑ · 야생↓ / 동네인사/알바 → 순응↑ · 유대↑ · 엽전↑
+//     - 훈련/그루밍 → 순응↑ · 야생↓ / 동네 인사 → 순응↑ · 유대↑ · 엽전↑
 //     - 휴식/산책 → 체력·기분 회복 · 유대 소폭
 //     - PACE_SCALE_BY_STAGE(아기 0.40 → 청소년 0.44 → 성체 0.48)로 12주차 ~120~170 · 52주차 ~350~450 페이스
 //     - 음수 트레이드오프(시소 감소)에는 보상 배율(건너뛰기 70%)을 곱하지 않아 건너뛰기로 페널티를 회피할 수 없다
@@ -85,7 +85,7 @@ export const BALANCE_ACTIVITIES_V31 = Object.freeze({
   },
   social_parttime: {
     id: 'social_parttime',
-    label: '동네인사 / 알바',
+    label: '동네 인사',
     statDeltas: { obedience: 3, bond: 4, curiosity: 1 }, // 순응↑ · 유대↑ · 엽전↑
     needsDelta: {},
     moodDelta: 2,
@@ -114,14 +114,14 @@ export const SCHEDULE_PRESETS_V31 = Object.freeze({
     id: 'obedient_housecat',
     label: '순응 집냥이형',
     icon: '🪮',
-    description: '순응·유대 특화 (훈련 → 인사/알바 → 휴식)',
+    description: '순응·유대 특화 (훈련 → 동네 인사 → 휴식)',
     slots: ['train_groom', 'social_parttime', 'rest_walk'],
   },
   balanced: {
     id: 'balanced',
     label: '균형형',
     icon: '⚖️',
-    description: '야생·순응·유대 균형 (사냥 → 훈련 → 인사/알바)',
+    description: '야생·순응·유대 균형 (사냥 → 훈련 → 동네 인사)',
     slots: ['hunt_forage', 'train_groom', 'social_parttime'],
   },
 });
@@ -216,7 +216,7 @@ export function computeBalancedGrowthV31(state = {}, activityId = 'rest_walk', p
     }
   }
 
-  // 엽전 — 활동별 수익 테이블(동네인사/알바 6~8 · 일반 0~2)에 v3.5 배율 적용 (건너뛰기 70%)
+  // 엽전 — 활동별 수익 테이블(동네 인사 6~8 · 일반 0~2)에 v3.5 배율 적용 (건너뛰기 70%)
   const coinGain = Math.max(0, scaled.coins);
   const foodGain = skipped ? 0 : Math.max(0, activity.foodGain || 0);
   const territoryWeeks = skipped ? 0 : Math.max(0, activity.territoryWeeks || 0);

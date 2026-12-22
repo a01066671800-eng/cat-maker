@@ -95,9 +95,26 @@ export function openSettle(shell) {
     el('span', { class: 'settle-cat-name', text: s.catName || '내 고양이' }),
   ]);
 
+  // v4.2 — 살림 위기(파산·방치) 경고 배너: 1/3주 살림이 빠듯해요 · 2/3주 이대로면 떠나갈지 몰라요
+  const strainWarn = res.householdStrain && res.householdStrain.warning ? res.householdStrain.warning : null;
+  const strainBanner = strainWarn
+    ? el('div', {
+        class: `v42-strain-warning is-${strainWarn.level}`,
+        'data-strain-warning': strainWarn.level,
+        'data-strain-streak': String(strainWarn.streak),
+        style: strainWarn.level === 'danger'
+          ? { padding: '10px 12px', borderRadius: '12px', background: '#fde8e8', color: '#9b1c1c', border: '1.5px solid #f0a3a3', fontSize: '12px', fontWeight: '800', lineHeight: '1.45' }
+          : { padding: '10px 12px', borderRadius: '12px', background: '#fef3c7', color: '#8a4a0e', border: '1.5px solid #fcd34d', fontSize: '12px', fontWeight: '800', lineHeight: '1.45' },
+      }, [
+        el('div', { class: 'v42-strain-title', text: strainWarn.label }),
+        el('div', { class: 'v42-strain-msg', text: strainWarn.message }),
+      ])
+    : null;
+
   const body = el('div', { class: 'sheet-body' }, [
     el('div', { class: 'settle' }, [
       catArt,
+      strainBanner,
       el('div', { class: 'wk', text: `${res.finishedWeek}주차 마감 · 다음은 ${res.nextWeek}주차` }),
       el('h2', { text: `${res.finishedWeek}주를 함께 보냈어요` }),
       settleVerify.text
@@ -131,6 +148,8 @@ export function openSettle(shell) {
       res.schedule && res.schedule.slots && res.schedule.slots.length
         ? (() => {
             const boostedSlots = res.schedule.slots.filter((slot) => Number(slot.directPlayBoost) > 1);
+            const choiceBoosted = boostedSlots.filter((slot) => slot.activityId === 'social_parttime' || slot.activityId === 'train_groom');
+            const manualBoosted = boostedSlots.filter((slot) => !(slot.activityId === 'social_parttime' || slot.activityId === 'train_groom'));
             return el(
               'div',
               {
@@ -142,10 +161,15 @@ export function openSettle(shell) {
                 el('div', { class: 'v3-settle-schedule-title', text: '📅 이번 주 스케줄 결산' }),
                 boostedSlots.length
                   ? el('div', { class: 'v40-settle-bonus-box', 'data-direct-bonus': '130', 'data-bonus-percent': '130', role: 'status' }, [
-                      el('div', { class: 'v40-settle-bonus-main', text: '🔥 직접 플레이 130% 보너스 적용! (+30% 추가)' }),
+                      el('div', {
+                        class: 'v40-settle-bonus-main',
+                        text: manualBoosted.length
+                          ? '🔥 직접 플레이 130% 보너스 적용! (+30% 추가)'
+                          : '💬 좋은 선택 보너스 적용! (120~130%)',
+                      }),
                       el('div', {
                         class: 'v40-settle-bonus-sub',
-                        text: `직접 플레이 ${boostedSlots.length}칸 · 기본 100% 대비 +30% 성장·엽전 보너스가 반영됐어요!`,
+                        text: [manualBoosted.length ? `직접 플레이 ${manualBoosted.length}칸` : '', choiceBoosted.length ? `상황 선택 ${choiceBoosted.length}칸` : ''].filter(Boolean).join(' · ') + ' · 기본 100% 대비 추가 성장·엽전 보너스가 반영됐어요!',
                       }),
                     ])
                   : null,
@@ -168,7 +192,13 @@ export function openSettle(shell) {
                       el('span', { class: 'v', text: `${slot.skippedWithLightning ? '⚡ ' : ''}${parts || '기분 회복'}`, style: { fontWeight: '600', fontSize: '11px' } }),
                       el('span', { class: 'd up' }, [
                         slot.grade || '',
-                        boostPct >= 130 ? el('span', { class: 'v40-slot-bonus', 'data-slot-bonus': '130', text: ' 🔥 130%' }) : null,
+                        boostPct >= 120
+                          ? el('span', {
+                              class: 'v40-slot-bonus',
+                              'data-slot-bonus': String(boostPct),
+                              text: (slot.activityId === 'social_parttime' || slot.activityId === 'train_groom') ? ` 💬 ${boostPct}%` : ` 🔥 ${boostPct}%`,
+                            })
+                          : null,
                       ]),
                     ]
                   );
@@ -177,9 +207,8 @@ export function openSettle(shell) {
             );
           })()
         : null,
-      (res.newlyUnlockedMinigames || []).length
-        ? el('div', { class: 'town-tip v3-settle-unlock', 'data-settle-new-unlock': String(res.newlyUnlockedMinigames.length), text: `🎮 새 미니게임 열림: ${res.newlyUnlockedMinigames.map((m) => `${m.emoji} ${m.title}`).join(' · ')}` })
-        : null,
+      // v4.2 — 17종 미니게임 해금 안내 배너 제거 (스케줄은 핵심 3종 + 상황 선택 2종으로 운영)
+      null,
       // v4.1.1 — 강제로 띄우지 않은 이야기(꿈·서사)는 주간 결산 뒤 '원하면 펼쳐 보는' 접힌 목록으로만 조용히 안내
       (() => {
         const arc = typeof engine.journalArchive === 'function' ? engine.journalArchive() : null;

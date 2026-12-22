@@ -513,6 +513,16 @@ export const ALBUM_CATALOG = [
     }
   },
   {
+    "id": "ending_moved_away",
+    "kind": "엔딩",
+    "title": "다른 동네로 떠난 길냥이",
+    "diary": "며칠 뒤, 옆 동네 시장 생선가게 할머니에게서 소문이 들렸다. 우리 냥이가 그곳 햇볕 좋은 처마 밑에서 제법 씩씩하게 잘 지낸다더라…",
+    "hint": "살림이 빠듯한 주 3주 연속 (엽전 0 + 배부름 35 이하·기본 돌봄비 미납)",
+    "cond": {
+      "ending": "moved_away"
+    }
+  },
+  {
     "id": "bond20",
     "kind": "마음",
     "title": "첫 골골송",

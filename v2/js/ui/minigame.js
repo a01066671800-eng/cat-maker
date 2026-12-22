@@ -416,7 +416,7 @@ export function openMinigamePicker(shell) {
   const body = el('div', { class: 'sheet-body mg-picker-body' }, [
     el('div', { class: 'mg-picker-head' }, [
       el('div', { class: 'mg-diff-line', 'data-difficulty': String(diff), text: `성장 단계 ${e.stage && e.stage.label ? e.stage.label : '꼬마냥'}` }),
-      el('div', { class: 'mg-unlock-line', text: `🎮 열린 미니게임 ${unlockedCount}종${next ? ` · 다음: ${next.unlockWeek}주차 「${next.title}」` : ' · 모두 열림!'}` }),
+      el('div', { class: 'mg-unlock-line', text: '🎮 자유 연습 놀이터 — 스케줄의 핵심 놀이 3종은 이번 주 스케줄에서!' }),
     ]),
     el('p', { class: 'ev-desc', text: '4주 간격으로 하나씩 열리는 손맛 미니게임이에요. 주차와 성장 단계가 오를수록 더 화려한 도전이 열립니다.' }),
     el(
@@ -455,7 +455,7 @@ export function openMinigamePicker(shell) {
     el('div', { class: 'sheet mg-picker-sheet' }, [
       el('div', { class: 'sheet-head' }, [
         el('h3', { text: '손맛 놀이' }),
-        el('span', { class: 'badge-type', text: `열린 놀이 ${unlockedCount}종 · 자유 연습` }),
+        el('span', { class: 'badge-type', text: '자유 연습' }),
       ]),
       body,
       el('div', { class: 'sheet-foot' }, [el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => shell.close() })]),

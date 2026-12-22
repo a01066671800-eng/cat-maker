@@ -31,7 +31,13 @@ export function albumCondMet(card, state) {
   if (typeof c.manualGreat === 'number' && (state.manualGreat || 0) < c.manualGreat) return false;
   if (c.decor && !(state.decor || []).includes(c.decor)) return false;
   if (typeof c.decorCount === 'number' && (state.decor || []).length < c.decorCount) return false;
-  if (c.ending && state.ending !== c.ending) return false;
+  // v4.2 — 엔딩 컷: state.ending 은 {id,...} 객체이므로 id 로 비교(+ 지금까지 본 엔딩 seenEndings 포함)
+  //  (기존 객체 !== 문자열 비교로 엔딩 앨범 컷이 열리지 않던 문제 수정 · moved_away 포함 모든 엔딩 도감 등록)
+  if (c.ending) {
+    const curEndingId = typeof state.ending === 'string' ? state.ending : state.ending && state.ending.id;
+    const seen = Array.isArray(state.seenEndings) ? state.seenEndings : [];
+    if (curEndingId !== c.ending && !seen.includes(c.ending)) return false;
+  }
   if (c.npcBond && (state.npcBond?.[c.npcBond] || 0) < NPC_BOND_THRESHOLD) return false;
   if (c.flag && !state.storyFlags?.[c.flag]) return false;
   // 8차 확장 cond

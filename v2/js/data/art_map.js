@@ -177,6 +177,8 @@ export const ENDING_ALBUM_KEY = {
   npc_conv: 'ending_npc_conv',
   npc_vet: 'ending_npc_vet',
   boss_street: 'ending_boss_street',
+  // v4.2 — 살림 위기 엔딩(다른 동네로 떠난 길냥이): 떠난 발자국 그림 재사용
+  moved_away: 'ending_moved_away',
 };
 
 /** 엔딩 앨범 카드 id → 원본 그림 base (기본 ending/) */
@@ -193,6 +195,7 @@ export const ENDING_ART = {
   ending_boss_street: 'end_boss', // 최강 길대장 ← 골목의 대장
   ending_sick: 'end_bad_sick', // 차가운 밤 (8차 배치에서 7품종 완성)
   ending_cold: 'end_bad_cold', // 한파의 밤 (8차 배치에서 7품종 완성)
+  ending_moved_away: 'end_depart', // 다른 동네로 떠난 길냥이 (v4.2 — 떠난 발자국 일러스트 재사용)
 };
 
 /** 엔딩 그림 — 없으면 null */

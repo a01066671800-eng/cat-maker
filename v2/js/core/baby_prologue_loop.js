@@ -118,7 +118,7 @@ export function getVisibleUiConfig(week = 1) {
       showDifficultyBadge: false,
       showRewardMultiplier: false,
       showComplexMenus: false,
-      showOutdoorActivities: false, // 사냥/영역다툼/알바 비노출
+      showOutdoorActivities: false, // 사냥/영역다툼/동네 인사 비노출
       showScheduleButton: false,
       showDuplicateMinigameButton: false,
       mainButtons: getBabyMainActions(week),

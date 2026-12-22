@@ -12,6 +12,8 @@ import { playCutscene } from './cutscene.js';
 import { WARM_BLANKET_CUTSCENE_ID } from '../data/cutscenes.js';
 import { confirmNewCatFlow } from './reset_flows.js';
 import { APP_VERSION } from '../core/version.js';
+// v4.2 — '다른 동네로 떠난 길냥이'(moved_away) 아련한 소문 카드
+import { buildMovedAwayRumorLines } from '../core/moved_away_v42.js';
 
 export function openEnding(shell, ending) {
   const e = shell.engine;
@@ -71,11 +73,26 @@ export function openEnding(shell, ending) {
     ]);
   }
 
+  // v4.2 — '다른 동네로 떠난 길냥이'(moved_away): 혈혈단신 'GAME OVER'가 아닌, 기질·성향별 2~3줄 소문 카드
+  const isMovedAway = ending.id === 'moved_away';
+  const rumorLines = isMovedAway
+    ? (Array.isArray(ending.rumorLines) && ending.rumorLines.length ? ending.rumorLines : buildMovedAwayRumorLines(s))
+    : [];
+  const movedAwaySection = isMovedAway
+    ? el('div', { class: 'ending-rumor-card', 'data-moved-away-rumor': '1', role: 'region' }, [
+        el('div', { class: 'rumor-kicker', text: '🗞️ 옆 동네에서 들려온 소문' }),
+        el('h3', { class: 'rumor-title', text: '다른 동네로 떠난 길냥이' }),
+        ...rumorLines.map((line, i) => el('p', { class: 'rumor-line', 'data-rumor-line': String(i), text: line })),
+        el('div', { class: 'rumor-sign', text: `— ${s.catName || '우리 냥이'}의 소문은 이렇게 이어집니다 · ${ending.movedWeek || s.week}주차` }),
+      ])
+    : null;
+
   const page = el('div', { class: 'ending' }, [
-    el('div', { class: 'kicker', text: `52 WEEKS · ENDING · ${APP_VERSION}` }),
+    el('div', { class: 'kicker', text: `${isMovedAway ? ending.movedWeek || s.week : 52} WEEKS · ENDING · ${APP_VERSION}` }),
     el('h1', { text: ending.title }),
-    el('div', { class: 'ending-meta', text: `${seasonName(52)} · ${e.phaseName} · ${e.breed.label} ${s.catName}` }),
+    el('div', { class: 'ending-meta', text: `${seasonName(isMovedAway ? ending.movedWeek || s.week : 52)} · ${e.phaseName} · ${e.breed.label} ${s.catName}` }),
     el('div', { class: 'line', text: ending.line }),
+    movedAwaySection,
     el('div', { class: 'frame', 'data-ending-art': isWarm ? 'warm_blanket' : ending.id }, [
       art
         ? el('img', { src: assetUrl(art), alt: ending.title })

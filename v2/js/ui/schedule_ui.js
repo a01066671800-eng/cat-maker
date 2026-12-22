@@ -34,6 +34,8 @@ import { seasonName } from '../core/store.js';
 // v3.3 P0-1 — 스케줄 활동 생활 수치 미리보기(원문 ACTIVITY_LIFE_DELTAS)
 import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
+// v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
+import { scheduleGameInfo, choiceEventFor, openV42ScheduleGame } from './schedule_minigames_v42.js';
 
 const STYLE_ID = 'v3-schedule-style';
 
@@ -260,16 +262,14 @@ export function openScheduleModal(shell) {
     body.dataset.reward = String(info.rewardMultiplier);
     body.dataset.unlocked = String(info.unlockedCount);
 
-    // 메타 줄 — 주차·계절·성장 단계·난이도/보상·해금 수
+    // 메타 줄 — 주차·계절·성장 단계·난이도/보상 (v4.2: 미니게임 해금 개수 칩 제거)
     body.appendChild(
       el('div', { class: 'v3-sched-meta' }, [
         el('span', { class: 'v3-meta-chip', text: `${info.week}주차 · ${seasonBadge(e.seasonId)}` }),
         el('span', { class: 'v3-meta-chip stage', 'data-stage-chip': '1', text: `성장 단계 ${info.stageLabel}` }),
-        el('span', { class: 'v3-meta-chip', 'data-unlock-chip': '1', text: `🎮 미니게임 ${info.unlockedCount}종 열림` }),
       ])
     );
 
-    const upcoming = info.upcoming && info.upcoming[0];
     // v4.0 — 휴식 없는 강행군 경고/위기 배너(심플 한 줄)
     {
       const tension = evaluateConditionTension(s);
@@ -289,9 +289,8 @@ export function openScheduleModal(shell) {
     body.appendChild(
       el('div', {
         class: 'v3-next-unlock',
-        text: upcoming
-          ? `다음 미니게임: ${upcoming.unlockWeek}주차 ${upcoming.emoji} ${upcoming.title}`
-          : '미니게임을 모두 열었어요!',
+        'data-v42-lineup': '1',
+        text: '🎯 사냥놀이 · ⚔️ 영역 다툼 v2.1 · 🛏️ 담요 꾹꾹이 · 🤝 동네 인사 / 🪮 훈련 상황 선택(2택 보너스)',
       })
     );
     // v4.1.1 — 실행 전 보상 차이를 숫자로 안내 (자동 100% vs 직접 130%, 실패·0점은 0)
@@ -394,7 +393,9 @@ export function openScheduleModal(shell) {
     const list = el('div', { class: 'v3-slot-list' });
     info.plan.forEach((p) => {
       const a = p.activity;
-      const mg = minigameInfo(p.minigameId) || { title: p.minigameId, emoji: '🎮' };
+      // v4.2 — 활동별 핵심 놀이/상황 선택 메타 (17종 랜덤 미니게임 해금 표기 제거)
+      const vg = scheduleGameInfo(a.id) || { id: p.minigameId, emoji: '🎮', title: p.minigameId, desc: '', choice: false };
+      const slotGameId = vg.id;
       const slotBtn = el(
         'button',
         {
@@ -402,7 +403,8 @@ export function openScheduleModal(shell) {
           class: `v3-slot${editingSlot === p.slotIndex ? ' is-editing' : ''}`,
           'data-slot': String(p.slotIndex),
           'data-activity-id': a.id,
-          'data-minigame-id': p.minigameId,
+          'data-minigame-id': slotGameId,
+          'data-v42-game': slotGameId,
           'data-unlocked': '1',
           onclick: () => {
             editingSlot = editingSlot === p.slotIndex ? null : p.slotIndex;
@@ -414,11 +416,11 @@ export function openScheduleModal(shell) {
           el('span', { class: 'v3-slot-main' }, [
             el('span', { class: 'v3-slot-act', text: `${a.icon} ${a.label}` }),
             el('span', { class: 'v3-slot-desc', text: a.desc }),
-            el('span', { class: 'v3-slot-game', 'data-minigame-id': p.minigameId }, [
-              `🎮 ${mg.emoji} ${mg.title}`,
+            el('span', { class: 'v3-slot-game', 'data-minigame-id': slotGameId }, [
+              `${vg.emoji} ${vg.title}${vg.choice ? ' · 2택 보너스' : ''}`,
             ]),
             el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLine(a, p.slotIndex, s), text: `🤖 자동 100%: ${statPreviewLine(a, p.slotIndex, s)}` }),
-            el('span', { class: 'v3-slot-statline v3-slot-statline--direct', 'data-slot-direct-preview': statPreviewLineDirect(a, p.slotIndex, s), text: `✋ 직접 130%: ${statPreviewLineDirect(a, p.slotIndex, s)}` }),
+            el('span', { class: 'v3-slot-statline v3-slot-statline--direct', 'data-slot-direct-preview': statPreviewLineDirect(a, p.slotIndex, s), text: vg.choice ? `💬 알맞은 선택 최대 130%: ${statPreviewLineDirect(a, p.slotIndex, s)}` : `✋ 직접 130%: ${statPreviewLineDirect(a, p.slotIndex, s)}` }),
           ]),
           el('span', { class: 'v3-slot-edit', text: editingSlot === p.slotIndex ? '접기 ▴' : '변경 ▾' }),
         ]
@@ -481,29 +483,7 @@ export function openScheduleModal(shell) {
       );
     }
 
-    // 미니게임 해금 목록
-    const unlockInfo = getUnlockedMinigames(info.week);
-    const unlockedIds = new Set(unlockInfo.unlocked.map((m) => m.id));
-    const unlockDetails = el('details', { class: 'v3-sched-unlocks', 'data-unlock-list': '1' }, [
-      el('summary', { text: `🎮 미니게임 도감 — 열린 ${unlockInfo.unlocked.length}종 (탭해서 펼치기)` }),
-      el(
-        'div',
-        { class: 'v3-unlock-grid' },
-        unlockInfo.unlocked
-          .concat(unlockInfo.upcoming)
-          .sort((a, b) => a.unlockWeek - b.unlockWeek || a.slot - b.slot)
-          .map((m) =>
-            el('span', {
-              class: `v3-unlock-chip${unlockedIds.has(m.id) ? '' : ' locked'}${m.unlockWeek === info.week ? ' new' : ''}`,
-              'data-unlock-minigame': m.id,
-              'data-unlock-week': String(m.unlockWeek),
-              'data-locked': unlockedIds.has(m.id) ? '0' : '1',
-              text: unlockedIds.has(m.id) ? `${m.emoji} ${m.title}` : `🔒 ${m.unlockWeek}주차 ${m.title}`,
-            })
-          )
-      ),
-    ]);
-    body.appendChild(unlockDetails);
+    // v4.2 — 17종 미니게임 해금 목록 제거 (핵심 3종 + 상황 선택 2종만 스케줄에 노출)
 
     // v4.0.6 — 하단 버튼은 실행 하나만(중복 건너뛰기 '⏭ 바로 주 마감' 제거: 스케줄을 실행해야 주가 진행된다)
     const resumeCount = Array.isArray(s.scheduleLog) ? s.scheduleLog.length : 0;
@@ -562,7 +542,7 @@ function showSlotIntro(shell, info) {
         el('p', { class: 'v3-intro-desc', text: activity.desc }),
         el('div', { class: 'v3-intro-game' }, [
           `🎮 ${minigame.emoji} ${minigame.title}`,
-          el('span', { class: 'unlock', text: `미니게임 ${totalUnlocked}종 열림` }),
+          el('span', { class: 'unlock', text: '직접 플레이 시 130%' }),
         ]),
         el('div', { class: 'v3-intro-preview', text: `예상 성장: ${statPreviewLine(activity, slotIndex, shell.engine.state)}` }),
       ]),
@@ -706,11 +686,17 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     const bgKey = activityStageBgKey(activity.id, plan.minigameId, gameMeta, seasonNow);
     const profile = ACTIVITY_STAGE_PROFILES[activity.id] || {};
     const poseCut = profile.pose || 'happy';
+    // v4.2 — 활동별 핵심 통합 게임/상황 선택 메타
+    const vg = scheduleGameInfo(activity.id) || { id: plan.minigameId, emoji: '🎮', title: plan.minigameId, desc: '', choice: false };
+    const slotChoiceEvent = vg.choice ? choiceEventFor(activity.id, st.week, i) : null;
     runnerSlots.push({
       id: activity.id,
       title: `${activity.icon} ${activity.label}`,
       activityId: activity.id,
       minigameId: plan.minigameId,
+      v42GameId: vg.id,
+      v42Choice: !!vg.choice,
+      choiceEvent: slotChoiceEvent,
       bgKey,
       bgUrl: assetUrl(`assets/art/bg/${bgKey}.webp`),
       catPose: poseCut,
@@ -722,7 +708,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       zzz: !!profile.zzz,
       catLines: profile.lines || [],
       planText: planParts.join(' · '),
-      directText: statPreviewLineDirect(activity, i, st),
+      directText: vg.choice ? '' : statPreviewLineDirect(activity, i, st),
       planStats,
       planCoins: rewardsPreview.coins || 0,
       rewards: rewardsPreview,
@@ -752,29 +738,29 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       equippedAccessories: Array.isArray(st.equippedAccessories) ? st.equippedAccessories.slice() : [],
       growthScale: (e.stage && e.stage.scale) || 1,
       // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
+      // [✋ 직접 해서 130% 받기] → v4.2 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) 즉시 진입
       launchManualMinigame: async (slot) => {
         const plan = slot._plan;
-        const game =
-          KIND_TO_GAME[plan.minigameId] ||
-          { kind: plan.minigameId, icon: '🎮', label: plan.minigameId, hint: '', cut: 'happy', bg: 'bg_alley', v2: true };
-        const payload = await openMinigame(shell, game, {
+        const vg = scheduleGameInfo(plan.activityId);
+        if (!vg || !vg.module) {
+          return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
+        }
+        const payload = await openV42ScheduleGame(shell, plan.activityId, {
           difficulty: slot._stage.difficulty,
+          week: st.week,
           scaleWrap: true,
-          directPlayBonus: true, // v4.0.5 — 미니게임 결과 카드 상단에 🔥 130% 보너스 배지 표시
-          onFinished: () => {},
-          continueLabel: '▶ 스케줄 실행창으로',
-          afterMinigame: () => null,
         });
         if (!payload || payload.cancelled) {
           return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
         }
-        const gradeNorm = String(payload.grade || '').split(' ')[0] || '성공';
-        const skipped = !!payload.skipped;
+        // v4.2 — S=대성공 · A/B=성공 · C(최하위·패배)=아쉬움(보상 0)
+        const gradeNorm = payload.v2Grade || '성공';
+        const skipped = false;
         const isMiss = gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail';
-        // v4.1.1 — 직접 플레이 실패/0점은 보상 0 (자동 100%가 안전판)
-        const rewardMult = skipped ? LIGHTNING_SKIP_RATIO : isMiss ? 0 : 1.3;
+        // v4.1.1 — 직접 플레이 실패·최하위는 보상 0 (자동 100%가 안전판)
+        const rewardMult = isMiss ? 0 : 1.3;
         return {
-          cleared: !skipped && !isMiss,
+          cleared: !isMiss,
           grade: gradeNorm,
           skipped,
           rewardMult,
@@ -786,13 +772,19 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const plan = slot._plan;
         const i = slot._slotIndex;
         const isManual = res.mode === 'manual';
+        const isChoice = res.mode === 'choice';
         const outcome = res.manualOutcome || null;
+        const choiceOutcome = res.choiceOutcome || null;
         const skipped = isManual && !!(outcome && outcome.skipped);
         // v4.1.1 — 미니게임을 열었다가 그만두기로 돌아온 경우는 실패가 아니라 자동 100%와 같은 결과로 처리
         const cancelled = isManual && !!(outcome && outcome.cancelled);
-        const gradeNorm = !isManual || cancelled ? '성공' : skipped ? '성공' : String(outcome?.grade || '성공').split(' ')[0] || '성공';
+        // v4.2 — 상황 선택(동네 인사 · 훈련): 알맞은 선택 = 120~130% 보너스 · 다른 선택/무시/시간초과 = 100%
+        const gradeNorm = isChoice ? '성공' : !isManual || cancelled ? '성공' : skipped ? '성공' : String(outcome?.grade || '성공').split(' ')[0] || '성공';
         const miss = isManual && !cancelled && !skipped && (gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail');
-        const boost = isManual && !cancelled && !skipped && !miss ? 1.3 : 1;
+        const choiceBoost = isChoice && choiceOutcome && choiceOutcome.correct
+          ? Math.max(1.2, Math.min(1.3, Number(choiceOutcome.mult) || 1.3))
+          : 1;
+        const boost = isChoice ? choiceBoost : isManual && !cancelled && !skipped && !miss ? 1.3 : 1;
         const entry = e.applyScheduleSlot({
           activityId: plan.activityId,
           minigameId: plan.minigameId,
@@ -805,6 +797,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         shell.announceAlbum((entry && entry.newAlbum) || []);
         if (entry && entry.troubleOccurred) shell.toast(`🚨 ${entry.troubleMessage}`, 2800);
         else if (entry && entry.tension && entry.tension.level === 'warning' && !skipped) shell.toast(`⚠️ ${entry.tension.message}`, 2200);
+        else if (isChoice && choiceOutcome && !choiceOutcome.correct) shell.toast(choiceOutcome.timedOut ? '⏳ 선택을 놓쳐 자동 100%로 진행했어요.' : '💬 다음엔 더 알맞은 선택을 해 봐요! (보상 100%)', 1800);
         shell.refresh();
         return entry; // v4.0.5 — 실행창 '실제 결과' 한 줄(data-actual-*)에 반영
       },

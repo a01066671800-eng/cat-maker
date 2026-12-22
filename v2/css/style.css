@@ -1826,3 +1826,51 @@ body { display: flex; justify-content: center; }
 #app.is-home ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 52px); }
 #overlay:not([hidden]) ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 8px); }
 #overlay.center:not([hidden]) ~ #toast { top: auto; bottom: calc(env(safe-area-inset-bottom, 14px) + 16px); }
+
+/* ============================================================================
+   v4.2 — '다른 동네로 떠난 길냥이'(moved_away) 소문 카드 · 살림 위기 배지
+   ============================================================================ */
+.ending-rumor-card {
+  margin: 12px 0 4px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff8ea 0%, #f9e9d2 100%);
+  border: 1.5px solid #dfc293;
+  box-shadow: 0 4px 12px rgba(90, 60, 25, 0.12);
+  text-align: left;
+}
+.ending-rumor-card .rumor-kicker {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f6dfb9;
+  border: 1px solid #d9b57c;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #7a4d1e;
+  letter-spacing: 0.3px;
+}
+.ending-rumor-card .rumor-title {
+  margin: 8px 0 6px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #4d341d;
+  letter-spacing: -0.3px;
+}
+.ending-rumor-card .rumor-line {
+  margin: 0 0 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #5b4630;
+  word-break: keep-all;
+}
+.ending-rumor-card .rumor-line:last-of-type { margin-bottom: 4px; }
+.ending-rumor-card .rumor-sign {
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #8a6a48;
+  text-align: right;
+}
+.v42-strain-badge { font-weight: 900; }

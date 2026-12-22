@@ -73,7 +73,10 @@ import {
   getBabyAzitButtonSpecs,
   launchBabyCareMinigame,
   injectBabyMinigameStyles,
+  renderBabyMinigameResultModal,
 } from './baby_minigame_bridge_v32.js';
+// v4.2 — 아기 시절(1~4주): 어미젖 꾹꾹이(knead_proto 통합)만 미니게임 유지 · 나머지 돌봄은 짧은 수채화 선택 순간으로 교체
+import { launchIntegratedGame, openBabyStoryChoice } from './schedule_minigames_v42.js';
 // v3.3 — 1~4주 같은 돌봄 주 2회 제한 · 아지트 고양이 톡톡 반응 무제한(카운트·시드 제외)
 import { canPerformBabyCareAction, triggerHideoutPetReaction } from '../core/v33_life_stat_balance.js';
 // v3.4 — 아지트 꾸미기(구매 소품 배치 모달) · 4계절 육아 비밀 쉼터 배경 연동
@@ -430,11 +433,76 @@ export function mountHome(shell, root) {
     };
   }
 
-  // v3.2.1 — 아기 돌봄 버튼 = 딸깍 카운트가 아니라 실제 미니게임 실행 → 무수치 감성 결과창 → 하트 1칸
-  function onBabyCare(actionId) {
+  // v4.2 — 아기 돌봄: 어미젖 꾹꾹이(knead_proto 통합 미니게임)만 플레이, 나머지 3종은 짧은 수채화 2택 선택 순간
+  //   → 무수치 감성 결과창 → 하트 1칸 (기존 브리지의 결과 반영·주차 전환 흐름 그대로)
+  function finishBabyCareResult(actionId, record) {
+    const st = e.state;
+    const res = e.babyCare(actionId, {
+      grade: record.grade,
+      careWeight: record.careWeight,
+      minigameId: record.minigameId,
+    });
+    if (!res || !res.ok) return null;
+    const fallbackQuote = babyCareQuote(actionId);
+    say(res.quote || record.quote || (fallbackQuote && fallbackQuote.quote) || res.reactionText, st.catName);
+    shell.noteVoice(res.voiceKey || 'kitten_mew');
+    // 고양이는 땅에 가만히 앉아 있고, 소품·파티클만 잔잔히 반응한다
+    suppressStageActions = true;
+    try {
+      if (actionId === 'touch' || actionId === 'sibling_play') stage.playFeedback('pet');
+      else if (actionId === 'feed') stage.playFeedback('feed');
+      else if (actionId === 'sleep') stage.playFeedback('nap');
+    } finally {
+      suppressStageActions = false;
+    }
+    if (window.CM && window.CM.audio) {
+      const sfx = { feed: 'pour', touch: 'sparkle', sleep: 'sleep', sibling_play: 'sparkle' }[actionId];
+      if (sfx) window.CM.audio.play(sfx);
+    }
+    if (sfxAllowed()) {
+      try {
+        playPurr(null, 0.5);
+      } catch (err) {
+        /* 무시 */
+      }
+    }
+    shell.refresh();
+
+    const breedKey = record.breed || (e.breed && e.breed.sprite) || 'cheese';
+    const fullRecord = {
+      ...record,
+      actionKey: actionId,
+      babyPhase: true,
+      week: Number(st.week) || 1,
+      breed: breedKey,
+      eyesClosed: Boolean(st.eyesClosed),
+      commit: res,
+      weekAdvanced: Boolean(res.weekAdvanced),
+    };
+    renderBabyMinigameResultModal(st, fullRecord, {
+      mountEl: document.body,
+      onClose: () => {
+        shell.refresh();
+        if (res.weekAdvanced) {
+          const nw = res.nextWeek;
+          if (nw === 2) shell.toast('🍼 2주차 — 드디어 눈을 뜨나 봐요!', 1900);
+          else if (nw === 5) shell.toast('🎉 5주차 — 아기 시절 졸업, 본격 육성 시작!', 1900);
+          else shell.toast(`🍼 ${nw}주차 · 아기 시절`, 1600);
+          // 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트는 story_flow 가 모달로 띄운다
+          setTimeout(() => {
+            import('./story_flow.js').then((m) => m.runPending(shell));
+          }, 320);
+        }
+      },
+    });
+    return res;
+  }
+
+  async function onBabyCare(actionId) {
     const st = e.state;
     if (!isBabyPrologueWeek(st.week || 1)) return;
-    if (document.querySelector('.v321-overlay')) return;
+    if (document.querySelector('.v321-overlay') || document.querySelector('.v42-baby-story-overlay')) return;
+    if (document.querySelector('.v42-game-layer')) return;
     if (actionId === 'sibling_play' && Number(st.week || 1) < 2) return;
     // v3.3 P0-2 — 같은 돌봄 주당 2회 제한: 3회째는 실행 전 잠금 안내
     const babyLimit = canPerformBabyCareAction(st, actionId);
@@ -448,59 +516,46 @@ export function mountHome(shell, root) {
 
     const sfxVol = (st.settings && st.settings.sfxVolume) || 80;
     const muted = Boolean(window.CM && window.CM.audio && window.CM.audio.muted);
-    launchBabyCareMinigame(st, actionId, {
-      mountEl: document.body,
-      playVoice: (key) => voice(key || 'kitten_mew'),
-      sfxVolume: sfxVol,
-      muted,
-      breed: (e.breed && (e.breed.sprite || e.breed.id)) || st.breed || 'cheese',
-      eyesClosed: Boolean(st.eyesClosed),
-      onComplete: (record) => {
-        const res = e.babyCare(actionId, {
-          grade: record.grade,
-          careWeight: record.careWeight,
-          minigameId: record.minigameId,
-        });
-        if (!res || !res.ok) return null;
-        const fallbackQuote = babyCareQuote(actionId);
-        say(res.quote || record.quote || (fallbackQuote && fallbackQuote.quote) || res.reactionText, st.catName);
-        shell.noteVoice(res.voiceKey || 'kitten_mew');
-        // 고양이는 땅에 가만히 앉아 있고, 소품·파티클만 잔잔히 반응한다
-        suppressStageActions = true;
-        try {
-          if (actionId === 'touch' || actionId === 'sibling_play') stage.playFeedback('pet');
-          else if (actionId === 'feed') stage.playFeedback('feed');
-          else if (actionId === 'sleep') stage.playFeedback('nap');
-        } finally {
-          suppressStageActions = false;
-        }
-        if (window.CM && window.CM.audio) {
-          const sfx = { feed: 'pour', touch: 'sparkle', sleep: 'sleep', sibling_play: 'sparkle' }[actionId];
-          if (sfx) window.CM.audio.play(sfx);
-        }
-        if (sfxAllowed()) {
-          try {
-            playPurr(null, 0.5);
-          } catch (err) {
-            /* 무시 */
-          }
-        }
-        shell.refresh();
-        return res;
-      },
-      onClose: (record, commit) => {
-        shell.refresh();
-        if (commit && commit.weekAdvanced) {
-          const nw = commit.nextWeek;
-          if (nw === 2) shell.toast('🍼 2주차 — 드디어 눈을 뜨나 봐요!', 1900);
-          else if (nw === 5) shell.toast('🎉 5주차 — 아기 시절 졸업, 본격 육성 시작!', 1900);
-          else shell.toast(`🍼 ${nw}주차 · 아기 시절`, 1600);
-          // 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트는 story_flow 가 모달로 띄운다
-          setTimeout(() => {
-            import('./story_flow.js').then((m) => m.runPending(shell));
-          }, 320);
-        }
-      },
+    const breedKey = (e.breed && (e.breed.sprite || e.breed.id)) || st.breed || 'cheese';
+
+    if (actionId === 'feed') {
+      // 🤱 어미젖 꾹꾹이 — knead_proto v2 통합 미니게임 (시작 버튼 → 3·2·1 → 꾹꾹이 리듬 → 우유 퐁 → 쪽쪽!)
+      const payload = await launchIntegratedGame(shell, 'knead_baby', {
+        difficulty: 1,
+        week: st.week,
+        topTitle: '🤱 어미젖 꾹꾹이',
+        topStep: `아기 시절 ${st.week}주차 · 어미젖 꾹꾹이`,
+      });
+      shell.refresh();
+      if (!payload || payload.cancelled) return;
+      const gradeKey = payload.v2Grade === '대성공' ? 'great' : payload.v2Grade === '성공' ? 'good' : 'miss';
+      const careWeight = gradeKey === 'great' ? 1.5 : gradeKey === 'good' ? 1.0 : 0.7;
+      finishBabyCareResult('feed', {
+        minigameId: 'baby_feed',
+        label: '🤱 어미젖 꾹꾹이',
+        grade: gradeKey,
+        careWeight,
+        score: payload.score || 0,
+        quote: gradeKey === 'great' ? '어미젖을 든든히 먹고 꾹꾹! 행복한 골골송이 울려 퍼져요!' : gradeKey === 'good' ? '어미 품에 파고들어 배불리 꾹꾹 먹었어요!' : '조금 아쉬웠지만 어미 품이 포근했어요. 다음엔 더 잘할 수 있어요!',
+        voiceKey: 'kitten_mew',
+        breed: breedKey,
+      });
+      return;
+    }
+
+    // ✋ 쓰다듬기 · 👅 그루밍 재우기 · 🐾 형제들이랑 놀기 → 짧은 수채화 2택 선택 순간 (알맞은 선택 = 돌봄 가중치 1.5)
+    const choice = await openBabyStoryChoice(shell, actionId);
+    shell.refresh();
+    if (!choice || choice.cancelled) return;
+    finishBabyCareResult(actionId, {
+      minigameId: actionId === 'sibling_play' ? 'sibling_play' : `baby_${actionId}`,
+      label: actionId === 'touch' ? '✋ 쭙쌙이·쓰다듬기' : actionId === 'sleep' ? '👅 어미 그루밍 재우기' : '🐾 형제들이랑 놀기',
+      grade: choice.grade,
+      careWeight: choice.careWeight,
+      score: 0,
+      quote: choice.quote,
+      voiceKey: actionId === 'sibling_play' ? 'kitten_mew' : 'purr',
+      breed: breedKey,
     });
   }
 
@@ -552,6 +607,21 @@ export function mountHome(shell, root) {
     if (st.specialWeather) mountWeatherBanner(weatherHost, { weatherId: st.specialWeather, week: st.week });
     else weatherHost.innerHTML = '';
     renderConditionBadge(conditionHost, st.activeCondition, () => openCare(shell));
+    // v4.2 — 살림 위기 배지: 1/3주 살림이 빠듯해요! · 2/3주 이대로면 떠나갈지 몰라요! (사냥놀이·구역 민원으로 회복)
+    if (st.householdStrain && (st.householdStrain.level === 'tight' || st.householdStrain.level === 'danger')) {
+      const sw = st.householdStrain;
+      conditionHost.appendChild(
+        el('div', {
+          class: `territory-badge v42-strain-badge is-${sw.level}`,
+          'data-strain-badge': sw.level,
+          'data-strain-streak': String(sw.streak || 0),
+          style: sw.level === 'danger'
+            ? { background: '#fde8e8', borderColor: '#f0a3a3', color: '#9b1c1c', fontWeight: '900' }
+            : { background: '#fef3c7', borderColor: '#fcd34d', color: '#8a4a0e', fontWeight: '900' },
+          text: `${sw.label || `⚠️ 살림이 빠듯해요! (${sw.streak || 1}/3주)`} — 사냥놀이·구역 민원으로 엽전을 회복하세요`,
+        })
+      );
+    }
     // 9차 — 사료 자리 점유 버프 · 벨라의 무료 사료 배지
     if (st.territoryBuff && st.territoryBuff.weeksLeft > 0) {
       const tb = st.territoryBuff;

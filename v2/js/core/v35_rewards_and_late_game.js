@@ -200,7 +200,7 @@ export const ACTIVITY_SLOT_ALIAS = Object.freeze({
 export const ACTIVITY_SLOT_LABEL = Object.freeze({
   hunt_forage: '사냥 / 먹이수급',
   patrol_clash: '영역순찰 / 다툼',
-  social_parttime: '동네인사 / 알바',
+  social_parttime: '동네 인사',
   train_groom: '훈련 / 그루밍',
   rest_walk: '휴식 / 산책',
 });

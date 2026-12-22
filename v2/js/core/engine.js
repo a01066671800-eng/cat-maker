@@ -235,6 +235,12 @@ import {
   evaluateConditionTension,
   recordActionFatigue,
 } from './meta_town_and_tension_v40.js';
+// v4.2 — 살림 위기(파산·방치) 경고 + '다른 동네 소문' 엔딩(moved_away)
+import {
+  evaluateHouseholdStrain,
+  buildMovedAwayEnding,
+  ensureHouseholdStrainState,
+} from './moved_away_v42.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -3530,6 +3536,7 @@ export class Engine extends GameLoopStateMachine {
     recordCoreTouch(s, 'settle', s.week);
 
     const fresh = evaluateAlbum(s);
+
     s.history.push({
       week: s.week,
       season: seasonNow,
@@ -3564,6 +3571,59 @@ export class Engine extends GameLoopStateMachine {
     );
     s.lastSettleMessage = settleMsg.text;
 
+    // v4.2 — 살림 위기(파산·방치) 긴장: (엽전<=0 AND 배부름<=35) 또는 기본 사료·돌봄비 미납이 연속 3주면
+    //        '다른 동네로 떠난 길냥이'(moved_away) 아련한 소문 엔딩 — 1·2주차는 회복 안내 경고만
+    const unpaidBasicCare = (Number(v31Econ.before || 0) - Number(v31Econ.upkeepCost || 0) - Number(v31Econ.extraSpend || 0)) < 0;
+    ensureHouseholdStrainState(s);
+    const householdStrain = evaluateHouseholdStrain(s, { unpaidBasicCare });
+    s.householdStrain = householdStrain.warning || { level: 'safe', streak: householdStrain.streak };
+    if (householdStrain.warning) s.lastHouseholdStrainWarning = { ...householdStrain.warning };
+    if (householdStrain.status === 'moved_away') {
+      s.ending = buildMovedAwayEnding(s);
+      s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
+      s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
+      if (!this._sim) {
+        this.meta = recordEndingMeta(s, s.ending);
+        // v4.0/v4.2 — 엔딩을 본 고양이를 graduatedCats에 영구 저장(다음 회차 전승 보너스·선배 방문의 근거)
+        try {
+          saveGraduatedCat({
+            id: `cat_${s.createdAt || Date.now()}`,
+            name: s.catName,
+            breed: s.breed,
+            breedLabel: this.breed.label,
+            image: `assets/sprites/${this.breed.sprite}_happy.webp`,
+            endingId: s.ending.id,
+            endingTitle: s.ending.title,
+            tone: this.trait === 'wild' ? 'wild' : this.trait === 'curious' ? 'curious' : 'cozy',
+          });
+        } catch (e) {
+          /* 저장소 제한 무시 */
+        }
+        this._checkAchievements();
+      }
+      const movedAlbum = evaluateAlbum(s);
+      this.save();
+      return {
+        ending: s.ending,
+        rewards,
+        newAlbum: fresh.concat(movedAlbum),
+        weeks: s.week,
+        challengeResult: s.challengeResult || null,
+        territory,
+        freeFoodWeeks: s.freeFoodWeeks || 0,
+        settleMessage: settleMsg,
+        coinLedger,
+        lifeBalance,
+        lifeHealthBranch: s.lifeEndingBranch || null,
+        schedule: { executed: scheduleWasExecuted, slots: scheduleSummary },
+        contest: contestResult ? { ...contestResult, week: s.week } : null,
+        lateGame: { ...lateProgress, coins: lateCoins, activeWeeklyQuest: s.activeWeeklyQuest || null, pendingRivalTrial: s.pendingRivalTrial || null },
+        newlyUnlockedMinigames: [],
+        unlockedCount: unlockedBeforeWeek,
+        householdStrain,
+        movedAway: true,
+      };
+    }
     if (s.week >= s.maxWeeks) {
       // v3.3 — 생활 수치 방치/건강 상태 분기도 함께 기록한다(기존 judgeEnding 엔딩과 함께 방치 시 나쁜 엔딩으로 수렴)
       // v3.6 — 방치 루트 판정 기준을 명시적으로 계산해 이유에 함께 남긴다
@@ -3718,6 +3778,7 @@ export class Engine extends GameLoopStateMachine {
       newlyUnlockedMinigames: nextUnlockInfo.newlyUnlockedThisWeek,
       unlockedCount: nextUnlockInfo.unlocked.length,
       unlockedCountBefore: unlockedBeforeWeek,
+      householdStrain,
     };
   }
 
