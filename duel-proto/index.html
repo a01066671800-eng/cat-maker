@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#4a2f22">
+<title>영역 다툼</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- signal / damage edge tints -->
+    <div id="fxEdge" class="fx-edge"></div>
+    <div id="fxDamage" class="fx-damage"></div>
+    <div id="fxFlash" class="fx-flash"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-row1">
+        <div id="heartsCard" class="hearts-card">
+          <span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span><span class="hp-heart">♥</span>
+        </div>
+        <div class="hud-right">
+          <div id="comboBadge" class="combo-badge">콤보 0</div>
+          <button id="muteBtn" class="icon-btn" aria-label="소리 켜기/끄기"></button>
+        </div>
+      </div>
+      <div class="rival-plate">
+        <div class="rival-top">
+          <span id="stagePill" class="stage-pill">1/3</span>
+          <span id="rivalName" class="rival-name">동네 떠돌이 삼색이</span>
+          <span id="rivalHpNum" class="rival-hp-num">4</span>
+        </div>
+        <div class="rival-bar"><div id="rivalBar"></div></div>
+      </div>
+    </div>
+
+    <!-- KO banner -->
+    <div id="koBanner" class="ko-banner hidden">승리! 영역 확보!</div>
+
+    <!-- Countdown -->
+    <div id="countOverlay" class="count-overlay hidden"><div id="countNum" class="count-num">3</div></div>
+
+    <!-- Bottom action dock -->
+    <div id="dock" class="dock hidden">
+      <button class="act-btn act-block" data-act="block" type="button">
+        <span class="act-emoji">🛡️</span><span class="act-label">막기</span>
+      </button>
+      <button class="act-btn act-punch" data-act="punch" type="button">
+        <span class="act-emoji">🐾</span><span class="act-label">냥펀치</span>
+      </button>
+      <button class="act-btn act-dodge" data-act="dodge" type="button">
+        <span class="act-emoji">⚡</span><span class="act-label">회피</span>
+      </button>
+    </div>
+
+    <!-- Start overlay -->
+    <div id="startOverlay" class="overlay start-overlay">
+      <div class="start-inner">
+        <h1 class="title">영역 다툼</h1>
+        <p class="rule">번쩍! 신호가 뜨면 맞는 버튼을 눌러 반격!</p>
+
+        <div class="panel rule-panel">
+          <div class="rule-row">
+            <div class="rule-item">
+              <span class="rule-ring sig-attack">!</span>
+              <span class="rule-arrow">→</span>
+              <span class="rule-act ra-block">🛡️ 막기</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-ring sig-opening">틈!</span>
+              <span class="rule-arrow">→</span>
+              <span class="rule-act ra-punch">🐾 냥펀치</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-ring sig-rush">돌진!</span>
+              <span class="rule-arrow">→</span>
+              <span class="rule-act ra-dodge">⚡ 회피</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel breed-panel">
+          <div class="panel-cap">내 고양이 고르기</div>
+          <div id="breedRow" class="breed-row"></div>
+        </div>
+
+        <div class="panel rival-panel">
+          <div class="panel-cap">오늘의 라이벌</div>
+          <div id="rivalRow" class="rival-row"></div>
+        </div>
+
+        <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 대결 시작</button>
+        <div class="tiny-note">청기백기 한 판 · 하트 4개 · 링이 닫힐 때 누르면 퍼펙트!</div>
+      </div>
+    </div>
+
+    <!-- Result overlay -->
+    <div id="resultOverlay" class="overlay result-overlay hidden">
+      <div class="result-card">
+        <div id="resultBanner" class="result-banner">승리! 영역 확보!</div>
+        <div class="rank-wrap">
+          <div id="rankBadge" class="rank-badge">S</div>
+          <div class="rank-text">
+            <div class="rank-cap">이번 판 등급</div>
+            <div id="rankTitle" class="rank-title">무결점 골목 지배자</div>
+          </div>
+        </div>
+        <div class="rival-line">
+          <img id="resultRivalImg" alt="" draggable="false">
+          <span id="resultRivalText">동네 떠돌이 삼색이 격파!</span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-cap">최고 콤보</div>
+            <div class="stat-val" id="statMaxCombo">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-cap">퍼펙트 반격</div>
+            <div class="stat-val" id="statPerfect">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-cap">남은 하트</div>
+            <div class="stat-val" id="statHearts">4</div>
+          </div>
+        </div>
+        <button id="nextBtn" class="big-btn next-btn" type="button">▶ 다음 라이벌</button>
+        <button id="againBtn" class="big-btn again-btn" type="button">↻ 다시 도전</button>
+        <button id="titleBtn" class="link-btn" type="button">고양이 바꾸기</button>
+        <div class="feedback-hint">어떠셨나요? 느낌 그대로 알려주세요</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
