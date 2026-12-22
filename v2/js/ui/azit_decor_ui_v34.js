@@ -330,7 +330,8 @@ const DECOR_UI_CSS = `
 .v422-azit-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 72%; pointer-events: none; }
 .v422-azit-cat { position: absolute; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 4px 4px rgba(50,30,10,.22)); z-index: 3; }
 .v422-azit-props { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-.v422-preview-prop { position: absolute; transform: translate(-50%,-50%); display: block; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(50,30,15,.25)); }
+.v422-preview-prop { position: absolute; transform: translate(-50%,-100%); display: block; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(50,30,15,.25)); }
+.v422-preview-prop.is-hanging { transform: translate(-50%, 0); }
 .v422-preview-prop.is-preview { animation: v422Glow 0.95s ease-in-out infinite alternate; z-index: 6; }
 .v422-preview-prop.is-preview-emoji { font-size: 26px; }
 @keyframes v422Glow { from { filter: drop-shadow(0 0 2px rgba(245,178,60,.55)); } to { filter: drop-shadow(0 0 9px rgba(245,150,40,.98)); } }
@@ -553,7 +554,9 @@ export function openAzitDecorModal(
       const slotKey = meta.slot || 'left_front';
       const slot = PROP_SLOTS[slotKey] || PROP_SLOTS.left_front;
       const isPrev = !!previewId && id === previewId;
-      let topPct = slot.hanging ? 16 : Math.max(8, Math.min(88, 50 + ((slot.yRatio - 0.60) / 0.18) * 38));
+      // v4.2.3 — 실제 아지트 무대와 같은 좌표계(세로 0.42~0.78 구간 = 미리보기 0~100%)로 맞춘다.
+      //   서 있는 소품은 바닥선(translate -100%)에, 처마에 매다는 소품은 윗선(translate 0)에 걸어 방석·전망대가 겹치지 않는다.
+      const topPct = Math.max(4, Math.min(98, ((slot.yRatio - PREVIEW_WIN_TOP) / PREVIEW_WIN_SPAN) * 100));
       const leftPct = slot.xRatio * 100;
 
       const art = artOf(id);
@@ -570,7 +573,7 @@ export function openAzitDecorModal(
         node.textContent = meta.icon || '🧺';
         node.style.fontSize = '26px';
       }
-      node.className = `v422-preview-prop${art ? '' : ' is-preview-emoji'}${isPrev ? ' is-preview' : ''}`;
+      node.className = `v422-preview-prop${art ? '' : ' is-preview-emoji'}${slot.hanging ? ' is-hanging' : ''}${isPrev ? ' is-preview' : ''}`;
       node.dataset.previewProp = id;
       node.style.left = `${leftPct.toFixed(1)}%`;
       node.style.top = `${topPct.toFixed(1)}%`;
@@ -582,7 +585,7 @@ export function openAzitDecorModal(
         flash.className = 'v422-preview-flash';
         flash.dataset.previewFlash = id;
         flash.style.left = `${leftPct.toFixed(1)}%`;
-        flash.style.top = `${topPct.toFixed(1)}%`;
+        flash.style.top = `${(topPct - (slot.hanging ? -10 : 9)).toFixed(1)}%`;
         propsLayer.appendChild(flash);
       }
     }

@@ -79,7 +79,7 @@ function injectStyleOnce() {
     .azit-acc-item[data-slot="back"] img{filter:drop-shadow(0 2px 2.4px rgba(60,40,20,.2))}
     .azit-acc-item[data-slot="face"] img{filter:drop-shadow(0 1px 1.4px rgba(60,40,20,.28))}
     .azit-acc-backmask{position:absolute;display:block;pointer-events:none;object-fit:contain;user-select:none}
-    .azit-acc-badge{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;background:rgba(255,250,240,.88);border:1px solid #d5bf99;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700;color:#4a3728;pointer-events:none}
+    .azit-acc-badge{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;max-width:calc(100% - 20px);background:rgba(255,250,240,.88);border:1px solid #d5bf99;border-radius:14px;padding:3px 8px;font-size:12px;font-weight:700;line-height:1.35;color:#4a3728;pointer-events:none;white-space:normal;word-break:keep-all;text-align:right}
   `;
   document.head.appendChild(style);
 }
@@ -130,8 +130,10 @@ export function renderAccessoryOverlay(stageElement, equippedIds = [], options =
     .slice()
     .sort((a, b) => (accessoryLayoutFor(a.slot, 'happy', a).z || 3) - (accessoryLayoutFor(b.slot, 'happy', b).z || 3));
 
-  const hasBack = sorted.some((a) => a.slot === 'back');
-  if (hasBack && options.spriteUrl) {
+  // v4.2.3 — 노을빛 어깨 망토는 고양이 뒤에 가리지 않고 양어깨 위에 걸친 앞 레이어로 그린다.
+  //   (뒤 마스킹을 하면 망토가 몸 뒤로 숨어 끄트머리만 보이던 문제 → 스프라이트 재마스킹 제거)
+  const useBackMask = !!(options.maskBehind && options.spriteUrl);
+  if (useBackMask) {
     const mask = document.createElement('img');
     mask.className = 'azit-acc-backmask';
     mask.src = options.spriteUrl;
@@ -194,21 +196,24 @@ export function layoutAccessoryLayer(layer, { box, cut = 'happy', breed = null }
   const breedId = breed || box.breed || null;
   const bw0 = Math.max(1, box.w);
   const bh0 = Math.max(1, box.h);
+  // v4.2.3 — 파츠 크기 단위 = 스프라이트 박스의 긴 변(max(w,h)). 모든 스프라이트가 긴 변 460px 기준으로
+  //   그려져 있어 품종·포즈가 달라도 같은 bw 면 같은 실제 크기로 붙는다.
+  const unit0 = Math.max(bw0, bh0);
   const wornIds = Array.from(items).map((n) => n.dataset.accId);
   const hasLongScarf = wornIds.some((id) => LONG_NECK_IDS_V422.includes(id));
   items.forEach((node) => {
     const acc = getAccessoryById(node.dataset.accId);
     if (!acc) return;
-    const layout = accessoryLayoutFor(acc.slot, cut, acc, { breed: breedId, hasLongScarf });
+    const layout = accessoryLayoutFor(acc.slot, cut, acc, { breed: breedId, hasLongScarf, box: { w: bw0, h: bh0 } });
     const cx = box.left + layout.xFrac * bw0;
     const cy = box.top + layout.yFrac * bh0;
-    const width = Math.max(8, layout.bw * bw0);
+    const width = Math.max(8, layout.bw * unit0);
     node.style.left = `${cx.toFixed(2)}px`;
     node.style.top = `${cy.toFixed(2)}px`;
     node.style.width = `${width.toFixed(2)}px`;
     node.style.height = 'auto';
     node.style.zIndex = String(layout.z || 3);
-    node.style.transform = `translate(-50%,-50%) rotate(${Number(layout.rot || 0).toFixed(1)}deg)`;
+    node.style.transform = `translate(-50%,-50%) rotate(${Number(layout.rot || 0).toFixed(1)}deg)${layout.flip ? ' scaleX(-1)' : ''}`;
     node.dataset.anchorX = `${layout.xFrac.toFixed(4)}`;
     node.dataset.anchorY = `${layout.yFrac.toFixed(4)}`;
     node.dataset.bw = `${layout.bw.toFixed(4)}`;

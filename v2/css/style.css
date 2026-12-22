@@ -1453,6 +1453,16 @@ body { display: flex; justify-content: center; }
 
 /* 풀화면 아지트에서 액세서리 배지가 상단 헤더 바로 아래에 오도록 */
 .home-full .azit-acc-badge { bottom: auto; }
+/* v4.2.3 — 5개 동시 착용 시 긴 이름표가 왼쪽 🎀 액세서리 버튼을 덮지 않게: 버튼 폭(약 112px)만큼 비워 두고 줄바꿈 */
+.home-full .azit-acc-badge {
+  max-width: calc(100% - 136px);
+  justify-content: flex-end;
+  text-align: right;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: keep-all;
+  border-radius: 14px;
+}
 
 /* ================================================================ v2.6 P1 — 품종 100% 고정: 합성 비주얼 · 번개 건너뛰기 · 상비 탭 */
 /* 단일 품종 삽화 대신 [품종 무관 블러 배경 + 내 품종 스프라이트] 합성 */
