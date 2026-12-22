@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#3d5a2b">
+<title>사냥놀이</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- fever / final pulse glows -->
+    <div id="fxGlow" class="fx-glow"></div>
+    <div id="fxFinal" class="fx-final"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-score">
+        <span class="hud-lbl">점수</span>
+        <span id="scoreVal">0</span>
+      </div>
+      <div class="hud-timer">
+        <div class="hud-timer-top"><span id="timeVal">20.0</span><span class="hud-sec">초</span></div>
+        <div class="hud-bar"><div id="timeBar"></div></div>
+      </div>
+      <div class="hud-right">
+        <div id="comboBadge" class="combo-badge">콤보 0</div>
+        <button id="muteBtn" class="icon-btn" aria-label="소리 켜기/끄기"></button>
+      </div>
+    </div>
+    <div id="feverTag" class="fever-tag hidden">피버 타임! <b>x2</b></div>
+    <div id="finalTag" class="final-tag hidden">마지막 5초!</div>
+
+    <!-- Countdown -->
+    <div id="countOverlay" class="count-overlay hidden"><div id="countNum" class="count-num">3</div></div>
+
+    <!-- Start overlay -->
+    <div id="startOverlay" class="overlay start-overlay">
+      <div class="start-inner">
+        <div class="hero-cat"><img id="heroCat" alt="" draggable="false"></div>
+        <h1 class="title">사냥놀이</h1>
+        <p class="rule">수풀이 흔들리면 톡! 독두꺼비·가시벌레는 피하세요</p>
+
+        <div class="panel breed-panel">
+          <div class="panel-cap">고양이 고르기</div>
+          <div id="breedRow" class="breed-row"></div>
+        </div>
+
+        <div class="panel legend-panel">
+          <div class="legend-col">
+            <div class="legend-cap good">잡으면 점수</div>
+            <div class="legend-row" id="legendPrey"></div>
+          </div>
+          <div class="legend-col">
+            <div class="legend-cap bad">피하기!</div>
+            <div class="legend-row" id="legendHazard"></div>
+          </div>
+        </div>
+
+        <button id="startBtn" class="big-btn start-btn"><span class="play-tri">▶</span> 사냥 시작</button>
+        <div class="tiny-note">20초 한 판 · 콤보 5부터 피버 타임 x2</div>
+      </div>
+    </div>
+
+    <!-- Result overlay -->
+    <div id="resultOverlay" class="overlay result-overlay hidden">
+      <div class="result-card">
+        <div class="rank-wrap">
+          <div id="rankBadge" class="rank-badge">S</div>
+          <div class="rank-text">
+            <div class="rank-cap">이번 판 등급</div>
+            <div id="rankTitle" class="rank-title">전설의 사냥꾼</div>
+          </div>
+        </div>
+        <div class="score-block">
+          <div class="score-cap">최종 점수</div>
+          <div id="finalScore" class="final-score">0</div>
+          <div class="max-combo">최고 콤보 <b id="maxCombo">0</b></div>
+        </div>
+        <div class="caught-title">오늘 잡은 먹잇감</div>
+        <div id="caughtRow" class="caught-row"></div>
+        <button id="againBtn" class="big-btn again-btn">↻ 한 판 더</button>
+        <button id="titleBtn" class="link-btn">고양이 바꾸기</button>
+        <div class="feedback-hint">어떠셨나요? 느낌 그대로 알려주세요</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
