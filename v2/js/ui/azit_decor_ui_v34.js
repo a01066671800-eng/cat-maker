@@ -5,6 +5,8 @@
 
 import {
   AZIT_SHOP_PROP_CATALOG,
+  AZIT_PROP_CATALOG,
+  PROP_SLOTS,
   ensureAzitPropState,
   togglePlacedProp,
 } from '../stage/azit_prop_placement_v34.js';
@@ -320,6 +322,41 @@ const DECOR_UI_CSS = `
   color: #8c5a37;
   border-color: rgba(140, 90, 55, 0.35);
 }
+
+/* ---- v4.2.2 상단 아지트 미리보기 + 놓아보기 ---- */
+.v34-decor-sheet { max-height: 88vh; }
+.v422-azit-preview { position: relative; flex-shrink: 0; margin: 10px 14px 0; border-radius: 16px; overflow: hidden; border: 1.5px solid rgba(209,171,132,.6); background: #f3e7d2; box-shadow: 0 3px 10px rgba(90,60,30,.1); }
+.v422-azit-scene { position: relative; width: 100%; height: 208px; overflow: hidden; }
+.v422-azit-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 72%; pointer-events: none; }
+.v422-azit-cat { position: absolute; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 4px 4px rgba(50,30,10,.22)); z-index: 3; }
+.v422-azit-props { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.v422-preview-prop { position: absolute; transform: translate(-50%,-50%); display: block; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(50,30,15,.25)); }
+.v422-preview-prop.is-preview { animation: v422Glow 0.95s ease-in-out infinite alternate; z-index: 6; }
+.v422-preview-prop.is-preview-emoji { font-size: 26px; }
+@keyframes v422Glow { from { filter: drop-shadow(0 0 2px rgba(245,178,60,.55)); } to { filter: drop-shadow(0 0 9px rgba(245,150,40,.98)); } }
+.v422-preview-flash { position: absolute; width: 10px; height: 10px; transform: translate(-50%,-50%); border-radius: 50%; pointer-events: none; z-index: 5; background: radial-gradient(circle, rgba(255,214,120,.55) 0%, rgba(255,214,120,0) 70%); width: 86px; height: 86px; animation: v422Pulse 1.1s ease-in-out infinite alternate; }
+@keyframes v422Pulse { from { opacity: .55; } to { opacity: 1; } }
+.v422-preview-tag { position: absolute; left: 8px; top: 8px; z-index: 7; font-size: 10.5px; font-weight: 800; color: #6b4d30; background: rgba(255,249,236,.92); border: 1px solid rgba(209,171,132,.7); border-radius: 999px; padding: 2px 8px; }
+.v422-preview-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: linear-gradient(180deg, #fffbf3, #f8eedb); border-top: 1px dashed rgba(209,171,132,.6); }
+.v422-preview-bar[hidden] { display: none; }
+.v422-preview-badge { flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 900; color: #a35a10; line-height: 1.3; }
+.v422-preview-badge[hidden] { display: none; }
+.v422-preview-badge.is-owned { color: #276848; }
+.v422-preview-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.v422-preview-actions[hidden] { display: none; }
+.v422-preview-actions button { border: none; border-radius: 10px; padding: 6px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.v422-preview-actions [data-azit-preview-reset] { background: #f4ead8; color: #5b4632; border: 1px solid #cdb794; }
+.v422-preview-actions [data-azit-preview-buy] { background: #3d8b74; color: #fff; }
+.v422-preview-actions [data-azit-preview-buy]:disabled { background: #b9aa97; cursor: default; }
+.v34-decor-item.is-preview { border-color: #d99a2b; background: #fff8e8; box-shadow: 0 0 0 2px rgba(217,154,43,.22); }
+.v34-decor-thumb { width: 40px; height: 40px; border-radius: 10px; background: #f7ebd6; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+.v34-decor-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.v34-decor-btns { display: flex; flex-direction: column; gap: 5px; align-items: stretch; flex-shrink: 0; }
+.v34-decor-tryon { padding: 7px 10px; border-radius: 10px; border: 1.2px solid #d9b271; background: #f3e2c2; color: #7a541f; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.v34-decor-tryon.is-on { background: #d99a2b; color: #fff; border-color: #c4871e; }
+.v34-decor-toggle:disabled { background: #bfb1a0; border-color: #bfb1a0; color: #fff; cursor: default; }
+.v34-decor-foot { padding: 2px 4px 4px; display: flex; justify-content: center; }
+.v34-decor-foot button { border: 1px dashed #c9a97a; background: transparent; color: #7a5a3a; border-radius: 10px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 `;
 
 export function injectAzitDecorStyles(doc = document) {
@@ -368,6 +405,34 @@ function syncPlacedPropsToStage(state, azitStage, onUpdate, res = null) {
  *  · [아지트에 놓기] / [치우기] 토글 → state.placedProps · azitStage 실시간 반영
  *  · 미구매 시 안내 문구 + [상점 바로가기] 버튼
  */
+/** v4.2.2 — 아지트 소품 수채화 투명 파츠 (무대 azit_stage.js 와 같은 파일) */
+export const AZIT_PROP_ART_SRC = Object.freeze({
+  cushion: 'assets/art/azit_props/decor_knitted_rug.webp',
+  bowl: 'assets/art/azit_props/decor_ceramic_fountain.webp',
+  cattower: 'assets/art/azit_props/decor_cat_tower_mini.webp',
+  catgrass: 'assets/art/azit_props/decor_catgrass_pot.webp',
+  lamp: 'assets/art/azit_props/decor_hanji_lamp.webp',
+  wind_chime: 'assets/art/azit_props/decor_wind_chime.webp',
+});
+
+/** 미리보기 패널에서 소품 가로 폭(px) — 시트 폭 356 기준 */
+const PREVIEW_PROP_W = Object.freeze({
+  cushion: 80, bowl: 68, cattower: 78, catgrass: 50, lamp: 32, wind_chime: 32,
+  scratcher: 46, fishing_rod: 40, knit_nest: 72, hammock: 60, hanok_shelter: 80, wood_tower: 78, legend_signboard: 54,
+});
+
+/** 미리보기 창(세로) — 무대 844 의 0.42~0.78 구간을 보여 준다 */
+const PREVIEW_WIN_TOP = 0.42;
+const PREVIEW_WIN_SPAN = 0.36;
+
+/**
+ * v4.2.2 — 아지트 꾸미기 모달 (상단 아지트 미리보기 + 미보유/잠김 소품 놓아보기)
+ *  · 상점 소품 6종 전부를 목록에 보여 주고, 보유 소품은 [아지트에 놓기/치우기],
+ *    미보유 소품은 [👀 놓아보기] + [N🪙 구매].
+ *  · [👀 놓아보기] 를 누르면 상단 미리보기(내 아지트 배경 + 내 고양이)와 실제 무대에
+ *    소품이 놓인 모습이 강조 표시된다. state.placedProps 는 건드리지 않는다 —
+ *    [원래대로]·닫기·[바로 구매] 전에는 실제 배치가 바뀌지 않는다.
+ */
 export function openAzitDecorModal(
   state = {},
   {
@@ -378,6 +443,12 @@ export function openAzitDecorModal(
     onUpdate = null,
     onToast = null,
     onClose = null,
+    getPrice = null,
+    onBuy = null,
+    initialPreviewId = null,
+    catSpriteUrl = null,
+    season = null,
+    bgBasePath = AZIT_BG_BASE_PATH,
   } = {}
 ) {
   if (!mountEl) return null;
@@ -386,6 +457,20 @@ export function openAzitDecorModal(
 
   const existing = mountEl.querySelector('[data-v34-azit-decor-modal="true"]');
   if (existing) existing.remove();
+
+  const priceOf = (id) => {
+    if (typeof getPrice === 'function') return Number(getPrice(id)) || 0;
+    const raw = catalog[id] && catalog[id].price;
+    return Number(raw) || 0;
+  };
+  const metaOf = (id) => catalog[id] || AZIT_PROP_CATALOG[id] || null;
+  const stageOf = (id) => (AZIT_PROP_CATALOG[id] && AZIT_PROP_CATALOG[id].stageProp) || (metaOf(id) && metaOf(id).stageProp) || id;
+  const artOf = (id) => AZIT_PROP_ART_SRC[stageOf(id)] || null;
+  const seasonKey = normalizeAzitSeason(season || state.season || 'spring');
+  const bgUrl = getAzitShelterBackground(seasonKey, bgBasePath);
+  const sprite = catSpriteUrl || `assets/sprites/calico_happy.webp`;
+
+  let previewId = initialPreviewId && metaOf(initialPreviewId) ? initialPreviewId : null;
 
   const overlay = document.createElement('div');
   overlay.className = 'v34-decor-overlay';
@@ -397,14 +482,291 @@ export function openAzitDecorModal(
         <h3 class="v34-decor-title">🏡 아지트 꾸미기<span class="v34-decor-count"></span></h3>
         <button type="button" class="v34-decor-close" aria-label="닫기">✕</button>
       </div>
+      <div class="v422-azit-preview" data-azit-preview="1">
+        <div class="v422-azit-scene" data-azit-preview-scene="1">
+          <img class="v422-azit-bg" src="${bgUrl}" alt="내 아지트 배경" draggable="false">
+          <img class="v422-azit-cat" src="${sprite}" alt="내 고양이" draggable="false" data-azit-preview-cat="1">
+          <div class="v422-azit-props" data-azit-preview-props="1"></div>
+        </div>
+        <span class="v422-preview-tag">🏡 아지트 미리보기</span>
+        <div class="v422-preview-bar" data-azit-preview-bar="1" hidden>
+          <span class="v422-preview-badge" data-azit-preview-badge="1" hidden></span>
+          <div class="v422-preview-actions" data-azit-preview-actions="1" hidden></div>
+        </div>
+      </div>
       <div class="v34-decor-body"></div>
     </div>
   `;
 
   const bodyEl = overlay.querySelector('.v34-decor-body');
   const countEl = overlay.querySelector('.v34-decor-count');
+  const sceneEl = overlay.querySelector('[data-azit-preview-scene]');
+  const catEl = overlay.querySelector('[data-azit-preview-cat]');
+  const propsLayer = overlay.querySelector('[data-azit-preview-props]');
+  const badgeEl = overlay.querySelector('[data-azit-preview-badge]');
+  const actionsEl = overlay.querySelector('[data-azit-preview-actions]');
+  const barEl = overlay.querySelector('[data-azit-preview-bar]');
+
+  /** 무대 좌표(px) → 미리보기 패널 비율 */
+  function previewGeom() {
+    const worldH = (azitStage && azitStage.worldH) || 844;
+    const cb = azitStage && typeof azitStage.getCatBox === 'function' ? azitStage.getCatBox() : null;
+    let catLeft = 0.5;
+    let catTopPct = ((0.70 * worldH - 156) / worldH - PREVIEW_WIN_TOP) / PREVIEW_WIN_SPAN;
+    let catHeightPct = 156 / worldH / PREVIEW_WIN_SPAN;
+    if (cb && cb.h) {
+      catLeft = (cb.left + cb.w / 2) / 390;
+      catTopPct = (cb.top / worldH - PREVIEW_WIN_TOP) / PREVIEW_WIN_SPAN;
+      catHeightPct = cb.h / worldH / PREVIEW_WIN_SPAN;
+    }
+    return { worldH, catLeft, catTopPct, catHeightPct };
+  }
+
+  function previewPlacedList() {
+    if (!previewId) return Array.isArray(state.placedProps) ? state.placedProps.slice() : [];
+    const targetStage = stageOf(previewId);
+    const base = (state.placedProps || []).filter((id) => stageOf(id) !== targetStage);
+    return [...base, previewId];
+  }
+
+  function syncStageToPreview() {
+    if (azitStage && typeof azitStage.setPlacedProps === 'function') {
+      azitStage.setPlacedProps(previewPlacedList());
+    }
+  }
+
+  /** 상단 미리보기 패널 갱신 (배경 위 내 고양이 + 놓인 소품들 + 놓아보기 강조) */
+  function renderPreviewPanel() {
+    const g = previewGeom();
+    catEl.style.left = `${(g.catLeft * 100).toFixed(1)}%`;
+    catEl.style.top = `${(g.catTopPct * 100).toFixed(1)}%`;
+    catEl.style.height = `${Math.max(18, g.catHeightPct * 100).toFixed(1)}%`;
+    propsLayer.innerHTML = '';
+
+    const list = previewPlacedList();
+    const seen = new Set();
+    for (const id of list) {
+      const stageProp = stageOf(id);
+      if (seen.has(stageProp)) continue;
+      seen.add(stageProp);
+      const meta = AZIT_PROP_CATALOG[id] || metaOf(id) || {};
+      const slotKey = meta.slot || 'left_front';
+      const slot = PROP_SLOTS[slotKey] || PROP_SLOTS.left_front;
+      const isPrev = !!previewId && id === previewId;
+      let topPct = slot.hanging ? 16 : Math.max(8, Math.min(88, 50 + ((slot.yRatio - 0.60) / 0.18) * 38));
+      const leftPct = slot.xRatio * 100;
+
+      const art = artOf(id);
+      let node;
+      if (art) {
+        node = document.createElement('img');
+        node.src = art;
+        node.alt = meta.name || id;
+        node.draggable = false;
+        node.style.width = `${Math.round((PREVIEW_PROP_W[stageProp] || 60) * 0.86)}px`;
+        node.style.height = 'auto';
+      } else {
+        node = document.createElement('span');
+        node.textContent = meta.icon || '🧺';
+        node.style.fontSize = '26px';
+      }
+      node.className = `v422-preview-prop${art ? '' : ' is-preview-emoji'}${isPrev ? ' is-preview' : ''}`;
+      node.dataset.previewProp = id;
+      node.style.left = `${leftPct.toFixed(1)}%`;
+      node.style.top = `${topPct.toFixed(1)}%`;
+      node.style.zIndex = String(isPrev ? 7 : 4);
+      propsLayer.appendChild(node);
+
+      if (isPrev) {
+        const flash = document.createElement('div');
+        flash.className = 'v422-preview-flash';
+        flash.dataset.previewFlash = id;
+        flash.style.left = `${leftPct.toFixed(1)}%`;
+        flash.style.top = `${topPct.toFixed(1)}%`;
+        propsLayer.appendChild(flash);
+      }
+    }
+
+    // 배지 + [원래대로]/[바로 구매]
+    const acc = previewId ? metaOf(previewId) : null;
+    if (!acc) {
+      barEl.hidden = true;
+      badgeEl.hidden = true;
+      badgeEl.textContent = '';
+      actionsEl.hidden = true;
+      actionsEl.innerHTML = '';
+      return;
+    }
+    barEl.hidden = false;
+    const owned = (state.ownedProps || []).includes(previewId);
+    const price = priceOf(previewId);
+    const coins = Number(state.coins) || 0;
+    badgeEl.hidden = false;
+    badgeEl.className = `v422-preview-badge${owned ? ' is-owned' : ''}`;
+    badgeEl.textContent = owned ? `👀 놓아보기 중 — 보유 중 (${acc.name})` : `👀 놓아보기 중 (구매 전 · ${acc.name})`;
+
+    actionsEl.hidden = false;
+    actionsEl.innerHTML = '';
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.dataset.azitPreviewReset = '1';
+    resetBtn.textContent = '원래대로';
+    resetBtn.addEventListener('click', () => {
+      previewId = null;
+      syncStageToPreview();
+      renderAll();
+    });
+    actionsEl.appendChild(resetBtn);
+
+    if (!owned) {
+      const buyBtn = document.createElement('button');
+      buyBtn.type = 'button';
+      buyBtn.dataset.azitPreviewBuy = previewId;
+      buyBtn.dataset.price = String(price);
+      buyBtn.disabled = coins < price;
+      buyBtn.textContent = coins >= price ? `바로 구매 (${price}🪙)` : `엽전 부족 (${price}🪙)`;
+      buyBtn.addEventListener('click', () => {
+        if (buyBtn.disabled) return;
+        buyProp(previewId);
+      });
+      actionsEl.appendChild(buyBtn);
+    }
+  }
+
+  function buyProp(propId) {
+    if (typeof onBuy !== 'function') {
+      if (typeof onOpenShop === 'function') onOpenShop(state);
+      return;
+    }
+    const res = onBuy(propId);
+    const handle = (r) => {
+      if (r && r.ok === false) {
+        if (typeof onToast === 'function') onToast(r.message || r.toastMessage || '지금은 살 수 없어요.');
+        return;
+      }
+      previewId = null;
+      if (r && r.toastMessage && typeof onToast === 'function') onToast(r.toastMessage);
+      syncStageToPreview();
+      renderAll();
+      if (typeof onUpdate === 'function') onUpdate(r);
+    };
+    if (res && typeof res.then === 'function') res.then(handle);
+    else handle(res);
+  }
+
+  function renderList() {
+    bodyEl.innerHTML = '';
+    ensureAzitPropState(state);
+    const ownedList = (state.ownedProps || []).filter((id) => !!metaOf(id));
+    // 목록 = 상점 아지트 소품 6종(decor_*) + 보유 중인 소품 (대형 목표 5종은 '아지트 목표' 탭에서 다룬다)
+    const shopIds = Object.keys(catalog).filter((id) => id.startsWith('decor_'));
+    const ids = Array.from(new Set([...shopIds, ...ownedList]));
+    countEl.textContent = `보유 ${ownedList.length}종 · 배치 ${(state.placedProps || []).length}종`;
+
+    for (const id of ids) {
+      const item = metaOf(id);
+      if (!item) continue;
+      const owned = ownedList.includes(id);
+      const isPlaced = (state.placedProps || []).includes(id);
+      const isPreviewing = previewId === id;
+      const price = priceOf(id);
+      const coins = Number(state.coins) || 0;
+      const row = document.createElement('div');
+      row.className = `v34-decor-item${isPlaced ? ' is-placed' : ''}${isPreviewing ? ' is-preview' : ''}`;
+      row.dataset.propId = id;
+      row.dataset.placed = isPlaced ? '1' : '0';
+      row.dataset.owned = owned ? '1' : '0';
+      row.dataset.previewing = isPreviewing ? '1' : '0';
+
+      const art = artOf(id);
+      const thumb = art
+        ? `<img src="${art}" alt="${item.name}" draggable="false">`
+        : `<span>${item.icon || '🧺'}</span>`;
+      row.innerHTML = `
+        <div class="v34-decor-info">
+          <span class="v34-decor-thumb">${thumb}</span>
+          <div>
+            <div class="v34-decor-name">${item.name}</div>
+            <div class="v34-decor-desc">${item.description || item.desc || '아지트에 놓을 수 있는 아늑한 소품'}</div>
+          </div>
+        </div>
+        <div class="v34-decor-btns"></div>
+      `;
+      const btns = row.querySelector('.v34-decor-btns');
+
+      if (owned) {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = `v34-decor-toggle${isPlaced ? ' is-remove' : ''}`;
+        toggle.dataset.azitToggle = id;
+        toggle.textContent = isPlaced ? '치우기' : '아지트에 놓기';
+        toggle.addEventListener('click', () => {
+          const res = togglePlacedProp(state, id);
+          if (!res.ok) {
+            if (typeof onToast === 'function') onToast(res.message || '지금은 바꿀 수 없어요.');
+            return;
+          }
+          if (previewId && stageOf(previewId) === stageOf(id)) previewId = null;
+          syncPlacedPropsToStage(state, azitStage, onUpdate, res);
+          if (typeof onToast === 'function' && res.toastMessage) onToast(res.toastMessage);
+          renderAll();
+        });
+        btns.appendChild(toggle);
+      } else {
+        const buy = document.createElement('button');
+        buy.type = 'button';
+        buy.className = 'v34-decor-toggle';
+        buy.dataset.azitBuy = id;
+        buy.dataset.price = String(price);
+        buy.disabled = coins < price;
+        buy.textContent = coins >= price ? `${price}🪙 구매` : `엽전 부족 (${price}🪙)`;
+        buy.addEventListener('click', () => {
+          if (buy.disabled) return;
+          buyProp(id);
+        });
+        btns.appendChild(buy);
+      }
+
+      const tryBtn = document.createElement('button');
+      tryBtn.type = 'button';
+      tryBtn.className = `v34-decor-tryon${isPreviewing ? ' is-on' : ''}`;
+      tryBtn.dataset.azitTryon = id;
+      tryBtn.textContent = isPreviewing ? '👀 놓아보는 중' : '👀 놓아보기';
+      tryBtn.addEventListener('click', () => {
+        previewId = id;
+        syncStageToPreview();
+        renderAll();
+      });
+      btns.appendChild(tryBtn);
+
+      bodyEl.appendChild(row);
+    }
+
+    if (typeof onOpenShop === 'function') {
+      const foot = document.createElement('div');
+      foot.className = 'v34-decor-foot';
+      const shopBtn = document.createElement('button');
+      shopBtn.type = 'button';
+      shopBtn.dataset.azitOpenShop = '1';
+      shopBtn.textContent = '🛍️ 상점에서 소품 더 보기';
+      shopBtn.addEventListener('click', () => {
+        closeModal();
+        onOpenShop(state);
+      });
+      foot.appendChild(shopBtn);
+      bodyEl.appendChild(foot);
+    }
+  }
+
+  function renderAll() {
+    renderPreviewPanel();
+    renderList();
+  }
 
   const closeModal = () => {
+    // 놓아보기 중이었다면 실제 배치로 무대를 되돌린다 (미리보기가 저장되지 않게)
+    previewId = null;
+    syncStageToPreview();
     overlay.remove();
     if (typeof onClose === 'function') onClose(state.placedProps);
   };
@@ -414,67 +776,14 @@ export function openAzitDecorModal(
     if (e.target === overlay) closeModal();
   });
 
-  const renderList = () => {
-    bodyEl.innerHTML = '';
-    ensureAzitPropState(state);
-    const ownedList = extractOwnedAzitProps(state, catalog);
-    countEl.textContent = `보유 ${ownedList.length}종 · 배치 ${state.placedProps.length}종`;
-
-    if (ownedList.length === 0) {
-      const emptyBox = document.createElement('div');
-      emptyBox.className = 'v34-decor-empty';
-      emptyBox.innerHTML = `
-        <p class="v34-decor-empty-msg">상점에서 아늑한 소품을 사면 여기에 놓을 수 있어요</p>
-        <button type="button" class="v34-decor-shop-btn">상점 바로가기</button>
-      `;
-      emptyBox.querySelector('.v34-decor-shop-btn')?.addEventListener('click', () => {
-        closeModal();
-        if (typeof onOpenShop === 'function') onOpenShop(state);
-      });
-      bodyEl.appendChild(emptyBox);
-      return;
-    }
-
-    for (const item of ownedList) {
-      const isPlaced = state.placedProps.includes(item.id);
-      const row = document.createElement('div');
-      row.className = `v34-decor-item${isPlaced ? ' is-placed' : ''}`;
-      row.dataset.propId = item.id;
-      row.dataset.placed = isPlaced ? '1' : '0';
-      row.innerHTML = `
-        <div class="v34-decor-info">
-          <span class="v34-decor-icon">${item.icon}</span>
-          <div>
-            <div class="v34-decor-name">${item.name}</div>
-            <div class="v34-decor-desc">${item.desc}</div>
-          </div>
-        </div>
-        <button type="button" class="v34-decor-toggle${isPlaced ? ' is-remove' : ''}">
-          ${isPlaced ? '치우기' : '아지트에 놓기'}
-        </button>
-      `;
-
-      row.querySelector('.v34-decor-toggle')?.addEventListener('click', () => {
-        const res = togglePlacedProp(state, item.id);
-        if (!res.ok) {
-          if (typeof onToast === 'function') onToast(res.message || '지금은 바꿀 수 없어요.');
-          return;
-        }
-        syncPlacedPropsToStage(state, azitStage, onUpdate, res);
-        if (typeof onToast === 'function' && res.toastMessage) onToast(res.toastMessage);
-        renderList();
-      });
-
-      bodyEl.appendChild(row);
-    }
-  };
-
-  renderList();
+  renderAll();
+  syncStageToPreview();
   mountEl.appendChild(overlay);
 
   return {
     close: closeModal,
-    refresh: renderList,
+    refresh: renderAll,
+    getPreviewId: () => previewId,
   };
 }
 
@@ -483,6 +792,7 @@ export default {
   EXPLORE_ALLEY_BACKGROUNDS,
   DEFAULT_AZIT_PROPS_CATALOG,
   AZIT_BG_BASE_PATH,
+  AZIT_PROP_ART_SRC,
   normalizeAzitSeason,
   getAzitShelterBackground,
   getExploreAlleyBackground,

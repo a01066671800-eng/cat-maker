@@ -966,6 +966,10 @@ body { display: flex; justify-content: center; }
 .shop-item .si-desc { font-size: 9.5px; color: var(--ink-3); line-height: 1.4; min-height: 26px; }
 .shop-item .si-fx { font-size: 9px; color: #8a5a2b; font-weight: 700; }
 .shop-item .si-buy { margin-top: 2px; }
+/* v4.2.2 — 상점 카드 입어보기/놓아보기 바로가기 */
+.shop-item .si-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.shop-item .si-actions .btn { flex: 1 1 auto; margin-top: 0; padding: 5px 6px; font-size: 10.5px; }
+.shop-item .si-actions .si-tryon { flex: 0 0 auto; border: 1px solid #d9b271; background: #f7ead0; color: #7a541f; font-weight: 800; }
 .bag-list { display: flex; flex-direction: column; gap: 6px; }
 .bag-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; background: #fffdf8; border: 1px solid var(--line); border-radius: 10px; }
 .bag-item .ico { font-size: 17px; }

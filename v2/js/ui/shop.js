@@ -10,6 +10,8 @@ import { LONG_TERM_SHOP_GOALS_V40, ensureShopGoalsState } from '../core/district
 // v4.1 — 액세서리 구매 즉시 착용 + 꾸미기 시트(미리보기) 바로 열기
 import { openAccessorySheet } from './accessory_ui.js';
 import { getAccessoryById } from '../data/accessories_data.js';
+// v4.2.2 — 상점에서 아지트 소품 '놓아보기' 미리보기 바로 열기
+import { openAzitDecorModal } from './azit_decor_ui_v34.js';
 
 const SHOP_TAB_LIST = [...SHOP_TABS, { id: 'goals', label: '🏡 아지트 목표' }];
 const GOAL_ICON = {
@@ -143,9 +145,10 @@ export function openShop(shell) {
     return !(window.CM && window.CM.audio && window.CM.audio.muted);
   }
 
-  /** v4.1 — 상점에서 액세서리 꾸미기 시트(미리보기·즉시 착용) 열기 */
-  function openAccessoryFromShop() {
+  /** v4.1 — 상점에서 액세서리 꾸미기 시트(미리보기·즉시 착용) 열기 · v4.2.2 입어보기 미리보기 바로 연결 */
+  function openAccessoryFromShop(previewId = null) {
     const growth = e.stage || { label: '어른냥', scale: 1 };
+    const spriteName = (e.breed && e.breed.sprite) || 'calico';
     return openAccessorySheet({
       container: document.body,
       gameState: e.accessoryStateView(),
@@ -153,11 +156,18 @@ export function openShop(shell) {
       equippedIds: s.equippedAccessories || [],
       stageElement: shell.currentStageWrap || null,
       getPrice: (acc) => getItemPrice(acc.id, s),
-      previewSpriteUrl: assetUrl(`assets/sprites/${(e.breed && e.breed.sprite) || 'calico'}_happy.webp`),
+      previewSpriteUrl: assetUrl(`assets/sprites/${spriteName}_happy.webp`),
       previewCut: 'happy',
       previewName: s.catName,
       previewStageLabel: `${growth.label} · ${s.week}주차`,
       previewScale: growth.scale || 1,
+      previewBreed: e.breed && e.breed.id,
+      initialPreviewId: previewId,
+      getStageSpriteUrl: () => {
+        const stg = shell.lastStage;
+        const cb = stg && typeof stg.getCatBox === 'function' ? stg.getCatBox() : null;
+        return assetUrl(`assets/sprites/${spriteName}_${(cb && cb.cut) || 'happy'}.webp`);
+      },
       onBuy: (acc) => {
         e.recordAccessoryBuy(acc);
         shell.refresh();
@@ -167,6 +177,40 @@ export function openShop(shell) {
         shell.refresh();
       },
       onClose: () => {
+        shell.refresh();
+        draw();
+      },
+    });
+  }
+
+  /** v4.2.2 — 상점에서 아지트 소품 '놓아보기' 미리보기 모달 열기 */
+  function openDecorFromShop(previewId = null) {
+    const stg = shell.lastStage || null;
+    const cb = stg && typeof stg.getCatBox === 'function' ? stg.getCatBox() : null;
+    const spriteName = (e.breed && e.breed.sprite) || 'calico';
+    return openAzitDecorModal(s, {
+      mountEl: document.body,
+      azitStage: stg,
+      initialPreviewId: previewId,
+      getPrice: (id) => getItemPrice(id, s),
+      onBuy: (id) => {
+        const res = e.buyShopItem(id);
+        if (res && res.ok) {
+          e.save();
+          if (stg && typeof stg.setPlacedProps === 'function') stg.setPlacedProps(s.placedProps);
+          shell.refresh();
+        }
+        return res;
+      },
+      catSpriteUrl: assetUrl(`assets/sprites/${spriteName}_${(cb && cb.cut) || 'happy'}.webp`),
+      season: e.seasonId,
+      onUpdate: () => {
+        shell.refresh();
+        draw();
+      },
+      onToast: (msg) => shell.toast(msg, 1600),
+      onClose: () => {
+        if (stg && typeof stg.setPlacedProps === 'function') stg.setPlacedProps(s.placedProps);
         shell.refresh();
         draw();
       },
@@ -218,6 +262,24 @@ export function openShop(shell) {
     }
 
     const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
+    // v4.2.2 — 소품 탭 상단: 아지트 미리보기(놓아보기) 바로 열기
+    if (tab === 'decor') {
+      body.appendChild(
+        el('button', {
+          type: 'button',
+          class: 'board-open-btn shop-decor-open-btn',
+          'data-shop-open-decor': '1',
+          onclick: () => openDecorFromShop(null),
+        }, [
+          el('span', { class: 'ico', text: '🏡' }),
+          el('span', { class: 'txt' }, [
+            el('b', { text: '아지트 미리보기로 소품 놓아보기' }),
+            el('span', { text: '구매 전에도 내 아지트·내 고양이 위에 놓이는 모습을 미리 볼 수 있어요' }),
+          ]),
+          el('span', { class: 'arr', text: '›' }),
+        ])
+      );
+    }
     // v4.1 — 꾸미기 탭 상단: 액세서리 착용 시트(미리보기) 바로 열기
     if (tab === 'cosmetic') {
       body.appendChild(
@@ -242,6 +304,7 @@ export function openShop(shell) {
       const price = item.displayPrice;
       const owned = item.owned;
       const isAcc = item.source === 'accessory';
+      const isDecor = item.source === 'extra' && item.rawCategory === 'decor';
       const equipped = isAcc && (s.equippedAccessories || []).includes(item.id);
       const buyBtn = el('button', {
         class: `btn small ${owned && !isAcc ? 'ghost' : 'primary'} si-buy`,
@@ -252,11 +315,36 @@ export function openShop(shell) {
         onclick: () => {
           if (owned) {
             if (isAcc) openAccessoryFromShop();
+            if (isDecor) openDecorFromShop(item.id);
             return;
           }
           buyByDef(item, buyBtn);
         },
       });
+      // v4.2.2 — 구매 전 미리보기(입어보기 / 놓아보기) 바로가기
+      const tryBtn = isAcc
+        ? el('button', {
+            type: 'button',
+            class: 'btn small ghost si-tryon',
+            text: '👀 입어보기',
+            'data-shop-tryon-acc': item.id,
+            onclick: (ev) => {
+              ev.stopPropagation();
+              openAccessoryFromShop(item.id);
+            },
+          })
+        : isDecor
+          ? el('button', {
+              type: 'button',
+              class: 'btn small ghost si-tryon',
+              text: '👀 놓아보기',
+              'data-shop-tryon-decor': item.id,
+              onclick: (ev) => {
+                ev.stopPropagation();
+                openDecorFromShop(item.id);
+              },
+            })
+          : null;
       grid.appendChild(
         el('div', { class: `shop-item${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}`, 'data-shop-id': item.id, 'data-price': String(price), 'data-equipped': equipped ? '1' : '0' }, [
           el('div', { class: 'si-top' }, [
@@ -269,7 +357,7 @@ export function openShop(shell) {
           ]),
           el('div', { class: 'si-desc', text: item.desc || item.description || '' }),
           el('div', { class: 'si-fx', text: effectChips(item) }),
-          buyBtn,
+          el('div', { class: 'si-actions' }, [buyBtn, tryBtn]),
         ])
       );
     }

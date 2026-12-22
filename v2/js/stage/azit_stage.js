@@ -94,6 +94,20 @@ const SPRITE_TINT = {
   rainy: 'rgba(86, 106, 128, 0.18)',
 };
 
+/**
+ * v4.2.2 — 아지트 상점 소품 6종 수채화 투명 파츠(assets/art/azit_props/*.webp).
+ *   · w = 무대 논리 px 기준 가로 폭, bottom = 접지선(원점 y)으로부터 이미지 아랫변까지, top = 매다는 고리 기준 이미지 윗변
+ *   · 로드 전/실패 시에는 기존 도형(_drawProp 아래 벡터 분기)으로 자연스럽게 폴백한다.
+ */
+const AZIT_PROP_ART_V422 = {
+  cushion: { src: 'assets/art/azit_props/decor_knitted_rug.webp', w: 82, bottom: 15 },
+  bowl: { src: 'assets/art/azit_props/decor_ceramic_fountain.webp', w: 70, bottom: 14 },
+  cattower: { src: 'assets/art/azit_props/decor_cat_tower_mini.webp', w: 78, bottom: 16 },
+  catgrass: { src: 'assets/art/azit_props/decor_catgrass_pot.webp', w: 50, bottom: 4 },
+  lamp: { src: 'assets/art/azit_props/decor_hanji_lamp.webp', w: 30, top: -16, hang: true },
+  wind_chime: { src: 'assets/art/azit_props/decor_wind_chime.webp', w: 30, top: -18, hang: true },
+};
+
 const TIME_THEMES = {
   morning: {
     skyTop: '#b7dcf2',
@@ -347,6 +361,7 @@ export class AzitStage {
 
     // 스프라이트 · 배경 캐시
     this._sprites = new Map(); // `${prefix}|${cut}` → { img, state, natural }
+    this._propArt = new Map(); // v4.2.2 — 아지트 소품 수채화 파츠 `stageProp` → { img, state }
     this._tints = new Map(); // `${prefix}|${cut}|${timeOfDay}` → canvas
     this._bgImages = new Map(); // 'bg_azit_shelter_*' | 'bg_alley_*' → { img, state }
     this._backdrop = null;
@@ -383,6 +398,7 @@ export class AzitStage {
 
     this._handleResize();
     this._warmSprites();
+    this._warmPropArt();
 
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     document.addEventListener('visibilitychange', this._onVisibility);
@@ -595,7 +611,7 @@ export class AzitStage {
     }
     const w = drawW * es;
     const h = drawH * es;
-    return { left: c.x - w / 2, top: c.y - h, w, h, x: c.x, y: c.y, cut, scale: es, growthStage: this.growthStageId, growthScale: this.growthScale };
+    return { left: c.x - w / 2, top: c.y - h, w, h, x: c.x, y: c.y, cut, scale: es, breed: this.stage.breed, growthStage: this.growthStageId, growthScale: this.growthScale };
   }
 
   setMood(mood) {
@@ -716,6 +732,31 @@ export class AzitStage {
 
   _warmSprites() {
     for (const cut of SPRITE_CUTS) this._spriteEntry(this.stage.breed, cut);
+  }
+
+  /** v4.2.2 — 아지트 소품 6종 수채화 파츠 미리 불러오기 */
+  _warmPropArt() {
+    for (const stageProp of Object.keys(AZIT_PROP_ART_V422)) this._propArtEntry(stageProp);
+  }
+
+  /** v4.2.2 — 소품 수채화 파츠 엔트리(지연 로드) */
+  _propArtEntry(stageProp) {
+    const def = AZIT_PROP_ART_V422[stageProp];
+    if (!def) return null;
+    let e = this._propArt.get(stageProp);
+    if (e) return e;
+    const img = new Image();
+    e = { img, state: 'loading' };
+    img.onload = () => {
+      e.state = 'loaded';
+      if (this.canvas && this.canvas.dataset) this.canvas.dataset.propArtLoaded = '1';
+    };
+    img.onerror = () => {
+      e.state = 'error';
+    };
+    img.src = def.src;
+    this._propArt.set(stageProp, e);
+    return e;
   }
 
   _tintedSprite(prefix, cut, entry) {
@@ -2035,6 +2076,28 @@ export class AzitStage {
       for (const [p, c] of stops) gr.addColorStop(p, c);
       return gr;
     };
+
+    // v4.2.2 — 수채화 소품 투명 파츠가 준비됐으면 벡터 대신 그 이미지를 그린다(아래는 로드 전/실패 폴백)
+    const artDef = AZIT_PROP_ART_V422[stageProp];
+    const artEntry = artDef ? this._propArtEntry(stageProp) : null;
+    if (artEntry && artEntry.state === 'loaded' && artEntry.img.naturalWidth > 0) {
+      const img = artEntry.img;
+      const w = artDef.w;
+      const h = w * (img.naturalHeight / img.naturalWidth);
+      if (artDef.hang) {
+        const rate = stageProp === 'wind_chime' ? 1.9 : 1.3;
+        const amp = stageProp === 'wind_chime' ? 0.09 : 0.045;
+        const sway = Math.sin(this._elapsed * rate) * amp + wobble * 0.01;
+        ctx.save();
+        ctx.rotate(sway);
+        ctx.drawImage(img, -w / 2, artDef.top, w, h);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, -w / 2 + wobble * 0.4, artDef.bottom - h, w, h);
+      }
+      ctx.restore();
+      return;
+    }
 
     if (stageProp === 'bowl') {
       // 길냥이 급식소 — 물그릇 + 사료그릇 (도자기 그라데이션 · 펜선 · 하이라이트)

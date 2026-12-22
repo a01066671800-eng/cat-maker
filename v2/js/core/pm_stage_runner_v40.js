@@ -1030,7 +1030,7 @@ export function openPmStageRunner(options = {}) {
 
   // v4.1 — 착용 액세서리 SVG 파츠를 catImg 박스(contain 실제 표시 영역)에 맞춰 배치
   const accLayer = equippedAccessories.length
-    ? renderAccessoryOverlay(catWrap, equippedAccessories, { includeBadge: false, className: 'pm40-acc-overlay' })
+    ? renderAccessoryOverlay(catWrap, equippedAccessories, { includeBadge: false, className: 'pm40-acc-overlay', spriteUrl: catImg.src || options.catImageUrl || null })
     : null;
   const updateRunnerAccessories = () => {
     if (!accLayer) return;
@@ -1046,7 +1046,9 @@ export function openPmStageRunner(options = {}) {
       dh = nh * fit;
     }
     const box = { left: (cw - dw) / 2, top: (ch - dh) / 2, w: dw, h: dh };
-    layoutAccessoryLayer(accLayer, { box, cut: catImg.dataset.cut || 'happy' });
+    layoutAccessoryLayer(accLayer, { box, cut: catImg.dataset.cut || 'happy', breed: options.breed || null });
+    const mask = accLayer.querySelector('.azit-acc-backmask');
+    if (mask && img && mask.getAttribute('src') !== catImg.src) mask.src = catImg.src;
     if (stage && stage.dataset) {
       stage.dataset.accApplied = String(accLayer.querySelectorAll('.azit-acc-item').length);
       stage.dataset.accBox = `${Math.round(dw)}x${Math.round(dh)}`;

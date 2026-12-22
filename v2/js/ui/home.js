@@ -302,7 +302,14 @@ export function mountHome(shell, root) {
         layoutAccessoryLayer(layer, {
           box: { left: box.left * sx, top: box.top * sy, w: box.w * sx, h: box.h * sy },
           cut: box.cut,
+          breed: (stage.stage && stage.stage.breed) || e.breed.id,
         });
+        // v4.2.2 — 포즈(컷)가 바뀌면 등/어깨 망토 뒤 마스크 스프라이트도 현재 컷으로 맞춘다
+        const mask = layer.querySelector('.azit-acc-backmask');
+        if (mask && mask.dataset.cutKey !== box.cut) {
+          mask.dataset.cutKey = box.cut;
+          mask.src = assetUrl(`assets/sprites/${e.breed.sprite}_${box.cut}.webp`);
+        }
         accFollowRaf = requestAnimationFrame(followAccessories);
       }
     }
@@ -759,8 +766,12 @@ export function mountHome(shell, root) {
     stageWrap.dataset.growthStage = growth ? growth.id : '';
     stageWrap.dataset.growthScale = growth ? String(growth.scale) : '';
     stage.setMood(moodFor(e));
-    // 6차 배치 — 착용 중인 액세서리를 무대 위 고양이 좌표에 겹쳐 표시 (v4.1: 수채화 SVG 파츠를 몸 부위에 배치)
-    renderAccessoryOverlay(stageWrap, e.state.equippedAccessories || []);
+    // 6차 배치 — 착용 중인 액세서리를 무대 위 고양이 좌표에 겹쳐 표시 (v4.2.2: 수채화 투명 파츠 · 등/어깨 망토는 스프라이트 재마스킹)
+    {
+      const cb = typeof stage.getCatBox === 'function' ? stage.getCatBox() : null;
+      const maskSrc = assetUrl(`assets/sprites/${e.breed.sprite}_${(cb && cb.cut) || 'happy'}.webp`);
+      renderAccessoryOverlay(stageWrap, e.state.equippedAccessories || [], { spriteUrl: maskSrc });
+    }
     const accBadge = stageWrap.querySelector('.azit-acc-badge');
     if (accBadge) accBadge.style.top = `${topBar.offsetHeight + 8}px`;
     if (accQuickBtn) accQuickBtn.style.top = `${topBar.offsetHeight + 8}px`;
@@ -974,13 +985,27 @@ function openRareMoments(shell) {
 /* ---------------------------------------------------------------- 6차 배치 시트 열기 */
 
 /** v3.4 — 아지트 꾸미기 모달 (구매 완료한 소품만 · [아지트에 놓기]/[치우기] 실시간 반영) */
-function openAzitDecor(shell, stageWrap, stage) {
+function openAzitDecor(shell, stageWrap, stage, initialPreviewId = null) {
   const e = shell.engine;
   const stg = stage || shell.lastStage;
   ensureAzitPropState(e.state);
+  const cb = stg && typeof stg.getCatBox === 'function' ? stg.getCatBox() : null;
+  const cutNow = (cb && cb.cut) || 'happy';
   return openAzitDecorModal(e.state, {
     mountEl: document.body,
     azitStage: stg,
+    initialPreviewId,
+    getPrice: (id) => getItemPrice(id, e.state),
+    onBuy: (id) => {
+      const res = e.buyShopItem(id);
+      if (res && res.ok) {
+        e.save();
+        shell.refresh();
+      }
+      return res;
+    },
+    catSpriteUrl: assetUrl(`assets/sprites/${e.breed.sprite}_${cutNow}.webp`),
+    season: e.seasonId,
     onOpenShop: () => openShop(shell),
     onUpdate: () => {
       e.save();
@@ -1011,6 +1036,12 @@ function openAccessories(shell, stageWrap) {
     previewName: s.catName,
     previewStageLabel: `${growth.label} · ${s.week}주차`,
     previewScale: growth.scale || 1,
+    previewBreed: e.breed.id,
+    getStageSpriteUrl: () => {
+      const stg = shell.lastStage;
+      const cb = stg && typeof stg.getCatBox === 'function' ? stg.getCatBox() : null;
+      return assetUrl(`assets/sprites/${e.breed.sprite}_${(cb && cb.cut) || 'happy'}.webp`);
+    },
     onOverlayRender: (stageElArg) => {
       const layer = stageElArg && stageElArg.querySelector ? stageElArg.querySelector('.azit-acc-overlay') : null;
       if (layer && shell.lastStage && typeof shell.lastStage.getCatBox === 'function' && stageElArg === shell.currentStageWrap) {
@@ -1021,6 +1052,7 @@ function openAccessories(shell, stageWrap) {
           layoutAccessoryLayer(layer, {
             box: { left: box.left * (r.width / 390), top: box.top * (r.height / worldH), w: box.w * (r.width / 390), h: box.h * (r.height / worldH) },
             cut: box.cut,
+            breed: (shell.lastStage.stage && shell.lastStage.stage.breed) || e.breed.id,
           });
         }
       }
