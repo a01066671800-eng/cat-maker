@@ -15,6 +15,8 @@ import { canTriggerForcedChain, recordForcedChain } from '../core/pacing_and_gat
 // v3.2 — 1~4주 심쿵 아기 시절: 2주차 첫 개안 컷신 · 5주차 성장 전환 리포트 · 아기 시절 튜토리얼 보류
 import { isBabyPrologueWeek } from '../core/baby_prologue_loop.js';
 import { showOpenEyesCutscene, showWeek5GraduationModal } from './baby_mode_ui.js';
+// v4.1.1 — 유대 500 등 상한 도달 수치는 꿈 결과에서도 '+유대' 증가 표시를 숨긴다
+import { filterCappedGainsV411 } from '../core/stat_display_v411.js';
 
 export async function runPending(shell) {
   const e = shell.engine;
@@ -80,7 +82,7 @@ export async function runPending(shell) {
           container: document.body,
           dreamEvent: dream,
           artSuffix: e.breed.artSuffix,
-          getEffects: (choice) => scaleDreamEffects((choice && choice.effects) || {}),
+          getEffects: (choice) => filterCappedGainsV411(e.state, scaleDreamEffects((choice && choice.effects) || {})),
           onChoose: (choice) => {
             e.resolveDream(dream.choices.indexOf(choice));
           },

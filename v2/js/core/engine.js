@@ -530,13 +530,19 @@ export class Engine extends GameLoopStateMachine {
     return actual;
   }
 
-  /** 상점 아이템 효과처럼 눅이지 않고 바로 더하는 상승폭 */
+  /** 상점 아이템 효과처럼 눅이지 않고 바로 더하는 상승폭 — 실제 반영된 변화량을 돌려준다 */
   _applyDirectStatDelta(delta = {}) {
     const s = this.state;
+    const actual = {};
     for (const [k, v] of Object.entries(delta)) {
       const n = Number(v) || 0;
-      if (typeof s.stats[k] === 'number') s.stats[k] = clamp(Math.round(s.stats[k] + n), 0, statCap(k));
+      if (typeof s.stats[k] !== 'number') continue;
+      const before = s.stats[k];
+      s.stats[k] = clamp(Math.round(s.stats[k] + n), 0, statCap(k));
+      const got = s.stats[k] - before;
+      if (got) actual[k] = got;
     }
+    return actual;
   }
 
   /* ---------------------------------------------------------------- 상점 */
@@ -845,6 +851,9 @@ export class Engine extends GameLoopStateMachine {
     s.scheduleExecuted = false;
     s.scheduleLog = [];
     s.weekScheduleCount = 0;
+    // v4.1.1 — 새 주를 시작할 때 아지트에서 푹 쉰 것으로 보고 강행군 카운트를 초기화한다
+    //          (휴식 칸이 없는 '균형형' 편성도 매주 위기(crisis) 말썽으로 파산하지 않게)
+    s.consecutiveWorkCount = 0;
     s.fsmState = LOOP_STATES.HOME_CARE;
     s.activeEvent = null;
     // v2.4 P0-2·P0-4 — 주마다 돌봄 3회·핵심 터치 예산·강제 연쇄 카운터를 새로 센다
@@ -863,6 +872,13 @@ export class Engine extends GameLoopStateMachine {
     s.pendingFestival = null;
     s.activeFestival = null;
     if (cutscene) recordForcedChain(s, `cutscene:${cutscene}`);
+    // v4.1.1 — 강제 서사 주당 최대 1회: 2주차 첫 개안(아기) · 5주차 성장 전환 리포트도 그 주의 1회에 포함
+    if (babyWeek && s.week === 2 && !(s.storyFlags && s.storyFlags.openedEyesCutsceneShown)) {
+      recordForcedChain(s, 'milestone:first_eyes', s.week);
+    }
+    if (!babyWeek && s.week === 5 && s.babyGraduated && !cutscene) {
+      recordForcedChain(s, 'milestone:week5_graduation', s.week);
+    }
 
     let chain = null;
     let legendary = null;
@@ -2434,8 +2450,9 @@ export class Engine extends GameLoopStateMachine {
       if (n && STAT_KEYS.includes(k)) statDelta[k] = n;
     }
     if (Object.keys(statDelta).length) {
-      this._applyDirectStatDelta(statDelta);
-      applied.stats = statDelta;
+      // v4.1.1 — 상한(500·체력 100)에 막힌 증가분은 applied 에서 빠진다 (미리보기·요약 표시와 일치)
+      const actualStats = this._applyDirectStatDelta(statDelta);
+      applied.stats = actualStats;
     }
     const fame = Math.max(0, Math.round(Number(result.fame) || 0));
     if (fame) {
@@ -2461,9 +2478,16 @@ export class Engine extends GameLoopStateMachine {
     return { ok: true, applied, coins: s.coins, fame: s.fame || 0, ownedAccessories: s.ownedAccessories.slice() };
   }
 
-  /** 수확제 결과 반영 — 상금·명성·트로피(state.trophies) 저장 (알밤2호 비서 모듈의 '종목별 최고 등급 업그레이드' 방식 채택) */
+  /** 길냥이 타이틀전 결과 반영 — 상금·명성·트로피(state.trophies)·계절 출전 기록(state.titleMatchSeasons) 저장 */
   applyHarvestContestResult(result = {}) {
     const s = this.state;
+    const season = String(result.season || 'spring').toLowerCase();
+    const eventId = result.eventId || 'charm';
+    s.titleMatchSeasons = s.titleMatchSeasons && typeof s.titleMatchSeasons === 'object' ? s.titleMatchSeasons : {};
+    // v4.1.1 — 한 계절 1회 · 1종목만 출전: 이미 이번 계절에 출전했으면 상금·트로피를 다시 주지 않는다
+    if (s.titleMatchSeasons[season] && !result.allowRepeatSeason) {
+      return { ok: false, reason: 'ALREADY_ENTERED', entry: s.titleMatchSeasons[season], coinsTotal: s.coins, fameTotal: s.fame || 0, trophies: (s.trophies || []).slice() };
+    }
     const reward = result.reward || {};
     const coins = Math.max(0, Math.round(Number(reward.coins) || 0));
     const fame = Math.max(0, Math.round(Number(reward.fame) || 0));
@@ -2471,14 +2495,12 @@ export class Engine extends GameLoopStateMachine {
     if (fame) s.fame = Math.max(0, (Number(s.fame) || 0) + fame);
     s.trophies = Array.isArray(s.trophies) ? s.trophies : [];
     const MEDAL_RANK = { participant: 1, bronze: 2, silver: 3, gold: 4 };
-    const season = result.season || 'spring';
-    const eventId = result.eventId || 'charm';
     const now = Date.now();
     const incoming = {
       season,
       seasonLabel: result.seasonLabel || '',
       eventId,
-      eventName: result.eventName || '수확제',
+      eventName: result.eventName || '길냥이 타이틀전',
       eventIcon: result.eventIcon || '🏆',
       rank: Number(result.rank) || 4,
       medal: reward.medal || '참가상',
@@ -2545,8 +2567,23 @@ export class Engine extends GameLoopStateMachine {
     s.harvestContests = Array.isArray(s.harvestContests) ? s.harvestContests : [];
     s.harvestContests.push({ season: trophy.season, eventId: trophy.eventId, rank: incoming.rank, medal: incoming.medal, score: incoming.score, bestMedal: trophy.bestMedal, week: s.week, at: now });
     if (s.harvestContests.length > 40) s.harvestContests = s.harvestContests.slice(-40);
+    // v4.1.1 — 이번 계절 타이틀전 출전 기록 (한 계절 1회 · 1종목 잠금의 근거)
+    s.titleMatchSeasons[season] = {
+      season,
+      seasonLabel: incoming.seasonLabel,
+      week: s.week,
+      eventId,
+      eventName: incoming.eventName,
+      eventIcon: incoming.eventIcon,
+      rank: incoming.rank,
+      medal: incoming.medal,
+      medalIcon: incoming.medalIcon,
+      tier: incoming.tier,
+      score: incoming.score,
+      at: now,
+    };
     this.save();
-    return { ok: true, trophy, coins, fame, coinsTotal: s.coins, fameTotal: s.fame || 0, trophies: s.trophies.slice() };
+    return { ok: true, trophy, seasonRecord: s.titleMatchSeasons[season], coins, fame, coinsTotal: s.coins, fameTotal: s.fame || 0, trophies: s.trophies.slice() };
   }
 
   /** 주간 정산 한 줄 일기 — CAT_DIARY_TEMPLATES 30종에서 이번 주 계절에 맞는 한 줄 */
@@ -2575,7 +2612,8 @@ export class Engine extends GameLoopStateMachine {
     // 같은 주에 이미 꿈을 꿨다면 다시 띄우지 않는다 (방석 휴식 연타 방지)
     if (s.dreamLog.some((d) => d && d.week === s.week)) return null;
     // v2.4 P0-4 — 같은 주에 이미 강제 스토리 연쇄가 있으면 꿈은 띄우지 않는다 (주당 1개)
-    if (!canTriggerForcedChain(s, s.week).allowed) return null;
+    // v4.1.1 — 팝업하지 않은 꿈은 버리지 않고 꿈 수첩(수첩 > 꿈 수첩)에 선택해서 읽는 기록으로 남긴다
+    const popupBlockedByCap = !canTriggerForcedChain(s, s.week).allowed;
     let ev = rollDreamEvent({ week: s.week, season: this.seasonId }, probability);
     if (!ev) return null;
     // v2.4 P1-2·P1-3 — 품종·계절 게이트 + 통합 쿨다운(8주·최대 3회)을 통과하는 꿈만 허용
@@ -2585,9 +2623,9 @@ export class Engine extends GameLoopStateMachine {
       if (!pool.length) return null;
       ev = pool[Math.floor(Math.random() * pool.length)];
     }
-    // v3.5 — 꿈 자동 팝업 최소 4주 간격: 4주 미만이면 팝업 대신 수첩 아카이브 + 읽지 않음 배지
+    // v3.5 — 꿈 자동 팝업 최소 간격: 간격이 덜 찼거나 이번 주에 이미 서사가 있으면 팝업 대신 수첩 아카이브 + 읽지 않음 배지
     const dreamOutcome = handleDreamEventV35(s, { id: ev.id, title: ev.title, body: ev.body || ev.text || '' }, { week: s.week });
-    if (dreamOutcome.mode !== 'popup') {
+    if (dreamOutcome.mode !== 'popup' || popupBlockedByCap) {
       // 자동 팝업 생략 (pendingDream 미설정 · 강제 연쇄 소모 없음) — 같은 주 중복·같은 꿈 연속 반복만 막는다
       s.dreamLog.push({ week: s.week, id: ev.id, choice: 'journal' });
       if (s.dreamLog.length > 60) s.dreamLog = s.dreamLog.slice(-60);
@@ -2622,13 +2660,18 @@ export class Engine extends GameLoopStateMachine {
     if (!choice) return { ok: false, reason: 'NO_CHOICE' };
     const applied = {};
     // 다른 이벤트(_applyStatDelta)와 같은 500 스케일 값 그대로 적용한다
+    // v4.1.1 — applied 에는 실제 반영분만 (상한 500·100 도달 시 0 → '+유대' 표시 숨김)
     for (const [k, n] of Object.entries(scaleDreamEffects(choice.effects || {}))) {
       if (k === 'stamina') {
-        s.stats.stamina = clamp((s.stats.stamina || 0) + n, 0, 100);
-        applied.stamina = n;
+        const before = Number(s.stats.stamina || 0);
+        s.stats.stamina = clamp(before + n, 0, 100);
+        const got = Math.round(s.stats.stamina - before);
+        if (got) applied.stamina = got;
       } else if (STAT_KEYS.includes(k)) {
-        s.stats[k] = clamp((s.stats[k] || 0) + n, 0, statCap(k));
-        applied[k] = n;
+        const before = Number(s.stats[k] || 0);
+        s.stats[k] = clamp(before + n, 0, statCap(k));
+        const got = Math.round(s.stats[k] - before);
+        if (got) applied[k] = got;
       }
     }
     for (const f of choice.addFlags || []) s.storyFlags[f] = true;
@@ -3152,9 +3195,12 @@ export class Engine extends GameLoopStateMachine {
   checkKneadingEvent(action) {
     const s = this.state;
     if (action !== 'pet' || s.ending || s.pendingKneading) return null;
+    // v4.1.1 — 강제 서사 주당 최대 1회: 이번 주에 이미 서사가 열렸으면 꾹꾹이는 다음 자유로운 주로 미룬다
+    if (!canTriggerForcedChain(s, s.week).allowed) return null;
     const ev = matchKneadingEvent(s, { action, stageId: this.stage.id, phase: this.phase, weather: s.weather });
     if (!ev) return null;
     s.pendingKneading = { id: ev.id, week: s.week };
+    recordForcedChain(s, `kneading:${ev.id}`, s.week);
     return ev;
   }
 

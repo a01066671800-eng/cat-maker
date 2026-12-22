@@ -1,7 +1,7 @@
-// musa_expedition_data_v41.js — v4.1 무사수행 (타일 탐험 미니 RPG) 코스·스킬·전투 순수 로직
+// musa_expedition_data_v41.js — v4.1.1 영역 확장 (타일 탐험 미니 RPG · 구 파일명/함수명 하위호환 유지) 코스·스킬·전투 순수 로직
 //
 //  · 4개 테마 코스(골목길·시장 뒷골목·공원 숲·지붕 능선), 각 코스 9칸 타일 보드:
-//      🚩 시작 → 🐾 일반 → 🎁 보물상자 → 🛒 숨은 상인 → ⚔️ 야생 전투 → 🐾 일반 → ⚔️ 야생 전투 → 👑 구역 보스 → 🏁 완주
+//      🚩 시작 → 🐾 일반 → 🎁 보물상자 → 🛒 숨은 상인 → ⚔️ 텃세 대결 → 🐾 일반 → ⚔️ 텃세 대결 → 👑 구역 대장냥 → 🏁 완주(내 구역 확보)
 //  · 턴제 미니 배틀: 할퀴기(야생) · 회피반격(호기심) · 위협포효(순응) 3종 스킬,
 //    적 성향(야생형·순응형·호기심형) 상성에 따라 피해 배율이 달라진다(강함 ×1.5 · 약함 ×0.7).
 //  · 모든 적·보스·라이벌은 수채화 스프라이트(assets/sprites/{sprite}_{pose}.webp)만 쓴다.
@@ -12,8 +12,8 @@ export const MUSA_TILE_KINDS_V41 = Object.freeze({
   paw: Object.freeze({ id: 'paw', icon: '🐾', label: '일반' }),
   chest: Object.freeze({ id: 'chest', icon: '🎁', label: '보물상자' }),
   merchant: Object.freeze({ id: 'merchant', icon: '🛒', label: '숨은 상인' }),
-  battle: Object.freeze({ id: 'battle', icon: '⚔️', label: '야생 전투' }),
-  boss: Object.freeze({ id: 'boss', icon: '👑', label: '구역 보스' }),
+  battle: Object.freeze({ id: 'battle', icon: '⚔️', label: '텃세 대결' }),
+  boss: Object.freeze({ id: 'boss', icon: '👑', label: '구역 대장냥' }),
   finish: Object.freeze({ id: 'finish', icon: '🏁', label: '완주' }),
 });
 
@@ -78,7 +78,7 @@ export const MUSA_COURSES_V41 = Object.freeze([
     unlockWeek: 1,
     accent: '#c98546',
     bg: 'bg_alley_spring',
-    desc: '아지트 앞 골목을 따라 이웃 고양이들을 만나는 첫 무사수행. 보물상자와 숨은 상인이 반겨 줍니다.',
+    desc: '아지트 앞 골목을 따라 이웃 고양이들을 만나는 첫 영역 확장. 보물상자와 숨은 상인이 반겨 줍니다.',
     tileNames: ['골목 어귀', '담장 아래 발자국', '이웃의 궤짝', '행상 수레', '길냥이 점박이', '빨래 줄 아래', '수줍은 아기냥', '골목 대장 도토리', '골목 끝 햇살'],
     wilds: [
       { id: 'alley_w1', name: '점박이 길냥이', sprite: 'calico', pose: 'angry', type: 'wild', hp: 32, atk: 7, intents: ['attack', 'feint'], reward: { coins: 8 } },
@@ -96,7 +96,7 @@ export const MUSA_COURSES_V41 = Object.freeze([
     unlockWeek: 3,
     accent: '#c46a55',
     bg: 'bg_alley_summer',
-    desc: '생선 가게와 야시장 골목 사이, 진한 냄새가 따라오는 활기찬 무사수행 코스.',
+    desc: '생선 가게와 야시장 골목 사이, 진한 냄새가 따라오는 활기찬 영역 확장 코스.',
     tileNames: ['시장 입구', '생선 상자 사이', '버려진 장바구니', '고양이 밥집 주인', '생선 도둑 고등어', '비닐 하우스 그늘', '턱시도 행상', '시장 통 행상 대장', '시장 끝 야시장'],
     wilds: [
       { id: 'market_w1', name: '생선 도둑 고등어', sprite: 'tabby', pose: 'hunt', type: 'curious', hp: 44, atk: 10, intents: ['attack', 'feint', 'guard'], reward: { coins: 11 } },
@@ -114,7 +114,7 @@ export const MUSA_COURSES_V41 = Object.freeze([
     unlockWeek: 6,
     accent: '#6e9a5c',
     bg: 'bg_alley_autumn',
-    desc: '벚나무와 풀숲이 이어진 공원 깊은 길. 숲속 고양이들이 조용히 지켜봅니다.',
+    desc: '벚나무와 풀숲이 이어진 공원 깊은 길을 누비는 영역 확장. 숲속 고양이들이 조용히 지켜봅니다.',
     tileNames: ['공원 정문', '풀숲 오솔길', '나무 밑 도토리 궤짝', '숲속 행상', '숲속 까망이', '연못가 돌다리', '하얀 민들레', '공원 벚나무 수호냥', '숲 끝 전망대'],
     wilds: [
       { id: 'park_w1', name: '숲속 까망이', sprite: 'black', pose: 'hunt', type: 'wild', hp: 54, atk: 12, intents: ['feint', 'attack', 'heavy'], reward: { coins: 14 } },
@@ -132,7 +132,7 @@ export const MUSA_COURSES_V41 = Object.freeze([
     unlockWeek: 10,
     accent: '#5f6b9e',
     bg: 'bg_alley_winter',
-    desc: '기와지붕과 담벼락을 타고 오르는 달빛 능선. 동네에서 가장 용맹한 고양이들이 모입니다.',
+    desc: '기와지붕과 담벼락을 타고 오르는 달빛 능선 영역 확장. 동네에서 가장 용맹한 고양이들이 모입니다.',
     tileNames: ['골목 지붕 오르막', '기와 위 발자국', '처마 끝 궤짝', '달빛 행상', '기와 위 고양이', '굴뚝 옆 은신처', '달빛 검은냥', '지붕 능선의 왕', '능선 끝 보름달'],
     wilds: [
       { id: 'roof_w1', name: '기와 위 고양이', sprite: 'tabby', pose: 'jump', type: 'curious', hp: 64, atk: 14, intents: ['feint', 'heavy', 'attack'], reward: { coins: 17 } },
@@ -263,7 +263,8 @@ export function resolveMusaTurn(battle, skillId) {
   const advLabel = musaTypeLabel(skill.id, enemy.type);
 
   // 1) 플레이어 공격 — 적이 방어 태세면 피해 40% 경감
-  let dmg = musaSkillPower(skill.id, player.stats, enemy.type);
+  // v4.1.1 — 상성 배율 곱셈으로 HP 가 소수(92.8/92.8)로 보이지 않게 데미지를 정수로 맞춘다
+  let dmg = Math.max(1, Math.round(musaSkillPower(skill.id, player.stats, enemy.type) || 0));
   if (intent.type === 'guard') dmg = Math.max(1, Math.round(dmg * 0.6));
   enemy.hp = Math.max(0, enemy.hp - dmg);
 
@@ -316,7 +317,7 @@ export function resolveMusaTurn(battle, skillId) {
   } else if (player.hp <= 0) {
     battle.over = true;
     battle.winner = 'enemy';
-    lines.push(`💦 ${enemy.name}에게 밀려났다… 무사수행이 여기서 끝난다.`);
+    lines.push(`💦 ${enemy.name}에게 밀려났다… 영역 확장이 여기서 끝난다.`);
   }
   battle.log.push(...lines);
   return {

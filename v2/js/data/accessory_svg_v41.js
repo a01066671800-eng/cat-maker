@@ -28,8 +28,9 @@ export const ACCESSORY_POSE_LAYOUT_V41 = Object.freeze({
   jump: Object.freeze({
     head: Object.freeze({ xFrac: 0.23, yFrac: 0.335, wFrac: 0.54 }),
     face: Object.freeze({ xFrac: 0.23, yFrac: 0.375, wFrac: 0.42 }),
-    neck: Object.freeze({ xFrac: 0.33, yFrac: 0.55, wFrac: 0.46 }),
-    chest: Object.freeze({ xFrac: 0.37, yFrac: 0.66, wFrac: 0.22 }),
+    // v4.1.1 — 달리기/점프 자세: 목 앵커가 입·턱 쪽에 붙던 오차 수정 (머리 뒤쪽 목·가슴 위로)
+    neck: Object.freeze({ xFrac: 0.45, yFrac: 0.60, wFrac: 0.48 }),
+    chest: Object.freeze({ xFrac: 0.42, yFrac: 0.69, wFrac: 0.22 }),
     back: Object.freeze({ xFrac: 0.52, yFrac: 0.34, wFrac: 0.50 }),
   }),
   hunt: Object.freeze({
@@ -42,8 +43,9 @@ export const ACCESSORY_POSE_LAYOUT_V41 = Object.freeze({
   angry: Object.freeze({
     head: Object.freeze({ xFrac: 0.27, yFrac: 0.45, wFrac: 0.52 }),
     face: Object.freeze({ xFrac: 0.27, yFrac: 0.48, wFrac: 0.38 }),
-    neck: Object.freeze({ xFrac: 0.36, yFrac: 0.55, wFrac: 0.44 }),
-    chest: Object.freeze({ xFrac: 0.38, yFrac: 0.66, wFrac: 0.22 }),
+    // v4.1.1 — 으르렁 자세도 목 앵커를 벌린 입에서 목덜미 쪽으로 살짝 내림
+    neck: Object.freeze({ xFrac: 0.45, yFrac: 0.64, wFrac: 0.42 }),
+    chest: Object.freeze({ xFrac: 0.42, yFrac: 0.69, wFrac: 0.22 }),
     back: Object.freeze({ xFrac: 0.54, yFrac: 0.42, wFrac: 0.48 }),
   }),
 });

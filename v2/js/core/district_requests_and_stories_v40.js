@@ -655,16 +655,32 @@ export function resolveSerialEpisodeChoice(state = {}, storyId, episodeNumber, c
   const choice = epObj.choices[choiceIndex] || epObj.choices[0];
   const rw = choice.reward || {};
 
-  if (rw.coins) state.coins = clampCoinV40(state.coins + rw.coins);
+  // v4.1.1 — 보상 칩은 요청값이 아니라 실제 반영분(상한 클램프 후)만 보여 준다 (유대 500 상한 시 '+유대' 숨김)
+  const applied = {};
+  if (rw.coins) {
+    const beforeCoins = Number(state.coins ?? 0);
+    state.coins = clampCoinV40(beforeCoins + rw.coins);
+    const got = Math.round(Number(state.coins ?? 0) - beforeCoins);
+    if (got) applied.coins = got;
+  }
   if (rw.rep) {
     state.districtRep[story.districtId] = (state.districtRep[story.districtId] || 0) + rw.rep;
+    if (rw.rep) applied.rep = rw.rep;
   }
   for (const k of ['obedience', 'wild', 'curiosity', 'bond', 'stamina', 'mood']) {
     if (typeof rw[k] === 'number') {
       if (k === 'mood') {
+        const beforeMood = typeof state.mood === 'number' ? state.mood : null;
         addMoodV40(state, rw[k]);
+        if (beforeMood !== null) {
+          const got = Math.round(state.mood - beforeMood);
+          if (got) applied.mood = got;
+        }
       } else {
-        state.stats[k] = Math.max(0, Math.min(statCapV40(k), Number(state.stats[k] ?? 0) + rw[k]));
+        const beforeStat = Number(state.stats[k] ?? 0);
+        state.stats[k] = Math.max(0, Math.min(statCapV40(k), beforeStat + rw[k]));
+        const got = Math.round(Number(state.stats[k] ?? 0) - beforeStat);
+        if (got) applied[k] = got;
       }
     }
   }
@@ -676,7 +692,8 @@ export function resolveSerialEpisodeChoice(state = {}, storyId, episodeNumber, c
     story,
     episode: epObj,
     choice,
-    reward: rw,
+    reward: applied,
+    rewardRequested: rw,
     isSeriesComplete: episodeNumber >= story.episodes.length,
   };
 }

@@ -1038,6 +1038,11 @@ export function openPmStageRunner(options = {}) {
   planLineEl.className = 'pm40-plan-line';
   planLineEl.dataset.planLine = '1';
 
+  // v4.1.1 — 실행 전 보상 차이를 숫자로: 자동 100% 예고 바로 아래에 직접 130% 예고를 나란히
+  const planDirectEl = document.createElement('div');
+  planDirectEl.className = 'pm40-plan-line pm40-plan-line--direct';
+  planDirectEl.dataset.planDirectLine = '1';
+
   const lastResultEl = document.createElement('div');
   lastResultEl.className = 'pm40-last-result';
   lastResultEl.dataset.lastResult = '1';
@@ -1050,9 +1055,9 @@ export function openPmStageRunner(options = {}) {
 
   const manualHint = document.createElement('div');
   manualHint.className = 'pm40-manual-hint';
-  manualHint.textContent = '🔥 직접 플레이로 클리어하면 성장·엽전 130% (+30% 추가)!';
+  manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
 
-  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, lastResultEl, manualBtn, manualHint);
+  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, planDirectEl, lastResultEl, manualBtn, manualHint);
   backdrop.appendChild(modal);
   host.appendChild(backdrop);
 
@@ -1142,7 +1147,7 @@ export function openPmStageRunner(options = {}) {
     stage.style.backgroundImage = theme.bgUrl
       ? `url("${theme.bgUrl}"), ${theme.bgGradient}`
       : theme.bgGradient;
-    badge.textContent = `${idx + 1}칸 · ${theme.label} (100%)`;
+    badge.textContent = `${idx + 1}칸 · ${theme.label} · 자동 100%`;
 
     // v4.0.5 → v4.0.6 — 활동별 포즈 스프라이트·배경·움직임·이펙트 메타
     stage.dataset.activityId = slot.activityId || slot.id || '';
@@ -1193,9 +1198,14 @@ export function openPmStageRunner(options = {}) {
       const entries = formatPopupEntries(autoRewards);
       planText = entries.length ? entries.map((x) => x.text.replace('🪙 ', '')).join(' · ') : theme.label;
     }
-    planLineEl.textContent = `📋 이번 칸 예고: ${planText}`;
+    planLineEl.textContent = `📋 이번 칸 예고: ${planText} · 🤖 자동 100%`;
     planLineEl.dataset.planStats = JSON.stringify(slot.planStats || slot.rewards || {});
     planLineEl.dataset.planCoins = String(slot.planCoins != null ? slot.planCoins : (slot.rewards && slot.rewards.coins) || 0);
+    // v4.1.1 — 직접 플레이 130% 숫자 예고 (schedule_ui 가 계산해 넘긴 directText)
+    const directText = slot.directText || '';
+    planDirectEl.textContent = directText ? `✋ 직접 130%면: ${directText}` : '';
+    planDirectEl.dataset.planDirect = directText;
+    planDirectEl.hidden = !directText;
 
     updateCountdown();
     manualBtn.disabled = !options.launchManualMinigame && !slot.onManual;

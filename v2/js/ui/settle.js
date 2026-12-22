@@ -178,8 +178,32 @@ export function openSettle(shell) {
           })()
         : null,
       (res.newlyUnlockedMinigames || []).length
-        ? el('div', { class: 'town-tip v3-settle-unlock', 'data-settle-new-unlock': String(res.newlyUnlockedMinigames.length), text: `🎮 새 미니게임 해금: ${res.newlyUnlockedMinigames.map((m) => `${m.emoji} ${m.title}`).join(' · ')} (${res.unlockedCount}/17종)` })
+        ? el('div', { class: 'town-tip v3-settle-unlock', 'data-settle-new-unlock': String(res.newlyUnlockedMinigames.length), text: `🎮 새 미니게임 열림: ${res.newlyUnlockedMinigames.map((m) => `${m.emoji} ${m.title}`).join(' · ')}` })
         : null,
+      // v4.1.1 — 강제로 띄우지 않은 이야기(꿈·서사)는 주간 결산 뒤 '원하면 펼쳐 보는' 접힌 목록으로만 조용히 안내
+      (() => {
+        const arc = typeof engine.journalArchive === 'function' ? engine.journalArchive() : null;
+        if (!arc) return null;
+        const wk = res.finishedWeek;
+        const dreams = (arc.dreams || []).filter((d) => d && d.week === wk);
+        const stories = (arc.narratives || []).filter((n) => n && n.week === wk);
+        const total = dreams.length + stories.length;
+        if (!total) return null;
+        return el('details', { class: 'settle-archive', 'data-settle-archive': String(total) }, [
+          el('summary', { text: `📖 이번 주에 미뤄 둔 이야기 ${total}편 (원할 때 펼쳐 보기)` }),
+          ...dreams.map((d) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'dream', text: `🌙 ${d.title || '꿈'}` })),
+          ...stories.map((n) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'story', text: `📖 ${n.title || '이야기'}` })),
+          el('button', {
+            type: 'button',
+            class: 'btn ghost small settle-archive-open',
+            'data-settle-archive-open': '1',
+            text: '수첩에서 펼쳐 보기',
+            onclick: () => {
+              import('./v35_journal_ui.js').then((m) => m.openV35JournalSheet(shell));
+            },
+          }),
+        ]);
+      })(),
       res.contest
         ? el('div', { class: 'town-tip v3-settle-contest', 'data-settle-contest': res.contest.rank, text: `${res.contest.emoji} ${res.contest.title} — ${res.contest.rank} (${res.contest.score}점 · 엽전 +${res.contest.rewardCoins})` })
         : null,

@@ -128,7 +128,7 @@ export function openEnding(shell, ending) {
         }),
       ]);
       shareHost.innerHTML = '';
-      shareHost.appendChild(el('div', { class: 'section-title' }, ['공유 카드', el('span', { text: '폴라로이드 720×960' })]));
+      shareHost.appendChild(el('div', { class: 'section-title' }, ['공유 카드', el('span', { text: '폴라로이드 카드' })]));
       shareHost.appendChild(preview);
       shareHost.appendChild(row);
     })

@@ -349,6 +349,24 @@ export class Shell {
 
   toast(msg, ms = 1900) {
     if (!this.toastEl) return;
+    // v4.1.1 — 토스트가 상단 HUD(아지트 헤더)·시트 제목·엔딩 제목·하단 버튼을 가리지 않도록 위치를 계산한다.
+    //   · 시트/오버레이가 열려 있으면 CSS 규칙(시트 위쪽 여백 / 중앙 오버레이는 하단)을 그대로 쓴다.
+    //   · 메인 아지트에서는 실제 헤더 높이(.azit-top)를 재서 그 바로 아래에 띄운다.
+    try {
+      const t = this.toastEl;
+      t.style.top = '';
+      t.style.bottom = '';
+      const overlayOpen = this.overlayEl && !this.overlayEl.hidden;
+      if (!overlayOpen && document.querySelector('#app.is-home')) {
+        const anchor = document.querySelector('.azit-top');
+        if (anchor) {
+          const b = anchor.getBoundingClientRect();
+          if (b.height > 0) t.style.top = `${Math.round(b.bottom + 8)}px`;
+        }
+      }
+    } catch (err) {
+      /* 위치 계산 실패 시 CSS 기본값을 쓴다 */
+    }
     this.toastEl.textContent = msg;
     this.toastEl.classList.add('show');
     clearTimeout(this._toastTimer);

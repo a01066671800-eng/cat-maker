@@ -2,7 +2,7 @@
 // 〈길냥이 메이커 2.0〉 v3.5 — 강제 서사·꿈 화면 피로도 제거 & 개발용 문구 전수 제거
 // (대선(@daeseon9) 님 비서 모듈 원문 v35_narrative_cleanup.js 를 v2_rebuild 상태·화면에 맞춰 적용)
 //
-// 1) 꿈 이벤트(dream): 자동 팝업 최소 간격 4주(DREAM_MIN_INTERVAL_WEEKS = 4)
+// 1) 꿈 이벤트(dream): 자동 팝업 최소 간격 8주(DREAM_MIN_INTERVAL_WEEKS = 8)
 //    · 4주 미만은 자동 팝업 대신 수첩(dreamArchive) 적재 + 읽지 않음 배지(unreadDreamIds)
 // 2) 강제 서사: 핵심 마일스톤(첫 개안·성장 단계 전환 등) 외 일반 돌발 서사는 주 1회 이하
 //    · X 닫기 / 1탭 건너뛰기 시 즉시 종료(dismissNarrativeV35) → 같은 주차 재노출 차단
@@ -13,7 +13,8 @@
  * 1. 상태 초기화
  * ========================================================================= */
 
-export const DREAM_MIN_INTERVAL_WEEKS = 4;
+// v4.1.1 — 꿈 자동 팝업 최소 간격 4주 → 8주 (강제 서사 빈도 절반)
+export const DREAM_MIN_INTERVAL_WEEKS = 8;
 
 export const CORE_MILESTONE_IDS = new Set([
   'first_eye_open',

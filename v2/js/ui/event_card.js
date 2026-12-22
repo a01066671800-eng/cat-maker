@@ -4,6 +4,7 @@ import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, eventBgFit, rar
 import { catSpriteEl, catCutForResult, catCutForEvent } from './cat_sprite.js';
 import { STAT_LABEL, fillWeekTokens } from '../core/store.js';
 import { NODE_META, TOWN_NODES } from '../data/town_map.js';
+import { filterCappedGainsV411 } from '../core/stat_display_v411.js';
 import { assetUrl } from './dom.js';
 // v2.6 P1 — 문구·오타 정규화 가드 (영문 스탯 키·건너뛰여요·띄어쓰기 깨짐)
 import { polishGameText } from '../core/polish_and_unique_events.js';
@@ -163,7 +164,9 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
       body.appendChild(el('div', { class: 'ev-gift', text: `🌈 특수 기상 보너스로 엽전 +${weatherCoins}을 얻었어요!` }));
     }
     for (const m of rareMoments || []) {
-      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
+      // v4.1.1 — 유대가 상한(500)이면 증가 표시를 숨긴다
+      const bondGain = Number(filterCappedGainsV411(eState, { bond: m.bonusBond || 0 }).bond || 0);
+      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption}${bondGain > 0 ? ` (유대 +${bondGain})` : ''}` }));
       const artCard = rareArtCard(m, shell.engine);
       if (artCard) body.appendChild(artCard);
     }
@@ -198,7 +201,9 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
       body.appendChild(el('div', { class: 'ev-gift', text: `🎁 선물을 주웠어요: ${gift.emoji} ${gift.name} — 동네 이웃에게 전하면 답례 편지를 받을 수 있어요.` }));
     }
     for (const m of rareMoments || []) {
-      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption} (유대 +${m.bonusBond})` }));
+      // v4.1.1 — 유대가 상한(500)이면 증가 표시를 숨긴다
+      const bondGain = Number(filterCappedGainsV411(eState, { bond: m.bonusBond || 0 }).bond || 0);
+      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption}${bondGain > 0 ? ` (유대 +${bondGain})` : ''}` }));
       const artCard = rareArtCard(m, shell.engine);
       if (artCard) body.appendChild(artCard);
     }

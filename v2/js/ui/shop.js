@@ -230,7 +230,7 @@ export function openShop(shell) {
           el('span', { class: 'ico', text: '🎀' }),
           el('span', { class: 'txt' }, [
             el('b', { text: '액세서리 미리보기로 바로 착용하기' }),
-            el('span', { text: `고양이 몸에 수채화 SVG 파츠로 올라간 미리보기 · 착용 중 ${(s.equippedAccessories || []).length}개` }),
+            el('span', { text: `고양이 몸에 액세서리를 입혀 보는 미리보기 · 착용 중 ${(s.equippedAccessories || []).length}개` }),
           ]),
           el('span', { class: 'arr', text: '›' }),
         ])

@@ -5,7 +5,7 @@
 //
 // 1) 보상 배율 (대선님 확정 수치):
 //    - skip(⚡ 번개 건너뛰기 / BABY_SKIP_WEIGHT): 0.70
-//    - miss(실패/아쉬움): 0.80
+//    - miss(실패/아쉬움/C등급/0점): v4.1.1 — 성장·엽전 0 (직접 플레이 실패가 수치로 체감되게)
 //    - good(성공): 1.00
 //    - great(대성공): 1.20
 //    - 음수 소모(체력·배부름·청결·건강 등)는 100% 그대로 유지
@@ -81,7 +81,9 @@ export function getRewardMultiplier(grade, skipped = false) {
  */
 export function calculateScaledOutcome(baseOutcome = {}, grade = 'good', skipped = false) {
   const normalizedGrade = normalizeOutcomeGrade(grade, skipped);
-  const multiplier = getRewardMultiplier(normalizedGrade, skipped);
+  // v4.1.1 — 미니게임 실패·0점·최하위(아쉬움/실패/C): 성장·엽전 보상 0 (음수 소모는 그대로 100% 유지)
+  const zeroedForFail = normalizedGrade === 'miss';
+  const multiplier = zeroedForFail ? 0 : getRewardMultiplier(normalizedGrade, skipped);
   const isDirectPlaySuccess = !skipped && normalizedGrade !== 'skip' && DIRECT_PLAY_GRADES.has(normalizedGrade);
 
   const scaledStats = {};
@@ -93,13 +95,15 @@ export function calculateScaledOutcome(baseOutcome = {}, grade = 'good', skipped
     } else if (num < 0) {
       // 체력·배부름·청결 등 음수 소모는 100% 유지 (배율 미적용)
       scaledStats[key] = Math.round(num);
+    } else if (zeroedForFail) {
+      scaledStats[key] = 0;
     } else {
       scaledStats[key] = Math.round(num * multiplier);
     }
   }
 
   const baseCoins = Number(baseOutcome.coins ?? 0);
-  const scaledCoins = baseCoins > 0 ? Math.round(baseCoins * multiplier) : 0;
+  const scaledCoins = baseCoins > 0 && !zeroedForFail ? Math.round(baseCoins * multiplier) : 0;
 
   const directCoinBonus = isDirectPlaySuccess
     ? Number(baseOutcome.directCoinBonus ?? (normalizedGrade === 'great' ? DIRECT_COIN_BONUS.great : DIRECT_COIN_BONUS.good))
@@ -111,6 +115,7 @@ export function calculateScaledOutcome(baseOutcome = {}, grade = 'good', skipped
   return {
     grade: normalizedGrade,
     skipped: normalizedGrade === 'skip',
+    zeroedForFail,
     multiplier,
     isDirectPlaySuccess,
     stats: scaledStats,
@@ -332,7 +337,7 @@ export const RIVAL_TRIALS = Object.freeze([
     week: 20,
     stage: 'adolescent',
     rivalName: '삼색이 대장',
-    title: '청소년냥 첫 영역 평가전: 지붕 위 달리기',
+    title: '첫 영역 평가전: 지붕 위 달리기',
     checkStat: 'wild',
     targetValue: 110,
     secondaryStat: 'stamina',
@@ -345,7 +350,7 @@ export const RIVAL_TRIALS = Object.freeze([
     week: 28,
     stage: 'adolescent',
     rivalName: '시장터 치즈냥',
-    title: '청소년냥 중간 평가전: 단골집 애교 대결',
+    title: '중간 평가전: 단골집 애교 대결',
     checkStat: 'obed',
     targetValue: 145,
     secondaryStat: 'bond',
@@ -358,7 +363,7 @@ export const RIVAL_TRIALS = Object.freeze([
     week: 38,
     stage: 'adult',
     rivalName: '검은 그림자 턱시도',
-    title: '어른냥 1차 평가전: 밤골목 순찰전',
+    title: '1차 평가전: 밤골목 순찰전',
     checkStat: 'curious',
     targetValue: 220,
     secondaryStat: 'wild',
@@ -371,7 +376,7 @@ export const RIVAL_TRIALS = Object.freeze([
     week: 48,
     stage: 'adult',
     rivalName: '전설의 고등어 태비',
-    title: '어른냥 최종 평가전: 동네 왕좌 결정전',
+    title: '최종 평가전: 동네 왕좌 결정전',
     checkStat: 'bond',
     targetValue: 280,
     secondaryStat: 'health',

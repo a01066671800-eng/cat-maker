@@ -1,6 +1,6 @@
-// v35_journal_ui.js — v3.5 수첩: 꿈 아카이브(4주 간격 · 알림 배지) · 강제 서사 다시보기 · 주간 일기 · v4.1 수확제 트로피
+// v35_journal_ui.js — v3.5 수첩: 꿈 아카이브(간격 · 알림 배지) · 강제 서사 다시보기 · 주간 일기 · v4.1.1 길냥이 타이틀전 트로피
 import { el } from './dom.js';
-// v4.1 — 수확제 트로피 진열(품평회 창과 같은 목록 조각)
+// v4.1.1 — 길냥이 타이틀전 트로피 진열(타이틀전 창과 같은 목록 조각)
 import { buildTrophyList } from './harvest_contest_v41.js';
 
 const STYLE_ID = 'v35-journal-style';
@@ -135,11 +135,11 @@ export function openV35JournalSheet(shell) {
       body.appendChild(list);
     }
 
-    // 4) v4.1 — 수확제(계절 품평회) 보유 트로피
+    // 4) v4.1.1 — 길냥이 타이틀전 보유 트로피
     const trophies = Array.isArray(s.trophies) ? s.trophies : [];
-    body.appendChild(el('h4', { class: 'v35-journal-section-title', 'data-journal-trophy-count': String(trophies.length), text: `🏆 수확제 트로피 ${trophies.length}개 · 명성 ${s.fame || 0}` }));
+    body.appendChild(el('h4', { class: 'v35-journal-section-title', 'data-journal-trophy-count': String(trophies.length), text: `🏆 길냥이 타이틀전 트로피 ${trophies.length}개 · 명성 ${s.fame || 0}` }));
     if (!trophies.length) {
-      body.appendChild(el('div', { class: 'v35-journal-empty', 'data-journal-trophy-empty': '1', text: '아직 수확제 트로피가 없어요. 동네 > 🏆 수확제(계절 품평회)에서 종목별 대결에 참가해 보세요.' }));
+      body.appendChild(el('div', { class: 'v35-journal-empty', 'data-journal-trophy-empty': '1', text: '아직 길냥이 타이틀전 트로피가 없어요. 동네 > 🏆 길냥이 타이틀전(11·23·35·47주)에서 종목별 대결에 참가해 보세요.' }));
     } else {
       body.appendChild(buildTrophyList(trophies, { limit: 20 }));
     }

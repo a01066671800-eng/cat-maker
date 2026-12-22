@@ -33,6 +33,7 @@ import { resolveNonRepeatingScene } from '../core/v3_bridge_and_polish.js';
 import { seasonName } from '../core/store.js';
 // v3.3 P0-1 — 스케줄 활동 생활 수치 미리보기(원문 ACTIVITY_LIFE_DELTAS)
 import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
+import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 
 const STYLE_ID = 'v3-schedule-style';
 
@@ -165,24 +166,56 @@ function fmtMult(v) {
   return `${Number.isInteger(n * 10) ? n.toFixed(1) : n}x`;
 }
 
-function statPreviewLine(activity, slotIndex, state) {
-  const g = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공' });
+/**
+ * v4.1.1 — 보상 미리보기 (배율별 수치)
+ *  · boost=1   → 🤖 자동 진행 100% (성공 기준)
+ *  · boost=1.3 → ✋ 직접 플레이 130% — 실제 applyScheduleSlot 의 directPlayBoost 와 같은 규칙(양수 성장·엽전만 ×1.3 반올림)
+ */
+function _previewGrowth(activity, slotIndex, state) {
+  // rng 고정(0.5) — 미리보기 숫자가 렌더링마다 흔들리지 않고, 자동 100%와 직접 130%가 같은 기준값을 쓴다
+  return computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공', rng: () => 0.5 });
+}
+
+function statPreviewParts(activity, slotIndex, state, boost = 1) {
+  const g = _previewGrowth(activity, slotIndex, state);
   const parts = [];
   for (const [k, v] of Object.entries(g.statDelta)) {
     if (!v) continue;
     if (k === 'stamina') continue; // v3.3 — 체력은 ACTIVITY_LIFE_DELTAS 로 표시
-    parts.push(`${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`);
+    let n = Math.round(Number(v) || 0);
+    if (boost > 1 && n > 0) n = Math.round(n * boost);
+    if (n > 0) {
+      // v4.1.1 — 상한(500·체력 100)에 닿은 능력치는 증가 예고를 숨긴다 (남은 만큼만)
+      const cap = capOfStatV411(k);
+      if (Number.isFinite(cap)) {
+        const cur = currentOfStatV411(state, k);
+        if (cur >= cap) continue;
+        n = Math.min(n, cap - cur);
+      }
+    }
+    if (!n) continue;
+    parts.push(`${STAT_LABEL[k] || k} ${n > 0 ? '+' : ''}${n}`);
   }
-  // v3.3 P0-1 — 배부름·청결·건강·체력 생활 수치 변화를 함께 보여 준다
+  // v3.3 P0-1 — 배부름·청결·건강·체력 생활 수치 변화를 함께 보여 준다 (배율 대상 아님)
   const life = getActivityLifeDelta(activity.id) || {};
   if (life.fullness) parts.push(`배부름 ${life.fullness > 0 ? '+' : ''}${life.fullness}`);
   if (life.cleanliness) parts.push(`청결 ${life.cleanliness > 0 ? '+' : ''}${life.cleanliness}`);
   if (life.health) parts.push(`건강 ${life.health > 0 ? '+' : ''}${life.health}`);
   if (life.stamina) parts.push(`체력 ${life.stamina > 0 ? '+' : ''}${life.stamina}`);
-  if (g.coinGain) parts.push(`엽전 +${g.coinGain}`);
+  let coins = Math.round(Number(g.coinGain) || 0);
+  if (boost > 1 && coins > 0) coins = Math.round(coins * boost);
+  if (coins) parts.push(`엽전 +${coins}`);
   if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
   if (g.moodDelta) parts.push(`기분 +${g.moodDelta}`);
   return parts.join(' · ');
+}
+
+function statPreviewLine(activity, slotIndex, state) {
+  return statPreviewParts(activity, slotIndex, state, 1);
+}
+
+function statPreviewLineDirect(activity, slotIndex, state) {
+  return statPreviewParts(activity, slotIndex, state, 1.3);
 }
 
 /* =========================================================================
@@ -197,6 +230,7 @@ export function openScheduleModal(shell) {
   if (typeof e.recordActualTouch === 'function') e.recordActualTouch('schedule_open', '이번 주 스케줄');
 
   let editingSlot = null;
+  let footEl = null; // v4.1.1 — 실행 버튼 줄은 스크롤 본문 밖(시트 하단 고정)에 둔다
   const body = el('div', { class: 'sheet-body v3-sched-body' });
   const sheet = el('div', { class: 'sheet v3-schedule-sheet' }, [
     el('div', { class: 'sheet-head' }, [el('h3', { text: '📅 이번 주 스케줄' })]),
@@ -218,7 +252,7 @@ export function openScheduleModal(shell) {
       el('div', { class: 'v3-sched-meta' }, [
         el('span', { class: 'v3-meta-chip', text: `${info.week}주차 · ${seasonBadge(e.seasonId)}` }),
         el('span', { class: 'v3-meta-chip stage', 'data-stage-chip': '1', text: `성장 단계 ${info.stageLabel}` }),
-        el('span', { class: 'v3-meta-chip', 'data-unlock-chip': '1', text: `🎮 해금 ${info.unlockedCount}/${info.totalMinigames}종` }),
+        el('span', { class: 'v3-meta-chip', 'data-unlock-chip': '1', text: `🎮 미니게임 ${info.unlockedCount}종 열림` }),
       ])
     );
 
@@ -243,8 +277,16 @@ export function openScheduleModal(shell) {
       el('div', {
         class: 'v3-next-unlock',
         text: upcoming
-          ? `다음 해금: ${upcoming.unlockWeek}주차 ${upcoming.emoji} ${upcoming.title} (4주 간격 순차 해금)`
-          : '17종 미니게임 전부 해금 완료!',
+          ? `다음 미니게임: ${upcoming.unlockWeek}주차 ${upcoming.emoji} ${upcoming.title}`
+          : '미니게임을 모두 열었어요!',
+      })
+    );
+    // v4.1.1 — 실행 전 보상 차이를 숫자로 안내 (자동 100% vs 직접 130%, 실패·0점은 0)
+    body.appendChild(
+      el('div', {
+        class: 'v3-slot-dual-guide',
+        'data-dual-reward-guide': '1',
+        text: '🤖 자동 진행 = 보상 100% · ✋ 직접 플레이 성공 = 성장·엽전 130% (+30%) · 직접 실패·0점 = 보상 0',
       })
     );
 
@@ -362,7 +404,8 @@ export function openScheduleModal(shell) {
             el('span', { class: 'v3-slot-game', 'data-minigame-id': p.minigameId }, [
               `🎮 ${mg.emoji} ${mg.title}`,
             ]),
-            el('span', { class: 'v3-slot-statline', text: statPreviewLine(a, p.slotIndex, s) }),
+            el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLine(a, p.slotIndex, s), text: `🤖 자동 100%: ${statPreviewLine(a, p.slotIndex, s)}` }),
+            el('span', { class: 'v3-slot-statline v3-slot-statline--direct', 'data-slot-direct-preview': statPreviewLineDirect(a, p.slotIndex, s), text: `✋ 직접 130%: ${statPreviewLineDirect(a, p.slotIndex, s)}` }),
           ]),
           el('span', { class: 'v3-slot-edit', text: editingSlot === p.slotIndex ? '접기 ▴' : '변경 ▾' }),
         ]
@@ -429,7 +472,7 @@ export function openScheduleModal(shell) {
     const unlockInfo = getUnlockedMinigames(info.week);
     const unlockedIds = new Set(unlockInfo.unlocked.map((m) => m.id));
     const unlockDetails = el('details', { class: 'v3-sched-unlocks', 'data-unlock-list': '1' }, [
-      el('summary', { text: `🎮 미니게임 해금 목록 ${unlockInfo.unlocked.length}/${unlockInfo.total}종 (탭해서 펼치기)` }),
+      el('summary', { text: `🎮 미니게임 도감 — 열린 ${unlockInfo.unlocked.length}종 (탭해서 펼치기)` }),
       el(
         'div',
         { class: 'v3-unlock-grid' },
@@ -469,7 +512,10 @@ export function openScheduleModal(shell) {
         }
       },
     });
-    body.appendChild(el('div', { class: 'sheet-foot v3-sched-foot' }, [runBtn]));
+    // v4.1.1 — 보상 비교(자동 100%·직접 130%) 줄이 늘어나도 '▶ 이번 주 스케줄 실행' 버튼이 스크롤에 묻히지 않게 시트 하단에 고정한다
+    if (footEl && footEl.parentNode) footEl.parentNode.removeChild(footEl);
+    footEl = el('div', { class: 'sheet-foot v3-sched-foot' }, [runBtn]);
+    sheet.appendChild(footEl);
   }
 
   render();
@@ -503,7 +549,7 @@ function showSlotIntro(shell, info) {
         el('p', { class: 'v3-intro-desc', text: activity.desc }),
         el('div', { class: 'v3-intro-game' }, [
           `🎮 ${minigame.emoji} ${minigame.title}`,
-          el('span', { class: 'unlock', text: `해금 ${totalUnlocked}/17종` }),
+          el('span', { class: 'unlock', text: `미니게임 ${totalUnlocked}종 열림` }),
         ]),
         el('div', { class: 'v3-intro-preview', text: `예상 성장: ${statPreviewLine(activity, slotIndex, shell.engine.state)}` }),
       ]),
@@ -599,8 +645,17 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     const planStats = {};
     for (const [k, v] of Object.entries(preview.statDelta || {})) {
       if (k === 'stamina') continue; // 체력은 생활 델타(v33)로 적용되므로 아래 life 값으로 안내
-      const n = Math.round(Number(v) || 0);
+      let n = Math.round(Number(v) || 0);
       if (!n) continue;
+      if (n > 0) {
+        // v4.1.1 — 상한에 닿은 능력치의 증가 예고는 0으로 (증가 표시 숨김)
+        const cap = capOfStatV411(k);
+        if (Number.isFinite(cap)) {
+          const cur = currentOfStatV411(st, k);
+          if (cur >= cap) continue;
+          n = Math.min(n, cap - cur);
+        }
+      }
       rewardsPreview[k] = n; // 양수(성장)와 음수(시소 트레이드오프) 모두 실제 결과대로 표시
       planStats[k] = n;
     }
@@ -638,6 +693,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       zzz: !!profile.zzz,
       catLines: profile.lines || [],
       planText: planParts.join(' · '),
+      directText: statPreviewLineDirect(activity, i, st),
       planStats,
       planCoins: rewardsPreview.coins || 0,
       rewards: rewardsPreview,
@@ -686,7 +742,8 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const gradeNorm = String(payload.grade || '').split(' ')[0] || '성공';
         const skipped = !!payload.skipped;
         const isMiss = gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail';
-        const rewardMult = skipped ? LIGHTNING_SKIP_RATIO : isMiss ? 0.8 : 1.3;
+        // v4.1.1 — 직접 플레이 실패/0점은 보상 0 (자동 100%가 안전판)
+        const rewardMult = skipped ? LIGHTNING_SKIP_RATIO : isMiss ? 0 : 1.3;
         return {
           cleared: !skipped && !isMiss,
           grade: gradeNorm,
@@ -702,9 +759,11 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const isManual = res.mode === 'manual';
         const outcome = res.manualOutcome || null;
         const skipped = isManual && !!(outcome && outcome.skipped);
-        const gradeNorm = !isManual ? '성공' : skipped ? '성공' : String(outcome?.grade || '성공').split(' ')[0] || '성공';
-        const miss = isManual && !skipped && (gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail');
-        const boost = isManual && !skipped && !miss ? 1.3 : 1;
+        // v4.1.1 — 미니게임을 열었다가 그만두기로 돌아온 경우는 실패가 아니라 자동 100%와 같은 결과로 처리
+        const cancelled = isManual && !!(outcome && outcome.cancelled);
+        const gradeNorm = !isManual || cancelled ? '성공' : skipped ? '성공' : String(outcome?.grade || '성공').split(' ')[0] || '성공';
+        const miss = isManual && !cancelled && !skipped && (gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail');
+        const boost = isManual && !cancelled && !skipped && !miss ? 1.3 : 1;
         const entry = e.applyScheduleSlot({
           activityId: plan.activityId,
           minigameId: plan.minigameId,

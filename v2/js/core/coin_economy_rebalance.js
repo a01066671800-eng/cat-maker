@@ -8,7 +8,7 @@
 //  · 웹 테스트 단계에는 광고 SDK 가 없으므로 보상형 광고는 정직하게 '준비 중' 비활성으로만 표시한다.
 
 export const COIN_INCOME_TABLE = Object.freeze({
-  weeklyBaseAllowance: 0, // v3.1 — '골목의 인심' 고정 수입 폐지: 수입은 스케줄(동네인사/알바 +6~8) 중심으로 단일화
+  weeklyBaseAllowance: 4, // v4.1.1 — '골목의 인심' 주 4엽전: 영역 확장·타이틀전을 안 해도 기본 돌봄·주간 스케줄만으로 52주를 버틸 수 있게
   questCoinScale: 0.5, // v2.5 — 기본 주간 의뢰 엽전 보상 배율
   extraQuestCoinScale: 0.4, // v2.5 — 확장 주간 의뢰 엽전 보상 배율 (14~26 → 6~10)
   festivalCoinScale: 0.35, // v2.5 — 계절 축제 효과 엽전 배율

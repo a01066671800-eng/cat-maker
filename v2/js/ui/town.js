@@ -20,9 +20,10 @@ import { t } from '../data/i18n_ui_data.js';
 // v4.0 — 동네 4개 구역 민원 해결 패널 · 3~4화 연작 스토리
 import { DISTRICTS_V40, checkAndGetNextSerialEpisode } from '../core/district_requests_and_stories_v40.js';
 import { openDistrictRequestSheet, openSerialEpisode } from './district_requests_ui_v40.js';
-// v4.1 — 무사수행(타일 탐험 RPG) · 수확제(계절 품평회) 입구
+// v4.1.1 — 영역 확장(타일 탐험 RPG) · 길냥이 타이틀전(계절 1회 · 3종목) 입구
 import { openMusaExpedition } from './musa_expedition_v41.js';
-import { openHarvestContest, HARVEST_SEASON_SUGGESTION_V41 } from './harvest_contest_v41.js';
+import { openHarvestContest } from './harvest_contest_v41.js';
+import { TITLE_MATCH_WEEKS_V41, TITLE_MATCH_MIN_WEEK_V41, titleMatchEntryOf, nextTitleMatchInfo, getHarvestSeason } from '../data/harvest_contest_data_v41.js';
 
 const SEASON_ICON = { spring: '🌸', summer: '🌊', autumn: '🍁', winter: '❄️' };
 
@@ -42,7 +43,7 @@ export function mountTown(shell, root) {
   const weatherHost = el('div');
   const swHost = el('div', { class: 'weather-banner-host town-weather-banner' });
   const boardHost = el('div', { class: 'board-host' });
-  // v4.1 — 동네 상단: 무사수행 떠나기(AP 1) · 수확제(계절 품평회) 입구
+  // v4.1.1 — 동네 상단: 영역 확장 떠나기(AP 1) · 길냥이 타이틀전 입구
   const v41Host = el('div', { class: 'v41-town-gates', 'data-v41-town-gates': '1' });
   // v4.0 — 구역 민원 · 연작 스토리 입구
   const districtHost = el('div', { class: 'board-host v40-district-host', 'data-v40-district-host': '1' });
@@ -68,15 +69,15 @@ export function mountTown(shell, root) {
       class: 'v41-gate v41-gate--musa',
       'data-v41-musa-gate': '1',
       disabled: noAp ? true : undefined,
-      title: noAp ? '행동력이 부족해요 — 다음 주에 다시 떠나요' : '행동력 1을 써서 타일 탐험 무사수행을 떠납니다',
+      title: noAp ? '행동력이 부족해요 — 다음 주에 다시 떠나요' : '행동력 1을 써서 영역 확장을 떠납니다',
     }, [
       el('span', { class: 'ico', text: '⚔️' }),
       el('span', { class: 'txt' }, [
-        el('b', { text: '무사수행 떠나기 (AP 1)' }),
+        el('b', { text: '영역 확장 떠나기 (AP 1)' }),
         el('span', {
           text: noAp
             ? '행동력이 부족해요 — 이번 주를 마치거나 다음 주에 다시 떠나요'
-            : `${e.season.name} · 4개 코스(골목길·시장 뒷골목·공원 숲·지붕 능선) · 보물상자·숨은 상인·구역 보스 · 명성 ${s.fame || 0}`,
+            : `${e.season.name} · 4개 코스(골목길·시장 뒷골목·공원 숲·지붕 능선) · 보물상자·숨은 상인·구역 대장냥 · 명성 ${s.fame || 0}`,
         }),
       ]),
       el('span', { class: 'arr', text: '›' }),
@@ -90,23 +91,54 @@ export function mountTown(shell, root) {
     });
     v41Host.appendChild(musaBtn);
 
+    // v4.1.1 — 길냥이 타이틀전: 계절 축제 주간(11·23·35·47주)에만 개최 · 계절당 1회·1종목
     const trophies = Array.isArray(s.trophies) ? s.trophies.length : 0;
+    const seasonIdNow = e.seasonId;
+    const hostWeek = TITLE_MATCH_WEEKS_V41[seasonIdNow] ?? TITLE_MATCH_WEEKS_V41.spring;
+    const entry = titleMatchEntryOf(s, seasonIdNow);
+    const isHostNow = s.week === hostWeek;
+    const nextInfo = nextTitleMatchInfo(s, s.week);
+    const eligibleNow = isHostNow && !entry && s.week >= TITLE_MATCH_MIN_WEEK_V41;
+    let gateTitle;
+    let gateSub;
+    if (eligibleNow) {
+      gateTitle = '길냥이 타이틀전 출전하기';
+      gateSub = `${SEASON_ICON[seasonIdNow] || '🌸'} ${e.season.name} 타이틀전 — 3종목(애교·무술·길냥이 왕) 중 1종목 선택 · 보유 트로피 ${trophies}개`;
+    } else if (entry) {
+      gateTitle = `길냥이 타이틀전 출전 완료 · ${entry.medal || '참가'}`;
+      gateSub = `${SEASON_ICON[seasonIdNow] || '🌸'} ${e.season.name} ${entry.eventName || '타이틀전'} · ${nextInfo.label} · 보유 트로피 ${trophies}개`;
+    } else {
+      gateTitle = '길냥이 타이틀전';
+      gateSub = `${nextInfo.label}${nextInfo.season ? ` (${SEASON_ICON[nextInfo.season] || ''} ${getHarvestSeason(nextInfo.season).label} 축제 주간)` : ''} · 보유 트로피 ${trophies}개`;
+    }
     const harvestBtn = el('button', {
       type: 'button',
-      class: 'v41-gate v41-gate--harvest',
+      class: `v41-gate v41-gate--harvest${eligibleNow ? '' : ' is-away'}${entry ? ' is-done' : ''}`,
       'data-v41-harvest-gate': '1',
-      title: '계절 품평회 수확제 — 4종목 대결로 트로피와 상금을 노려요',
+      'data-title-match-state': eligibleNow ? 'open' : entry ? 'done' : 'closed',
+      'data-title-match-next': nextInfo.week == null ? '' : String(nextInfo.week),
+      title: eligibleNow
+        ? '길냥이 타이틀전 — 3종목 중 하나를 골라 트로피와 상금을 노려요'
+        : nextInfo.label,
     }, [
       el('span', { class: 'ico', text: '🏆' }),
       el('span', { class: 'txt' }, [
-        el('b', { text: '수확제 (계절 품평회)' }),
-        el('span', {
-          text: `${SEASON_ICON[e.seasonId] || '🌸'} ${e.season.name} 4종목 대결(애교·무술·퀴즈·길냥이 왕) · 보유 트로피 ${trophies}개 · 추천: ${HARVEST_SEASON_SUGGESTION_V41[e.seasonId] === 'charm' ? '꽃단장 애교 대회' : HARVEST_SEASON_SUGGESTION_V41[e.seasonId] === 'martial' ? '영역 사냥 무술제' : HARVEST_SEASON_SUGGESTION_V41[e.seasonId] === 'quiz' ? '골목 탐험 퀴즈' : '종합 길냥이 왕'}`,
-        }),
+        el('b', { text: gateTitle }),
+        el('span', { text: gateSub }),
       ]),
       el('span', { class: 'arr', text: '›' }),
     ]);
-    harvestBtn.addEventListener('click', () => openHarvestContest(shell, { season: e.seasonId }));
+    harvestBtn.addEventListener('click', () => {
+      if (!eligibleNow) {
+        shell.toast(
+          entry
+            ? `이번 ${e.season.name} 타이틀전은 이미 출전했어요. ${nextInfo.label}`
+            : `길냥이 타이틀전은 계절 축제 주간에만 열려요. ${nextInfo.label}`,
+          2000
+        );
+      }
+      openHarvestContest(shell, { season: seasonIdNow });
+    });
     v41Host.appendChild(harvestBtn);
   }
 

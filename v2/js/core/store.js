@@ -210,12 +210,13 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     lastVoice: null, // 마지막으로 재생한 고양이 음성 키
     /* --- 9차 최종 완성(영역 다툼 사료 자리 버프·전설 고양이 조우·fx 키트) --- */
     territoryBuff: null, // 사료 자리 점유 버프 { name, weeksLeft, weeklyEffect:{ fullness, foodCostDiscount }, setWeek }
-    /* --- v4.1 무사수행 · 수확제(계절 품평회) --- */
-    fame: 0, // 명성 — 무사수행 보스 클리어 · 수확제 입상 보상
-    trophies: [], // 수확제 트로피 [{ id, season, seasonLabel, eventId, eventName, eventIcon, rank, medal, medalIcon, tier, score, coins, fame, week, at }]
-    harvestContests: [], // 수확제 참가 기록
-    musaExpeditions: [], // 무사수행 기록
-    musaExpedition: null, // 진행 중 무사수행 { courseId, week, startedAt }
+    /* --- v4.1.1 영역 확장 · 길냥이 타이틀전 (내부 키 이름은 하위호환 유지) --- */
+    fame: 0, // 명성 — 영역 확장 구역 대장냥 격파 · 길냥이 타이틀전 입상 보상
+    trophies: [], // 길냥이 타이틀전 트로피 [{ id, season, seasonLabel, eventId, eventName, eventIcon, rank, medal, medalIcon, tier, score, coins, fame, week, at }]
+    harvestContests: [], // 길냥이 타이틀전 참가 기록
+    titleMatchSeasons: {}, // 계절별 타이틀전 출전 기록 { spring: { season, week, eventId, eventName, rank, medal, tier, score, at } } — 한 계절 1회 · 1종목 잠금
+    musaExpeditions: [], // 영역 확장 기록
+    musaExpedition: null, // 진행 중 영역 확장 { courseId, week, startedAt }
     freeFoodWeeks: 0, // 전설의 벨라 '4주간 사료비 0엽전' 남은 주 수
     /* --- v2.4 P0-2·P0-4·P1-3·P1-1: 주간 돌봄 3회 · 주간 페이싱 · 통합 쿨다운 · 상점 소유 --- */
     weeklyCare: { week: 1, functionalCount: 0, petStatCount: 0 }, // 기능성 돌봄 주 3회 / 쓰다듬기 효과 주 3회
@@ -419,10 +420,11 @@ export function loadState() {
     if (typeof merged.consecutiveWorkCount !== 'number') merged.consecutiveWorkCount = 0;
     if (typeof merged.metaBonusApplied !== 'boolean') merged.metaBonusApplied = false;
     if (!('seniorVisit' in merged)) merged.seniorVisit = null;
-    // v4.1 무사수행 · 수확제 필드 보정(옛 세이브 호환)
+    // v4.1.1 영역 확장 · 길냥이 타이틀전 필드 보정(옛 세이브 호환)
     if (typeof merged.fame !== 'number' || !Number.isFinite(merged.fame)) merged.fame = 0;
     if (!Array.isArray(merged.trophies)) merged.trophies = [];
     if (!Array.isArray(merged.harvestContests)) merged.harvestContests = [];
+    if (!merged.titleMatchSeasons || typeof merged.titleMatchSeasons !== 'object') merged.titleMatchSeasons = {};
     if (!Array.isArray(merged.musaExpeditions)) merged.musaExpeditions = [];
     if (!('musaExpedition' in merged)) merged.musaExpedition = null;
     if (typeof merged._lastSeniorVisitIdx !== 'number') merged._lastSeniorVisitIdx = -1;

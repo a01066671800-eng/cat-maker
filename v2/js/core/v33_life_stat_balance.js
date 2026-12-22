@@ -22,14 +22,18 @@ export const LIFE_STAT_MAX = 100;
 export const WEEKLY_BASE_DRAIN = Object.freeze({
   fullness: -11,
   cleanliness: -9,
-  stamina: -7,
+  stamina: -5,
 });
 
+/** v4.1.1 — 아지트에서 자는 동안의 주간 체력 회복 (휴식 칸이 없어도 체력이 무너지지 않게) */
+export const WEEKLY_HOME_SLEEP_STAMINA = 15;
+
+// v4.1.1 — 휴식 칸 없이 3칸을 채워도 체력이 급락하지 않도록 비(非)휴식 활동 체력 소모 완화 (7/6 → 4/3)
 export const ACTIVITY_LIFE_DELTAS = Object.freeze({
-  hunt: Object.freeze({ fullness: -5, cleanliness: -6, stamina: -7 }),
-  patrol: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -6 }),
-  train: Object.freeze({ fullness: -5, cleanliness: -4, stamina: -7 }),
-  part_time: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -6 }),
+  hunt: Object.freeze({ fullness: -5, cleanliness: -6, stamina: -4 }),
+  patrol: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -3 }),
+  train: Object.freeze({ fullness: -5, cleanliness: -4, stamina: -4 }),
+  part_time: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -3 }),
   rest: Object.freeze({ fullness: -2, cleanliness: 0, stamina: 24, health: 5 }),
   walk: Object.freeze({ fullness: -3, cleanliness: -2, stamina: 12, health: 3 }),
   care: Object.freeze({ fullness: 28, cleanliness: 26, stamina: 14, health: 7 }),
@@ -195,6 +199,12 @@ export function applyWeeklyLifeBalance(state, scheduleSlots = []) {
   for (const [k, v] of Object.entries(WEEKLY_BASE_DRAIN)) {
     life[k] = clampLifeStat(life[k] + v);
     delta[k] += v;
+  }
+  // 1-b) v4.1.1 — 아지트에서 자는 동안의 주간 체력 회복 (휴식 칸을 안 넣어도 체력이 바닥나지 않게)
+  {
+    const before = life.stamina;
+    life.stamina = clampLifeStat(life.stamina + WEEKLY_HOME_SLEEP_STAMINA);
+    delta.stamina += life.stamina - before;
   }
 
   // 2) 스케줄 활동 3칸 반영 (v2 스케줄 키도 원문 키로 정규화)

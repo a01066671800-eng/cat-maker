@@ -7,7 +7,7 @@
 //     · applyWeeklySettlement() — 주간 결산에서 유지비(+4주마다 소모품 순환비)를 빼고, 그 대가로 주간 사료를 급여한다
 //     · simulateEconomyCheck() — 12주·52주 잔고 검증 시뮬레이터
 //  2) 강제 서사 템포 가드 (12주 중 3~4회 이하)
-//     · canTriggerForcedStory() / rollForcedStory(): 최소 3주 간격(minGapWeeks: 3) + 12주 창 최대 4회 + 1~2주차 적응 구간 제외
+//     · canTriggerForcedStory() / rollForcedStory(): 최소 6주 간격(minGapWeeks: 6) + 12주 창 최대 2회 + 1~2주차 적응 구간 제외 (v4.1.1)
 //     · MEANINGFUL_FORCED_STORIES — 빈도를 줄인 만큼 선택지마다 스탯·엽전·루트 플래그가 묵직하게 갈리는 v3.1 특별 서사 4종
 //     · resolveForcedStoryChoice() — 선택 효과를 v2 상태(stats·coins·needs·mood·territoryBuff)에 반영
 
@@ -27,7 +27,7 @@ export const ECONOMY_CONFIG = Object.freeze({
   softTargetMax: 100,
   maxCoinCap: COIN_CAP, // v3.6 — 상점 단일 소스(COIN_CAP = 150)와 같은 상한
   periodicConsumableEveryWeeks: 4, // 소모품 순환 주기
-  periodicConsumableCost: 8, // 4주마다 소모품(간식·장난감·위생용품) 순환 지출
+  periodicConsumableCost: 6, // v4.1.1 — 4주마다 소모품 순환 지출 8 → 6 (생활비 압박 완화)
   weeklyFeedRecover: 22, // 주간 사료·돌봄비에 포함된 사료 급여(결산 시 배부름 회복)
   weeklyCleanRecover: 18, // 주간 돌봄비에 포함된 단장·위생 돌봄(결산 시 청결 회복)
   foodStockDiscount: 4, // 사냥·구매로 모아 둔 사료 1개를 급여로 쓰면 그만큼 식비 절감
@@ -70,8 +70,8 @@ export function calcWeeklyUpkeep(state = {}) {
   const seasonKey = seasonOf(week).id;
   const season = String(state.season || state.seasonId || seasonKey).toLowerCase();
 
-  // 1) 성장 단계별 기본 사료·모래비
-  const baseFeedCost = week <= 12 ? 5 : week <= 30 ? 6 : 7;
+  // 1) 성장 단계별 기본 사료·모래비 (v4.1.1 — 5/6/7 → 4/5/6: 주간 수입과 균형)
+  const baseFeedCost = week <= 12 ? 4 : week <= 30 ? 5 : 6;
 
   // 2) 계절 추가 돌봄비 (겨울 보온·간식)
   const seasonalCareCost = season === 'winter' || season === '겨울' ? 1 : 0;
@@ -169,9 +169,10 @@ export function applyWeeklyEconomySettlement(state = {}, slotResults = [], extra
  * ========================================================================= */
 
 export const PACING_CONFIG = Object.freeze({
-  minGapWeeks: 3, // 직전 강제 서사 이후 최소 3주 경과 필수
-  windowWeeks: 12, // 12주 기준
-  maxEventsInWindow: 4, // 12주 내 최대 4회 (평균 3~4주에 1회)
+  // v4.1.1 — 강제 서사 빈도 절반으로: 최소 6주 간격 · 12주 창 최대 2회 (뮤즈 v4.1 감점 '강제 서사가 흐름을 자주 끊음' 반영)
+  minGapWeeks: 6,
+  windowWeeks: 12,
+  maxEventsInWindow: 2,
   firstEventMinWeek: 3, // 1~2주차 초반 적응 구간은 스케줄 육성 보장
 });
 

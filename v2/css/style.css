@@ -1809,3 +1809,20 @@ body { display: flex; justify-content: center; }
 /* v4.1 수확제 헤더 — 긴 계절 제목도 한 줄에 들어가게 */
 .harvest-sheet .sheet-head h3 { font-size: 15.5px; line-height: 1.25; }
 .harvest-sheet .sheet-head .badge-type { white-space: nowrap; }
+
+/* ================================================================ v4.1.1 — 영역 확장 · 길냥이 타이틀전 마감 정비 */
+.v41-gate.is-away { background: #fbf5ea; }
+.v41-gate.is-done { background: #f1f7ec; border-color: #bcd9b4; }
+/* 텃세 대결·타이틀전 카드의 내 고양이 아바타 + 액세서리 오버레이(아지트와 같은 배치 함수 사용) */
+.musa-fighter .mf-avatar,
+.hc-avatar { position: relative; display: inline-block; line-height: 0; flex: 0 0 auto; }
+.musa-fighter .mf-avatar img { height: 88px; max-width: 100%; object-fit: contain; }
+.hc-rival-mini .hc-avatar img { height: 54px; max-width: 100%; object-fit: contain; display: block; }
+.hc-lane .hc-avatar img { width: 42px; height: 42px; object-fit: contain; display: block; }
+.hc-result-row .hc-avatar img { width: 38px; height: 38px; object-fit: contain; display: block; }
+.acc-host-overlay, .musa-acc-overlay, .hc-acc-overlay { z-index: 4; }
+/* 토스트 — 상단 HUD·홈 상단바·시트 헤더·엔딩 제목을 가리지 않는 안전 위치 (v4.1.1) */
+.toast { top: calc(env(safe-area-inset-top, 0px) + 68px); }
+#app.is-home ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 52px); }
+#overlay:not([hidden]) ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 8px); }
+#overlay.center:not([hidden]) ~ #toast { top: auto; bottom: calc(env(safe-area-inset-bottom, 14px) + 16px); }

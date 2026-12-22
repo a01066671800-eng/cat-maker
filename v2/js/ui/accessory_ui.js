@@ -171,6 +171,39 @@ export function layoutAccessoryLayerSelf(layer, { cut = 'happy', container = nul
 }
 
 /**
+ * v4.1.1 — 임의의 고양이 아바타 호스트(내부에 <img> 1장)에 착용 액세서리 SVG 파츠를 올린다.
+ *   · 영역 확장 텃세 대결 카드 · 길냥이 타이틀전 라이벌/결과 카드처럼 시트마다 새로 그려지는
+ *     아바타에서도 아지트·실행창과 **같은 배치 함수**(layoutAccessoryLayer)를 쓰기 위한 공용 헬퍼.
+ *   · 호스트는 position:relative, 크기는 안의 <img> 박스와 같아야 한다(display:inline-block).
+ */
+export function decorateAvatarHost(hostEl, equippedIds = [], cut = 'happy', options = {}) {
+  if (!hostEl) return null;
+  const ids = normalizeIds(equippedIds);
+  if (!ids.length) return null;
+  injectStyleOnce();
+  if (getComputedStyle(hostEl).position === 'static') hostEl.style.position = 'relative';
+  const layer = renderAccessoryOverlay(hostEl, ids, { includeBadge: false, className: options.className || 'acc-host-overlay' });
+  if (!layer) return null;
+  const relayout = () => {
+    const hr = hostEl.getBoundingClientRect();
+    if (!hr.width || !hr.height) return;
+    const img = hostEl.querySelector('img');
+    const ir = img ? img.getBoundingClientRect() : hr;
+    layoutAccessoryLayer(layer, {
+      box: { left: ir.left - hr.left, top: ir.top - hr.top, w: ir.width || hr.width, h: ir.height || hr.height },
+      cut: options.cut || hostEl.dataset.cut || cut,
+    });
+    hostEl.dataset.accApplied = String(layer.querySelectorAll('.azit-acc-item').length);
+  };
+  const img = hostEl.querySelector('img');
+  if (img && !img.complete) img.addEventListener('load', relayout, { once: true });
+  relayout();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(relayout);
+  if (typeof setTimeout === 'function') setTimeout(relayout, 60);
+  return { layer, relayout };
+}
+
+/**
  * 액세서리 선택·구매·착용 시트 모달 — 상단에 착용 미리보기(고양이 + SVG 파츠) 포함
  */
 export function openAccessorySheet(options = {}) {
@@ -374,4 +407,4 @@ export function openAccessorySheet(options = {}) {
   return close;
 }
 
-export default { renderAccessoryOverlay, layoutAccessoryLayer, layoutAccessoryLayerSelf, accessorySvgMarkup, openAccessorySheet };
+export default { renderAccessoryOverlay, layoutAccessoryLayer, layoutAccessoryLayerSelf, decorateAvatarHost, accessorySvgMarkup, openAccessorySheet };
