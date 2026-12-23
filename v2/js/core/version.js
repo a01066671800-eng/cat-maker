@@ -15,7 +15,12 @@
 //          · 반복 소비 간식 3종(영양 사료·수제 참치 츄르·황태 트릿)도 피로 경고 즉시 해제
 //          · schedule_open 이중 계측 제거(openScheduleModal 1곳)
 //          · 수채화 42장 계절 태그 6→41장 확대(전 활동 계절 가중치)
+// v4.4.2 — 신규 엔딩 12종 품종별 수채화 84장(7품종 × 12종 · 768×576 WebP) 통합
+//          · assets/art/endings/{cheese,black,calico,tuxedo,white,tabby,brown}/end_*.webp — 엔딩 연출 화면·추억 앨범 엔딩 도감이 현재 품종 폴더 자동 로드
+//            (고등어태비 artSuffix 'mackerel' → 'tabby' 폴더 · 누락·로드 실패 시 루트 치즈태비 원본 → 기존 end_normal_local__cheese 2단 폴백)
+//          · 루트 치즈태비 원본 12장 유지 + cheese/ 복제 → 기존 경로 깨짐 0
+//          · '신규 12종 엔딩 일러스트는 치즈태비 대표 컷으로 표시됩니다' 안내 문구 제거 (7품종 전수 전용 수채화 지원)
 // 출시 빌드 표기 — 화면 곳곳에 이 버전을 보여 준다.
-export const APP_VERSION = 'v4.4.1';
+export const APP_VERSION = 'v4.4.2';
 export const APP_VERSION_LABEL = `길냥이 메이커 ${APP_VERSION}`;
 export default APP_VERSION;

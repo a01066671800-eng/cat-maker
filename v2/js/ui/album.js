@@ -3,7 +3,7 @@ import { el, clear, assetUrl } from './dom.js';
 import { ALBUM_CATALOG, ENDING_DEX_IDS } from '../data/album_catalog.js';
 import { ENDINGS } from '../data/endings_data.js';
 import { endingHint } from '../core/endings_rule.js';
-import { albumArt, albumArtOwnBreed, albumArtInfo, specialScenes, endingCoverArt } from '../data/art_map.js';
+import { albumArt, albumArtOwnBreed, albumArtInfo, specialScenes, endingCoverArt, endingArtFallback, ENDING_ALBUM_KEY, endingBreedFolder } from '../data/art_map.js';
 import { scaledStat } from '../core/store.js';
 import { analyzeAlbumAndNextRun, renderAlbumHintCardHTML } from '../util/album_hint_guide.js';
 import { openAchievementsSheet } from './achievements.js';
@@ -119,7 +119,14 @@ export function mountAlbum(shell, root, opts = {}) {
       const art = endingCoverArt(id, e.breed.artSuffix);
       const ph = el('div', { class: 'ph' });
       if (unlocked && art) {
-        ph.appendChild(el('img', { src: assetUrl(art), alt: info.title, loading: 'lazy' }));
+        ph.appendChild(el('img', { src: assetUrl(art), alt: info.title, loading: 'lazy', 'data-ending-dex-art': id, onerror: (ev) => {
+          // v4.4.2 — 품종별 수채화 로드 실패 시 루트 치즈태비 원본(신규 12종) 또는 치즈태비 컷으로 폴백
+          const img = ev && ev.currentTarget;
+          if (img && !img.dataset.fallbackTried) {
+            img.dataset.fallbackTried = '1';
+            img.src = assetUrl(endingArtFallback(ENDING_ALBUM_KEY[id] || '', e.breed.artSuffix) || 'assets/art/ending/end_normal_local__cheese.webp');
+          }
+        } }));
       } else {
         ph.appendChild(el('span', { class: 'wash', text: '🔒' }));
       }
@@ -130,6 +137,8 @@ export function mountAlbum(shell, root, opts = {}) {
           'data-ending-dex-card': id,
           'data-ending-cat': ENDING_DEX_CAT[id] || 'hidden',
           'data-ending-unlocked': unlocked ? '1' : '0',
+          'data-ending-art-src': unlocked && art ? art : '',
+          'data-ending-breed': endingBreedFolder(e.breed.artSuffix),
         }, [
           ph,
           el('div', { class: 'cap', text: unlocked ? info.title : '??? (잠긴 엔딩)' }),
@@ -139,15 +148,7 @@ export function mountAlbum(shell, root, opts = {}) {
       );
     }
     body.appendChild(dexGrid);
-    // v4.3.2 — 신규 12종 엔딩 일러스트(대표 컷) 안내 한 줄
-    body.appendChild(
-      el('div', {
-        class: 'ending-dex-note',
-        'data-ending-dex-note': '1',
-        style: { margin: '6px 2px 0', fontSize: '10.5px', fontWeight: '700', color: '#8a745c', lineHeight: '1.4' },
-        text: '※ 신규 12종 엔딩 일러스트는 치즈태비 대표 컷으로 표시됩니다',
-      })
-    );
+    // v4.4.2 — 7품종 전수 전용 수채화 지원으로 '치즈태비 대표 컷' 안내 문구 제거
     endingDex.appendChild(body);
   }
 

@@ -1064,3 +1064,28 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 1주차 메인 버튼 4개 · 5주차+ 메인 버튼 6개(+조건부 특보 칩 1 = 7) 유지.
 - **라이브 49/49 PASS** (`https://a01066671800-eng.github.io/cat-maker/v2/?v=441`, 커밋 `47bccfc`): 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0 — 로컬과 동일 49항목 전부 통과.
 - 스크린샷·결과: `deliverables/길냥이메이커_v4_4_1_검증_2026-12-24/{local,live}/` (`01_아기1주차_돌봄순간` · `02_아기2주차_다른돌봄순간` · `03_업적_간식재벌_달성` · `04_아지트목표_구매_무지출미달성` · `05_훈련_기지개_상황수채화_일치` · `qa_v441_result.json`/`qa_v441_live_result.json`).
+
+## v4.4.2 (2026-12-24) — 신규 엔딩 12종 품종별 수채화 84장(7품종 × 12종) 통합·배포
+
+`APP_VERSION = 'v4.4.2'` · `index.html <title>` = **길냥이 메이커 v4.4.2** · 캐시 쿼리 **`?v=442`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=442`. 새 메뉴·새 재화·새 시스템 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 루트 `cat-maker/` v12.1·4개 독립 프로토타입 무변경 · 피클 내장 `images` 명령 미사용(이미 생성된 72장 원본을 그대로 복사).
+
+### 1) 신규 엔딩 12종 × 6품종 = 72장 통합 (+ 치즈태비 12장 = 84장)
+- `assets/art/endings/{black,calico,tuxedo,white,tabby,brown}/end_*.webp` — Gemini Pro로 생성 완료된 `downloads/v44_ending_art/breeds/{breed}/` 12장씩(총 72장 · 768×576 WebP)을 원본 MD5 그대로 복사.
+- `assets/art/endings/cheese/end_*.webp` — 기존 치즈태비 원본 12장을 복제. **루트 `assets/art/endings/end_*.webp` 12장은 그대로 유지**(기존 경로 깨짐 0 · v4.3.1/v4.4 단일 수채화 경로 폴백).
+- 폴더명은 `tabby`(고등어태비), 내부 `artSuffix`는 `mackerel` → `art_map.js` `endingBreedFolder()` 별칭으로 연결(`mackerel`·`tabby` → `tabby`, `brown_tabby`·`brown` → `brown`, `cheese_tabby` → `cheese`, 미지 값 → `cheese`).
+- 12종 stem: `end_title_charm_star` · `end_title_martial_champ` · `end_title_grandslam` · `end_legend_hunter` · `end_alley_detective` · `end_sleep_monarch` · `end_rich_azit_butler` · `end_allround_balance` · `end_free_wanderer` · `end_happy_chubby` · `end_miser_safe_cat` · `end_cafe_mascot`.
+
+### 2) 품종별 엔딩 분기 연결
+- `js/data/art_map.js` — `ENDING_BREED_FOLDERS`(7품종) · `endingBreedFolder()` · `endingSingleBreedArt(albumKey, artSuffix)` · `endingArtFallback(albumKey, artSuffix)` 추가. `endingCoverArt()`·`endingArt()` 가 신규 12종에 대해 `assets/art/endings/{folder}/end_{id}.webp` 를 돌려준다. 기존 엔딩 13종은 종전대로 `assets/art/ending/{base}__{suffix}.webp` 유지.
+- `js/ui/ending.js` — 엔딩 연출 화면이 현재 `e.breed.artSuffix` 에 맞는 품종 폴더 수채화를 자동 로드. `onerror` 2단 폴백: ① 루트 치즈태비 원본(`assets/art/endings/end_{id}.webp`) → ② 기존 `assets/art/ending/end_normal_local__cheese.webp`. QA용 `data-ending-breed`·`data-ending-art-src`·`data-fallbackTried`·`data-fallbackLevel`.
+- `js/ui/album.js` — 추억 앨범 엔딩 도감 25종 카드가 현재 품종 폴더 수채화를 자동 로드(해금된 카드만 `img` 렌더 · `loading="lazy"` · `onerror` → 루트 치즈태비 원본 폴백). 카드에 `data-ending-art-src`·`data-ending-breed`, 이미지에 `data-ending-dex-art` 추가.
+- **"※ 신규 12종 엔딩 일러스트는 치즈태비 대표 컷으로 표시됩니다" 안내 문구(`ending-dex-note`) 제거** — 이제 7품종 전수 전용 수채화를 지원한다.
+
+### 3) 검증 (`tools/qa_v2_v442.py` · 390×844 · has_touch · DPR2 · 로컬·라이브)
+- **로컬 42/42 PASS** · 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0.
+- **84장(7품종×12종) + 루트 치즈 원본 12장 = 96장 전수 HTTP 200 · 768×576 WebP 디코드** · 폴더 내 중복 0 · 같은 엔딩 12종이 7품종에서 모두 다른 그림(12/12) · 다운로드 원본 MD5 일치(6품종) · `cheese/` = 루트 원본 일치.
+- `art_map` 품종→폴더 매핑 **84조합 전부 일치**(cover·art·single·fallback) · 별칭(mackerel→tabby · brown_tabby→brown · unknown→cheese) · 기존 엔딩 13종 경로 유지 · `endingsWithoutArt` 신규 누락 0.
+- 실제 UI 7품종(치즈태비·고등어태비·삼색이·턱시도·갈색태비·까망·하양): 시작 품종 상태 확인 → 엔딩 도감 25종 펼침 → **품종별 신규 12종 이미지 전부 해당 폴더 경로 · naturalWidth×naturalHeight 768×576 · '대표 컷' 문구 없음** → 엔딩 연출 화면 1종씩(`title_charm_star`→`title_martial_champ`→`title_grandslam`→`legend_hunter`→`alley_detective`→`sleep_monarch`→`cafe_mascot`) 해당 품종 폴더 이미지 768×576 로드.
+- `onerror` 폴백: 별도 컨텍스트에서 `endings/tabby/end_title_grandslam.webp` 요청 차단 → 도감·엔딩 연출 화면 모두 루트 `endings/end_title_grandslam.webp`(치즈태비 원본 · 768×576 · `fallbackTried=1`) 로드.
+- 메인 버튼 수 유지: 1주차 4개 · 5주차+ 6개.
+- 스크린샷·결과: `deliverables/길냥이메이커_v4_4_2_검증_2026-12-24/{local,live}/` (`01_엔딩도감_고등어태비_신규12종_390x844.png` · `02_엔딩화면_까망_수면의제왕_390x844.png` · `03_엔딩도감_삼색이_신규12종_390x844.png` · `04_엔딩화면_하양_카페마스코트_390x844.png` · `qa_v442_result.json`/`qa_v442_live_result.json`).

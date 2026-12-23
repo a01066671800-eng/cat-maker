@@ -1,7 +1,7 @@
 // 52주 엔딩 화면 — 폴라로이드 공유 카드 + 에필로그 편지 + 놓친 앨범 힌트 + 엔딩 선정 이유 + (따뜻한 이불) 전용 컷신
 import { el, assetUrl } from './dom.js';
 import { createEndingShareCard } from '../share/ending_share_card.js';
-import { endingArt, ENDING_ALBUM_KEY, warmBlanketArt } from '../data/art_map.js';
+import { endingCoverArt, endingArt, endingArtFallback, endingBreedFolder, ENDING_ALBUM_KEY, warmBlanketArt } from '../data/art_map.js';
 import { ALBUM_CATALOG } from '../data/album_catalog.js';
 import { ENDING_EPILOGUES } from '../data/ending_epilogues_data.js';
 import { scaledStat, seasonName } from '../core/store.js';
@@ -21,7 +21,9 @@ export function openEnding(shell, ending) {
   const got = new Set(s.albumUnlocked || []);
   const isWarm = ending.id === 'happy';
   const warmArt = isWarm ? warmBlanketArt(e.breed.artSuffix) : null;
-  const art = warmArt || endingArt(ENDING_ALBUM_KEY[ending.id] || '', e.breed.artSuffix) || endingArt(ENDING_ALBUM_KEY[ending.id] || '', 'cheese');
+  const endingAlbumKey = ENDING_ALBUM_KEY[ending.id] || '';
+  // v4.4.2 — 신규 12종은 현재 품종 폴더(assets/art/endings/{breed}/) 수채화, 없으면 치즈태비 폴백
+  const art = warmArt || endingCoverArt(ending.id, e.breed.artSuffix) || endingArt(endingAlbumKey, 'cheese');
   // v4.2.1 — 엔딩 카드 숫자·이유 문구가 같은 최종 스냅샷(ending.finalStats) 하나만 읽는다 (445 vs 449 불일치 제거)
   const finalStats = ending.finalStats || endingStatsSnapshot(s);
   const bondShown = Number(finalStats.bond ?? Math.round(Number(s.stats.bond) || 0));
@@ -102,14 +104,19 @@ export function openEnding(shell, ending) {
     el('div', { class: 'ending-meta', text: `${seasonName(isMovedAway ? ending.movedWeek || s.week : 52)} · ${e.phaseName} · ${e.breed.label} ${s.catName}` }),
     el('div', { class: 'line', text: ending.line }),
     movedAwaySection,
-    el('div', { class: 'frame', 'data-ending-art': isWarm ? 'warm_blanket' : ending.id }, [
+    el('div', { class: 'frame', 'data-ending-art': isWarm ? 'warm_blanket' : ending.id, 'data-ending-breed': endingBreedFolder(e.breed.artSuffix), 'data-ending-art-src': art || '' }, [
       art
         ? el('img', { src: assetUrl(art), alt: ending.title, loading: 'eager', decoding: 'async', onerror: (ev) => {
-            // v4.2.1 — 품종별 파일이 없거나 로드 실패해도 빈 칸 대신 대표 수채화로 대체
+            // v4.4.2 — 1차: 품종별 → 루트 치즈태비 원본(신규 12종) 또는 치즈태비 컷, 2차: 기존 end_normal_local__cheese
             const img = ev && ev.currentTarget;
-            if (img && !img.dataset.fallbackTried) {
+            if (!img) return;
+            if (!img.dataset.fallbackTried) {
               img.dataset.fallbackTried = '1';
-              img.src = assetUrl(endingArt(ENDING_ALBUM_KEY[ending.id] || '', 'cheese') || 'assets/art/ending/end_normal_local__cheese.webp');
+              img.dataset.fallbackLevel = 'cheese';
+              img.src = assetUrl(endingArtFallback(endingAlbumKey, e.breed.artSuffix) || 'assets/art/ending/end_normal_local__cheese.webp');
+            } else if (img.dataset.fallbackLevel === 'cheese') {
+              img.dataset.fallbackLevel = 'none';
+              img.src = assetUrl('assets/art/ending/end_normal_local__cheese.webp');
             }
           } })
         : el('div', { style: { aspectRatio: '4/3', display: 'grid', placeItems: 'center', fontSize: '40px', background: 'linear-gradient(150deg,#f4dcc9,#d9e4d4)' } }, ['🐾']),

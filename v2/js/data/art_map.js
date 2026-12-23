@@ -211,7 +211,7 @@ export const ENDING_ART = {
   ending_moved_away: 'end_depart', // 다른 동네로 떠난 길냥이 (v4.2 — 떠난 발자국 일러스트 재사용)
 };
 
-/** v4.3.1 — 신규 엔딩 12종 전용 수채화 (단일 그림 · 품종 변형 없음 · assets/art/endings/end_{id}.webp) */
+/** v4.3.1 — 신규 엔딩 12종 전용 수채화의 치즈태비 원본(루트 경로 · v4.4.2 품종별 로드 실패 시 폴백) */
 export const ENDING_SINGLE_ART = Object.freeze({
   ending_title_charm_star: 'assets/art/endings/end_title_charm_star.webp',
   ending_title_martial_champ: 'assets/art/endings/end_title_martial_champ.webp',
@@ -227,10 +227,39 @@ export const ENDING_SINGLE_ART = Object.freeze({
   ending_cafe_mascot: 'assets/art/endings/end_cafe_mascot.webp',
 });
 
-/** v4.3.1 — 모든 엔딩 id 의 커버 그림 (신규 12종 전용 수채화 → 기존 품종별 엔딩 컷 → 치즈 대표컷) */
+/** v4.4.2 — 신규 12종 품종별 수채화 폴더(7품종). artSuffix(고등어태비='mackerel') → 폴더명('tabby') 별칭 */
+export const ENDING_BREED_FOLDERS = Object.freeze(['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown']);
+const ENDING_BREED_FOLDER_ALIAS = Object.freeze({
+  cheese: 'cheese', cheese_tabby: 'cheese',
+  mackerel: 'tabby', tabby: 'tabby', mackerel_tabby: 'tabby',
+  calico: 'calico', tuxedo: 'tuxedo',
+  brown: 'brown', brown_tabby: 'brown',
+  black: 'black', white: 'white',
+});
+/** 품종 id 또는 artSuffix → 엔딩 수채화 폴더명 (알 수 없으면 치즈태비 폴백) */
+export function endingBreedFolder(breed) {
+  const k = String(breed || '').toLowerCase();
+  return ENDING_BREED_FOLDER_ALIAS[k] || 'cheese';
+}
+const ENDING_SINGLE_STEM = Object.freeze(
+  Object.fromEntries(Object.entries(ENDING_SINGLE_ART).map(([key, path]) => [key, path.split('/').pop()]))
+);
+/** v4.4.2 — 품종별 신규 엔딩 수채화: assets/art/endings/{folder}/end_{id}.webp (없는 엔딩이면 null) */
+export function endingSingleBreedArt(albumKey, artSuffix) {
+  const stem = ENDING_SINGLE_STEM[albumKey];
+  if (!stem) return null;
+  return `assets/art/endings/${endingBreedFolder(artSuffix)}/${stem}`;
+}
+/** v4.4.2 — 엔딩 그림 로드 실패(onerror) 시 1차 폴백: 신규 12종은 루트 치즈태비 원본, 기존 엔딩은 치즈태비 컷 */
+export function endingArtFallback(albumKey, artSuffix) {
+  if (ENDING_SINGLE_ART[albumKey]) return ENDING_SINGLE_ART[albumKey];
+  return endingArt(albumKey, 'cheese');
+}
+
+/** v4.3.1 → v4.4.2 — 모든 엔딩 id 의 커버 그림 (신규 12종 품종별 수채화 → 기존 품종별 엔딩 컷 → 치즈태비 폴백) */
 export function endingCoverArt(endingId, artSuffix) {
   const key = ENDING_ALBUM_KEY[endingId] || '';
-  if (ENDING_SINGLE_ART[key]) return ENDING_SINGLE_ART[key];
+  if (ENDING_SINGLE_ART[key]) return endingSingleBreedArt(key, artSuffix);
   return endingArt(key, artSuffix) || endingArt(key, 'cheese') || null;
 }
 
@@ -242,9 +271,9 @@ function endingFallbackArt(base) {
   return `assets/art/ending/${base}__${rep}.webp`;
 }
 
-/** 엔딩 그림 — 없으면 null (v4.2.1: 품종 변형 누락 시 대표 변형으로 대체 → 빈 칸 0 · v4.3.1: 신규 12종 전용 단일 수채화 우선) */
+/** 엔딩 그림 — 없으면 null (v4.2.1: 품종 변형 누락 시 대표 변형으로 대체 → 빈 칸 0 · v4.3.1: 신규 12종 전용 수채화 우선 · v4.4.2: 신규 12종은 품종별 폴더) */
 export function endingArt(endingAlbumKey, artSuffix) {
-  if (ENDING_SINGLE_ART[endingAlbumKey]) return ENDING_SINGLE_ART[endingAlbumKey];
+  if (ENDING_SINGLE_ART[endingAlbumKey]) return endingSingleBreedArt(endingAlbumKey, artSuffix);
   return artPath(ENDING_ART[endingAlbumKey], artSuffix, 'ending') || endingFallbackArt(ENDING_ART[endingAlbumKey]);
 }
 
