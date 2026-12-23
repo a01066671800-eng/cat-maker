@@ -22,7 +22,7 @@ export const ENDINGS = {
     "art": "street",
     "artM3": "rnd_autumn_sunset_roof",
     "kind": "happy",
-    "hint": "야생 성향이 360(상한 500의 72%) 이상이면",
+    "hint": "야생 성향이 330(상한 500의 66%) 이상이면",
     "line": "누구의 것도 아닌, 골목 전체가 너의 영역이다."
   },
   "bad_hunger": {
@@ -54,7 +54,7 @@ export const ENDINGS = {
     "art": "lot",
     "artM3": "end_wanderer",
     "kind": "hidden",
-    "hint": "추억 앨범(엔딩 컷 제외)을 80% 이상 모으고 사계절을 함께 보내면",
+    "hint": "추억 앨범(엔딩 컷 제외)을 76% 이상 모으고 사계절을 함께 보내면",
     "line": "사진첩을 한 장씩 넘길 때마다 그날의 냄새가 났다. 봄, 여름, 가을, 겨울—우리는 사계절을 온전히 함께 보냈다."
   },
   "npc_fish": {
@@ -150,7 +150,7 @@ export const ENDINGS = {
     "art": "ending",
     "artM3": "end_sleep_monarch",
     "kind": "happy",
-    "hint": "휴식·담요 꾹꾹이 4회 이상 + 건강 80 · 기분 80 이상이면",
+    "hint": "담요 꾹꾹이 직접 플레이 성공 4회 이상 + 건강 80 · 기분 80 이상이면 (자동 휴식은 세지 않아요)",
     "line": "구름처럼 폭신한 이불 속에 파묻혀 코까지 덮었다. 오늘의 왕은 꿈나라를 다스린다."
   },
   "rich_azit_butler": {

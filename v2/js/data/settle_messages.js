@@ -106,6 +106,41 @@ const ACTIVITY_CLOSERS = {
   ],
 };
 
+/* v4.3.2 — 무행동(방치) 주 전용 담담한 문구: 긍정적인 "부지런히 움직인 한 주" 문장이 나오지 않게 분기 */
+const NEGLECT_OPENERS = {
+  spring: [
+    '봄날이 조용히 지나갔지만, 골목을 제대로 누비지 못한 한 주였어요.',
+    '분홍 꽃잎만 흩날리고 우리 고양이의 하루는 제자리를 맴돈 한 주였네요.',
+  ],
+  summer: [
+    '그늘만 찾아 숨은 채로 여름 한 주가 흘러갔어요.',
+    '소나기가 지나갔지만, 스케줄도 돌봄도 없이 조용히 지나간 한 주였네요.',
+  ],
+  autumn: [
+    '낙엽만 바스락거리고, 우리 고양이는 아무 일도 없이 한 주를 보냈어요.',
+    '가을 햇살은 따사로웠지만 손길이 닿지 않아 한 주가 그냥 흘러갔네요.',
+  ],
+  winter: [
+    '찬 바람만 불고, 아지트 안에서 조용히 시간만 보낸 한 주였어요.',
+    '겨울 한 주가 조용히 지나갔어요. 따뜻한 손길이 그리운 한 주였네요.',
+  ],
+};
+
+const NEGLECT_LINES = [
+  '스케줄도 돌봄도 외출도 없이 하루하루가 조용히 넘어갔어요.',
+  '밥그릇 곁을 맴돌다가 무슨 일이 있었나 싶을 만큼 아무 일도 없이 지나간 한 주였네요.',
+  '골목은 늘 그대로인데, 우리 고양이의 한 주는 제자리를 맴돌았어요.',
+];
+
+const NEGLECT_TONES = {
+  happy: '방치 주가 하나 늘었어요. 다음 주엔 밥 한 끼와 스케줄 한 칸이라도 챙겨 주세요.',
+  calm: '방치 주가 하나 늘었어요. 다음 주엔 밥 한 끼와 스케줄 한 칸이라도 챙겨 주세요.',
+  bonded: '방치 주가 하나 늘었어요. 다음 주엔 밥 한 끼와 스케줄 한 칸이라도 챙겨 주세요.',
+  tired: '기운이 떨어져 보여요. 방치 주가 하나 늘었으니 다음 주엔 돌봄과 휴식을 꼭 챙겨 주세요.',
+  hungry: '배가 고픈 채로 시간을 보냈어요. 방치 주가 하나 늘었으니 다음 주엔 돌봄을 꼭 챙겨 주세요.',
+  sick: '기운이 많이 떨어져 보여요. 방치 주가 하나 늘었으니 지금 바로 돌봄과 휴식이 필요해요.',
+};
+
 function pickNonRepeating(pool = [], lastText = '') {
   if (!pool.length) return '';
   if (pool.length === 1) return pool[0];
@@ -175,6 +210,15 @@ export function buildWeeklySettleMessage(state = {}, weekSummary = {}) {
   const weatherLine = pickNonRepeating(WEATHER_FRAGMENTS[weather], prev);
   const toneLine = pickNonRepeating(CONDITION_TONES[condition], prev);
   const closer = pickNonRepeating(ACTIVITY_CLOSERS[activity], prev);
+
+  // v4.3.2 — 무행동(방치) 주는 긍정 서사 대신 담담한 문구로
+  if (weekSummary && weekSummary.weekKind === 'neglect') {
+    const nOpener = pickNonRepeating(NEGLECT_OPENERS[season], prev);
+    const nMid = pickNonRepeating(NEGLECT_LINES, prev);
+    const nTone = pickNonRepeating([NEGLECT_TONES[condition] || NEGLECT_TONES.calm], prev);
+    const text = `${nOpener} ${nMid} ${nTone}`.replace(/\s+/g, ' ').trim();
+    return { text, meta: { season, weather, condition, activity: 'neglect', weekKind: 'neglect' } };
+  }
 
   const text = `${opener} ${weatherLine} ${closer} ${toneLine}`.replace(/\s+/g, ' ').trim();
 

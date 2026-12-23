@@ -169,29 +169,33 @@ export function openEnding(shell, ending) {
       shareHost.appendChild(el('div', { class: 'town-tip', text: '공유 카드를 만들지 못했어요.' }));
     });
 
-  /* ---- 놓친 앨범 TOP3 ---- */
-  const catalog = ALBUM_CATALOG.filter((c) => c.cond && c.cond.stat && typeof c.cond.stat.min === 'number').map((c) => ({
+  /* ---- 놓친 앨범 TOP3 (v4.3.2: 74장 전체 cond 기준 + 현행 스탯 키) ---- */
+  const catalog = ALBUM_CATALOG.map((c) => ({
     id: c.id,
     title: c.title,
     category: c.kind,
     hint: c.hint,
-    requirements: { [c.cond.stat.key]: c.cond.stat.min || 50 },
+    cond: c.cond || null,
   }));
   const currentStats = {
-    wild: scaledStat(s, 'wild'),
-    bond: scaledStat(s, 'bond'),
     obedience: scaledStat(s, 'obedience'),
+    wild: scaledStat(s, 'wild'),
     curiosity: scaledStat(s, 'curiosity'),
-    stamina: s.stats.stamina,
-    mood: s.mood,
-    clean: s.needs.clean,
-    humanBond: scaledStat(s, 'bond'),
-    charm: scaledStat(s, 'bond'),
-    courage: s.stats.wild,
-    agility: s.stats.wild,
-    wisdom: s.stats.curiosity,
+    bond: scaledStat(s, 'bond'),
+    stamina: Math.round(Number(s.stats.stamina) || 0),
+    mood: scaledStat(s, 'mood'),
+    clean: scaledStat(s, 'clean'),
+    full: scaledStat(s, 'full'),
   };
-  const analysis = analyzeAlbumAndNextRun({ collectedIds: Array.from(got), currentStats, currentBreed: s.breed, catalog });
+  const hintContext = {
+    npcBond: s.npcBond || {},
+    week: s.week || 1,
+    outingCount: s.outingCount || 0,
+    manualGreat: s.manualGreat || 0,
+    decorCount: (Array.isArray(s.decor) ? s.decor.length : 0) || (Array.isArray(s.ownedProps) ? s.ownedProps.length : 0),
+    placedProps: Array.isArray(s.placedProps) ? s.placedProps : [],
+  };
+  const analysis = analyzeAlbumAndNextRun({ collectedIds: Array.from(got), currentStats, currentBreed: s.breed, catalog, context: hintContext });
   const missed = el('div', { class: 'card', style: { marginTop: '14px', textAlign: 'left' } }, [
     el('h3', { text: '아깝게 놓친 앨범 TOP 3' }),
   ]);

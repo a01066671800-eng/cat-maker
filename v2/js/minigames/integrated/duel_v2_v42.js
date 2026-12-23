@@ -471,6 +471,9 @@ body{
 .buff-num{font-size:12px;font-weight:900;color:#2f5d22;white-space:nowrap;}
 .buff-used-line{font-size:11.5px;font-weight:900;color:#2f5d22;background:#eef7e2;border:1.5px solid #9fc47e;border-radius:999px;padding:3px 10px;text-align:center;}
 .buff-used-line[hidden]{display:none !important;}
+/* v4.3.2 — 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 이 등급 지급 */
+.result-compare{width:100%;font-size:11.5px;font-weight:800;color:#6b4a2a;background:#fff4e0;border:1px solid #e8c894;border-radius:12px;padding:8px 10px;line-height:1.5;text-align:left;word-break:keep-all;box-sizing:border-box;}
+.result-compare small{display:block;font-weight:700;font-size:10.5px;color:#8a6b49;margin-top:3px;line-height:1.4;}
 `;
 const GAME_HTML = `<div id="app">
   <div id="stage">
@@ -603,6 +606,7 @@ const GAME_HTML = `<div id="app">
           </div>
         </div>
         <div class="buff-used-line" id="buffUsedLine" data-duel-buff-used="1" hidden></div>
+        <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
         <button id="confirmBtn" class="big-btn next-btn" type="button">✅ 결과 확인 · 돌아가기</button>
         <div class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
       </div>
@@ -746,6 +750,7 @@ const elResultRivalImg = $('resultRivalImg'), elResultRivalText = $('resultRival
 const elStatMaxCombo = $('statMaxCombo'), elStatPerfect = $('statPerfect'), elStatHearts = $('statHearts');
 const elConfirmBtn = $('confirmBtn');
 const elBuffPanel = $('buffPanel'), elBuffChip = $('buffChip'), elBuffNum = $('buffNum'), elBuffUsedLine = $('buffUsedLine');
+const elResultCompare = $('resultCompare');
 const dockBtns = Array.from(root.querySelectorAll('.act-btn'));
 
 // ---------------------------------------------------------------- assets
@@ -1588,6 +1593,24 @@ function computeRank(won) {
   if (hitsTaken <= 1) return { key: 'A', title: '노련한 영역 사수꾼' };
   return { key: 'B', title: '당당한 승리자' };
 }
+function renderResultCompare(gradeKey, gradeTitle) {
+  const el = elResultCompare;
+  if (!el) return;
+  const parts = mctx.gradeTableParts || null;
+  const ok = ['S', 'A', 'B'].includes(String(gradeKey || '').toUpperCase());
+  const paid = parts ? (ok ? parts.okText : parts.failText) : (ok ? '성장·엽전 130%' : '성장·엽전 0');
+  const plan = String(mctx.planDirectText || mctx.planAutoText || '');
+  el.textContent = '';
+  const main = document.createElement('div');
+  main.textContent = `🔎 예고${plan ? `(직접 130%): ${plan}` : ''} → 획득 등급 ${gradeKey}(${gradeTitle}) → 이 등급 지급: ${paid}`;
+  const note = document.createElement('small');
+  note.textContent = '※ 지급에는 영역 다툼 자체 보상(야생·체력 등)이 더해지고, 영역순찰 고유의 순응 -1 같은 트레이드오프는 등급과 무관하게 유지돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
+  el.append(main, note);
+  el.hidden = false;
+  el.dataset.resultCompareGrade = String(gradeKey || '');
+  container.dataset.resultCompare = `예고 → ${gradeKey} → ${paid}`;
+}
+
 function showResult(won) {
   state = 'result';
   ko = null; defeat = null; tele = null; finisher = null; forcedNext = null;
@@ -1609,16 +1632,19 @@ function showResult(won) {
   elRankBadge.textContent = rank.key;
   elRankBadge.className = 'rank-badge rank-' + rank.key;
   elRankTitle.textContent = rank.title;
+  renderResultCompare(rank.key, rank.title);
   elResultRivalImg.src = `assets/sprites/${st.breed}_angry.webp`;
   elResultRivalText.textContent = won ? `${st.title} 격파!` : `${st.title}에게 패배…`;
   elResultRivalText.parentElement.className = 'rival-line ' + (won ? 'win' : 'lose');
   elStatMaxCombo.textContent = String(maxCombo);
   elStatPerfect.textContent = String(perfects);
   elStatHearts.innerHTML = hearts + '<small> / ' + MAX_HEARTS + '</small>';
-  // v4.3 — 버프 간식 적용 결과 표시 (한 판 한정 · 결과 확인 후 자동 소모)
+  // v4.3 — 버프 간식 적용 결과 표시 (v4.3.2: 수치 전/후 + 소모 완료 문구)
   if (buffFight && elBuffUsedLine) {
     elBuffUsedLine.hidden = false;
-    elBuffUsedLine.textContent = `${mctx.buffChip || '⚡ 캣닢 츄르 +15%'} 적용 — 이번 판 한정 · 자동 소모`;
+    const baseP = Number(mctx.buffPowerBase) || 100;
+    const buffedP = Number(mctx.buffPowerBuffed) || Math.round(baseP * (1 + buffPct / 100));
+    elBuffUsedLine.textContent = `${mctx.buffChip || '⚡ 캣닢 츄르 +15%'} 버프 소모 완료 · 공격 파워 ${baseP} → ${buffedP} (+${buffPct}%) 반영 · 다음 판부터 일반 파워`;
   }
   container.dataset.v42Phase = 'result';
   container.dataset.v42Grade = rank.key;

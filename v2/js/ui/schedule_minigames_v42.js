@@ -164,13 +164,48 @@ export const V42_CHOICE_EVENTS = Object.freeze({
   ]),
 });
 
-/** 주차·칸 번호로 상황 이벤트를 결정적으로 고른다 */
-export function choiceEventFor(activityId, week = 1, slotIndex = 0) {
+/** v4.3.2 (M-5) — 같은 상황 선택이 짧은 간격에 반복되지 않게 최근 N주 쿨다운 */
+export const V42_CHOICE_COOLDOWN_WEEKS = 2;
+
+/** v4.3.2 (M-4) — 담요 꾹꾹이 골골송 츄르 보너스 상한 (blanket_knead_v42.js CHURU_CAP_V42 와 동일 값) */
+export const V42_BLANKET_CHURU_CAP = 2;
+
+/**
+ * 주차·칸 번호로 상황 이벤트를 결정적으로 고른다 (v4.3.2: 최근 2주 쿨다운 적용).
+ *  · state.choiceEventHistory 에 기록된 최근 사용을 피해 3종을 돌아가며 쓰고, 같은 주·같은 칸은 이미 고른 상황을 유지한다.
+ */
+export function choiceEventFor(activityId, week = 1, slotIndex = 0, state = null) {
   const list = V42_CHOICE_EVENTS[activityId];
   if (!Array.isArray(list) || !list.length) return null;
   const w = Math.max(1, Number(week) || 1);
-  const i = (w * 3 + (Number(slotIndex) || 0) * 5 + activityId.length) % list.length;
-  return list[i];
+  const slot = Number(slotIndex) || 0;
+  const history = state && Array.isArray(state.choiceEventHistory) ? state.choiceEventHistory : [];
+  const fixed = history.find((h) => h && Number(h.week) === w && h.activityId === activityId && Number(h.slotIndex) === slot);
+  if (fixed) {
+    const ev = list.find((e) => e.id === fixed.eventId);
+    if (ev) return ev;
+  }
+  const recentIds = new Set(
+    history
+      .filter((h) => h && h.activityId === activityId && Number(h.week) < w && w - Number(h.week) <= V42_CHOICE_COOLDOWN_WEEKS)
+      .map((h) => h.eventId)
+  );
+  let pool = list.filter((e) => !recentIds.has(e.id));
+  if (!pool.length) pool = list.slice();
+  const i = (w * 3 + slot * 5 + activityId.length) % pool.length;
+  return pool[i];
+}
+
+/** 이번 주·이번 칸에서 실제로 쓰는 상황 이벤트를 쿨다운 기록에 남긴다 */
+export function recordChoiceEventUse(state, activityId, week, slotIndex, eventId) {
+  if (!state || !activityId || !eventId) return;
+  const w = Math.max(1, Number(week) || 1);
+  const slot = Number(slotIndex) || 0;
+  if (!Array.isArray(state.choiceEventHistory)) state.choiceEventHistory = [];
+  const exists = state.choiceEventHistory.some((h) => h && Number(h.week) === w && h.activityId === activityId && Number(h.slotIndex) === slot);
+  if (exists) return;
+  state.choiceEventHistory.push({ week: w, activityId, slotIndex: slot, eventId });
+  if (state.choiceEventHistory.length > 24) state.choiceEventHistory = state.choiceEventHistory.slice(-24);
 }
 
 /* =========================================================================
@@ -277,6 +312,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
     let unmount = null;
     let settled = false;
     let lastMute = muted;
+    let moduleChuruCap = V42_BLANKET_CHURU_CAP;
 
     const hostEl = el('div', { class: 'v42-game-host', 'data-v42-host': gameKey });
     const layer = el('div', { class: 'game-layer v42-game-layer', 'data-v42-game': gameKey }, [
@@ -319,6 +355,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
     import(meta.module)
       .then((mod) => {
         if (settled) return;
+        if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);
         let mountFn = mod.mount;
         // 스케줄 직접 플레이(주차 난이도 스케일) — 아기 돌봄은 스케일 없음
         if (opts.scaleWrap && typeof window !== 'undefined') {
@@ -333,6 +370,10 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
             // v4.2.1 — 내 고양이 이름(라이벌 이름 중복 회피) · 시작 화면 등급별 지급표 한 줄
             catName: st.catName || '',
             gradeTable: opts.gradeTable || '',
+            // v4.3.2 — 미니게임 결과 화면 '예고 → 등급 → 실제 지급' 한 줄 대조용 데이터
+            gradeTableParts: opts.gradeTableParts || null,
+            planDirectText: opts.planDirectText || '',
+            planAutoText: opts.planAutoText || '',
             muted,
             sfxVolume: sfxVol,
             onMuteChange: (m) => { lastMute = !!m; },
@@ -361,10 +402,10 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
                   try { e.save(); } catch (err) { /* 무시 */ }
                 }
               }
-              // 담요 꾹꾹이 — 골골송 보너스 츄르 적립 (최대 2개)
+              // 담요 꾹꾹이 — 골골송 보너스 츄르 적립 (상한은 모듈 상수 CHURU_CAP_V42 와 동일 값 · 결과 문구도 같은 값으로 표시)
               let churuBonus = 0;
               if (gameKey === 'blanket_knead' && res && res.bonus) {
-                churuBonus = Math.min(2, Math.max(0, Number(res.bonus.snacks) || 0));
+                churuBonus = Math.min(moduleChuruCap, Math.max(0, Number(res.bonus.snacks) || 0));
                 if (churuBonus > 0) {
                   st.inventory = st.inventory || {};
                   st.inventory.churu = (Number(st.inventory.churu) || 0) + churuBonus;
@@ -431,11 +472,11 @@ export const BABY_STORY_MOMENTS = Object.freeze({
   touch: Object.freeze([
     Object.freeze({
       id: 'touch_palm',
-      title: '쭙쌙이 · 손끝 인사',
+      title: '쭙쭙이 · 손끝 인사',
       scene: 'mom_suckle',
       text: '손가락을 내미니 아기 고양이가 꼬물꼬물 다가와 냄새를 맡아요.',
       options: Object.freeze([
-        Object.freeze({ label: '✋ 손끝을 살살 흔들어 준다', correct: true, reply: '아기 고양이가 손끝을 쭙쌙 빨며 작은 골골송을 불렀어요!' }),
+        Object.freeze({ label: '✋ 손끝을 살살 흔들어 준다', correct: true, reply: '아기 고양이가 손끝을 쭙쭙 빨며 작은 골골송을 불렀어요!' }),
         Object.freeze({ label: '🤚 손바닥으로 꾹 눌러 준다', correct: false, reply: '아기 고양이가 살짝 놀랐지만 이내 볼을 부비며 기대요.' }),
       ]),
     }),

@@ -142,7 +142,7 @@ export const CUTSCENE_DATA_EXTRA = {
       {
         speaker: "내레이션",
         expr: "curious",
-        text: "아지트 구석 낡은 나무 상자 밑에서, 녹슨 작은 방울이 달린 가죽 목걸이와 빛바랜 쪽지 한 장을 발견했다.",
+        text: "아지트 구석 낡은 나무 상자 밑에서, 녹슨 작은 방울이 달린 가죽 목걸이와 빛바랜 쪽지 한 장을 발견했다. 상점에서 사는 장식이 아닌, 아빠냥이가 남긴 오래된 유품이다.",
         fx: { fade: "in_slow", shake: "none", sfx: "sfx_box_creak" }
       },
       {

@@ -255,6 +255,9 @@ body{
 .tiny-note{font-size:11.5px;font-weight:700;color:#6b4c2c;text-shadow:0 1px 0 rgba(255,250,235,.8);}
 
 /* ---------- Result ---------- */
+/* v4.3.2 — 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 이 등급 지급 */
+.result-compare{width:100%;font-size:11.5px;font-weight:800;color:#6b4a2a;background:#fff4e0;border:1px solid #e8c894;border-radius:12px;padding:8px 10px;line-height:1.5;text-align:left;word-break:keep-all;box-sizing:border-box;}
+.result-compare small{display:block;font-weight:700;font-size:10.5px;color:#8a6b49;margin-top:3px;line-height:1.4;}
 .result-overlay{background:rgba(38,52,22,.5);backdrop-filter:blur(2px);}
 .result-card{
   width:100%;max-width:380px;background:linear-gradient(180deg,#fffdf4 0%,#fff4da 100%);
@@ -385,6 +388,7 @@ const GAME_HTML = `<div id="app">
         </div>
         <div class="caught-title">오늘 잡은 먹잇감</div>
         <div id="caughtRow" class="caught-row"></div>
+        <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
         <button id="confirmBtn" class="big-btn again-btn" type="button">✅ 결과 확인 · 돌아가기</button>
         <div class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
       </div>
@@ -516,6 +520,7 @@ const elStartBtn = $('startBtn'), elConfirmBtn = $('confirmBtn');
 let lastRank = null;
 const elRankBadge = $('rankBadge'), elRankTitle = $('rankTitle');
 const elFinalScore = $('finalScore'), elMaxCombo = $('maxCombo'), elCaughtRow = $('caughtRow');
+const elResultCompare = $('resultCompare');
 
 // ---------------------------------------------------------------- assets
 const IMG = {};
@@ -845,6 +850,25 @@ function updateCountdown(dt) {
     elapsed = 0; nextSpawn = 0.12;
   }
 }
+/* v4.3.2 (M-3) — 미니게임 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 이 등급 지급 */
+function renderResultCompare(gradeKey, gradeTitle) {
+  const el = elResultCompare;
+  if (!el) return;
+  const parts = mctx.gradeTableParts || null;
+  const ok = ['S', 'A', 'B'].includes(String(gradeKey || '').toUpperCase());
+  const paid = parts ? (ok ? parts.okText : parts.failText) : (ok ? '성장·엽전 130%' : '성장·엽전 0');
+  const plan = String(mctx.planDirectText || mctx.planAutoText || '');
+  el.textContent = '';
+  const main = document.createElement('div');
+  main.textContent = `🔎 예고${plan ? `(직접 130%): ${plan}` : ''} → 획득 등급 ${gradeKey}(${gradeTitle}) → 이 등급 지급: ${paid}`;
+  const note = document.createElement('small');
+  note.textContent = '※ 지급에는 사냥놀이 자체 보상(야생·호기심 등)이 더해지고, 사냥 활동 고유의 순응 -1 같은 트레이드오프는 등급과 무관하게 유지돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
+  el.append(main, note);
+  el.hidden = false;
+  el.dataset.resultCompareGrade = String(gradeKey || '');
+  container.dataset.resultCompare = `예고 → ${gradeKey} → ${paid}`;
+}
+
 function endRound() {
   state = 'result';
   setFever(false);
@@ -863,6 +887,7 @@ function endRound() {
   elRankBadge.textContent = rank.key;
   elRankBadge.className = 'rank-badge rank-' + rank.key;
   elRankTitle.textContent = rank.title;
+  renderResultCompare(rank.key, rank.title);
   elMaxCombo.textContent = String(maxCombo);
   // caught icons
   elCaughtRow.innerHTML = '';

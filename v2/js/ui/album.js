@@ -1,4 +1,4 @@
-// 추억 앨범 — 72장 폴라로이드(기본 50 + 고유 스토리 22) + v4.3.1 엔딩 도감 25종(해금 수채화·미해금 힌트) + 아까워 놓친 앨범 TOP3 · 다음 회차 추천 + 업적/도감 입구
+// 추억 앨범 — 74장 폴라로이드(기본 50 + 고유 스토리 22 + v4.3.1 확장) + v4.3.1 엔딩 도감 25종(해금 수채화·미해금 힌트) + 아까워 놓친 앨범 TOP3 · 다음 회차 추천 + 업적/도감 입구
 import { el, clear, assetUrl } from './dom.js';
 import { ALBUM_CATALOG, ENDING_DEX_IDS } from '../data/album_catalog.js';
 import { ENDINGS } from '../data/endings_data.js';
@@ -78,6 +78,15 @@ export function mountAlbum(shell, root, opts = {}) {
       );
     }
     endingDex.appendChild(dexGrid);
+    // v4.3.2 — 신규 12종 엔딩 일러스트(대표 컷) 안내 한 줄
+    endingDex.appendChild(
+      el('div', {
+        class: 'ending-dex-note',
+        'data-ending-dex-note': '1',
+        style: { margin: '6px 2px 0', fontSize: '10.5px', fontWeight: '700', color: '#8a745c', lineHeight: '1.4' },
+        text: '※ 신규 12종 엔딩 일러스트는 치즈태비 대표 컷으로 표시됩니다',
+      })
+    );
   }
 
   function render() {
@@ -171,33 +180,38 @@ export function mountAlbum(shell, root, opts = {}) {
       specials.appendChild(strip);
     }
 
-    // 놓친 앨범 힌트 (album_hint_guide.js)
-    const catalog = ALBUM_CATALOG.filter((c) => c.cond && c.cond.stat && typeof c.cond.stat.min === 'number').map((c) => ({
+    // 놓친 앨범 힌트 (album_hint_guide.js) — v4.3.2: 74장 전체의 cond 를 읽어 근접도 TOP 3 계산
+    const catalog = ALBUM_CATALOG.map((c) => ({
       id: c.id,
       title: c.title,
       category: c.kind,
       hint: c.hint,
-      requirements: { [c.cond.stat.key]: c.cond.stat.min || 50 },
+      cond: c.cond || null,
     }));
     const currentStats = {
-      wild: scaledStat(s, 'wild'),
-      bond: scaledStat(s, 'bond'),
       obedience: scaledStat(s, 'obedience'),
+      wild: scaledStat(s, 'wild'),
       curiosity: scaledStat(s, 'curiosity'),
-      stamina: s.stats.stamina,
-      mood: s.mood,
-      clean: s.needs.clean,
-      humanBond: scaledStat(s, 'bond'),
-      charm: scaledStat(s, 'bond'),
-      courage: s.stats.wild,
-      agility: s.stats.wild,
-      wisdom: s.stats.curiosity,
+      bond: scaledStat(s, 'bond'),
+      stamina: Math.round(Number(s.stats.stamina) || 0),
+      mood: scaledStat(s, 'mood'),
+      clean: scaledStat(s, 'clean'),
+      full: scaledStat(s, 'full'),
+    };
+    const hintContext = {
+      npcBond: s.npcBond || {},
+      week: s.week || 1,
+      outingCount: s.outingCount || 0,
+      manualGreat: s.manualGreat || 0,
+      decorCount: (Array.isArray(s.decor) ? s.decor.length : 0) || (Array.isArray(s.ownedProps) ? s.ownedProps.length : 0),
+      placedProps: Array.isArray(s.placedProps) ? s.placedProps : [],
     };
     const result = analyzeAlbumAndNextRun({
       collectedIds: Array.from(got),
       currentStats,
       currentBreed: s.breed,
       catalog,
+      context: hintContext,
     });
     hint.innerHTML = '';
     const html = renderAlbumHintCardHTML({
@@ -205,6 +219,7 @@ export function mountAlbum(shell, root, opts = {}) {
       currentStats,
       currentBreed: s.breed,
       catalog,
+      context: hintContext,
     })
       // 모듈은 넘겨받은 카탈로그 기준으로 세므로, 화면에는 실제 ALBUM_CATALOG 장수 기준 수집 수를 보여 준다
       .replace(`${result.collectedCount} / ${result.totalCount} 수집`, `${got.size} / ${ALBUM_CATALOG.length} 수집`);

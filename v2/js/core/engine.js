@@ -83,7 +83,7 @@ import {
   evaluateCareAction,
   applyWeeklyCareDecay,
 } from './care_rules.js';
-import { getItemPrice as shopPriceOf, chargeItem, getItemDef, isItemOwned, SHOP_CATALOG } from './shop_single_source.js';
+import { getItemPrice as shopPriceOf, chargeItem, getItemDef, isItemOwned, SHOP_CATALOG, COIN_CAP } from './shop_single_source.js';
 import {
   PACING_RULES,
   ensureWeeklyPacingState,
@@ -245,6 +245,7 @@ import {
   ensureActiveBuffs,
   activateBuff,
   consumeBuff,
+  isBuffActive,
   recoverNeglectWeeks,
 } from './buff_snacks_v43.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
@@ -673,6 +674,10 @@ export class Engine extends GameLoopStateMachine {
     if (!item || item.category === 'decor') return { ok: false, reason: 'NOT_USABLE' };
     const owned = s.inventory[item.id] || 0;
     if (owned <= 0) return { ok: false, reason: 'NO_ITEM' };
+    // v4.3.2 — 버프 간식 중복 사용 가드: 이미 같은 버프가 활성 중이면 수량을 차감하지 않고 안내한다
+    if (item.buff && item.category === 'consumable' && isBuffActive(s, item.buff)) {
+      return { ok: false, reason: 'ALREADY_ACTIVE', buff: item.buff, message: '이미 적용 중 (다음 1판 후 사용 가능)' };
+    }
     if (item.category === 'consumable') s.inventory[item.id] = owned - 1;
     if (item.statDelta) this._applyDirectStatDelta(item.statDelta);
     if (typeof item.staminaHeal === 'number') {
@@ -690,6 +695,7 @@ export class Engine extends GameLoopStateMachine {
     if (item.neglectRecover) neglect = recoverNeglectWeeks(s, item.neglectRecover);
     // v4.3 — 대회·대결 준비 버프 간식: 사용 즉시 state.activeBuffs[buff] = true
     let buffDef = null;
+    // v4.3.2 — 버프 간식 중복 사용은 위에서 이미 차단(ALREADY_ACTIVE) — 여기서는 활성화만 한다
     if (item.buff && item.category === 'consumable') buffDef = activateBuff(s, item.buff);
     if (item.category === 'consumable') bumpQuests(s.quests, 'care.feed');
     else bumpQuests(s.quests, 'care.play_toy');
@@ -2042,9 +2048,8 @@ export class Engine extends GameLoopStateMachine {
     let restGoalBonus = null;
     if (actId === 'rest_walk') {
       s.consecutiveWorkCount = 0;
-      // v4.3.1 — 휴식·담요 꾹꾹이 실행 추적: 직접 플레이(finishMinigame 'rest')로 이미 센 경우를 빼고 자동·건너뛰기 휴식만 +1
-      const manualRestCounted = Number(directPlayBoost) > 1 || grade === '아쉬움' || grade === '실패';
-      if (!manualRestCounted) s.restCount = (Number(s.restCount) || 0) + 1;
+      // v4.3.2 (C-1) — restCount 는 '직접 플레이한 담요 꾹꾹이(휴식 미니게임) 성공'만 센다.
+      //  자동 100%·건너뛰기 휴식 슬롯은 카운트하지 않는다 (기본 편성만으로 sleep_monarch 가 다른 엔딩을 덮던 버그 수정).
       restGoalBonus = this.v40RestGoalBonus();
       if (restGoalBonus.stamina) s.stats.stamina = clamp(Number(s.stats.stamina) + restGoalBonus.stamina, 0, 100);
       if (restGoalBonus.mood) s.mood = clamp(Number(s.mood || 0) + restGoalBonus.mood, 0, 100);
@@ -2166,8 +2171,9 @@ export class Engine extends GameLoopStateMachine {
     s.needs.full = clamp(s.needs.full - 2);
     s.grades[kind] = grade;
     // v4.3.1 — 엔딩 추적 카운터: 사냥놀이 S(대성공) 횟수 · 휴식/담요 꾹꾹이 실행 횟수
+    // v4.3.2 (C-1) — restCount 는 수동 휴식 미니게임(담요 꾹꾹이 등)을 '성공(대성공·성공)'으로 끝냈을 때만 +1
     if (grade === '대성공' && (kind === 'hunt' || kind === 'real_hunt')) s.huntSCount = (Number(s.huntSCount) || 0) + 1;
-    if (kind === 'rest') s.restCount = (Number(s.restCount) || 0) + 1;
+    if (kind === 'rest' && (gradeKey === 'great' || gradeKey === 'good')) s.restCount = (Number(s.restCount) || 0) + 1;
     s.minigamePlays = (s.minigamePlays || 0) + 1;
     s.weekMinigameCount = (s.weekMinigameCount || 0) + 1;
     if (grade === '대성공') s.manualGreat = (s.manualGreat || 0) + 1;
@@ -2724,7 +2730,16 @@ export class Engine extends GameLoopStateMachine {
     const s = this.state;
     s.diaryEntries = Array.isArray(s.diaryEntries) ? s.diaryEntries : [];
     if (s.diaryEntries.some((d) => d && d.week === week && d.season === season)) return null;
-    const text = pickWeeklyCatDiary({ week, season, tagHint: season });
+    // v4.3.2 — 최근 4주 일기 문구를 피하고, 아지트에 실제로 놓인 소품 이름을 일기에 반영한다
+    const recentDiaryTexts = (s.diaryEntries || []).slice(-5).map((d) => (d && d.text) || '');
+    const placedNames = (Array.isArray(s.placedProps) ? s.placedProps : [])
+      .map((id) => {
+        const extra = SHOP_ITEMS_EXTRA.find((it) => it && it.id === id);
+        if (extra && extra.name) return extra.name;
+        return null;
+      })
+      .filter(Boolean);
+    const text = pickWeeklyCatDiary({ week, season, tagHint: season, recentTexts: recentDiaryTexts, placedProps: placedNames });
     const moodMap = { spring: '🌸', summer: '🌿', autumn: '🍁', winter: '❄️' };
     const entry = { week, season, title: `${week}주차의 한 줄 일기`, text, mood: moodMap[season] || '☀️' };
     s.diaryEntries.push(entry);
@@ -3522,8 +3537,10 @@ export class Engine extends GameLoopStateMachine {
       // v3.3 P0-1 — 5주차 이후 생활 수치 100 포화 해소:
       //  · 스케줄 활동 소모는 applyScheduleSlot 에서 즉시 반영됨 → 여기서는 주간 기본 소모 + 결핍/방치 판정
       // v4.2.1 — 그 주에 스케줄(3칸)을 실행했거나 돌봄(🥣)을 1회라도 했으면 '스케줄 실행 주'로 보고 방치로 세지 않는다
-      //          둘 다 없이 외출·마감으로만 주를 넘겼을 때만 '진짜 방치 주'(무행동 주) +1
-      const actedThisWeek = !!scheduleWasExecuted || (Number(s.weekCareCount) || 0) > 0;
+      // v4.3.2 (M-6) — 정의(v33_life_stat_balance: 스케줄·돌봄·외출·미니게임)와 실제 판정을 일치시킨다:
+      //          이번 주 외출(outingsWeek>0)이나 손맛 미니게임(weekMinigameCount>0)을 했어도 '무행동 주'가 아니다.
+      const outingsThisWeek = Math.max(0, (s.outingCount || 0) - (s.weekOutingStart || 0));
+      const actedThisWeek = !!scheduleWasExecuted || (Number(s.weekCareCount) || 0) > 0 || outingsThisWeek > 0 || (Number(s.weekMinigameCount) || 0) > 0;
       lifeBalance = applyV33WeeklyLifeBalance(s, [], { acted: actedThisWeek });
       s.mood = clamp((Number(s.mood) || 0) - 5, 0, 100);
       s.lifeEfficiencyMultiplier = lifeBalance.efficiencyMultiplier;
@@ -3621,14 +3638,14 @@ export class Engine extends GameLoopStateMachine {
       0,
       { deductOnly: true, applyFeed: true }
     );
-    // v3.3 P1-2 — 표시/장부 일치: 유지비·상한(150)·하한(0) 보정을 모두 항목으로 기록한다
+    // v3.3 P1-2 — 표시/장부 일치: 유지비·상한(COIN_CAP)·하한(0) 보정을 모두 항목으로 기록한다
     const upkeepRaw = -Number(v31Econ.upkeepCost || 0);
     const upkeepActual = (Number(s.coins) || 0) - coinsBeforeUpkeep;
     const upkeepAdjust = upkeepActual - upkeepRaw;
     if (upkeepRaw) ledgerItems.push({ label: '주간 사료·돌봄비', amount: upkeepRaw });
     if (upkeepAdjust) {
       ledgerItems.push({
-        label: upkeepAdjust < 0 ? '보유 엽전 상한(150) 보정' : '보유 엽전 하한(0) 보정',
+        label: upkeepAdjust < 0 ? `보유 엽전 상한(${COIN_CAP}) 보정` : '보유 엽전 하한(0) 보정',
         amount: upkeepAdjust,
       });
     }
@@ -3688,6 +3705,7 @@ export class Engine extends GameLoopStateMachine {
       {
         weatherId: s.specialWeather || s.weather,
         mainActivity,
+        weekKind: (lifeBalance && lifeBalance.weekKind) || null,
         lastSettleMessage: s.lastSettleMessage || '',
       }
     );
@@ -3704,6 +3722,7 @@ export class Engine extends GameLoopStateMachine {
       s.ending = buildMovedAwayEnding(s);
       s.ending.finalStats = endingStatsSnapshot(s);
       s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
+      s.consecutiveWorkCount = 0; // v4.3.2 — 완주 직후 자유 아지트에 피로 경고가 남지 않게 즉시 해제
       s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
       if (!this._sim) {
         this.meta = recordEndingMeta(s, s.ending);
@@ -3778,6 +3797,7 @@ export class Engine extends GameLoopStateMachine {
       // v4.2.1 — 엔딩 카드 숫자와 '왜 이 엔딩' 문구가 같은 스냅샷을 읽는다(단일 출처)
       s.ending.finalStats = s.ending.finalStats || endingStatsSnapshot(s);
       s.seenEndings = Array.from(new Set([...(s.seenEndings || []), s.ending.id]));
+      s.consecutiveWorkCount = 0; // v4.3.2 — 52주 완주 직후 피로 경고 즉시 해제(자유 아지트 잔존 제거)
       s.fsmState = LOOP_STATES.ENDING_SEQUENCE;
       // 8차 — 다회차 챌린지 클리어 판정 (1회차 이후 선택한 모드)
       if (s.challengeMode) {

@@ -18,7 +18,7 @@
 //  · 재미·히든 3종(happy_chubby · miser_safe_cat · cafe_mascot)
 //  · 판정 순서: bad 3종 → title_grandslam → happy(민지 초대) → hidden_dad → boss_street → npc_* →
 //    title_charm_star / title_martial_champ → 스타일 6종 → cafe_mascot → happy_chubby / miser_safe_cat →
-//    hidden(추억 수집가) → wild → happy(따뜻한 이불) → normal
+//    sleep_monarch(v4.3.2: 목표형 6종 뒤로 이동) → hidden(추억 수집가) → wild → happy(따뜻한 이불) → normal
 //    (기존 핵심 엔딩의 우선순위를 그대로 보존하고, 신규 엔딩은 그 사이에만 끼워 넣는다)
 //  · 신규 카운터(huntSCount · snackUsedCount · flowerMealUsedCount · restCount · areaBossClears)는
 //    구 세이브에 없어도 0으로 안전하게 읽는다.
@@ -42,13 +42,13 @@ export const ENDING_PRIORITY = [
   'title_martial_champ',
   'legend_hunter', // v4.3.1 — 플레이 스타일·스탯 조합 6종
   'alley_detective',
-  'sleep_monarch',
   'rich_azit_butler',
   'allround_balance',
   'free_wanderer',
   'cafe_mascot', // v4.3.1 — 재미·히든 3종
   'happy_chubby',
   'miser_safe_cat',
+  'sleep_monarch', // v4.3.2 — 우선순위를 목표형 6종 뒤(기존 hidden 직전)로 내려 독식 해제
   'hidden',
   'wild',
   'happy',
@@ -209,7 +209,7 @@ const HINT_OVERRIDE = {
   title_grandslam: '👑 길냥이 왕 우승을 포함해 타이틀전 금상을 2개 이상 받으면 (히든 최우선)',
   legend_hunter: '사냥놀이 S(대성공) 2회 이상 + 야생 240 이상이면',
   alley_detective: '호기심 300 이상 + 영역 확장 구역 대장냥 격파 1회 이상(또는 구역 민원 4회+)이면',
-  sleep_monarch: '휴식·담요 꾹꾹이 4회 이상 + 건강 80 · 기분 80 이상이면',
+  sleep_monarch: '담요 꾹꾹이 직접 플레이 성공 4회 이상 + 건강 80 · 기분 80 이상이면 (자동 휴식은 세지 않아요)',
   rich_azit_butler: '아지트 Lv.3 3종(구름 이불·해먹 캣타워·샘물 분수) 모두 보유(또는 소품 6종+) + 엽전 150 이상이면',
   allround_balance: '순응·야생·호기심·유대 네 스탯이 모두 220 이상이면',
   free_wanderer: '야생 240 이상 + 호기심 240 이상 + 유대 150~300 사이라면',
@@ -424,10 +424,6 @@ export function judgeEnding(state) {
   if (s.curiosity >= R.detectiveCuriosity && (bossClears >= 1 || districtTotal >= R.detectiveDistrict)) {
     return pick('alley_detective', `호기심 ${Math.round(s.curiosity)}/500 — 구역 대장냥 격파 ${bossClears}회 · 구역 민원 ${districtTotal}회`);
   }
-  const restCount = Math.max(0, Number(state.restCount) || 0);
-  if (restCount >= R.sleepCount && n.health >= R.sleepHealth && state.mood >= R.sleepMood) {
-    return pick('sleep_monarch', `휴식·담요 꾹꾹이 ${restCount}회 — 건강 ${Math.round(n.health)} · 기분 ${Math.round(state.mood)}`);
-  }
   const ownedProps = ownedAzitPropIds(state);
   const lv3Count = azitLv3Count(state);
   if ((lv3Count >= AZIT_LV3_PROP_IDS.length || ownedProps.size >= R.butlerProps) && state.coins >= R.butlerCoins) {
@@ -456,6 +452,12 @@ export function judgeEnding(state) {
   }
   if (state.coins >= R.miserCoins && ownedProps.size === 0) {
     return pick('miser_safe_cat', `엽전 ${Math.round(state.coins)}개를 모으고 아지트 유료 소품 0개 — 알뜰한 살림`);
+  }
+  // v4.3.2 (C-1) — 수면의 제왕: 우선순위를 다른 목표형 엔딩 6종 뒤로 내리고,
+  //  restCount 는 수동 담요 꾹꾹이(휴식 미니게임) 성공만 센다(기본 편성 자동 휴식으로 덮지 않는다).
+  const restCount = Math.max(0, Number(state.restCount) || 0);
+  if (restCount >= R.sleepCount && n.health >= R.sleepHealth && state.mood >= R.sleepMood) {
+    return pick('sleep_monarch', `휴식·담요 꾹꾹이 ${restCount}회 — 건강 ${Math.round(n.health)} · 기분 ${Math.round(state.mood)}`);
   }
 
   /* 6) 추억 수집가 */

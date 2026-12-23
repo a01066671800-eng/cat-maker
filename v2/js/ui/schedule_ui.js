@@ -35,7 +35,7 @@ import { seasonName } from '../core/store.js';
 import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 // v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
-import { scheduleGameInfo, choiceEventFor, openV42ScheduleGame } from './schedule_minigames_v42.js';
+import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame } from './schedule_minigames_v42.js';
 // v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
 import { boostRewardDelta } from '../core/pm_balance_v31.js';
 
@@ -235,14 +235,14 @@ function statPreviewLineDirect(activity, slotIndex, state, boost = 1.3) {
   return statPreviewParts(activity, slotIndex, state, boost);
 }
 
-/** v4.2.1 — 상황 선택 이벤트의 실제 보너스 배율(1.2~1.3)을 주차·칸으로 결정 */
-function choiceBonusMultAt(activityId, week, slotIndex) {
-  const ev = choiceEventFor(activityId, week, slotIndex);
+/** v4.2.1 — 상황 선택 이벤트의 실제 보너스 배율(1.2~1.3)을 주차·칸으로 결정 (v4.3.2: 상태의 쿨다운 기록을 받는다) */
+function choiceBonusMultAt(activityId, week, slotIndex, state = null) {
+  const ev = choiceEventFor(activityId, week, slotIndex, state);
   return Math.max(1.2, Math.min(1.3, Number(ev && ev.bonusMult) || 1.3));
 }
 
-/** v4.2.1 — 통합 미니게임 시작 화면에 넣을 '등급별 지급표 한 줄' 문구 (실제 지급과 같은 계산) */
-export function buildGradeTableLine(activity, slotIndex, state, rng = () => 0.5) {
+/** v4.3.2 — 등급별 지급표를 S·A·B(성공 130%)와 C(실패) 두 조각으로 돌려준다 (시작 화면 한 줄 + 결과 화면 대조 공용) */
+export function buildGradeTableParts(activity, slotIndex, state, rng = () => 0.5) {
   const fmt = (g, boost) => {
     const parts = [];
     for (const [k, v] of Object.entries(g.statDelta || {})) {
@@ -259,7 +259,20 @@ export function buildGradeTableLine(activity, slotIndex, state, rng = () => 0.5)
   };
   const ok = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공', rng });
   const fail = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '아쉬움', rng });
-  return `등급 지급표 · S·A·B(성공 130%) → ${fmt(ok, 1.3)} ／ C(실패) → ${fmt(fail, 1)}`;
+  const okText = fmt(ok, 1.3);
+  const failText = fmt(fail, 1);
+  return {
+    okText,
+    failText,
+    okLabel: 'S·A·B(성공 130%)',
+    failLabel: 'C(실패)',
+    line: `등급 지급표 · S·A·B(성공 130%) → ${okText} ／ C(실패) → ${failText}`,
+  };
+}
+
+/** v4.2.1 — 통합 미니게임 시작 화면에 넣을 '등급별 지급표 한 줄' 문구 (실제 지급과 같은 계산) */
+export function buildGradeTableLine(activity, slotIndex, state, rng = () => 0.5) {
+  return buildGradeTableParts(activity, slotIndex, state, rng).line;
 }
 
 /* =========================================================================
@@ -450,8 +463,8 @@ export function openScheduleModal(shell) {
             ]),
             el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLine(a, p.slotIndex, s), text: `🤖 자동 100%: ${statPreviewLine(a, p.slotIndex, s)}` }),
             (() => {
-              // v4.2.1 — 상황 선택은 그 주차·칸의 실제 이벤트 배율(120% 또는 130%)로 예고를 맞춘다
-              const directMult = vg.choice ? choiceBonusMultAt(a.id, s.week, p.slotIndex) : 1.3;
+              // v4.2.1 — 상황 선택은 그 주차·칸의 실제 이벤트 배율(120% 또는 130%)로 예고를 맞춘다 (v4.3.2: 쿨다운 반영)
+              const directMult = vg.choice ? choiceBonusMultAt(a.id, s.week, p.slotIndex, s) : 1.3;
               const directPct = Math.round(directMult * 100);
               const directLine = statPreviewLineDirect(a, p.slotIndex, s, directMult);
               return el('span', {
@@ -728,7 +741,10 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     const poseCut = profile.pose || 'happy';
     // v4.2 — 활동별 핵심 통합 게임/상황 선택 메타
     const vg = scheduleGameInfo(activity.id) || { id: plan.minigameId, emoji: '🎮', title: plan.minigameId, desc: '', choice: false };
-    const slotChoiceEvent = vg.choice ? choiceEventFor(activity.id, st.week, i) : null;
+    const slotChoiceEvent = vg.choice ? choiceEventFor(activity.id, st.week, i, st) : null;
+    // v4.3.2 (M-5) — 이번 주·이번 칸에서 쓰는 상황 이벤트를 기록 → 최근 2주 같은 상황 반복 방지·같은 주 미리보기와 일치
+    if (slotChoiceEvent) recordChoiceEventUse(st, activity.id, st.week, i, slotChoiceEvent.id);
+    const gradeParts = buildGradeTableParts(activity, i, st, slotRng);
     runnerSlots.push({
       id: activity.id,
       title: `${activity.icon} ${activity.label}`,
@@ -748,9 +764,10 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       zzz: !!profile.zzz,
       catLines: profile.lines || [],
       planText: planParts.join(' · '),
-      directText: statPreviewLineDirect(activity, i, st, vg.choice ? choiceBonusMultAt(activity.id, st.week, i) : 1.3),
+      directText: statPreviewLineDirect(activity, i, st, vg.choice ? choiceBonusMultAt(activity.id, st.week, i, st) : 1.3),
       // v4.2.1 — 통합 미니게임 시작 화면용 '등급별 지급표 한 줄' (실제 지급 계산과 같은 함수·같은 rng)
-      gradeTable: buildGradeTableLine(activity, i, st, slotRng),
+      gradeTable: gradeParts.line,
+      gradeTableParts: gradeParts,
       planStats,
       planCoins: rewardsPreview.coins || 0,
       rewards: rewardsPreview,
@@ -791,6 +808,9 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           week: st.week,
           scaleWrap: true,
           gradeTable: slot.gradeTable || '',
+          gradeTableParts: slot.gradeTableParts || null,
+          planDirectText: slot.directText || '',
+          planAutoText: slot.planText || '',
         });
         if (!payload || payload.cancelled) {
           return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };

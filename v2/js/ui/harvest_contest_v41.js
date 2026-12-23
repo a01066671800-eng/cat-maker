@@ -23,6 +23,7 @@ import {
   canEnterTitleMatch,
   nextTitleMatchInfo,
   titleMatchEntryOf,
+  rivalPowerSummary,
 } from '../data/harvest_contest_data_v41.js';
 import { playFestivalFirework, playAchievementChime, playBrassWindchime } from '../minigames/sfx_extra.js';
 // v4.3 — 대회 준비 버프 간식(⚡ 캣닢 츄르 · 🌸 꽃향기 젤리) 활성 표시·자동 소모
@@ -194,12 +195,19 @@ export function openHarvestContest(shell, options = {}) {
     const suggested = HARVEST_SEASON_SUGGESTION_V41[seasonId];
     for (const ev of HARVEST_EVENTS_V41) {
       const power = computeHarvestPower(ev, s);
-      const card = el('button', { type: 'button', class: 'hc-event-card', 'data-hc-event': ev.id, 'data-hc-power': String(power.total) }, [
+      // v4.3.2 (M-2) — 라이벌 최고·평균 전력과 내 예상 순위를 종목 카드에 표시
+      const rs = rivalPowerSummary(seasonId, s, ev.id);
+      const card = el('button', { type: 'button', class: 'hc-event-card', 'data-hc-event': ev.id, 'data-hc-power': String(power.total), 'data-hc-rival-max': String(rs.max), 'data-hc-rival-avg': String(rs.avg), 'data-hc-expected-rank': String(rs.expectedRank) }, [
         el('span', { class: 'he-ico', text: ev.icon }),
         el('b', { class: 'he-name', text: ev.name }),
         el('span', { class: 'he-tag', text: `${ev.tagline}${ev.id === suggested ? ' · 이번 계절 추천' : ''}` }),
         el('span', { class: 'he-desc', text: ev.desc }),
         el('span', { class: 'he-score', text: `내 예상 점수 ${power.total}` }),
+        el('span', {
+          class: 'he-rival',
+          'data-hc-rival-line': '1',
+          text: `라이벌 최고 ${rs.max} · 평균 ${rs.avg} → 예상 ${rs.expectedRank}위${rs.expectedRank === 1 ? ' (금상!)' : ''}`,
+        }),
       ]);
       card.addEventListener('click', () => beginIntro(ev.id));
       grid.appendChild(card);
@@ -256,6 +264,19 @@ export function openHarvestContest(shell, options = {}) {
     );
     body.appendChild(el('div', { class: 'hc-power', 'data-hc-power-chips': '1' }, powerChips));
 
+    // v4.3.2 (M-2) — 라이벌 전력(최고/평균) vs 내 예상 파워(예상 순위) 한 줄
+    {
+      const rs = rivalPowerSummary(seasonId, s, event.id);
+      body.appendChild(
+        el('div', {
+          class: 'hc-rival-power-line',
+          'data-hc-intro-rival': `${rs.max}|${rs.avg}|${rs.expectedRank}`,
+          style: { padding: '7px 10px', borderRadius: '10px', background: '#fff4e0', border: '1px solid #e8c894', fontSize: '12px', fontWeight: '800', color: '#6b4a2a', lineHeight: '1.5' },
+          text: `⚔️ 라이벌 최고 ${rs.max} · 평균 ${rs.avg} ／ 내 예상 파워 ${rs.myPower} → 예상 ${rs.expectedRank}위${rs.expectedRank === 1 ? ' (🥇 금상)!' : ''}`,
+        })
+      );
+    }
+
     // 내 고양이 vs 수채화 라이벌 3마리
     const vs = el('div', { class: 'hc-rivals-preview', 'data-hc-rivals': '1' });
     vs.appendChild(
@@ -272,6 +293,7 @@ export function openHarvestContest(shell, options = {}) {
         el('div', { class: 'hc-rival-mini', 'data-hc-rival': r.id }, [
           el('img', { src: spriteUrlFor(r.sprite, r.pose), alt: r.name, 'data-rival-sprite': `${r.sprite}_${r.pose}` }),
           el('b', { text: r.name }),
+          el('span', { class: 'hc-rival-power', 'data-rival-power': String(r.power), text: `전력 ${r.power}` }),
           el('span', { text: '“' + r.line + '”' }),
         ])
       );
@@ -503,7 +525,7 @@ export function openHarvestContest(shell, options = {}) {
         el('span', { class: 'chip', text: `🏆 트로피 ${reward.medal}` }),
         el('span', { class: 'chip', text: `총점 ${me.total}` }),
         sim.power && sim.power.buffActive
-          ? el('span', { class: 'chip hc-buff-chip', 'data-hc-result-buff': '1', text: `${sim.power.buffLabel} +${sim.power.buffBonus} 반영 · 자동 소모` })
+          ? el('span', { class: 'chip hc-buff-chip', 'data-hc-result-buff': '1', 'data-hc-buff-consumed': (resultApplied && resultApplied.buffConsumed ? resultApplied.buffConsumed.join(',') : ((sim.power.buffDefs || []).map((d) => d.id).join(','))), text: `${(sim.power.buffDefs || []).map((d) => d.consumeLabel || `${d.icon} ${d.name} 버프 소모 완료`).join(' · ') || `${sim.power.buffLabel} 버프 소모 완료`} · 총점 ${sim.power.subtotal} → ${sim.power.total}` })
           : null,
       ]),
     ]);

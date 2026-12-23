@@ -560,6 +560,10 @@ body{
   color:#8a6238;text-decoration:underline;cursor:pointer;padding:2px 10px;
 }
 .feedback-hint{font-size:12px;font-weight:700;color:#a1855f;line-height:1.3;text-align:center;}
+/* v4.3.2 — 결과 화면 한 줄 대조 + 츄르 상한 안내 */
+.result-compare{width:100%;font-size:11.5px;font-weight:800;color:#6b4a2a;background:#fff4e0;border:1px solid #e8c894;border-radius:12px;padding:8px 10px;line-height:1.5;text-align:left;word-break:keep-all;box-sizing:border-box;}
+.result-compare small{display:block;font-weight:700;font-size:10.5px;color:#8a6b49;margin-top:3px;line-height:1.4;}
+.churu-cap-note{font-size:10.5px;font-weight:800;color:#b0551a;margin-left:2px;}
 
 @media (max-height:760px){
   .hero-frame{width:min(56%, 206px);}
@@ -714,13 +718,14 @@ const GAME_HTML = `<div id="app">
         <div class="purr-result">
           <span class="purr-result-ico">🎵</span>
           <span>골골송 <b id="purrCount">0</b>회</span>
-          <span class="purr-result-sub">(간식 츄르 <b id="snackCount">0</b>개)</span>
+          <span class="purr-result-sub">(간식 츄르 <b id="snackCount">0</b>개<span id="churuCapNote" class="churu-cap-note" data-churu-cap-note="1"></span>)</span>
         </div>
         <div class="stat-row">
           <div class="stat stat-perfect"><span class="stat-cap">PERFECT</span><b id="perfectCount">0</b></div>
           <div class="stat stat-good"><span class="stat-cap">GOOD</span><b id="goodCount">0</b></div>
           <div class="stat stat-miss"><span class="stat-cap">MISS</span><b id="missCount">0</b></div>
         </div>
+        <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
         <button id="confirmBtn" class="big-btn again-btn" type="button">✅ 결과 확인 · 돌아가기</button>
         <div class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
       </div>
@@ -734,6 +739,9 @@ const V42_EXTRA_CSS = `
 #app { height: 100% !important; min-height: 0; }
 #stage { height: 100% !important; max-height: none; max-width: 460px; box-shadow: none; }
 `;
+
+/** v4.3.2 (M-4) — 골골송 츄르 보너스 지급 상한 (schedule_minigames_v42.js V42_BLANKET_CHURU_CAP 과 동일 값 · 표시=지급 일치) */
+export const CHURU_CAP_V42 = 2;
 
 export function mount(container, mctx = {}) {
   const root = container.shadowRoot || container.attachShadow({ mode: 'open' });
@@ -871,7 +879,8 @@ const elStartBtn = $('startBtn'), elConfirmBtn = $('confirmBtn');
 let lastRank = null;
 const elRankBadge = $('rankBadge'), elRankTitle = $('rankTitle');
 const elFinalScore = $('finalScore'), elMaxCombo = $('maxCombo');
-const elPurrCount = $('purrCount'), elSnackCount = $('snackCount');
+const elPurrCount = $('purrCount'), elSnackCount = $('snackCount'), elChuruCapNote = $('churuCapNote');
+const elResultCompare = $('resultCompare');
 const elPerfectCount = $('perfectCount'), elGoodCount = $('goodCount'), elMissCount = $('missCount');
 
 // safe-area probe
@@ -1360,6 +1369,24 @@ function updateCountdown(dt) {
     scheduleNotes();
   }
 }
+function renderResultCompare(gradeKey, gradeTitle) {
+  const el = elResultCompare;
+  if (!el) return;
+  const parts = mctx.gradeTableParts || null;
+  const ok = ['S', 'A', 'B'].includes(String(gradeKey || '').toUpperCase());
+  const paid = parts ? (ok ? parts.okText : parts.failText) : (ok ? '성장·엽전 130%' : '성장·엽전 0');
+  const plan = String(mctx.planDirectText || mctx.planAutoText || '');
+  el.textContent = '';
+  const main = document.createElement('div');
+  main.textContent = `🔎 예고${plan ? `(직접 130%): ${plan}` : ''} → 획득 등급 ${gradeKey}(${gradeTitle}) → 이 등급 지급: ${paid}`;
+  const note = document.createElement('small');
+  note.textContent = '※ 지급에는 담요 꾹꾹이 자체 보상(유대·체력 등)이 더해지고, 골골송 츄르 보너스는 최대 2개까지 지급돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
+  el.append(main, note);
+  el.hidden = false;
+  el.dataset.resultCompareGrade = String(gradeKey || '');
+  container.dataset.resultCompare = `예고 → ${gradeKey} → ${paid}`;
+}
+
 function endRound() {
   state = 'result';
   playingCleanup();
@@ -1374,7 +1401,14 @@ function endRound() {
   elRankTitle.textContent = rank.title;
   elMaxCombo.textContent = String(maxCombo);
   elPurrCount.textContent = String(purrCount);
-  elSnackCount.textContent = String(snacks);
+  // v4.3.2 (M-4) — 화면에 표시하는 츄르 개수 = 실제 지급 개수(상한 CHURU_CAP_V42)로 통일
+  const churuShown = Math.max(0, Math.min(CHURU_CAP_V42, snacks));
+  elSnackCount.textContent = String(churuShown);
+  if (elChuruCapNote) {
+    elChuruCapNote.textContent = snacks > CHURU_CAP_V42 ? ` · 최대 ${CHURU_CAP_V42}개까지 지급` : '';
+    elChuruCapNote.hidden = !(snacks > CHURU_CAP_V42);
+  }
+  renderResultCompare(rank.key, rank.title);
   elPerfectCount.textContent = String(perfects);
   elGoodCount.textContent = String(goods);
   elMissCount.textContent = String(misses);
@@ -2701,7 +2735,7 @@ function bindUI() {
       score: Math.max(0, Math.round(score)),
       grade: rank.key,
       gradeTitle: rank.title,
-      bonus: { maxCombo, purrCount, snacks, perfects, goods, misses },
+      bonus: { maxCombo, purrCount, snacks, churuGranted: Math.min(CHURU_CAP_V42, snacks), perfects, goods, misses },
       stats: { bond: 1, stamina: 1 },
     });
   });

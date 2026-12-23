@@ -58,7 +58,7 @@ export const CAT_DIARY_TEMPLATES = [
   { id: 'diary_11', tag: 'spring', text: '{week}주차: 바람에 꽃내음이 섞여 들어온다. 코끝이 간질간질한 걸 보니 완연한 봄인가 보다옹.' },
   { id: 'diary_12', tag: 'summer', text: '{week}주차: 날이 더워져서 시원한 바닥을 찾아 배를 깔고 누웠다. 물그릇이 가득 차 있어서 다행이다냥.' },
   { id: 'diary_13', tag: 'autumn', text: '{week}주차: 낙엽이 바스락거리는 소리가 재밌어서 몇 번이나 밟고 뛰어다녔다. 가을 냄새가 좋다옹.' },
-  { id: 'diary_14', tag: 'winter', text: '{week}주차: 바깥 공기가 꽤 차가워졌지만 아지트 상자는 포근하다. 담요 방석이 최고의 화로다냥.' },
+  { id: 'diary_14', tag: 'winter', text: '{week}주차: 바깥 공기가 꽤 차가워졌지만 아지트 안은 포근하다. {prop} 덕분에 이 겨울이 제일 따뜻하다냥.' },
   { id: 'diary_15', tag: 'explore', text: '{week}주차: 시장 골목에서 고소한 생선 냄새를 맡았다. 사장님이 오늘도 반갑게 인사를 건네주셨다옹.' },
   { id: 'diary_16', tag: 'explore', text: '{week}주차: 편의점 자동문 앞에서 잠깐 몸을 녹였다. 밤늦게도 불이 켜져 있는 따뜻한 곳이다냥.' },
   { id: 'diary_17', tag: 'explore', text: '{week}주차: 동물병원 앞을 지나가다 원장님과 눈이 마주쳤다. 주사는 무섭지만 원장님 손길은 다정하다옹.' },
@@ -77,18 +77,42 @@ export const CAT_DIARY_TEMPLATES = [
   { id: 'diary_28', tag: 'memory', text: '{week}주차: 처음 만났을 때의 어색함은 이제 온데간데없다. 우리가 함께 보낸 계절이 벌써 이만큼이나 쌓였다냥.' },
   { id: 'diary_29', tag: 'dream', text: '{week}주차: 꿈속에서 끝없이 펼쳐진 참치캔 언덕을 달렸다. 깨고 나니 아쉬워서 입맛을 다셨다옹.' },
   { id: 'diary_30', tag: 'bond', text: '{week}주차: 내일은 또 어떤 하루가 기다리고 있을까? 골목 어디라도 재밌을 것 같다냥♥' },
+
+  // 31~36: v4.3.2 — 겨울·배치 소품 반영 일기 (48~52주 동일 문구 방지 + 실제 놓인 소품 이름)
+  { id: 'diary_31', tag: 'winter', text: '{week}주차: 아침마다 유리창에 김이 서린다. {prop} 곁에 몸을 둥글게 말고 한참을 뒹굴었다냥.' },
+  { id: 'diary_32', tag: 'winter', text: '{week}주차: 눈발이 사납게 불던 밤, {prop}에서 꾹꾹이 삼매경에 빠졌다. 파고들수록 따뜻하다옹.' },
+  { id: 'diary_33', tag: 'winter', text: '{week}주차: 발끝이 시린 날에도 아지트 안은 봄처럼 따뜻하다. {prop} 앞에서 기지개를 쭉 켰다냥.' },
+  { id: 'diary_34', tag: 'winter', text: '{week}주차: 겨울 밤은 유난히 길다. {prop}에 턱을 얹고 골목 불빛을 세다가 스르르 잠들었다옹.' },
+  { id: 'diary_35', tag: 'prop', text: '{week}주차: 아지트에 놓인 {prop}을(를) 하루 종일 톡톡 건드려 보았다. 내 자리가 점점 더 아늑해진다냥.' },
+  { id: 'diary_36', tag: 'prop', text: '{week}주차: 오늘의 최애 자리는 {prop} 앞! 꾹꾹이 한 판 하고 곤히 잤다옹.' },
 ];
+
+function fillDiaryText(template, week, propsPool = []) {
+  const pool = Array.isArray(propsPool) && propsPool.length ? propsPool : ['담요 방석'];
+  const prop = pool[Math.abs(Number(week) || 1) % pool.length];
+  return String(template || '').replaceAll('{week}', String(week)).replaceAll('{prop}', prop);
+}
 
 /**
  * 주간 결산 상태에 맞춰 고양이 일기 한 줄을 생성합니다.
+ * v4.3.2 — 최근 문구를 피하고(recentTexts), 아지트에 실제로 놓인 소품 이름(placedProps)을 {prop} 에 채운다.
  */
-export function pickWeeklyCatDiary({ week = 1, season = 'spring', tagHint = null } = {}) {
-  const candidates = tagHint
+export function pickWeeklyCatDiary({ week = 1, season = 'spring', tagHint = null, recentTexts = [], placedProps = [] } = {}) {
+  let pool = tagHint
     ? CAT_DIARY_TEMPLATES.filter((t) => t.tag === tagHint || t.tag === season)
-    : CAT_DIARY_TEMPLATES;
-  const pool = candidates.length > 0 ? candidates : CAT_DIARY_TEMPLATES;
-  const chosen = pool[Math.floor(Math.random() * pool.length)];
-  return chosen.text.replaceAll('{week}', String(week));
+    : CAT_DIARY_TEMPLATES.slice();
+  // 겨울처럼 계절 태그 후보가 적으면(1종) 일상·소품 태그를 함께 풀에 넣어 5주 연속 같은 문구가 나오지 않게 한다
+  if (pool.length < 4) {
+    const extraTags = ['rest', 'bond', 'prop', 'care', 'growth', 'night', 'mood', 'curiosity'];
+    pool = CAT_DIARY_TEMPLATES.filter((t) => t.tag === tagHint || t.tag === season || extraTags.includes(t.tag));
+  }
+  const recent = (Array.isArray(recentTexts) ? recentTexts : []).join('\n');
+  if (recent) {
+    const fresh = pool.filter((t) => !recent.includes(fillDiaryText(t.text, week, placedProps)));
+    if (fresh.length) pool = fresh;
+  }
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || CAT_DIARY_TEMPLATES[0];
+  return fillDiaryText(chosen.text, week, placedProps);
 }
 
 export default {

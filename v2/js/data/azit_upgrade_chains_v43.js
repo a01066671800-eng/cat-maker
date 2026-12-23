@@ -51,7 +51,7 @@ export const AZIT_UPGRADE_CHAINS_V43 = Object.freeze([
     slot: 'left_back',
     stageProp: 'cattower',
     tiers: Object.freeze([
-      Object.freeze({ tier: 1, id: null, shopId: null, name: '맨바닥', icon: '🟫', price: 0, desc: '기본 놀이터 — 그냥 맨바닥이에요.', locked: false, base: true }),
+      Object.freeze({ tier: 1, id: null, shopId: null, name: '맨바닥', icon: '🪵', price: 0, desc: '기본 놀이터 — 그냥 맨바닥이에요.', locked: false, base: true }),
       Object.freeze(shopTier('decor_cat_tower_mini', 2, { icon: '🏰', price: 150 })),
       Object.freeze(shopTier('decor_hammock_tower', 3, { icon: '🪜', price: 340 })),
     ]),
@@ -124,7 +124,7 @@ export function getUpgradeChainProgress(state, chainId) {
   const ownedTiers = Object.keys(owned).map(Number).sort((a, b) => a - b);
   const highestOwnedTier = Math.max(...ownedTiers);
   const highestOwnedItem = chain.tiers.find((t) => t.tier === highestOwnedTier) || null;
-  const nextTierObj = chain.tiers.find((t) => t.id && !owned[t.tier]) || null;
+  const nextTierObj = chain.tiers.find((t) => t.id && t.tier > highestOwnedTier) || null; // v4.3.2 — Lv.3 직행 구매 후 Lv.2로 역행하지 않게 '보유 최고 단계 다음'만 가리킴
   const placedList = Array.isArray(state?.placedProps) ? state.placedProps : [];
   const placedItem = chain.tiers.find((t) => t.id && placedList.includes(t.id)) || null;
   const placedTier = placedItem ? placedItem.tier : 1;

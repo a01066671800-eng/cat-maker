@@ -21,6 +21,7 @@ export const BUFF_SNACKS_V43 = Object.freeze({
     duel: true,
     effectLabel: '영역 다툼 · 타이틀전(무술제) 공격/파워 +15%',
     targetLabel: '영역 다툼 · 무술제',
+    consumeLabel: '⚡ 캣닢 츄르 버프 소모 완료',
   }),
   charm: Object.freeze({
     id: 'charm',
@@ -34,8 +35,18 @@ export const BUFF_SNACKS_V43 = Object.freeze({
     duel: false,
     effectLabel: '타이틀전(애교 대회·길냥이 왕) 총점 파워 +15%',
     targetLabel: '애교 대회 · 길냥이 왕',
+    consumeLabel: '🌸 꽃향기 젤리 버프 소모 완료',
   }),
 });
+
+/** v4.3.2 — 버프가 이미 활성 중일 때 재사용을 막고 보여 주는 안내 문구 (단일 출처) */
+export const BUFF_ALREADY_ACTIVE_MESSAGE_V432 = '이미 적용 중 (다음 1판 후 사용 가능)';
+
+/** 버프 간식 정의의 소모 완료 문구 (결과 화면 공통) */
+export function buffConsumedLabel(buffId) {
+  const def = BUFF_SNACKS_V43[buffId];
+  return def ? def.consumeLabel : '버프 소모 완료';
+}
 
 export const ACTIVE_BUFF_KEYS_V43 = Object.freeze(['fight', 'charm']);
 

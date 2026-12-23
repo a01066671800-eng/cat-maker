@@ -25,7 +25,7 @@ export const ECONOMY_CONFIG = Object.freeze({
   startingCoins: 12,
   softTargetMin: 50,
   softTargetMax: 100,
-  maxCoinCap: COIN_CAP, // v3.6 — 상점 단일 소스(COIN_CAP = 150)와 같은 상한
+  maxCoinCap: COIN_CAP, // v3.6 — 상점 단일 소스(COIN_CAP · v4.0 9999)와 같은 상한
   periodicConsumableEveryWeeks: 4, // 소모품 순환 주기
   periodicConsumableCost: 6, // v4.1.1 — 4주마다 소모품 순환 지출 8 → 6 (생활비 압박 완화)
   weeklyFeedRecover: 22, // 주간 사료·돌봄비에 포함된 사료 급여(결산 시 배부름 회복)
@@ -102,7 +102,15 @@ export function calcWeeklyUpkeep(state = {}) {
     foodStockDiscount,
     consumableCost,
     totalCost,
-    breakdownText: `주간 사료·돌봄비 -${Math.max(0, feedBaseCost - foodStockDiscount)}엽전${foodStockDiscount ? ` (사료 1개 급여로 -${foodStockDiscount})` : ''}${consumableCost ? ` · 소모품 순환 -${consumableCost}엽전` : ''}`,
+    breakdownText: (() => {
+      // v4.3.2 — "-0엽전 (사료 1개 급여로 -4)" 처럼 어색하게 보이지 않게 자연스러운 문구로
+      const feedNet = Math.max(0, feedBaseCost - foodStockDiscount);
+      const segs = [];
+      segs.push(feedNet > 0 ? `주간 사료·돌봄비 -${feedNet}엽전` : '주간 사료·돌봄비 0엽전');
+      if (foodStockDiscount) segs.push(`사료 1개를 급여로 써서 식비 ${foodStockDiscount}엽전 절감`);
+      if (consumableCost) segs.push(`소모품 순환 -${consumableCost}엽전`);
+      return segs.join(' · ');
+    })(),
   };
 }
 

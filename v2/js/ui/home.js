@@ -512,7 +512,7 @@ export function mountHome(shell, root) {
     if (!choice || choice.cancelled) return;
     finishBabyCareResult(actionId, {
       minigameId: actionId === 'sibling_play' ? 'sibling_play' : `baby_${actionId}`,
-      label: actionId === 'touch' ? '✋ 쭙쌙이·쓰다듬기' : actionId === 'sleep' ? '👅 어미 그루밍 재우기' : '🐾 형제들이랑 놀기',
+      label: actionId === 'touch' ? '✋ 쭙쭙이·쓰다듬기' : actionId === 'sleep' ? '👅 어미 그루밍 재우기' : '🐾 형제들이랑 놀기',
       grade: choice.grade,
       careWeight: choice.careWeight,
       score: 0,
@@ -626,9 +626,9 @@ export function mountHome(shell, root) {
         shell.refresh();
       });
     }
-    // v4.0 — 휴식 없는 강행군 경고/위기 배너
+    // v4.0 — 휴식 없는 강행군 경고/위기 배너 (v4.3.2: 엔딩 후 자유 아지트에서는 피로 경고를 띄우지 않는다)
     tensionHost.innerHTML = '';
-    renderTensionBanner(tensionHost, evaluateConditionTension(st));
+    if (!st.ending) renderTensionBanner(tensionHost, evaluateConditionTension(st));
     // 조건부 배지(엔딩 배너·특보·상태이상·점유·선배 방문·위기감)가 하나라도 있을 때만 줄을 보인다
     const hasCond = !!(
       postEndingHost.childElementCount ||

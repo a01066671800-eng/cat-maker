@@ -130,7 +130,7 @@ export function openSettle(shell) {
     'data-neglect-recovered': String(lb421.recoveredNeglect || 0),
   }, [
     el('div', { class: 'v421-neglect-head', 'data-neglect-counter': '1', text: `🕯️ 방치 누적 ${neglect421.weeks} / ${neglect421.limit}주 (${neglect421.pct}%) — ${neglect421.label}` }),
-    el('div', { class: 'v421-neglect-def', 'data-neglect-definition': '1', text: `방치 주 = 스케줄(3칸)도 돌봄(🥣)도 하지 않고 넘긴 무행동 주 · 스케줄을 실행한 주는 방치로 세지 않아요(결핍 주).` }),
+    el('div', { class: 'v421-neglect-def', 'data-neglect-definition': '1', text: `방치 주 = 스케줄(3칸)도 돌봄(🥣)도 외출·미니게임(손맛 놀이)도 하지 않고 넘긴 무행동 주 · 스케줄을 실행한 주는 방치로 세지 않아요(결핍 주).` }),
     el('div', {
       class: 'v421-neglect-week',
       'data-neglect-week-line': '1',
@@ -276,7 +276,7 @@ export function openSettle(shell) {
         const total = dreams.length + stories.length;
         if (!total) return null;
         return el('details', { class: 'settle-archive', 'data-settle-archive': String(total) }, [
-          el('summary', { text: `📖 이번 주에 미뤄 둔 이야기 ${total}편 (접힌 선택 보기)` }),
+          el('summary', { text: `📖 이번 주에 접어 둔 이야기 ${total}편 (주 정산 뒤 한꺼번에 모음 · 펼쳐 보기)` }),
           ...dreams.map((d) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'dream', text: `🌙 ${d.title || '꿈'}` })),
           ...stories.map((n) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'story', text: `📖 ${n.title || '이야기'}` })),
           el('button', {

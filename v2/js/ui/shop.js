@@ -12,7 +12,7 @@ import { openAzitDecorModal, AZIT_PROP_ART_SRC } from './azit_decor_ui_v34.js';
 import { AZIT_PROP_CATALOG } from '../stage/azit_prop_placement_v34.js';
 import { AZIT_UPGRADE_CHAINS_V43, getUpgradeChainProgress, upgradeChainOfProp } from '../data/azit_upgrade_chains_v43.js';
 // v4.3 — 대회·대결 준비 버프 간식 활성/대기 표시
-import { ensureActiveBuffs, BUFF_SNACKS_V43 } from '../core/buff_snacks_v43.js';
+import { ensureActiveBuffs, BUFF_SNACKS_V43, BUFF_ALREADY_ACTIVE_MESSAGE_V432 } from '../core/buff_snacks_v43.js';
 
 const SHOP_TAB_LIST = [...SHOP_TABS, { id: 'goals', label: '🏡 아지트 목표' }];
 const GOAL_ICON = {
@@ -192,17 +192,23 @@ export function openShop(shell) {
         buyByDef(item, buyBtn);
       },
     });
-    // v4.3 — 보유 중인 버프 간식을 카드에서 바로 사용
+    // v4.3 — 보유 중인 버프 간식을 카드에서 바로 사용 (v4.3.2: 이미 활성 중이면 중복 사용 차단)
     const useBtn = buffDef && qty > 0
       ? el('button', {
           type: 'button',
-          class: 'btn small primary si-use-buff',
+          class: `btn small ${buffActive ? 'ghost' : 'primary'} si-use-buff`,
           'data-use-buff': item.id,
-          text: `${buffDef.icon} 사용`,
+          'data-buff-active': buffActive ? '1' : '0',
+          disabled: buffActive ? true : undefined,
+          text: buffActive ? `${buffDef.icon} 적용 중` : `${buffDef.icon} 사용`,
           onclick: () => {
+            if (buffActive) {
+              shell.toast(BUFF_ALREADY_ACTIVE_MESSAGE_V432, 2000);
+              return;
+            }
             const res = e.useItem(item.id);
             if (!res || !res.ok) {
-              shell.toast('지금은 쓸 수 없어요.');
+              shell.toast(res && res.reason === 'ALREADY_ACTIVE' ? (res.message || BUFF_ALREADY_ACTIVE_MESSAGE_V432) : '지금은 쓸 수 없어요.');
             } else {
               shell.toast(`${buffDef.icon} ${item.name} 사용! ${buffDef.chipText} 버프 활성!`, 2200);
               shell.announceAlbum(res.newAlbum || []);
@@ -228,7 +234,7 @@ export function openShop(shell) {
             class: `si-buff-status${buffActive ? ' is-active' : ''}`,
             'data-buff-status': buffDef.id,
             'data-active': buffActive ? '1' : '0',
-            text: buffActive ? `${buffDef.chipText} 버프 활성 중!` : `버프 대기 중 — 사용하면 다음 한 판 ${buffDef.percentLabel} ↑`,
+            text: buffActive ? `${buffDef.chipText} 버프 활성 중! ${BUFF_ALREADY_ACTIVE_MESSAGE_V432}` : `버프 대기 중 — 사용하면 다음 한 판 ${buffDef.percentLabel} ↑`,
           })
         : null,
       el('div', { class: 'si-actions' }, actions),
@@ -286,7 +292,11 @@ export function openShop(shell) {
         const placedTier = prog.placedTier === t.tier;
         const item = t.id ? byId[t.id] : null;
         const price = item ? item.displayPrice : 0;
-        const discounted = !!(item && item.upgradeDiscountRate > 0);
+        // v4.3.2 — 할인율 하드코딩 제거: 정가(basePrice) 대비 실제 표시가로 계산
+        const pct = item && Number(item.basePrice) > Number(price) && Number(item.basePrice) > 0
+          ? Math.round((1 - Number(price) / Number(item.basePrice)) * 100)
+          : 0;
+        const discounted = pct > 0;
         const node = el('div', {
           class: `v43-tier-node${ownedTier ? ' is-owned' : ''}${placedTier ? ' is-placed' : ''}${prog.nextTier === t.tier ? ' is-next' : ''}`,
           'data-tier-node': String(t.tier),
@@ -305,7 +315,7 @@ export function openShop(shell) {
         let statusText;
         if (t.tier === 1) statusText = '기본';
         else if (ownedTier) statusText = placedTier ? '배치 중' : '보유 중';
-        else if (discounted) statusText = `${t.price}🪙 → ${price}🪙 (-20%)`;
+        else if (discounted) statusText = `${t.price}🪙 → ${price}🪙 (-${pct}%)`;
         else statusText = `${price}🪙`;
         node.appendChild(
           el('span', {
@@ -325,14 +335,17 @@ export function openShop(shell) {
         if (!item) continue;
         const owned = item.owned;
         const price = item.displayPrice;
-        const discounted = item.upgradeDiscountRate > 0;
+        const pct = item && Number(item.basePrice) > Number(price) && Number(item.basePrice) > 0
+          ? Math.round((1 - Number(price) / Number(item.basePrice)) * 100)
+          : 0;
+        const discounted = pct > 0;
         const buyLabel = owned ? '보유 중' : discounted ? `${price}🪙 업그레이드` : `${price}🪙 구입`;
         const buyBtn = el('button', {
           type: 'button',
           class: `btn small ${owned ? 'ghost' : 'primary'} si-buy`,
           'data-shop-id': item.id,
           'data-price': String(price),
-          'data-discount': discounted ? '20' : '0',
+          'data-discount': discounted ? String(pct) : '0',
           disabled: owned ? true : undefined,
           text: buyLabel,
           onclick: () => {

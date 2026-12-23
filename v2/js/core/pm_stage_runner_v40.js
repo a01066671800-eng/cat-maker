@@ -373,6 +373,14 @@ function ensureRunnerStyles() {
       background: linear-gradient(180deg, #fff6d9, #ffe3a6);
       border-color: #f0a23a; color: #8a3a0c;
     }
+    /* v4.3.2 — 미니게임 결과 한 줄 대조: 예고 → 등급 → 실제 지급 */
+    .pm40-result-compare {
+      font-size: 9.5px; font-weight: 800; color: #6b4a2a; line-height: 1.4;
+      padding: 4px 8px; border-radius: 10px; background: #fff4e0; border: 1px solid #e8c894;
+      word-break: keep-all;
+    }
+    .pm40-result-compare[hidden] { display: none !important; }
+    .pm40-result-compare small { display: block; font-weight: 700; font-size: 9px; color: #8a6b49; margin-top: 2px; }
     .pm40-manual-btn {
       width: 100%; border: 2px solid #ffd18b; border-radius: 15px;
       padding: 14px 14px;
@@ -472,12 +480,14 @@ function formatPopupEntries(rewards = {}) {
 
 function formatActualSummary(res) {
   const a = res && res.actual ? res.actual : null;
+  const out = (res && res.manualOutcome && res.manualOutcome.payload && res.manualOutcome.payload.out) || null;
   const parts = [];
+  const combined = {};
   const stats = a && a.appliedStats && typeof a.appliedStats === 'object' ? a.appliedStats : null;
   if (stats) {
     for (const [k, v] of Object.entries(stats)) {
       if (!Number(v)) continue;
-      parts.push(`${STAT_LABELS[k] || k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
+      combined[k] = (combined[k] || 0) + Number(v);
     }
   } else if (res && res.rewards) {
     for (const [k, v] of Object.entries(res.rewards)) {
@@ -486,10 +496,25 @@ function formatActualSummary(res) {
       parts.push(`${label} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
     }
   }
+  // v4.3.2 — 직접 플레이 미니게임 자체 보상(out.delta)을 합쳐 '실제 지급'을 보여 준다
+  if (out && out.delta && typeof out.delta === 'object') {
+    for (const [k, v] of Object.entries(out.delta)) {
+      if (!Number(v)) continue;
+      combined[k] = (combined[k] || 0) + Number(v);
+    }
+  }
+  for (const [k, v] of Object.entries(combined)) {
+    if (!Number(v)) continue;
+    if (k === 'stamina') continue; // 체력은 활동 생활 델타 + 미니게임 체력 보상 합산으로 아래에서 한 번만 표시
+    parts.push(`${STAT_LABELS[k] || k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
+  }
   if (a) {
-    if (a.coinGain) parts.push(`엽전 +${Math.round(a.coinGain)}`);
-    if (a.foodGain) parts.push(`사료 +${Math.round(a.foodGain)}`);
-    if (a.staminaDelta) parts.push(`체력 ${a.staminaDelta > 0 ? '+' : ''}${Math.round(a.staminaDelta)}`);
+    const coinsTotal = Math.round(Number(a.coinGain) || 0) + Math.round(Number((out && out.coinsGained) || 0));
+    const foodTotal = Math.round(Number(a.foodGain) || 0) + Math.round(Number((out && out.foodGained) || 0));
+    if (coinsTotal) parts.push(`엽전 +${coinsTotal}`);
+    if (foodTotal) parts.push(`사료 +${foodTotal}`);
+    const staminaTotal = Math.round(Number(a.staminaDelta) || 0) + Math.round(Number((out && out.delta && out.delta.stamina) || 0));
+    if (staminaTotal) parts.push(`체력 ${staminaTotal > 0 ? '+' : ''}${staminaTotal}`);
     if (a.moodDelta) parts.push(`기분 ${a.moodDelta > 0 ? '+' : ''}${Math.round(a.moodDelta)}`);
     const nd = a.needsDelta || {};
     const needLabels = { full: '배부름', clean: '청결', health: '건강' };
@@ -502,6 +527,47 @@ function formatActualSummary(res) {
   if (res && res.mode === 'manual' && pct >= Math.round(MANUAL_REWARD_MULT * 100)) parts.push(`🔥 ${pct}% 보너스`);
   else if (pct !== 100) parts.push(`${pct}%`);
   return parts.join(' · ');
+}
+
+/** v4.3.2 (M-3) — 미니게임 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 실제 지급 (+ 예고에 없던 항목 이유) */
+function formatResultCompare(res) {
+  if (!res || res.mode !== 'manual' || !res.manualOutcome) return null;
+  const slot = res.slot || {};
+  const outcome = res.manualOutcome || {};
+  const payload = outcome.payload || {};
+  const out = payload.out || null;
+  const a = res.actual || null;
+  const combined = {};
+  for (const [k, v] of Object.entries((a && a.appliedStats) || {})) {
+    if (Number(v)) combined[k] = (combined[k] || 0) + Number(v);
+  }
+  for (const [k, v] of Object.entries((out && out.delta) || {})) {
+    if (Number(v)) combined[k] = (combined[k] || 0) + Number(v);
+  }
+  const planStats = slot.planStats || {};
+  const planKeys = new Set(Object.keys(planStats));
+  const extra = [];
+  const tradeoff = [];
+  for (const [k, v] of Object.entries(combined)) {
+    if (!Number(v)) continue;
+    if (!planKeys.has(k)) extra.push(`${STAT_LABELS[k] || k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
+    if (Number(v) < 0 && (k === 'obedience' || k === 'wild')) tradeoff.push(`${STAT_LABELS[k] || k} ${Math.round(Number(v))}`);
+  }
+  const gradeNorm = outcome.grade || '';
+  const raw = payload.rawGrade || '';
+  const title = payload.gradeTitle || '';
+  const gradeLabel = `${gradeNorm}${raw ? `(${raw}${title ? ' ' + title : ''})` : ''}`;
+  const plan = slot.directText || slot.planText || '';
+  const rawMult = res.rewardMultiplier == null ? 1 : Number(res.rewardMultiplier);
+  const mult = Number.isFinite(rawMult) ? rawMult : 1;
+  const isFail = mult <= 0 || ['아쉬움', '실패'].includes(String(gradeNorm));
+  const summary = formatActualSummary(res);
+  const expectLabel = slot.v42Choice ? '알맞은 선택 보너스 기준' : '직접 130% 성공 기준';
+  const text = `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 등급: ${gradeLabel} → ${isFail ? '실패(성장·엽전 0%) 실제:' : '실제:'} ${summary || '변경 없음'}`;
+  const notes = [];
+  if (extra.length) notes.push(`예고에 없던 항목 ${extra.join(' · ')}은(는) 미니게임 자체 보상`);
+  if (tradeoff.length) notes.push(`${tradeoff.join(' · ')}은(는) 사냥·순찰 활동 고유의 트레이드오프(등급과 무관하게 유지)`);
+  return { text, note: notes.length ? `※ ${notes.join(' / ')}` : '' };
 }
 
 /* =========================================================================
@@ -1059,6 +1125,12 @@ export function openPmStageRunner(options = {}) {
   lastResultEl.dataset.lastResult = '1';
   lastResultEl.hidden = true;
 
+  // v4.3.2 — 미니게임 결과 화면 한 줄 대조 (예고 → 등급 → 실제)
+  const lastCompareEl = document.createElement('div');
+  lastCompareEl.className = 'pm40-result-compare';
+  lastCompareEl.dataset.resultCompare = '1';
+  lastCompareEl.hidden = true;
+
   // v4.2 — 상황 선택 결과 한 줄 (선택 직후 카드 대신 표시)
   const choiceReplyEl = document.createElement('div');
   choiceReplyEl.className = 'pm40-choice-reply';
@@ -1080,7 +1152,7 @@ export function openPmStageRunner(options = {}) {
   manualHint.className = 'pm40-manual-hint';
   manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
 
-  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, planDirectEl, choiceReplyEl, lastResultEl, manualBtn, manualHint, choiceLayer);
+  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, planDirectEl, choiceReplyEl, lastResultEl, lastCompareEl, manualBtn, manualHint, choiceLayer);
   backdrop.appendChild(modal);
   host.appendChild(backdrop);
 
@@ -1390,6 +1462,23 @@ export function openPmStageRunner(options = {}) {
       lastResultEl.dataset.actualNeeds = JSON.stringify(actual.needsDelta || {});
     }
     lastResultEl.textContent = `✅ ${idx + 1}칸 실제 결과 · ${summary || '반영 완료'}`;
+    const cmp = formatResultCompare(res);
+    if (cmp) {
+      lastCompareEl.hidden = false;
+      lastCompareEl.dataset.resultCompareGrade = String((res.manualOutcome && res.manualOutcome.grade) || '');
+      lastCompareEl.textContent = '';
+      const main = document.createElement('div');
+      main.textContent = cmp.text;
+      lastCompareEl.appendChild(main);
+      if (cmp.note) {
+        const note = document.createElement('small');
+        note.textContent = cmp.note;
+        lastCompareEl.appendChild(note);
+      }
+    } else {
+      lastCompareEl.hidden = true;
+      lastCompareEl.textContent = '';
+    }
     return res;
   };
 

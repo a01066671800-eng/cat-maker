@@ -197,8 +197,10 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     huntSCount: 0, // 사냥놀이 S(대성공) 횟수 — legend_hunter
     snackUsedCount: 0, // 특식·간식 사용 횟수 — happy_chubby
     flowerMealUsedCount: 0, // 꽃향기 젤리·방치 회복 특식 사용 횟수 — cafe_mascot
-    restCount: 0, // 휴식·담요 꾹꾹이 실행 횟수 — sleep_monarch
+    restCount: 0, // 수동 담요 꾹꾹이(휴식 미니게임) 성공 횟수 — sleep_monarch (v4.3.2)
     areaBossClears: 0, // 영역 확장 구역 대장냥 격파 횟수 — alley_detective
+    /* --- v4.3.2 스케줄 상황 선택 쿨다운 기록 (최근 2주 같은 상황 반복 방지) --- */
+    choiceEventHistory: [], // [{ week, activityId, slotIndex, eventId }]
     iapOwned: [], // 모의 구매한 IAP 상품 id
     iapPurchases: [], // [{ id, at }]
     dailyBonus: { stampedDays: 0, lastClaimDate: null, totalClaims: 0 },
@@ -373,6 +375,7 @@ export function loadState() {
       else merged[k] = Math.max(0, Math.floor(merged[k]));
     }
     if (!('pendingKneading' in merged)) merged.pendingKneading = null;
+    if (!Array.isArray(merged.choiceEventHistory)) merged.choiceEventHistory = [];
     if (!('activeCondition' in merged)) merged.activeCondition = null;
     if (!('activeCompanion' in merged)) merged.activeCompanion = null;
     if (!('challengeMode' in merged)) merged.challengeMode = null;

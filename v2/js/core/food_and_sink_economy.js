@@ -33,7 +33,8 @@ export const REPEAT_CONSUMABLES = Object.freeze({
     icon: '🍥',
     repeatable: true,
     season: 'all',
-    desc: '배부름 +15 · 기분 +18 · 유대 +4',
+    neglectRecover: 1, // v4.3.2 — 반복 수제 간식도 방치 -1주 회복 대상 (효과 칩 표기와 실제 지급 일치)
+    desc: '배부름 +15 · 기분 +18 · 유대 +4 · 방치 -1주 회복',
     effects: { full: 15, mood: 18, bond: 4 },
     hungerGain: 15,
     happinessGain: 18,
@@ -47,7 +48,8 @@ export const REPEAT_CONSUMABLES = Object.freeze({
     icon: '🐟',
     repeatable: true,
     season: 'all',
-    desc: '배부름 +22 · 기분 +25 · 유대 +7',
+    neglectRecover: 1, // v4.3.2 — 반복 수제 간식도 방치 -1주 회복 대상 (효과 칩 표기와 실제 지급 일치)
+    desc: '배부름 +22 · 기분 +25 · 유대 +7 · 방치 -1주 회복',
     effects: { full: 22, mood: 25, bond: 7 },
     hungerGain: 22,
     happinessGain: 25,
