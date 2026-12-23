@@ -1,5 +1,6 @@
-// '희귀 순간' 히든 스냅 12종 — rare_moments_data.js 의 계절·날씨·시간대·지역·액세서리 키를
-// v2 의 7개 지역 · weather(sunny/cloudy/rainy/snowy) · phase(morning/afternoon/night) · accessories_data.js 8종 키로 옮겨 판정한다.
+// '희귀 순간' 히든 스냅 12종 — rare_moments_data.js 의 계절·날씨·시간대·지역 키를
+// v2 의 7개 지역 · weather(sunny/cloudy/rainy/snowy) · phase(morning/afternoon/night) 로 옮겨 판정한다.
+// v4.2.4 — 고양이 액세서리 시스템 제거: 액세서리 조건은 더 이상 해금을 막지 않는다 (계절·날씨·시간·지역만 본다).
 import { RARE_MOMENTS, checkRareMoments } from '../data/rare_moments_data.js';
 
 export { RARE_MOMENTS, checkRareMoments };
@@ -32,36 +33,19 @@ export const RARE_TIME_MAP = {
   night: 'night',
 };
 
-/** 모듈 accessory → v2 accessories_data.js 8종 키 (8종 모두가 최소 한 순간에 쓰이도록 배정) */
-export const RARE_ACCESSORY_MAP = {
-  flower_necklace: 'acc_cherry_pin', // 봄 꽃 목걸이 → 벚꽃 핀
-  red_scarf: 'acc_red_scarf', // 빨간 목도리 → 빨간 목도리
-  yellow_bell: 'acc_bell_ribbon', // 노란 방울 → 방울 리본
-  straw_hat: 'acc_straw_hat', // 밀짚모자 → 밀짚모자
-  blue_bandana: 'acc_bell_ribbon', // 파란 반다나 → 방울 리본(목 장식)
-  striped_ribbon: 'acc_bell_ribbon', // 줄무늬 리본 → 방울 리본
-  check_beret: 'acc_maple_brooch', // 체크 베레모 → 단풍 브로치(가을)
-  gold_bell: 'acc_golden_crown', // 금빛 방울 목걸이 → 황금 왕관
-  yellow_raincoat: 'acc_straw_hat', // 노란 우비 → 밀짚모자(노란 겉옷)
-  knit_beanie: 'acc_pompom_beanie', // 털모자 → 털방울 모자
-  starlight_cape: 'acc_starlight_scarf', // 별빛 망토 → 별빛 스카프
-};
-
-/** 모듈 condition 한 개를 v2 키의 조건으로 변환 */
+/** 모듈 condition 한 개를 v2 키의 조건으로 변환 (액세서리 조건은 무시) */
 export function toV2RareCondition(cond = {}) {
   return {
     season: cond.season || null,
     weather: cond.weather ? RARE_WEATHER_MAP[cond.weather] || cond.weather : null,
     timeOfDay: cond.timeOfDay ? RARE_TIME_MAP[cond.timeOfDay] || cond.timeOfDay : null,
     location: cond.location ? RARE_LOCATION_MAP[cond.location] || cond.location : null,
-    accessory: cond.accessory ? RARE_ACCESSORY_MAP[cond.accessory] || cond.accessory : null,
   };
 }
 
 /** 지금 상태에서 좋아요·해금된 것을 뺀, 조건을 만족하는 희귀 순간 목록 */
 export function matchRareMoments(state = {}, nodeId, seasonId, phaseId) {
   const unlocked = Array.isArray(state.rareMomentsUnlocked) ? state.rareMomentsUnlocked : [];
-  const equipped = Array.isArray(state.equippedAccessories) ? state.equippedAccessories : [];
   return RARE_MOMENTS.filter((moment) => {
     if (unlocked.includes(moment.id)) return false;
     const c = toV2RareCondition(moment.condition || {});
@@ -69,7 +53,6 @@ export function matchRareMoments(state = {}, nodeId, seasonId, phaseId) {
     if (c.weather && c.weather !== state.weather) return false;
     if (c.timeOfDay && c.timeOfDay !== phaseId) return false;
     if (c.location && c.location !== nodeId) return false;
-    if (c.accessory && !equipped.includes(c.accessory)) return false;
     return true;
   });
 }
@@ -89,7 +72,7 @@ export function rareConditionSummary(moment) {
     teahouse: '한옥 찻집 앞',
     seaside: '바닷가 방파제',
   }[c.location] || '';
-  return [seasonName, weatherName, timeName, nodeName, c.accessory].filter(Boolean).join(' · ');
+  return [seasonName, weatherName, timeName, nodeName].filter(Boolean).join(' · ');
 }
 
 export default { RARE_MOMENTS, checkRareMoments, toV2RareCondition, matchRareMoments, rareConditionSummary };

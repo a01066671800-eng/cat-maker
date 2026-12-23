@@ -9,20 +9,16 @@ export { TOWN_BOARD_POSTS, getAvailableBoardPosts };
  *                    mountain_pavilion, teahouse, seaside — 모듈의 지역 키와 그대로 일치)
  *  - season        : v2 계절 id(spring/summer/autumn/winter — 모듈의 season 키와 일치)
  *  - stats         : v2 5스탯(0~100, 모듈 조건의 bond/wild/curiosity/obedience 수치와 같은 눈금)
- *  - equippedAccessories : 착용 중 액세서리 id 배열
+ *  (v4.2.4 — 고양이 액세서리 시스템 제거: equippedAccessories 조건은 더 이상 쓰지 않는다)
  */
 export function boardContext(state = {}, season = 'spring') {
   const st = state || {};
-  const equipped = Array.isArray(st.equippedAccessories)
-    ? st.equippedAccessories
-    : Object.values(st.equippedAccessories || {}).filter(Boolean);
   return {
     week: st.week || 1,
     season,
     stats: st.stats || {},
     visitedNodes: Array.isArray(st.visitedLocations) ? st.visitedLocations : [],
     storyFlags: st.storyFlags || {},
-    equippedAccessories: equipped,
   };
 }
 

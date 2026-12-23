@@ -3,7 +3,7 @@
 //
 //  · 봄(11주)·여름(23주)·가을(35주)·겨울(47주) 축제 주간에만 열린다 — 1~4주 아기 시절 제외.
 //  · 한 계절당 1회 · 1종목만 출전 (state.titleMatchSeasons[season] 에 기록).
-//  · 종목: ① 🌸 애교 대회(순응+유대+액세서리) ② 🐾 무술제(야생+체력) ③ 👑 길냥이 왕(6스탯 균형)
+//  · 종목: ① 🌸 애교 대회(순응+유대) ② 🐾 무술제(야생+체력) ③ 👑 길냥이 왕(6스탯 균형) — v4.2.4: 액세서리 보너스 제거
 //  · 종목 선택 → 수채화 라이벌 3마리와 3라운드 점수 게이지 애니메이션 → 실시간 순위 승부
 //  · 1등 금상(트로피+120엽전+명성) / 2등 은상(+70) / 3등 동상(+35) / 4등 참가상(+15)
 //  · 결과는 engine.applyHarvestContestResult 로 state.trophies·state.titleMatchSeasons 에 저장
@@ -25,7 +25,6 @@ import {
   titleMatchEntryOf,
 } from '../data/harvest_contest_data_v41.js';
 import { playFestivalFirework, playAchievementChime, playBrassWindchime } from '../minigames/sfx_extra.js';
-import { decorateAvatarHost } from './accessory_ui.js';
 
 /** 계절 축제(11·23·35·47주)에 어울리는 계절 대표 종목 */
 export const HARVEST_SEASON_SUGGESTION_V41 = Object.freeze({
@@ -119,15 +118,6 @@ export function openHarvestContest(shell, options = {}) {
     return spriteUrlFor(breedSpriteOf(e, 'calico'), 'happy');
   }
 
-  /** 본문의 내 고양이 아바타에 착용 액세서리(수채화 SVG 파츠)를 아지트와 같은 위치로 올린다 */
-  function decoratePlayerAvatars(root) {
-    const ids = Array.isArray(s.equippedAccessories) ? s.equippedAccessories : [];
-    if (!ids.length) return;
-    root.querySelectorAll('[data-hc-player-avatar]').forEach((host) => {
-      decorateAvatarHost(host, ids, 'happy', { className: 'hc-acc-overlay' });
-    });
-  }
-
   /* ---------------------------------------------------------------- 입장 안내 (비개최 주 · 출전 완료) */
 
   function renderNotice(gate) {
@@ -196,7 +186,7 @@ export function openHarvestContest(shell, options = {}) {
         el('b', { class: 'he-name', text: ev.name }),
         el('span', { class: 'he-tag', text: `${ev.tagline}${ev.id === suggested ? ' · 이번 계절 추천' : ''}` }),
         el('span', { class: 'he-desc', text: ev.desc }),
-        el('span', { class: 'he-score', text: `내 예상 점수 ${power.total}` + (power.accessoryBonus ? ` (액세서리 +${power.accessoryBonus})` : '') }),
+        el('span', { class: 'he-score', text: `내 예상 점수 ${power.total}` }),
       ]);
       card.addEventListener('click', () => beginIntro(ev.id));
       grid.appendChild(card);
@@ -236,10 +226,8 @@ export function openHarvestContest(shell, options = {}) {
     body.appendChild(
       el('div', { class: 'hc-power', 'data-hc-power-chips': '1' }, [
         el('span', { class: 'chip', text: `기본 ${power.base}` }),
-        el('span', { class: 'chip', 'data-hc-acc-bonus': String(power.accessoryBonus), text: `액세서리 +${power.accessoryBonus}` }),
         power.balanceBonus ? el('span', { class: 'chip', text: `균형 +${power.balanceBonus}` }) : null,
         el('span', { class: 'chip', text: `총점 파워 ${power.total}` }),
-        el('span', { class: 'chip', text: `🎀 착용 ${power.equippedCount}개` }),
       ])
     );
 
@@ -273,7 +261,6 @@ export function openHarvestContest(shell, options = {}) {
 
     foot.appendChild(el('button', { type: 'button', class: 'btn ghost', 'data-hc-back': '1', text: '← 종목 다시 고르기', onclick: () => renderSelect() }));
     foot.appendChild(el('button', { type: 'button', class: 'btn primary grow', 'data-hc-start': '1', text: '🏁 타이틀전 시작!', onclick: () => startRounds() }));
-    decoratePlayerAvatars(body);
   }
 
   /* ---------------------------------------------------------------- 3라운드 점수 게이지 */
@@ -424,7 +411,6 @@ export function openHarvestContest(shell, options = {}) {
     }, 1000);
     lanes.dataset.hcRound = String(targetRound);
     revealedRounds = targetRound;
-    decoratePlayerAvatars(body);
   }
 
   /* ---------------------------------------------------------------- 최종 결과 · 상금/트로피 저장 */
@@ -504,7 +490,6 @@ export function openHarvestContest(shell, options = {}) {
       })
     );
     if (typeof shell.refresh === 'function') shell.refresh();
-    decoratePlayerAvatars(body);
   }
 
   /* ---------------------------------------------------------------- 시작 */

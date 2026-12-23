@@ -140,7 +140,7 @@ export function getVisibleUiConfig(week = 1) {
       { id: 'album', icon: '📸', label: '추억 앨범' },
       { id: 'menu', icon: '☰', label: '메뉴' },
     ],
-    hamburgerDrawerItems: ['practice_minigames', 'customize', 'props', 'settings', 'diary', 'album'],
+    hamburgerDrawerItems: ['practice_minigames', 'props', 'settings', 'diary', 'album'],
   };
 }
 

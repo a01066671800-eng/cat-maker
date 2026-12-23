@@ -149,11 +149,11 @@ export const TOWN_BOARD_POSTS = [
     likes: 52
   },
   {
-    id: "BOARD_19_ACCESSORY_FASHIONISTA",
-    triggerCondition: { minEquippedAccessories: 1, label: "액세서리 1개 이상 착용" },
+    id: "BOARD_19_ALLEY_FUR_STYLIST",
+    triggerCondition: { minStats: { bond: 150 }, label: "유대감 150 이상" },
     author: "동네 미용실 원장님",
-    title: "어머, 오늘 고양이 패션 너무 센스 있다!",
-    body: "조금 전에 귀여운 장식을 달고 골목을 지나가는 걸 봤는데 모델이 따로 없네요. 다음엔 또 어떤 걸 달고 나올지 동네 사람들끼리 은근히 기대 중입니다.",
+    title: "어머, 오늘 고양이 털이 너무 윤기 난다!",
+    body: "조금 전에 윤기 나는 털을 살랑이며 골목을 지나가는 걸 봤는데 모델이 따로 없네요. 누가 정성껏 빗겨 주는지 동네 사람들끼리 은근히 부러워하고 있습니다.",
     likes: 47
   },
   {
@@ -175,9 +175,6 @@ export function getAvailableBoardPosts(gameState = {}) {
   const stats = gameState.stats || {};
   const visitedNodes = gameState.visitedNodes || [];
   const flags = gameState.storyFlags || {};
-  const equippedCount = Array.isArray(gameState.equippedAccessories)
-    ? gameState.equippedAccessories.length
-    : Object.values(gameState.equippedAccessories || {}).filter(Boolean).length;
 
   return TOWN_BOARD_POSTS.filter((post) => {
     const cond = post.triggerCondition || {};
@@ -185,7 +182,6 @@ export function getAvailableBoardPosts(gameState = {}) {
     if (cond.season && season !== cond.season) return false;
     if (cond.visitedNodes && !cond.visitedNodes.every((n) => visitedNodes.includes(n))) return false;
     if (cond.requiredFlags && !cond.requiredFlags.every((f) => Boolean(flags[f]))) return false;
-    if (cond.minEquippedAccessories && equippedCount < cond.minEquippedAccessories) return false;
     if (cond.minStats) {
       for (const [k, v] of Object.entries(cond.minStats)) {
         if ((stats[k] || 0) < v) return false;

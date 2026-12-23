@@ -2,10 +2,10 @@
 //
 //  · UI 에 보이는 가격(getShopDisplayList)과 실제로 차감되는 가격(chargeItem)이
 //    오직 이 파일의 SHOP_CATALOG + getItemPrice(id, state) 하나에서만 나온다.
-//  · 생존 필수재(사료)는 4엽전으로 부담 없이 유지하고, 꾸미기(액세서리)·앨범 프레임·특별 간식·장난감·아지트 소품을
+//  · 생존 필수재(사료)는 4엽전으로 부담 없이 유지하고, 앨범 프레임·특별 간식·장난감·아지트 소품을
 //    35~180엽전의 선택적 지출처로 다시 매겨 24주·52주 엽전 적체를 해소하고 보상형 광고를 선택적으로 보고 싶게 한다.
+//  · v4.2.4 — 고양이 액세서리(꾸미기) 시스템 제거: 아지트 소품·간식·장난감·프레임만 남긴다.
 import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
-import { ACCESSORIES_DATA } from '../data/accessories_data.js';
 // v2.6 P0 — 엽전 반복 소비처(영양 사료·수제 간식·계절 소모품·이웃 선물 키트)를 같은 단일 가격 소스에 넣는다
 import { REPEAT_CONSUMABLES, seasonLabelOf } from './food_and_sink_economy.js';
 // v4.0 — 엽전 보유 상한 9999 (구역 민원·대형 아지트 목표 180~950엽전 대비) — 상한 값의 단일 소스는 district_requests_and_stories_v40.js
@@ -14,19 +14,17 @@ import { COIN_CAP_V40 } from './district_requests_and_stories_v40.js';
 export const SHOP_CATEGORIES = Object.freeze({
   ESSENTIAL: 'essential', // 생존 필수재 — 저가 유지, 광고 강제 없음
   TREAT: 'treat', // 특별 간식 · 장난감
-  COSMETIC: 'cosmetic', // 고양이 꾸미기(액세서리)
   FRAME: 'frame', // 추억 앨범 프레임
   PROP: 'prop', // 아지트 소품
 });
 
-/** 상점 화면 탭 순서 (기존 소품·간식·장난감·기본 탭 유지 + 액세서리·프레임) */
+/** 상점 화면 탭 순서 (소품·간식·장난감·기본·상비 + 앨범 프레임 · v4.2.4 꾸미기 탭 제거) */
 export const SHOP_TABS = Object.freeze([
   { id: 'decor', label: '🛋️ 소품' },
   { id: 'consumable', label: '🍥 간식' },
   { id: 'toy', label: '🧶 장난감' },
   { id: 'goods', label: '🍚 기본' },
   { id: 'repeat', label: '🍲 상비' },
-  { id: 'cosmetic', label: '🎀 꾸미기' },
   { id: 'frame', label: '🖼️ 앨범 프레임' },
 ]);
 
@@ -54,19 +52,6 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   decor_hanji_lamp: 130,
   decor_ceramic_fountain: 145,
   decor_cat_tower_mini: 150,
-  // 고양이 꾸미기 (영구 해금) — v3.6: 황금 왕관 170→150 (상한 150 이내)
-  acc_bell_ribbon: 45,
-  acc_red_scarf: 60,
-  acc_cherry_pin: 75,
-  acc_straw_hat: 85,
-  acc_maple_brooch: 100,
-  acc_pompom_beanie: 110,
-  acc_starlight_scarf: 140,
-  acc_golden_crown: 150,
-  // v4.1 — 눈/얼굴(안경)·머리(꽃관)·등/어깨(망토) 부위 확장
-  acc_round_glasses: 70,
-  acc_flower_crown: 95,
-  acc_shoulder_cape: 120,
   // 앨범 프레임 (영구 해금)
   frame_hanji_gold: 75,
   frame_polaroid_star: 115,
@@ -147,28 +132,10 @@ function buildCatalog() {
     };
   }
 
-  // 3) 고양이 꾸미기 8종 (액세서리)
-  for (const acc of ACCESSORIES_DATA) {
-    cat[acc.id] = {
-      id: acc.id,
-      name: acc.name,
-      category: SHOP_CATEGORIES.COSMETIC,
-      shopTab: 'cosmetic',
-      source: 'accessory',
-      oneTime: true,
-      icon: acc.icon || '🎀',
-      desc: acc.description || '',
-      effects: { unlockCosmetic: acc.id },
-      slot: acc.slot,
-      slotLabel: { head: '머리 위', face: '눈/얼굴', neck: '목', chest: '가슴', back: '등/어깨' }[acc.slot] || acc.slot,
-      statBonus: acc.statBonus || {},
-    };
-  }
-
-  // 4) 앨범 프레임 2종
+  // 3) 앨범 프레임 2종 (v4.2.4: 고양이 액세서리 품목 전체 제거)
   for (const fr of FRAME_ITEMS) cat[fr.id] = fr;
 
-  // 5) v2.6 — 엽전 반복 소비처 7종 (반복 구매 · 재고는 inventory, 사용은 가방/상점에서)
+  // 4) v2.6 — 엽전 반복 소비처 7종 (반복 구매 · 재고는 inventory, 사용은 가방/상점에서)
   for (const it of Object.values(REPEAT_CONSUMABLES)) {
     cat[it.id] = {
       ...it,
@@ -194,7 +161,7 @@ export function getItemDef(itemId) {
  * 최종 가격 (엽전) — UI 표시와 실제 차감이 둘 다 이 함수만 부른다.
  *  · 사료/츄르: 뉴게임+ 상점 할인 없음(필수재), 벨라 무료 사료·사료 자리 할인은 여기서만 계산.
  *  · 확장 상점(소품·간식·장난감): 뉴게임+ 상점 할인율(s.modifiers.shopDiscountRate) 적용.
- *  · 꾸미기·프레임: 정가.  · v3.6: 모든 품목은 보유 상한 COIN_CAP(150) 이하로 고정된다.
+ *  · 프레임·소품: 정가.  · v3.6: 모든 품목은 보유 상한 COIN_CAP(150) 이하로 고정된다.
  */
 export function getItemPrice(itemId, state = {}) {
   const def = SHOP_CATALOG[itemId];
@@ -220,12 +187,11 @@ export function getItemPrice(itemId, state = {}) {
   return base;
 }
 
-/** 이미 보유한 1회성 품목인지 (소품·꾸미기·프레임) */
+/** 이미 보유한 1회성 품목인지 (소품·프레임) */
 export function isItemOwned(itemId, state = {}) {
   const def = SHOP_CATALOG[itemId];
   if (!def || !def.oneTime) return false;
   if (def.source === 'extra') return (state?.decor || []).includes(itemId === 'decor_cat_tower_mini' ? 'cat_tower' : itemId);
-  if (def.source === 'accessory') return (state?.ownedAccessories || []).includes(itemId);
   if (def.source === 'frame') return (state?.ownedShopItems || []).includes(itemId);
   return false;
 }

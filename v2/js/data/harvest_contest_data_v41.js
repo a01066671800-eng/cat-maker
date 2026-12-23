@@ -1,8 +1,8 @@
 // harvest_contest_data_v41.js — v4.1.1 길냥이 타이틀전 (계절 1회 · 3종목) · 계절별 라이벌 3마리 · 점수/순위/보상 순수 로직
 //   (파일명·export 이름은 하위호환을 위해 유지)
 //
-//  · 3종목:
-//      ① 🌸 애교 대회   — 순응 + 유대 + 액세서리 착용 보너스
+//  · 3종목 (v4.2.4: 고양이 액세서리 제거 → 착용 보너스 없이 스탯으로만 평가):
+//      ① 🌸 애교 대회   — 순응 + 유대
 //      ② 🐾 무술제      — 야생 + 체력
 //      ③ 👑 길냥이 왕   — 6스탯 균형(여섯 능력치 평균 + 최저 능력치 균형 보너스)
 //  · 개최: 계절 축제 주간(11주 봄 · 23주 여름 · 35주 가을 · 47주 겨울)에만 열린다 (1~4주 아기 시절 제외).
@@ -87,13 +87,11 @@ export const HARVEST_EVENTS_V41 = Object.freeze([
     icon: '🌸',
     name: '애교 대회',
     shortName: '애교 대회',
-    tagline: '순응 + 유대 + 액세서리 착용 보너스',
-    desc: '단정한 인사와 사랑스러운 애교, 그리고 꾸민 액세서리까지! 심사위원의 마음을 녹이는 종목.',
+    tagline: '순응 + 유대',
+    desc: '단정한 인사와 사랑스러운 애교! 심사위원의 마음을 녹이는 종목.',
     stats: Object.freeze([['obedience', 0.55], ['bond', 0.45]]),
-    accessoryBonusPer: 8,
-    accessoryBonusMax: 32,
     roundEmojis: Object.freeze(['🎀', '💖', '🌸']),
-    judgeLines: Object.freeze(['고개를 살짝 숙여 인사하는 자세가 참 곱습니다.', '눈을 반짝이며 애교를 부리는 모습이 사랑스럽네요!', '꾸민 모습까지 완벽해요 — 오늘의 꽃단장은 당신이에요!']),
+    judgeLines: Object.freeze(['고개를 살짝 숙여 인사하는 자세가 참 곱습니다.', '눈을 반짝이며 애교를 부리는 모습이 사랑스럽네요!', '인사부터 마무리까지 빈틈없는 매력이에요 — 오늘의 주인공은 당신이에요!']),
   }),
   Object.freeze({
     id: 'martial',
@@ -103,8 +101,6 @@ export const HARVEST_EVENTS_V41 = Object.freeze([
     tagline: '야생 + 체력',
     desc: '빠른 발놀림과 단단한 체력으로 영역을 지켜 내는 힘의 종목.',
     stats: Object.freeze([['wild', 0.6], ['stamina', 0.4]]),
-    accessoryBonusPer: 0,
-    accessoryBonusMax: 0,
     roundEmojis: Object.freeze(['💨', '⚔️', '🏆']),
     judgeLines: Object.freeze(['발디딤이 야무지고 시선이 흔들리지 않습니다!', '번개 같은 몸놀림 — 영역 다툼에서 한 수 위!', '체력까지 버텨 내는 모습이야말로 진정한 무사입니다!']),
   }),
@@ -116,8 +112,6 @@ export const HARVEST_EVENTS_V41 = Object.freeze([
     tagline: '6스탯 균형',
     desc: '순응·야생·호기심·유대·체력·기분 여섯 가지를 고루 갖춘 진짜 왕을 가리는 최고 권위 종목.',
     stats: Object.freeze([['obedience', 0.17], ['wild', 0.17], ['curiosity', 0.17], ['bond', 0.17], ['stamina', 0.16], ['mood', 0.16]]),
-    accessoryBonusPer: 4,
-    accessoryBonusMax: 16,
     balancedBonusFactor: 0.3,
     roundEmojis: Object.freeze(['🎺', '👑', '🎆']),
     judgeLines: Object.freeze(['어느 하나 빠짐없이 단단한 기본기가 보입니다!', '다재다능 — 어떤 무대에서도 빛이 나는군요!', '전 스탯의 균형이 완벽합니다. 길냥이 왕은 바로 이 고양이!']),
@@ -209,22 +203,20 @@ export function getHarvestSeason(seasonId) {
 }
 
 /**
- * 내 고양이의 종목별 기본 점수(0~100+) — 종목 가중 스탯 + 액세서리 착용 보너스(+균형 보너스)
+ * 내 고양이의 종목별 기본 점수(0~100+) — 종목 가중 스탯(+균형 보너스) · v4.2.4: 액세서리 착용 보너스 없음
  */
 export function computeHarvestPower(eventOrId, state = {}) {
   const event = typeof eventOrId === 'string' ? getHarvestEvent(eventOrId) : eventOrId;
-  if (!event) return { base: 0, accessoryBonus: 0, balanceBonus: 0, total: 0, equippedCount: 0 };
+  if (!event) return { base: 0, balanceBonus: 0, total: 0 };
   const statScore = event.stats.reduce((sum, [key, w]) => sum + w * normalizeHarvestStat(key, state), 0);
-  const equipped = Array.isArray(state.equippedAccessories) ? state.equippedAccessories.filter(Boolean) : [];
-  const accessoryBonus = event.accessoryBonusPer ? Math.min(event.accessoryBonusMax || 0, equipped.length * event.accessoryBonusPer) : 0;
   let balanceBonus = 0;
   if (event.balancedBonusFactor) {
     const vals = event.stats.map(([key]) => normalizeHarvestStat(key, state));
     const minVal = vals.length ? Math.min(...vals) : 0;
     balanceBonus = Math.round(minVal * event.balancedBonusFactor);
   }
-  const total = Math.round((statScore + accessoryBonus + balanceBonus) * 10) / 10;
-  return { base: Math.round(statScore * 10) / 10, accessoryBonus, balanceBonus, total, equippedCount: equipped.length };
+  const total = Math.round((statScore + balanceBonus) * 10) / 10;
+  return { base: Math.round(statScore * 10) / 10, balanceBonus, total };
 }
 
 /** 결정적 난수 (같은 주차·계절·종목이면 같은 대결 결과) */

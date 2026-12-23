@@ -593,7 +593,7 @@ export class AzitStage {
 
   /**
    * v4.1 — 지금 그려지는 고양이 스프라이트의 실제 박스(월드 좌표).
-   * 액세서리 SVG 파츠를 몸의 정확한 부위에 얹는 기준(box)으로 쓴다.
+   * 아지트 꾸미기 미리보기 등이 고양이 위치·포즈(cut)를 읽는 데 쓴다.
    */
   getCatBox() {
     const c = this.cat;

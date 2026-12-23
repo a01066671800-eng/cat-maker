@@ -160,11 +160,11 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     activeEvent: null,
     lastCareAt: 0,
     notes: [],
-    /* --- 6차 확장 배치(컷신4·일기·주크박스·튜토리얼·액세서리·축제4·소품반응·미니게임2·라이벌)용 추가 필드 --- */
-    visitedSeasons: [], // 한 번이라도 들어간 계절 id (주크박스 해금·액세서리 조건)
+    /* --- 6차 확장 배치(컷신4·일기·주크박스·튜토리얼·축제4·소품반응·미니게임2·라이벌)용 추가 필드 --- */
+    // v4.2.4 — 고양이 액세서리 시스템 제거: ownedAccessories·equippedAccessories·accBonuses 필드는 새 상태에 두지 않는다.
+    //          구 세이브에 남아 있어도 loadState 가 조용히 버린다.
+    visitedSeasons: [], // 한 번이라도 들어간 계절 id (주크박스 해금 조건)
     diaryEntries: [], // 주간 고양이 일기 [{week, season, title, text, mood}]
-    ownedAccessories: [], // 구매한 액세서리 id
-    equippedAccessories: [], // 착용 중 액세서리 id (슬롯당 1개)
     festivalsDone: [], // 완료한 계절 축제 id
     festivalAlbums: [], // 축제 보상 앨범 [{id, title}]
     pendingFestival: null, // 이번 주에 열린 축제 id
@@ -326,8 +326,12 @@ export function loadState() {
     if (!Array.isArray(merged.visitedLocations)) merged.visitedLocations = [];
     if (!Array.isArray(merged.achievementsUnlocked)) merged.achievementsUnlocked = [];
     if (!Array.isArray(merged.appliedNgPlusPerks)) merged.appliedNgPlusPerks = [];
+    // v4.2.4 — 구 세이브의 액세서리 옛 필드는 조용히 무시·제거한다 (콘솔/페이지 에러 0)
+    for (const k of ['ownedAccessories', 'equippedAccessories', 'accBonuses', 'accessoryBonuses']) {
+      try { delete merged[k]; } catch (e) { merged[k] = undefined; }
+    }
     // 6차 확장 배치 필드 보정
-    for (const k of ['visitedSeasons', 'diaryEntries', 'ownedAccessories', 'equippedAccessories', 'festivalsDone', 'festivalAlbums', 'titles', 'rivalDefeated']) {
+    for (const k of ['visitedSeasons', 'diaryEntries', 'festivalsDone', 'festivalAlbums', 'titles', 'rivalDefeated']) {
       if (!Array.isArray(merged[k])) merged[k] = [];
     }
     if (!merged.rivalMatches || typeof merged.rivalMatches !== 'object') merged.rivalMatches = {};

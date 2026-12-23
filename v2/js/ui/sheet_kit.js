@@ -20,7 +20,6 @@ export function injectSheetKitStyle() {
     .v2-sheet-panel > .sfu-head,
     .v2-sheet-panel > .set-head,
     .v2-sheet-panel > .sbk-head,
-    .v2-sheet-panel > .acc-head,
     .v2-sheet-panel > .cd-header,
     .v2-sheet-panel > .jb-head { padding-right: 56px !important; }
     .sheet-x-btn {
@@ -89,7 +88,6 @@ export function injectSheetKitStyle() {
 }
 
 const EXISTING_CLOSE_SELECTORS = [
-  '.acc-close',
   '.cd-close',
   '.jb-close',
   '.tb-close',

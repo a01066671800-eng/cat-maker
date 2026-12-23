@@ -1,5 +1,5 @@
 // 아지트 상점 — v2.4 P0-3·P1-1: 표시 가격과 실제 차감액이 모두 상점 단일 가격 소스(shop_single_source)에서만 나온다.
-//   탭: 🛋️ 소품(6) · 🍥 간식(3) · 🧶 장난감(3) · 🍚 기본(2) · 🎀 꾸미기(8) · 🖼️ 앨범 프레임(2)
+//   탭: 🛋️ 소품(6) · 🍥 간식(3) · 🧶 장난감(3) · 🍚 기본(2) · 🍲 상비 · 🖼️ 앨범 프레임(2) · 🏡 아지트 목표 (v4.2.4: 🎀 꾸미기(액세서리) 탭 제거)
 import { el, clear, assetUrl } from './dom.js';
 import { propArt } from '../data/art_map.js';
 import { STAT_LABEL } from '../core/store.js';
@@ -7,9 +7,6 @@ import { APP_VERSION } from '../core/version.js';
 import { SHOP_TABS, getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
 // v4.0 — 대형 아지트 목표 5종(180~950엽전)
 import { LONG_TERM_SHOP_GOALS_V40, ensureShopGoalsState } from '../core/district_requests_and_stories_v40.js';
-// v4.1 — 액세서리 구매 즉시 착용 + 꾸미기 시트(미리보기) 바로 열기
-import { openAccessorySheet } from './accessory_ui.js';
-import { getAccessoryById } from '../data/accessories_data.js';
 // v4.2.2 — 상점에서 아지트 소품 '놓아보기' 미리보기 바로 열기
 import { openAzitDecorModal } from './azit_decor_ui_v34.js';
 
@@ -59,13 +56,6 @@ function effectChips(item) {
   if (item.statDelta?.stamina) chips.push(`체력 ${item.statDelta.stamina > 0 ? '+' : ''}${item.statDelta.stamina}`);
   if (item.staminaHeal) chips.push(`체력 ${item.staminaHeal > 0 ? '+' : ''}${item.staminaHeal}`);
   if (item.moodDelta) chips.push(`기분 +${item.moodDelta}`);
-  if (item.statBonus) {
-    for (const [k, v] of Object.entries(item.statBonus)) {
-      if (!v) continue;
-      const label = { bond: '유대감', charm: '매력', stamina: '체력', curiosity: '호기심', wild: '야생미', obedience: '순응' }[k] || k;
-      chips.push(`${label} +${v}`);
-    }
-  }
   return chips.join(' · ');
 }
 
@@ -115,20 +105,6 @@ export function openShop(shell) {
       shell.announceAlbum(res.newAlbum || []);
       // 앨범 알림 뒤에 배치 안내를 마지막으로 띄운다(사용자가 놓임 안내를 바로 본다)
       shell.toast(res.toastMessage || `🏡 ${def.name}이(가) 아지트에 놓였어요!`, 2200);
-    } else if (def.source === 'accessory') {
-      // v4.1 — 구매 즉시 그 부위에 바로 착용(같은 슬롯은 교체) · 아지트 무대에도 즉시 반영
-      const acc = getAccessoryById(def.id);
-      let equippedNow = false;
-      if (acc) {
-        const kept = (s.equippedAccessories || []).filter((id) => {
-          const other = getAccessoryById(id);
-          return other && other.slot !== acc.slot;
-        });
-        const next = e.setEquippedAccessories([...kept, acc.id]);
-        equippedNow = next.includes(acc.id);
-      }
-      shell.toast(equippedNow ? `🎀 ${def.name} 구입! 바로 몸에 착용했어요` : `🎀 ${def.name} 구입! 꾸미기에서 착용할 수 있어요`, 2200);
-      if (sfxCoinOk() && window.CM && window.CM.audio) window.CM.audio.play('coin');
     } else if (def.source === 'frame') {
       shell.toast(`🖼️ ${def.name} 구입! 추억 앨범에 적용됩니다.`);
     } else if (isGoods) {
@@ -139,48 +115,6 @@ export function openShop(shell) {
     // v2.6 P0 — 구매 직후 HUD 엽전을 0ms 로 맞춘다 (상점·정산·HUD 지연 불일치 0)
     if (window.__V2__ && window.__V2__.shell) window.__V2__.shell.refresh();
     refreshAll();
-  }
-
-  function sfxCoinOk() {
-    return !(window.CM && window.CM.audio && window.CM.audio.muted);
-  }
-
-  /** v4.1 — 상점에서 액세서리 꾸미기 시트(미리보기·즉시 착용) 열기 · v4.2.2 입어보기 미리보기 바로 연결 */
-  function openAccessoryFromShop(previewId = null) {
-    const growth = e.stage || { label: '어른냥', scale: 1 };
-    const spriteName = (e.breed && e.breed.sprite) || 'calico';
-    return openAccessorySheet({
-      container: document.body,
-      gameState: e.accessoryStateView(),
-      ownedIds: s.ownedAccessories || [],
-      equippedIds: s.equippedAccessories || [],
-      stageElement: shell.currentStageWrap || null,
-      getPrice: (acc) => getItemPrice(acc.id, s),
-      previewSpriteUrl: assetUrl(`assets/sprites/${spriteName}_happy.webp`),
-      previewCut: 'happy',
-      previewName: s.catName,
-      previewStageLabel: `${growth.label} · ${s.week}주차`,
-      previewScale: growth.scale || 1,
-      previewBreed: e.breed && e.breed.id,
-      initialPreviewId: previewId,
-      getStageSpriteUrl: () => {
-        const stg = shell.lastStage;
-        const cb = stg && typeof stg.getCatBox === 'function' ? stg.getCatBox() : null;
-        return assetUrl(`assets/sprites/${spriteName}_${(cb && cb.cut) || 'happy'}.webp`);
-      },
-      onBuy: (acc) => {
-        e.recordAccessoryBuy(acc);
-        shell.refresh();
-      },
-      onEquipChange: (ids) => {
-        e.setEquippedAccessories(ids);
-        shell.refresh();
-      },
-      onClose: () => {
-        shell.refresh();
-        draw();
-      },
-    });
   }
 
   /** v4.2.2 — 상점에서 아지트 소품 '놓아보기' 미리보기 모달 열기 */
@@ -280,80 +214,44 @@ export function openShop(shell) {
         ])
       );
     }
-    // v4.1 — 꾸미기 탭 상단: 액세서리 착용 시트(미리보기) 바로 열기
-    if (tab === 'cosmetic') {
-      body.appendChild(
-        el('button', {
-          type: 'button',
-          class: 'board-open-btn shop-acc-open-btn',
-          'data-shop-open-accessories': '1',
-          onclick: () => openAccessoryFromShop(),
-        }, [
-          el('span', { class: 'ico', text: '🎀' }),
-          el('span', { class: 'txt' }, [
-            el('b', { text: '액세서리 미리보기로 바로 착용하기' }),
-            el('span', { text: `고양이 몸에 액세서리를 입혀 보는 미리보기 · 착용 중 ${(s.equippedAccessories || []).length}개` }),
-          ]),
-          el('span', { class: 'arr', text: '›' }),
-        ])
-      );
-    }
     for (const item of getShopDisplayList(s, tab)) {
       const art = propArt(SHOP_PROP_KEY[item.id] || '');
       const qty = item.oneTime ? 0 : s.inventory[item.id] || 0;
       const price = item.displayPrice;
       const owned = item.owned;
-      const isAcc = item.source === 'accessory';
       const isDecor = item.source === 'extra' && item.rawCategory === 'decor';
-      const equipped = isAcc && (s.equippedAccessories || []).includes(item.id);
       const buyBtn = el('button', {
-        class: `btn small ${owned && !isAcc ? 'ghost' : 'primary'} si-buy`,
-        text: owned ? (isAcc ? (equipped ? '착용 중 · 변경' : '🎀 착용하기') : '보유 중') : `${price}🪙 구입`,
+        class: `btn small ${owned ? 'ghost' : 'primary'} si-buy`,
+        text: owned ? '보유 중' : `${price}🪙 구입`,
         'data-price': String(price),
         'data-shop-id': item.id,
-        disabled: owned && !isAcc ? true : undefined,
+        disabled: owned ? true : undefined,
         onclick: () => {
-          if (owned) {
-            if (isAcc) openAccessoryFromShop();
-            if (isDecor) openDecorFromShop(item.id);
-            return;
-          }
+          if (owned) return;
           buyByDef(item, buyBtn);
         },
       });
-      // v4.2.2 — 구매 전 미리보기(입어보기 / 놓아보기) 바로가기
-      const tryBtn = isAcc
+      // v4.2.2 — 구매 전 미리보기(놓아보기) 바로가기
+      const tryBtn = isDecor
         ? el('button', {
             type: 'button',
             class: 'btn small ghost si-tryon',
-            text: '👀 입어보기',
-            'data-shop-tryon-acc': item.id,
+            text: '👀 놓아보기',
+            'data-shop-tryon-decor': item.id,
             onclick: (ev) => {
               ev.stopPropagation();
-              openAccessoryFromShop(item.id);
+              openDecorFromShop(item.id);
             },
           })
-        : isDecor
-          ? el('button', {
-              type: 'button',
-              class: 'btn small ghost si-tryon',
-              text: '👀 놓아보기',
-              'data-shop-tryon-decor': item.id,
-              onclick: (ev) => {
-                ev.stopPropagation();
-                openDecorFromShop(item.id);
-              },
-            })
-          : null;
+        : null;
       grid.appendChild(
-        el('div', { class: `shop-item${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}`, 'data-shop-id': item.id, 'data-price': String(price), 'data-equipped': equipped ? '1' : '0' }, [
+        el('div', { class: `shop-item${owned ? ' owned' : ''}`, 'data-shop-id': item.id, 'data-price': String(price) }, [
           el('div', { class: 'si-top' }, [
             el('span', { class: `ico${art ? ' si-art' : ''}`, 'data-art': art || null }, [
               art ? el('img', { src: assetUrl(art), alt: item.name, loading: 'lazy' }) : item.icon || ITEM_ICON[item.id] || '🎁',
             ]),
             el('b', { text: item.name }),
             qty > 0 ? el('span', { class: 'si-qty', text: `×${qty}` }) : null,
-            equipped ? el('span', { class: 'si-qty', 'data-equipped-badge': '1', text: '착용 중' }) : null,
           ]),
           el('div', { class: 'si-desc', text: item.desc || item.description || '' }),
           el('div', { class: 'si-fx', text: effectChips(item) }),
@@ -399,7 +297,7 @@ export function openShop(shell) {
     body.appendChild(
       el('p', {
         class: 'town-tip',
-        text: '아지트 소품을 모으면 앨범 「원목 2단 전망대」·「나만의 아지트」가 열려요. 꾸미기·앨범 프레임·특별 간식·소품은 갖고 싶을 때 모으는 선택 지출처예요.',
+        text: '아지트 소품을 모으면 앨범 「원목 2단 전망대」·「나만의 아지트」가 열려요. 앨범 프레임·특별 간식·소품은 갖고 싶을 때 모으는 선택 지출처예요.',
       })
     );
   }

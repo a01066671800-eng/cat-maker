@@ -323,7 +323,6 @@ const UNIFIED_CLOSE_CSS = `
 }
 .v3-unified-close:active { transform: scale(0.94); background: #f6e6cb !important; }
 .v3-close-host > .sheet-head,
-.v3-close-host > .acc-head,
 .v3-close-host > .cd-header,
 .v3-close-host > .jb-head,
 .v3-close-host > .iap-head,
@@ -339,7 +338,6 @@ const UNIFIED_CLOSE_CSS = `
 const CLOSE_CLASS_SELECTOR = [
   '.sheet-x-btn',
   '[data-sheet-x]',
-  '.acc-close',
   '.cd-close',
   '.jb-close',
   '.tb-close',
@@ -360,7 +358,6 @@ const PANEL_SELECTOR = [
   '.sheet',
   '.sc-care-sheet',
   '.sc-drawer-panel',
-  '.acc-sheet',
   '.cd-sheet',
   '.jb-panel',
   '.tb-board',

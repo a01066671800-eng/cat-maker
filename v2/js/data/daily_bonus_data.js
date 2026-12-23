@@ -2,16 +2,12 @@
 // daily_bonus_data.js
 // 1일 1회 스탬프 & 7일 주기 보상 데이터/상태 로직
 
-// 모듈의 스탬프 보상 키 → v2 인벤토리 아이템·액세서리 매핑
+// 모듈의 스탬프 보상 키 → v2 인벤토리 아이템 매핑 (v4.2.4: 액세서리 보상 제거)
 //   dried_anchovy→churu · catnip_cookie→item_catnip_ball · premium_tuna_can→item_salmon_steak
-//   rainbow_bell_collar→acc_bell_ribbon (방울 리본 계열)
 export const DAILY_SNACK_TO_ITEM = {
   dried_anchovy: 'churu',
   catnip_cookie: 'item_catnip_ball',
   premium_tuna_can: 'item_salmon_steak',
-};
-export const DAILY_PROP_TO_ACC = {
-  rainbow_bell_collar: 'acc_bell_ribbon',
 };
 
 export const DAILY_STAMP_REWARDS = [
@@ -71,12 +67,11 @@ export const DAILY_STAMP_REWARDS = [
   },
   {
     day: 7,
-    title: '무지개 방울 목걸이',
-    emoji: '🎀',
-    type: 'prop',
-    propId: 'rainbow_bell_collar',
-    coins: 250,
-    desc: '특별 소품 [무지개 방울] + 엽전 250냥',
+    title: '일주일 개근 엽전 보따리',
+    emoji: '💰',
+    type: 'coins',
+    coins: 400,
+    desc: '엽전 400냥',
   },
 ];
 

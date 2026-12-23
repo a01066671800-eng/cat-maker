@@ -16,7 +16,7 @@ export const IAP_PRODUCTS = [
     items: [
       { type: "coins", amount: 500, label: "엽전 500개" },
       { type: "item", id: "golden_churu", amount: 3, label: "특제 츄르 3개" },
-      { type: "accessory", id: "acc_bell_ribbon", label: "방울 리본 즉시 해금" }
+      { type: "item", id: "churu", amount: 3, label: "맛있는 츄르 3개" }
     ],
     previewNote: "계정당 1회 구매 가능 · 초보자 가성비 1위"
   },
@@ -44,7 +44,7 @@ export const IAP_PRODUCTS = [
     priceLabel: "₩1,900",
     badge: "가성비",
     oneTimePurchase: false,
-    description: "상점 간식과 장난감, 액세서리를 여유롭게 구매할 수 있는 엽전 묶음입니다.",
+    description: "상점 간식과 장난감, 아지트 소품을 여유롭게 구매할 수 있는 엽전 묶음입니다.",
     items: [
       { type: "coins", amount: 1200, label: "엽전 1,200개" },
       { type: "coins_bonus", amount: 200, label: "추가 보너스 엽전 200개" }
@@ -59,11 +59,11 @@ export const IAP_PRODUCTS = [
     priceLabel: "₩3,900",
     badge: "한정 감성",
     oneTimePurchase: true,
-    description: "아지트 분위기를 한지 수채화 감성으로 가득 채워주는 특별 소품과 액세서리 세트입니다.",
+    description: "아지트 분위기를 한지 수채화 감성으로 가득 채워주는 특별 소품 세트입니다.",
     items: [
       { type: "prop", id: "prop_hanji_moon_lamp", label: "아지트 소품: 한지 달빛 무드등" },
       { type: "prop", id: "prop_seashell_windchime", label: "아지트 소품: 바닷가 조개 풍경" },
-      { type: "accessory", id: "acc_starlight_scarf", label: "별빛 스카프 즉시 지급" },
+      { type: "coins", amount: 300, label: "응원 보너스 엽전 300개" },
       { type: "bgm", id: "bgm_teahouse_rain", label: "주크박스 특별 BGM 1곡 해금" }
     ],
     previewNote: "영구 소장 · 모든 회차 아지트 공유"
@@ -76,11 +76,11 @@ export const IAP_PRODUCTS = [
     priceLabel: "₩7,900",
     badge: "최고 혜택",
     oneTimePurchase: true,
-    description: "광고 제거부터 엽전, 스페셜 소품, 황금 왕관까지 모두 담은 올인원 감사 패키지입니다.",
+    description: "광고 제거부터 엽전, 스페셜 소품까지 모두 담은 올인원 감사 패키지입니다.",
     items: [
       { type: "perk", id: "no_ads_forever", label: "광고 제거 패스 포함" },
       { type: "coins", amount: 2500, label: "엽전 2,500개" },
-      { type: "accessory", id: "acc_golden_crown", label: "황금 왕관 즉시 지급" },
+      { type: "coins", amount: 500, label: "응원 보너스 엽전 500개" },
       { type: "item", id: "golden_churu", amount: 10, label: "특제 츄르 10개" }
     ],
     previewNote: "개별 구매 대비 약 35% 할인 효과"

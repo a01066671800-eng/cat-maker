@@ -32,11 +32,10 @@ import { loadMeta, recordRunStarted, recordEndingMeta, recordEventSeen, recordTa
 import { checkAchievements, achievementStatus } from './achievements_rules.js';
 import { applyNgPlusToState } from './ng_plus.js';
 import { STORY_EVENT_CHAINS } from '../data/story_chains.js';
-// 6차 확장 배치 — 축제 4종 · 주간 일기 템플릿 30종 · 평가전 라이벌 4마리 · 액세서리 8종
+// 6차 확장 배치 — 축제 4종 · 주간 일기 템플릿 30종 · 평가전 라이벌 4마리 (v4.2.4: 액세서리 제거)
 import { SEASON_FESTIVALS, getFestivalByWeek } from '../data/season_festivals_data.js';
 import { pickWeeklyCatDiary } from '../data/prop_reactions_diary_data.js';
 import { getRivalBySeason, evaluateRivalMatch } from '../data/rival_cats_data.js';
-import { getAccessoryById } from '../data/accessories_data.js';
 // v4.1 — 무사수행(타일 탐험 미니 RPG) · 수확제(계절 품평회) 상태 반영
 import { getMusaCourse } from '../data/musa_expedition_data_v41.js';
 // 7차 확장 배치 — 꿈 12종 · 동네 소문판 20종 · NPC 선물 7+7 · 희귀 순간 12종
@@ -65,7 +64,7 @@ import {
 import { CAT_CONDITIONS, applyConditionTreatment } from '../data/care_plus_data.js';
 import { SNACK_INGREDIENTS, SNACK_RECIPES, craftSnackRecipe, getSnackIngredientsByNode } from '../data/snack_recipes_data.js';
 import { SPECIAL_WEATHERS, mapWeatherConditionId, WEATHER_INGREDIENT_MAP } from '../data/weather_events_data.js';
-import { claimDailyBonus, canClaimDailyBonus, DAILY_SNACK_TO_ITEM, DAILY_PROP_TO_ACC } from '../data/daily_bonus_data.js';
+import { claimDailyBonus, canClaimDailyBonus, DAILY_SNACK_TO_ITEM } from '../data/daily_bonus_data.js';
 import { STRAY_FRIENDS, getFriendBonusEffects } from '../data/stray_friends_data.js';
 import { EVENT_FIRST_KNEADING, EVENT_HEALING_KNEADING, EVENT_SLOW_BLINK_KISS } from '../data/kneading_events_data.js';
 import { CHALLENGE_MODES, getChallengeModeById, evaluateChallengeClear } from '../data/challenge_modes_data.js';
@@ -575,7 +574,7 @@ export class Engine extends GameLoopStateMachine {
     };
   }
 
-  /** 확장 상점 — 소품·특별 간식·장난감·꾸미기(액세서리)·앨범 프레임. 표시가와 차감액이 같은 단일 가격 소스만 쓴다 */
+  /** 확장 상점 — 소품·특별 간식·장난감·앨범 프레임. 표시가와 차감액이 같은 단일 가격 소스만 쓴다 */
   buyShopItem(itemId) {
     const s = this.state;
     const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
@@ -627,23 +626,6 @@ export class Engine extends GameLoopStateMachine {
       s.inventory[itemId] = (s.inventory[itemId] || 0) + 1;
       this.save();
       return { ok: true, item: def, price, left: s.inventory[itemId], coins: s.coins, repeat: true };
-    }
-    if (def.source === 'accessory') {
-      s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
-      if (!s.ownedAccessories.includes(itemId)) s.ownedAccessories.push(itemId);
-      const acc = getAccessoryById(itemId);
-      if (acc) {
-        if (acc.statBonus) {
-          const delta = {};
-          for (const [k, v] of Object.entries(acc.statBonus)) {
-            if (STAT_KEYS.includes(k) && typeof v === 'number') delta[k] = v;
-          }
-          if (Object.keys(delta).length) this._applyDirectStatDelta(delta);
-          if (acc.statBonus.charm) s.mood = clamp(s.mood + acc.statBonus.charm);
-        }
-      }
-      this.save();
-      return { ok: true, item: def, price, coins: s.coins, ownedAccessories: s.ownedAccessories.slice() };
     }
     if (def.source === 'frame') {
       s.ownedShopItems = Array.isArray(s.ownedShopItems) ? s.ownedShopItems : [];
@@ -975,7 +957,7 @@ export class Engine extends GameLoopStateMachine {
       s.weatherLog.push({ week: s.week, id: sw.id });
       if (s.weatherLog.length > 60) s.weatherLog = s.weatherLog.slice(-60);
     }
-    // 방문한 계절 기록 (주크박스 해금 · 액세서리 해금 조건)
+    // 방문한 계절 기록 (주크박스 해금 조건)
     s.visitedSeasons = Array.isArray(s.visitedSeasons) ? s.visitedSeasons : [];
     if (!s.visitedSeasons.includes(this.seasonId)) s.visitedSeasons.push(this.seasonId);
     s.weekMinStamina = s.stats.stamina;
@@ -1530,7 +1512,7 @@ export class Engine extends GameLoopStateMachine {
     const npc = npcLine(nodeId, s.npcBond[meta.npc] || 0);
     // 7차 — 탐험 중 선물 줍기(지역당 1종) → 그 지역 단골에게 전달하면 답례 편지·보상
     const gift = this.tryFindGift(nodeId);
-    // 7차 — 계절·날씨·시간대·지역·착용 액세서리 조합이 맞으면 '희귀 순간' 히든 스냅 해금
+    // 7차 — 계절·날씨·시간대·지역 조합이 맞으면 '희귀 순간' 히든 스냅 해금 (v4.2.4: 액세서리 조건 제거)
     const rareMoments = this._unlockRareMomentsAt(nodeId);
     // 8차 — 특수 기상·동반 산책 보너스 엽전
     let weatherCoins = 0;
@@ -2339,7 +2321,7 @@ export class Engine extends GameLoopStateMachine {
     return { ok: true, encounterId: encId, choice: 'leave' };
   }
 
-  /* ---------------------------------------------------------------- 6차 배치: 계절 축제 · 평가전 라이벌 · 액세서리 · 주간 일기 */
+  /* ---------------------------------------------------------------- 6차 배치: 계절 축제 · 평가전 라이벌 · 주간 일기 */
 
   /** 이번 주에 열린 축제 정보(시작 전이면 1단계를 보여 준다) */
   festivalInfo() {
@@ -2505,65 +2487,6 @@ export class Engine extends GameLoopStateMachine {
     };
   }
 
-  /** 액세서리 모듈(accessories_data/accessory_ui)에 넘기는 살아 있는 상태 뷰 */
-  accessoryStateView() {
-    const s = this.state;
-    const meta = this.meta || {};
-    const endingsCount = new Set([...(s.seenEndings || []), ...(meta.unlockedEndings || [])]).size;
-    return {
-      get coins() {
-        return s.coins;
-      },
-      set coins(v) {
-        s.coins = Math.max(0, Math.round(Number(v) || 0));
-      },
-      stats: s.stats,
-      week: s.week,
-      season: this.seasonId,
-      endingsCount,
-      visitedSeasons: s.visitedSeasons || [],
-      visitedNodes: s.visitedLocations || [],
-    };
-  }
-
-  /** 액세서리 구매 확정 (모듈이 차감한 엽전은 반영돼 있다) — 소유 기록 + 스탯 보너스 */
-  recordAccessoryBuy(acc) {
-    const s = this.state;
-    if (!acc) return null;
-    s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
-    if (s.ownedAccessories.includes(acc.id)) return null;
-    s.ownedAccessories.push(acc.id);
-    const delta = {};
-    for (const [k, v] of Object.entries(acc.statBonus || {})) {
-      if (STAT_KEYS.includes(k) && typeof v === 'number') delta[k] = v;
-    }
-    if (Object.keys(delta).length) this._applyDirectStatDelta(delta);
-    if (acc.statBonus && acc.statBonus.charm) s.mood = clamp(s.mood + acc.statBonus.charm);
-    const price = Number(shopPriceOf(acc.id, s)) || 0;
-    if (price > 0) {
-      s.totalSpent = (s.totalSpent || 0) + price;
-      s.weekSpent = (s.weekSpent || 0) + price;
-    }
-    this.save();
-    return acc;
-  }
-
-  /** 액세서리 착용 목록 — 같은 슬롯은 하나만 유지 */
-  setEquippedAccessories(ids = []) {
-    const s = this.state;
-    const usedSlots = new Set();
-    const out = [];
-    for (const id of ids || []) {
-      const acc = getAccessoryById(id);
-      if (!acc || usedSlots.has(acc.slot)) continue;
-      usedSlots.add(acc.slot);
-      out.push(id);
-    }
-    s.equippedAccessories = out;
-    this.save();
-    return out;
-  }
-
   /* ---------------------------------------------------------------- v4.1: 무사수행 · 수확제 */
 
   /** 무사수행 출발 — 행동력(AP) 1 소모 · 코스 잠금 확인 */
@@ -2583,7 +2506,7 @@ export class Engine extends GameLoopStateMachine {
   /** 무사수행 종료(완주·중도 종료 공통) — 모은 전리품을 안전하게 상태에 반영하고 저장 */
   finishMusaExpedition(result = {}) {
     const s = this.state;
-    const applied = { coins: 0, items: {}, accessories: [], stats: {}, fame: 0 };
+    const applied = { coins: 0, items: {}, stats: {}, fame: 0 };
     const coins = Math.max(0, Math.min(99999, Math.round(Number(result.coins) || 0)));
     if (coins) {
       s.coins = Math.max(0, Math.round((Number(s.coins) || 0) + coins));
@@ -2595,19 +2518,6 @@ export class Engine extends GameLoopStateMachine {
       s.inventory = s.inventory || {};
       s.inventory[itemId] = (Number(s.inventory[itemId]) || 0) + n;
       applied.items[itemId] = n;
-    }
-    s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
-    for (const accId of Array.isArray(result.accessories) ? result.accessories : []) {
-      const acc = getAccessoryById(accId);
-      if (!acc || s.ownedAccessories.includes(acc.id)) continue;
-      s.ownedAccessories.push(acc.id);
-      const delta = {};
-      for (const [k, v] of Object.entries(acc.statBonus || {})) {
-        if (STAT_KEYS.includes(k) && typeof v === 'number') delta[k] = v;
-      }
-      if (Object.keys(delta).length) this._applyDirectStatDelta(delta);
-      if (acc.statBonus && acc.statBonus.charm) s.mood = clamp(s.mood + acc.statBonus.charm);
-      applied.accessories.push(acc.id);
     }
     const statDelta = {};
     for (const [k, v] of Object.entries(result.stats || {})) {
@@ -2640,7 +2550,7 @@ export class Engine extends GameLoopStateMachine {
     if (s.musaExpeditions.length > 40) s.musaExpeditions = s.musaExpeditions.slice(-40);
     s.musaExpedition = null;
     this.save();
-    return { ok: true, applied, coins: s.coins, fame: s.fame || 0, ownedAccessories: s.ownedAccessories.slice() };
+    return { ok: true, applied, coins: s.coins, fame: s.fame || 0 };
   }
 
   /** 길냥이 타이틀전 결과 반영 — 상금·명성·트로피(state.trophies)·계절 출전 기록(state.titleMatchSeasons) 저장 */
@@ -3039,7 +2949,7 @@ export class Engine extends GameLoopStateMachine {
 
   /* ---- 희귀 순간(히든 스냅) 12종 ---- */
 
-  /** 이 지역 방문(현재 계절·날씨·시간대·착용 액세서리)에서 조건이 맞는 희귀 순간을 해금한다 */
+  /** 이 지역 방문(현재 계절·날씨·시간대)에서 조건이 맞는 희귀 순간을 해금한다 */
   _unlockRareMomentsAt(nodeId) {
     const s = this.state;
     const ready = matchRareMoments(s, nodeId, this.seasonId, this.phase);
@@ -3261,15 +3171,8 @@ export class Engine extends GameLoopStateMachine {
       const itemId = DAILY_SNACK_TO_ITEM[r.snackId] || 'churu';
       s.inventory[itemId] = (s.inventory[itemId] || 0) + (r.amount || 1);
     }
-    if (r.propId) {
-      const accId = DAILY_PROP_TO_ACC[r.propId];
-      if (accId) {
-        s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
-        if (!s.ownedAccessories.includes(accId)) s.ownedAccessories.push(accId);
-      }
-    }
     this.save();
-    return { ...res, applied: { coins: r.coins || 0, snackId: r.snackId || null, propId: r.propId || null } };
+    return { ...res, applied: { coins: r.coins || 0, snackId: r.snackId || null } };
   }
 
   /* ---- 인앱 상점 모의 구매 미리보기 (iap_shop_data.js) ---- */
@@ -3286,10 +3189,7 @@ export class Engine extends GameLoopStateMachine {
     for (const it of p.items || []) {
       if (it.type === 'coins' || it.type === 'coins_bonus') s.coins += Number(it.amount) || 0;
       else if (it.type === 'item') s.inventory[it.id] = (s.inventory[it.id] || 0) + (Number(it.amount) || 1);
-      else if (it.type === 'accessory') {
-        s.ownedAccessories = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
-        if (!s.ownedAccessories.includes(it.id)) s.ownedAccessories.push(it.id);
-      } else if (it.type === 'perk' && it.id === 'no_ads_forever') {
+      else if (it.type === 'perk' && it.id === 'no_ads_forever') {
         s.iap.adFree = true;
       } else if (it.type === 'prop') {
         s.iapOwnedProps = Array.from(new Set([...(s.iapOwnedProps || []), it.id]));
@@ -4064,7 +3964,7 @@ export class Engine extends GameLoopStateMachine {
     return bought;
   }
 
-  /** v2.4 P1-1 — 시뮬레이션용: 여유가 있으면 선택적 지출처(프레임·소품·꾸미기·특별 간식)를 사 모은다 */
+  /** v2.4 P1-1 — 시뮬레이션용: 여유가 있으면 선택적 지출처(프레임·소품·특별 간식)를 사 모은다 */
   simSpendOptionalSinks() {
     const s = this.state;
     if (!s || s.ending) return 0;
@@ -4245,7 +4145,7 @@ export class Engine extends GameLoopStateMachine {
         const settled = this.settleWeek();
         log.push({ week: settled.finishedWeek || settled.weeks, ending: settled.ending?.id });
         if (settled.ending) break;
-        // v2.4 P1-1 — 선택적 지출처(꾸미기·프레임·소품·특별 간식)를 사 모으는 스타일
+        // v2.4 P1-1 — 선택적 지출처(프레임·소품·특별 간식)를 사 모으는 스타일
         if (style.shopSink) this.simSpendOptionalSinks();
         // v2.6 — 엽전 반복 소비처(영양 사료·수제 간식·계절 소모품·선물 키트)를 사서 바로 쓰는 스타일
         if (style.repeatSink) this.simSpendRepeatConsumables();

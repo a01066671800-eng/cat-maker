@@ -6,11 +6,10 @@
 export const POST_ENDING_CONFIG = {
   modeId: "free_azit_epilogue",
   allowWeeklyAdvance: false,
-  enabledActions: ["pet", "talk_epilogue", "open_album", "open_accessories", "open_board", "start_ng_plus"],
+  enabledActions: ["pet", "talk_epilogue", "open_album", "open_board", "start_ng_plus"],
   ngPlusCarryOver: {
     keepAlbums: true,
     keepEndingsHistory: true,
-    keepOwnedAccessories: true,
     keepDreamFlags: false,
     startingBonusCoins: 200,
     startingStatBonus: { bond: 25, stamina: 10 }
@@ -170,7 +169,6 @@ export function buildNewGamePlusState(prevState = {}) {
     },
     albumUnlocked: carry.keepAlbums ? [...(prevState.albumUnlocked || [])] : [],
     endingsAchieved: carry.keepEndingsHistory ? [...(prevState.endingsAchieved || [])] : [],
-    ownedAccessories: carry.keepOwnedAccessories ? [...(prevState.ownedAccessories || ["acc_bell_ribbon"])] : ["acc_bell_ribbon"],
     storyFlags: {}
   };
 }

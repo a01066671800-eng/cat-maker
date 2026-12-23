@@ -776,8 +776,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       slots: runnerSlots,
       catImageUrl: assetUrl(catSpriteSrc(e, 'happy')),
       week: st.week,
-      // v4.1 — 프메 실행창 고양이에게도 착용 액세서리(수채화 SVG 파츠)·성장 배율 반영
-      equippedAccessories: Array.isArray(st.equippedAccessories) ? st.equippedAccessories.slice() : [],
+      // v4.1 — 성장 배율 반영 (v4.2.4: 액세서리 오버레이 제거)
       growthScale: (e.stage && e.stage.scale) || 1,
       // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
       // [✋ 직접 해서 130% 받기] → v4.2 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) 즉시 진입

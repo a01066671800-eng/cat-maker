@@ -2,7 +2,7 @@
 //
 //  · 4개 테마 코스(골목길·시장 뒷골목·공원 숲·지붕 능선) · 각 코스 9칸 타일 보드
 //  · 출발 시 행동력(AP) 1 소모(engine.startMusaExpedition) · 한 칸 발걸음 / 주사위(1~2칸) 이동
-//  · HP · 획득 엽전 · 전리품 실시간 HUD · 보물상자(엽전/간식/액세서리) · 숨은 상인(할인 간식/부적)
+//  · HP · 획득 엽전 · 전리품 실시간 HUD · 보물상자(엽전/간식) · 숨은 상인(할인 간식/부적)
 //  · 턴제 미니 배틀: 할퀴기 · 회피반격 · 위협포효 3스킬 / 적 성향(야생·순응·호기심) 상성
 //  · 구역 대장냥을 꺾고 내 구역 확보 → 특별 엽전 + 명성 / 완주 보너스 · 모달 종료 시 engine.finishMusaExpedition 으로 안전 반영
 import { el, clear, assetUrl } from './dom.js';
@@ -22,8 +22,6 @@ import {
   musaSkillPower,
   musaTypeLabel,
 } from '../data/musa_expedition_data_v41.js';
-import { ACCESSORIES_DATA } from '../data/accessories_data.js';
-import { decorateAvatarHost } from './accessory_ui.js';
 import { playAchievementChime, playBrassWindchime, playPurr } from '../minigames/sfx_extra.js';
 
 /** 3×3 뱀꼬리 배치 — 0→1→2 ↘ 3←4←5 ↙ 6→7→8 (연속된 탐험 길) */
@@ -114,7 +112,6 @@ export function openMusaExpedition(shell, options = {}) {
       maxHp,
       coins: 0,
       items: {},
-      accessories: [],
       stats: {},
       fame: 0,
       amulets: 0,
@@ -150,7 +147,6 @@ export function openMusaExpedition(shell, options = {}) {
       courseName: session.course.name,
       coins: session.coins,
       items: session.items,
-      accessories: session.accessories,
       stats: session.stats,
       fame: session.fame,
       completed: session.completed,
@@ -207,7 +203,7 @@ export function openMusaExpedition(shell, options = {}) {
     body.appendChild(
       el('p', {
         class: 'musa-intro',
-        text: `🍀 현재 지갑 ${s.coins}🪙 · 체력 ${Math.round(s.stats.stamina)} · 명성 ${s.fame || 0} — 보물상자에서 얻은 액세서리는 영역 확장이 끝나면 소지품에 안전하게 들어와요.`,
+        text: `🍀 현재 지갑 ${s.coins}🪙 · 체력 ${Math.round(s.stats.stamina)} · 명성 ${s.fame || 0} — 보물상자에서 얻은 전리품은 영역 확장이 끝나면 소지품에 안전하게 들어와요.`,
       })
     );
     foot.appendChild(el('button', { type: 'button', class: 'btn ghost grow', 'data-musa-close': '1', text: '닫기', onclick: () => shell.close() }));
@@ -234,9 +230,8 @@ export function openMusaExpedition(shell, options = {}) {
     const hpPct = hpColorPct();
     const loot = Object.entries(session.items)
       .filter(([, n]) => n > 0)
-      .map(([id, n]) => `${id === 'churu' ? '🍥 츄르' : id === 'item_goat_milk' ? '🥛 염소우유' : `🎒 ${id}`} ×${n}`)
+      .map(([id, n]) => `${id === 'churu' ? '🍥 츄르' : id === 'item_goat_milk' ? '🥛 염소우유' : id === 'item_salmon_steak' ? '🐟 연어 스테이크' : `🎒 ${id}`} ×${n}`)
       .join(' · ');
-    const accs = session.accessories.length ? `🎀 ${session.accessories.map((id) => (ACCESSORIES_DATA.find((a) => a.id === id) || {}).name || id).join(', ')}` : '';
     return el('div', { class: 'musa-hud', 'data-musa-hud': '1' }, [
       el('span', { class: 'mh-hp', 'data-musa-hp': `${session.hp}/${session.maxHp}` }, [
         '❤️',
@@ -247,7 +242,7 @@ export function openMusaExpedition(shell, options = {}) {
       el('span', { class: 'mh-chip', text: `🧿 부적 ${session.amulets}` }),
       el('span', { class: 'mh-chip', 'data-musa-pos': String(session.pos), text: `📍 ${session.pos}/8칸` }),
       el('span', { class: 'mh-chip mh-ap', text: `AP ${s.ap}/${s.maxAp}` }),
-      el('span', { class: 'mh-chip', 'data-musa-loot': '1', text: `🎒 ${loot || accs || '아직 전리품 없음'}${loot && accs ? ' · ' + accs : ''}` }),
+      el('span', { class: 'mh-chip', 'data-musa-loot': '1', text: `🎒 ${loot || '아직 전리품 없음'}` }),
     ]);
   }
 
@@ -315,21 +310,12 @@ export function openMusaExpedition(shell, options = {}) {
           session.pending = { type: 'chest', icon: '🎁', title: '보물상자 열림!', text: `${nm} 간식을 발견했어요.`, chips: [`${nm} +1`] };
           addLog(`🎁 보물상자에서 ${nm} 간식 획득!`);
         } else {
-          const owned = new Set([...(s.ownedAccessories || []), ...session.accessories]);
-          const pool = ACCESSORIES_DATA.filter((a) => !owned.has(a.id));
-          if (pool.length) {
-            const acc = pool[Math.floor(rng() * pool.length) % pool.length];
-            session.accessories.push(acc.id);
-            session.loot.push(`🎀 ${acc.name}`);
-            session.pending = { type: 'chest', icon: '🎀', title: '보물상자 열림!', text: `액세서리 「${acc.name}」을(를) 발견했어요!`, chips: [`🎀 ${acc.name}`] };
-            addLog(`🎁 보물상자에서 액세서리 「${acc.name}」 획득!`);
-          } else {
-            const c = 10;
-            session.coins += c;
-            session.loot.push(`🪙 ${c}`);
-            session.pending = { type: 'chest', icon: '🪙', title: '보물상자 열림!', text: `이미 모든 액세서리를 모았어요. 대신 엽전 ${c}개가 나왔어요.`, chips: [`엽전 +${c}`] };
-            addLog(`🎁 보물상자에서 엽전 ${c}개 획득!`);
-          }
+          // v4.2.4 — 액세서리 보상 제거: 남은 확률은 특별 간식(연어 스테이크)으로 대체
+          const itemId = 'item_salmon_steak';
+          session.items[itemId] = (session.items[itemId] || 0) + 1;
+          session.loot.push('🐟 연어 스테이크');
+          session.pending = { type: 'chest', icon: '🎁', title: '보물상자 열림!', text: '희귀한 🐟 연어 스테이크 간식을 발견했어요!', chips: ['🐟 연어 스테이크 +1'] };
+          addLog('🎁 보물상자에서 🐟 연어 스테이크 간식 획득!');
         }
         session.phase = 'chest';
         break;
@@ -613,8 +599,7 @@ export function openMusaExpedition(shell, options = {}) {
     const chips = [
       session.coins ? `엽전 +${session.coins}` : null,
       session.fame ? `명성 +${session.fame}` : null,
-      ...Object.entries(session.items).filter(([, n]) => n > 0).map(([k, n]) => `${k === 'churu' ? '🍥 츄르' : k === 'item_goat_milk' ? '🥛 염소우유' : k} ×${n}`),
-      ...session.accessories.map((id) => `🎀 ${(ACCESSORIES_DATA.find((a) => a.id === id) || {}).name || id}`),
+      ...Object.entries(session.items).filter(([, n]) => n > 0).map(([k, n]) => `${k === 'churu' ? '🍥 츄르' : k === 'item_goat_milk' ? '🥛 염소우유' : k === 'item_salmon_steak' ? '🐟 연어 스테이크' : k} ×${n}`),
       ...Object.entries(statGainCapped(session.stats)).map(([k, v]) => `${STAT_KO[k] || k} +${v}`),
     ].filter(Boolean);
     return el('div', { class: 'musa-panel', 'data-musa-summary': '1', 'data-musa-outcome': session.defeated ? 'defeat' : 'complete' }, [
@@ -642,9 +627,8 @@ export function openMusaExpedition(shell, options = {}) {
       const parts = [];
       if (a.coins) parts.push(`엽전 +${a.coins}`);
       if (a.fame) parts.push(`명성 +${a.fame}`);
-      if (a.accessories && a.accessories.length) parts.push(`액세서리 ${a.accessories.length}종`);
       const items = Object.entries(a.items || {});
-      const ITEM_KO = { churu: '🍥 츄르', item_goat_milk: '🥛 염소우유' };
+      const ITEM_KO = { churu: '🍥 츄르', item_goat_milk: '🥛 염소우유', item_salmon_steak: '🐟 연어 스테이크' };
       if (items.length) parts.push(items.map(([k, n]) => `${ITEM_KO[k] || k} ×${n}`).join(', '));
       shell.toast(`⚔️ 영역 확장 종료! ${parts.join(' · ') || '전리품 없음'}`, 2600);
     }
@@ -666,9 +650,6 @@ export function openMusaExpedition(shell, options = {}) {
 
     if (session.phase === 'battle' && session.battle) {
       body.appendChild(renderBattle());
-      // v4.1.1 — 텃세 대결 카드의 우리 고양이에게도 착용 액세서리(수채화 SVG 파츠)를 아지트와 같은 위치로
-      const av = body.querySelector('.musa-battle [data-musa-player-avatar]');
-      if (av) decorateAvatarHost(av, Array.isArray(s.equippedAccessories) ? s.equippedAccessories : [], 'happy', { className: 'musa-acc-overlay' });
       foot.appendChild(quitBtn());
       return;
     }

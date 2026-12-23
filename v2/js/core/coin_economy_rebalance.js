@@ -1,7 +1,7 @@
 // v2.5 P1 — 엽전 적체 해소 & 선택적 광고 동기 밸런스 (대선(@daeseon9)님 비서 모듈을 v2 상태·상점에 맞춰 적용)
 //
 //  · 문제: 선택 지출처에 291엽전을 쓰고도 몇 주 뒤 176 → 306으로 다시 쌓여 보상형 광고를 볼 이유가 약했다.
-//  · 해결: 주간 의뢰·축제·미니게임·탐험 엽전 유입을 낮추고, 선택 지출처(꾸미기·프레임·특별 간식·소품)의
+//  · 해결: 주간 의뢰·축제·미니게임·탐험 엽전 유입을 낮추고, 선택 지출처(프레임·특별 간식·소품)의
 //    상위 가격대를 조정해 v2.5 실측 기준 균형 플레이 24주 잔여 100~140 · 52주 140~200엽전 수준으로 맞춘다
 //    (v2.4.1 은 52주 300~380엽전까지 쌓였음).
 //  · 기본 생존(사료 4엽전)은 주간 기본 수입(골목의 인심 + 의뢰)만으로 무리 없이 감당된다.
@@ -29,15 +29,6 @@ export const OPTIONAL_SINK_PRICES = Object.freeze({
   toy_pheasant_wand: 70,
   item_catnip_ball: 90,
   toy_laser_pointer: 110,
-  // 꾸미기 (영구)
-  acc_bell_ribbon: 45,
-  acc_red_scarf: 60,
-  acc_cherry_pin: 75,
-  acc_straw_hat: 85,
-  acc_maple_brooch: 100,
-  acc_pompom_beanie: 110,
-  acc_starlight_scarf: 140,
-  acc_golden_crown: 150,
   // 앨범 프레임 (영구)
   frame_hanji_gold: 75,
   frame_polaroid_star: 115,
