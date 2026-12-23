@@ -1,4 +1,4 @@
-// 52주차 엔딩 12종 판정 — v12 endingRules 의 취지를 v2 5스탯·생활 게이지에 맞춰 옮겼다.
+// 52주차 엔딩 25종 판정 — v12 endingRules 의 취지를 v2 5스탯·생활 게이지에 맞춰 옮겼다.
 //
 // 4차 밸런스 조정 (2026-12-18)
 //  · 인연 엔딩: 조건을 만족한 NPC 중 '인연이 가장 깊은 사람'을 고른다.
@@ -11,20 +11,44 @@
 //    최우선으로 '따뜻한 이불'(happy) 엔딩으로 간다. 거절(MINJI_LIFELONG_FRIEND)하거나
 //    유대·순응이 낮으면 이 규칙을 건너뛰고 다음 우선순위 엔딩으로 넘어간다.
 //  · 엔딩 화면에 "왜 이 엔딩이 나왔는지" 핵심 조건 2~3개를 reasons 배열로 돌려준다.
+//
+// v4.3.1 (2026-12-23) — 엔딩 13종 → 25종 확장 (신규 12종)
+//  · 타이틀전 우승 3종(title_grandslam · title_charm_star · title_martial_champ)
+//  · 플레이 스타일·스탯 조합 6종(legend_hunter · alley_detective · sleep_monarch · rich_azit_butler · allround_balance · free_wanderer)
+//  · 재미·히든 3종(happy_chubby · miser_safe_cat · cafe_mascot)
+//  · 판정 순서: bad 3종 → title_grandslam → happy(민지 초대) → hidden_dad → boss_street → npc_* →
+//    title_charm_star / title_martial_champ → 스타일 6종 → cafe_mascot → happy_chubby / miser_safe_cat →
+//    hidden(추억 수집가) → wild → happy(따뜻한 이불) → normal
+//    (기존 핵심 엔딩의 우선순위를 그대로 보존하고, 신규 엔딩은 그 사이에만 끼워 넣는다)
+//  · 신규 카운터(huntSCount · snackUsedCount · flowerMealUsedCount · restCount · areaBossClears)는
+//    구 세이브에 없어도 0으로 안전하게 읽는다.
 import { ENDINGS } from '../data/endings_data.js';
 import { memoryRate } from './album_rules.js';
+import { AZIT_UPGRADE_CHAINS_V43 } from '../data/azit_upgrade_chains_v43.js';
 
 /** 판정 순서(문서·QA용). 실제 판정은 아래 judgeEnding 의 단계 순서를 따른다. */
 export const ENDING_PRIORITY = [
   'bad_hunger',
   'bad_sick',
   'bad_cold',
+  'title_grandslam', // v4.3.1 — 히든 최우선급
   'happy', // v2.3 — 민지 초대 수락 시 최우선
   'hidden_dad',
   'boss_street',
   'npc_fish',
   'npc_conv',
   'npc_vet',
+  'title_charm_star', // v4.3.1 — 타이틀전 종목별 금상
+  'title_martial_champ',
+  'legend_hunter', // v4.3.1 — 플레이 스타일·스탯 조합 6종
+  'alley_detective',
+  'sleep_monarch',
+  'rich_azit_butler',
+  'allround_balance',
+  'free_wanderer',
+  'cafe_mascot', // v4.3.1 — 재미·히든 3종
+  'happy_chubby',
+  'miser_safe_cat',
   'hidden',
   'wild',
   'happy',
@@ -33,6 +57,41 @@ export const ENDING_PRIORITY = [
 
 /** 민지 집 초대 수락에 필요한 순응·유대 최소값 (상한 500) */
 export const MINJI_HOME_MIN = { bond: 250, obedience: 200 };
+
+/** v4.3.1 — 신규 엔딩 12종 판정 기준값 (문서·QA 단일 출처) */
+export const ENDING_RULES_V431 = Object.freeze({
+  titleStat: 260, // title_charm_star(순응) · title_martial_champ(야생)
+  hunterHuntS: 2,
+  hunterWild: 240,
+  detectiveCuriosity: 300,
+  detectiveDistrict: 4,
+  sleepCount: 4,
+  sleepHealth: 80,
+  sleepMood: 80,
+  butlerCoins: 150,
+  butlerProps: 6,
+  balanceStat: 220,
+  wanderWild: 240,
+  wanderCuriosity: 240,
+  wanderBondMin: 150,
+  wanderBondMax: 300,
+  chubbySnacks: 5,
+  chubbyFull: 90,
+  chubbyStamina: 85,
+  chubbyHuntSMax: 1,
+  miserCoins: 600,
+  cafeBond: 350,
+  cafeObedience: 250,
+  cafeFlowerMeals: 2,
+});
+
+/** v4.3.1 — 타이틀전 금상 2개 이상에 포함돼야 하는 최우선 종목 */
+const GRANDSLAM_KING_EVENT = 'king';
+
+/** 아지트 Lv.3 신상 3종 shopId (구름 극세사 이불 · 해먹 캣타워 · 샘물 분수) — 체인 데이터가 단일 출처 */
+export const AZIT_LV3_PROP_IDS = Object.freeze(
+  AZIT_UPGRADE_CHAINS_V43.map((c) => c.tiers[c.tiers.length - 1].shopId).filter(Boolean)
+);
 
 /** v2.3 — 민지의 집 초대 수락 플래그 (프로젝트 안 호환 키 포함) */
 export function hasMinjiInviteAccepted(flags = {}) {
@@ -64,6 +123,75 @@ function placeFocus(state, key) {
   return { mine, focused: mine >= 10 && mine >= second * 1.5 };
 }
 
+/* ------------------------------------------------ v4.3.1 신규 엔딩 판정 도우미 */
+
+/** 트로피/출전 기록 한 줄이 '금상'인지 */
+function isGoldTrophy(t = {}) {
+  if (!t || typeof t !== 'object') return false;
+  return (
+    t.tier === 'gold' ||
+    t.bestTier === 'gold' ||
+    t.medal === '금상' ||
+    t.bestMedal === '금상' ||
+    Number(t.rank) === 1 ||
+    Number(t.bestRank) === 1
+  );
+}
+
+/**
+ * 타이틀전 금상 집계 — state.trophies 와 state.harvestContests 를 합쳐 계절·종목 단위로 중복 없이 센다.
+ * @returns {{total:number, charm:number, martial:number, king:number}}
+ */
+export function titleGoldSummary(state = {}) {
+  const golds = new Map();
+  const add = (t) => {
+    if (!isGoldTrophy(t)) return;
+    const key = `${t.season || t.seasonLabel || ''}|${t.eventId || ''}`;
+    if (!golds.has(key)) golds.set(key, t);
+  };
+  for (const t of state.trophies || []) add(t);
+  for (const h of state.harvestContests || []) add(h);
+  const byEvent = { charm: 0, martial: 0, king: 0 };
+  for (const t of golds.values()) {
+    const id = String(t.eventId || '');
+    if (byEvent[id] !== undefined) byEvent[id] += 1;
+  }
+  return { total: golds.size, ...byEvent };
+}
+
+/** v4.3.1 — 보유 아지트 유료 소품 id 집합 (ownedProps 우선 · 구 세이브 decor 키도 읽는다) */
+export function ownedAzitPropIds(state = {}) {
+  const ids = new Set();
+  for (const id of state.ownedProps || []) {
+    if (typeof id === 'string' && id.startsWith('decor_')) ids.add(id);
+  }
+  for (const raw of state.decor || []) {
+    const id = String(raw);
+    if (id.startsWith('decor_')) ids.add(id);
+    else if (id === 'cat_tower') ids.add('decor_cat_tower_mini'); // 구 세이브 별칭
+  }
+  return ids;
+}
+
+/** v4.3.1 — 보유 아지트 Lv.3 신상 3종 개수 */
+export function azitLv3Count(state = {}) {
+  const owned = ownedAzitPropIds(state);
+  return AZIT_LV3_PROP_IDS.filter((id) => owned.has(id)).length;
+}
+
+/** v4.3.1 — 영역 확장 구역 대장냥 격파 횟수 (구 세이브는 musaExpeditions 기록으로 보정) */
+export function areaBossClearCount(state = {}) {
+  const tracked = Math.max(0, Number(state.areaBossClears) || 0);
+  const logged = (state.musaExpeditions || []).filter((x) => x && x.clearedBoss).length;
+  return Math.max(tracked, logged);
+}
+
+/** v4.3.1 — 구역 민원(동네 도움 요청) 해결 누적 횟수 */
+export function districtRequestTotal(state = {}) {
+  const counts = state.districtCompletedCounts || {};
+  return Object.values(counts).reduce((n, v) => n + Math.max(0, Number(v) || 0), 0);
+}
+
 /** 조건이 바뀐 엔딩의 안내 문구 — 생성된 endings_data.js 는 건드리지 않는다 */
 const HINT_OVERRIDE = {
   happy: '민지의 집 초대를 받아들이고 순응·유대가 높으면 최우선 — 또는 건강·기분·유대를 잘 돌보고 아지트에서 지내는 시간이 많은 해',
@@ -75,9 +203,27 @@ const HINT_OVERRIDE = {
   npc_vet: '동물병원 수의사와 인연 17 이상, 다른 인연보다 확실히 가까우면',
   hidden_dad: '아빠냥이의 흔적을 끝까지 따라가고(공터 인연 중심) 야성 275·호기심 275 이상이면',
   boss_street: '지붕 노장과 골목 대장의 인정을 받고(지붕 인연 16 이상) 야생 100 이상이면',
+  // v4.3.1 — 신규 12종
+  title_charm_star: '🌸 애교 대회에서 금상(1위)을 받고 순응 260 이상이면',
+  title_martial_champ: '🐾 무술제에서 금상(1위)을 받고 야생 260 이상이면',
+  title_grandslam: '👑 길냥이 왕 우승을 포함해 타이틀전 금상을 2개 이상 받으면 (히든 최우선)',
+  legend_hunter: '사냥놀이 S(대성공) 2회 이상 + 야생 240 이상이면',
+  alley_detective: '호기심 300 이상 + 영역 확장 구역 대장냥 격파 1회 이상(또는 구역 민원 4회+)이면',
+  sleep_monarch: '휴식·담요 꾹꾹이 4회 이상 + 건강 80 · 기분 80 이상이면',
+  rich_azit_butler: '아지트 Lv.3 3종(구름 이불·해먹 캣타워·샘물 분수) 모두 보유(또는 소품 6종+) + 엽전 150 이상이면',
+  allround_balance: '순응·야생·호기심·유대 네 스탯이 모두 220 이상이면',
+  free_wanderer: '야생 240 이상 + 호기심 240 이상 + 유대 150~300 사이라면',
+  happy_chubby: '특식·간식 5회 이상 + 배부름 90 · 체력 85 이상 (사냥 S 1회 이하)이면',
+  miser_safe_cat: '엽전 600 이상 모으고 아지트 유료 소품을 하나도 사지 않았으면',
+  cafe_mascot: '유대 350 이상 + 순응 250 이상 + 꽃향기 젤리·특식 2회 이상이면',
 };
 
 const ENDING_TITLE_OVERRIDE = { happy: '따뜻한 이불' };
+
+/** v4.3.1 — 엔딩 도감·엔딩 화면이 함께 쓰는 힌트 문구 (단일 출처) */
+export function endingHint(endingId) {
+  return HINT_OVERRIDE[endingId] || (ENDINGS[endingId] && ENDINGS[endingId].hint) || '';
+}
 
 /**
  * v2.3 — 이 엔딩이 나온 핵심 이유 2~3개 (엔딩 화면 표시용).
@@ -132,6 +278,43 @@ export function getEndingReasons(endingId, state = {}) {
       return [`건강 ${health}/100`, '건강 12 이하 2주 연속', `배부름 ${full}/100`];
     case 'bad_cold':
       return [`체력 ${stamina}/100`, '겨울 체력 18 이하 2주 연속', `건강 ${health}/100`];
+    /* --- v4.3.1 신규 12종 --- */
+    case 'title_charm_star': {
+      const g = titleGoldSummary(state);
+      return [`애교 대회 금상 ${g.charm}회`, `순응 ${obedience}/500`, `타이틀전 트로피 ${(state.trophies || []).length}개`];
+    }
+    case 'title_martial_champ': {
+      const g = titleGoldSummary(state);
+      return [`무술제 금상 ${g.martial}회`, `야생 ${wild}/500`, `타이틀전 트로피 ${(state.trophies || []).length}개`];
+    }
+    case 'title_grandslam': {
+      const g = titleGoldSummary(state);
+      return [`타이틀전 금상 ${g.total}개`, `길냥이 왕 금상 ${g.king}회`, `보유 트로피 ${(state.trophies || []).length}개`];
+    }
+    case 'legend_hunter':
+      return [`사냥놀이 S ${Math.max(0, Number(state.huntSCount) || 0)}회`, `야생 ${wild}/500`, '사냥 S 2회 이상 · 야생 240 이상'];
+    case 'alley_detective':
+      return [`호기심 ${curiosity}/500`, `구역 대장냥 격파 ${areaBossClearCount(state)}회`, `구역 민원 해결 ${districtRequestTotal(state)}회`];
+    case 'sleep_monarch':
+      return [`휴식·담요 꾹꾹이 ${Math.max(0, Number(state.restCount) || 0)}회`, `건강 ${health}/100`, `기분 ${mood}/100`];
+    case 'rich_azit_butler': {
+      const owned = ownedAzitPropIds(state);
+      return [`아지트 Lv.3 ${azitLv3Count(state)}/3종`, `아지트 소품 ${owned.size}종`, `엽전 ${Math.round(Number(state.coins) || 0)}개`];
+    }
+    case 'allround_balance':
+      return [`순응 ${obedience} · 야생 ${wild}`, `호기심 ${curiosity} · 유대 ${bond}`, '네 스탯 모두 220 이상'];
+    case 'free_wanderer':
+      return [`야생 ${wild}/500 · 호기심 ${curiosity}/500`, `유대 ${bond}/500 (150~300)`, '바람 따라 떠난 자유로운 해'];
+    case 'cafe_mascot':
+      return [`유대 ${bond}/500`, `순응 ${obedience}/500`, `꽃향기 젤리·특식 ${Math.max(0, Number(state.flowerMealUsedCount) || 0)}회`];
+    case 'happy_chubby':
+      return [
+        `특식·간식 ${Math.max(Number(state.snackUsedCount) || 0, Number(state.snacksEaten) || 0)}회`,
+        `배부름 ${full}/100 · 체력 ${stamina}/100`,
+        `사냥 S ${Math.max(0, Number(state.huntSCount) || 0)}회 (1회 이하)`,
+      ];
+    case 'miser_safe_cat':
+      return [`엽전 ${Math.round(Number(state.coins) || 0)}/600`, `아지트 유료 소품 ${ownedAzitPropIds(state).size}개`, '한 푼도 새지 않은 살림'];
     default:
       return [`유대감 ${bond}/500`, `순응 ${obedience}/500`];
   }
@@ -187,6 +370,12 @@ export function judgeEnding(state) {
     return pick(broken[0].id, broken[0].reason);
   }
 
+  /* v4.3.1 — 타이틀전 그랜드슬램 (길냥이 왕 금상 포함 금상 2개 이상 · 히든 최우선급) */
+  const golds = titleGoldSummary(state);
+  if (golds.total >= 2 && golds[GRANDSLAM_KING_EVENT] >= 1) {
+    return pick('title_grandslam', `길냥이 왕 금상을 포함해 타이틀전 금상을 ${golds.total}개나 거머쥐었다`);
+  }
+
   /* 2) v2.3 — 민지의 집 초대 수락 → '따뜻한 이불' 최우선 (거절/낮은 유대·순응이면 통과) */
   if (
     hasMinjiInviteAccepted(flags) &&
@@ -214,6 +403,59 @@ export function judgeEnding(state) {
   if (npcRanked.length) {
     const top = npcRanked[0];
     return pick(top.id, `${top.label}와의 인연이 ${top.bond}/20, 그곳을 ${top.focus.mine}번 찾았다`);
+  }
+
+  /* 5-A) v4.3.1 — 타이틀전 종목별 금상 (애교 스타 · 무술 챔피언) */
+  const R = ENDING_RULES_V431;
+  if (golds.charm >= 1 && s.obedience >= R.titleStat) {
+    return pick('title_charm_star', `애교 대회 금상 — 순응 ${Math.round(s.obedience)}/500`);
+  }
+  if (golds.martial >= 1 && s.wild >= R.titleStat) {
+    return pick('title_martial_champ', `무술제 금상 — 야생 ${Math.round(s.wild)}/500`);
+  }
+
+  /* 5-B) v4.3.1 — 플레이 스타일·스탯 조합 6종 */
+  const huntS = Math.max(0, Number(state.huntSCount) || 0);
+  if (huntS >= R.hunterHuntS && s.wild >= R.hunterWild) {
+    return pick('legend_hunter', `사냥놀이 S등급 ${huntS}회 — 야생 ${Math.round(s.wild)}/500`);
+  }
+  const bossClears = areaBossClearCount(state);
+  const districtTotal = districtRequestTotal(state);
+  if (s.curiosity >= R.detectiveCuriosity && (bossClears >= 1 || districtTotal >= R.detectiveDistrict)) {
+    return pick('alley_detective', `호기심 ${Math.round(s.curiosity)}/500 — 구역 대장냥 격파 ${bossClears}회 · 구역 민원 ${districtTotal}회`);
+  }
+  const restCount = Math.max(0, Number(state.restCount) || 0);
+  if (restCount >= R.sleepCount && n.health >= R.sleepHealth && state.mood >= R.sleepMood) {
+    return pick('sleep_monarch', `휴식·담요 꾹꾹이 ${restCount}회 — 건강 ${Math.round(n.health)} · 기분 ${Math.round(state.mood)}`);
+  }
+  const ownedProps = ownedAzitPropIds(state);
+  const lv3Count = azitLv3Count(state);
+  if ((lv3Count >= AZIT_LV3_PROP_IDS.length || ownedProps.size >= R.butlerProps) && state.coins >= R.butlerCoins) {
+    return pick('rich_azit_butler', `아지트 Lv.3 ${lv3Count}/3종 · 소품 ${ownedProps.size}종 — 엽전 ${Math.round(state.coins)}개`);
+  }
+  if (s.obedience >= R.balanceStat && s.wild >= R.balanceStat && s.curiosity >= R.balanceStat && s.bond >= R.balanceStat) {
+    return pick('allround_balance', '순응·야생·호기심·유대 네 스탯이 모두 220 이상으로 균형을 이뤘다');
+  }
+  if (
+    s.wild >= R.wanderWild &&
+    s.curiosity >= R.wanderCuriosity &&
+    s.bond >= R.wanderBondMin &&
+    s.bond <= R.wanderBondMax
+  ) {
+    return pick('free_wanderer', `야생 ${Math.round(s.wild)} · 호기심 ${Math.round(s.curiosity)} — 유대 ${Math.round(s.bond)}/500의 자유로운 떠돌이`);
+  }
+  const flowerMeals = Math.max(0, Number(state.flowerMealUsedCount) || 0);
+  if (s.bond >= R.cafeBond && s.obedience >= R.cafeObedience && flowerMeals >= R.cafeFlowerMeals) {
+    return pick('cafe_mascot', `유대 ${Math.round(s.bond)}/500 · 순응 ${Math.round(s.obedience)}/500 — 꽃향기 젤리·특식 ${flowerMeals}회`);
+  }
+
+  /* 5-C) v4.3.1 — 재미·히든 3종 */
+  const snackCount = Math.max(Math.max(0, Number(state.snackUsedCount) || 0), Math.max(0, Number(state.snacksEaten) || 0));
+  if (snackCount >= R.chubbySnacks && n.full >= R.chubbyFull && s.stamina >= R.chubbyStamina && huntS <= R.chubbyHuntSMax) {
+    return pick('happy_chubby', `특식·간식 ${snackCount}회 — 배부름 ${Math.round(n.full)} · 체력 ${Math.round(s.stamina)}`);
+  }
+  if (state.coins >= R.miserCoins && ownedProps.size === 0) {
+    return pick('miser_safe_cat', `엽전 ${Math.round(state.coins)}개를 모으고 아지트 유료 소품 0개 — 알뜰한 살림`);
   }
 
   /* 6) 추억 수집가 */

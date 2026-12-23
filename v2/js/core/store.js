@@ -193,6 +193,12 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     snackIngredients: {}, // { ing_anchovy: n, ... } 탐험·사냥으로 모은 수제 간식 재료
     craftedSnacks: [], // 제조한 수제 간식 id 이력
     snacksEaten: 0, // 먹은 간식 수(프로필 통계)
+    /* --- v4.3.1 엔딩 25종 추적 카운터 (구 세이브에 없어도 0 안전) --- */
+    huntSCount: 0, // 사냥놀이 S(대성공) 횟수 — legend_hunter
+    snackUsedCount: 0, // 특식·간식 사용 횟수 — happy_chubby
+    flowerMealUsedCount: 0, // 꽃향기 젤리·방치 회복 특식 사용 횟수 — cafe_mascot
+    restCount: 0, // 휴식·담요 꾹꾹이 실행 횟수 — sleep_monarch
+    areaBossClears: 0, // 영역 확장 구역 대장냥 격파 횟수 — alley_detective
     iapOwned: [], // 모의 구매한 IAP 상품 id
     iapPurchases: [], // [{ id, at }]
     dailyBonus: { stampedDays: 0, lastClaimDate: null, totalClaims: 0 },
@@ -361,6 +367,11 @@ export function loadState() {
     if (typeof merged.weekGroomed !== 'boolean') merged.weekGroomed = false;
     if (typeof merged.lastWeatherBonusWeek !== 'number') merged.lastWeatherBonusWeek = 0;
     if (typeof merged.snacksEaten !== 'number') merged.snacksEaten = 0;
+    // v4.3.1 — 엔딩 25종 추적 카운터 보정 (옛 세이브에 없어도 0으로 안전)
+    for (const k of ['huntSCount', 'snackUsedCount', 'flowerMealUsedCount', 'restCount', 'areaBossClears']) {
+      if (typeof merged[k] !== 'number' || !Number.isFinite(merged[k])) merged[k] = 0;
+      else merged[k] = Math.max(0, Math.floor(merged[k]));
+    }
     if (!('pendingKneading' in merged)) merged.pendingKneading = null;
     if (!('activeCondition' in merged)) merged.activeCondition = null;
     if (!('activeCompanion' in merged)) merged.activeCompanion = null;

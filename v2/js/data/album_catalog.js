@@ -779,4 +779,33 @@ export function albumCard(id) {
   return ALBUM_CATALOG.find((c) => c.id === id) || null;
 }
 
+// v4.3.1 — 엔딩 도감 25종 표시 순서 (앨범 상단 '엔딩 수집 N / 25' · 제목·힌트는 endings_data/endings_rule 이 단일 출처)
+export const ENDING_DEX_IDS = [
+  "happy",
+  "normal",
+  "wild",
+  "hidden",
+  "hidden_dad",
+  "boss_street",
+  "npc_fish",
+  "npc_conv",
+  "npc_vet",
+  "title_grandslam",
+  "title_charm_star",
+  "title_martial_champ",
+  "legend_hunter",
+  "alley_detective",
+  "sleep_monarch",
+  "rich_azit_butler",
+  "allround_balance",
+  "free_wanderer",
+  "cafe_mascot",
+  "happy_chubby",
+  "miser_safe_cat",
+  "moved_away",
+  "bad_hunger",
+  "bad_sick",
+  "bad_cold"
+];
+
 export default ALBUM_CATALOG;

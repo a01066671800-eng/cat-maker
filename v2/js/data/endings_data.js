@@ -1,5 +1,5 @@
 /* 자동 생성: cat-maker/v2_rebuild/tools/gen_data.py — 직접 고치지 말고 생성기를 고친다. */
-// 엔딩 12종 (v12 balance.json endings 그대로 · 판정 규칙은 core/endings_rule.js)
+// 엔딩 25종 (v12 balance.json 12종 + v4.2 moved_away + v4.3.1 신규 12종 · 판정 규칙은 core/endings_rule.js)
 export const ENDINGS = {
   "happy": {
     "title": "따뜻한 이불",
@@ -97,7 +97,6 @@ export const ENDINGS = {
     "hint": "20주차와 38주차의 복선을 놓치지 않고, 야성 275·호기심 275 이상으로 키우면",
     "line": "노을 진 옥상에서, 멀리서 지켜보던 아빠냥이가 마침내 다가와 코를 맞댔다. 네 아빠는 옛날 이 동네를 지키던 전설의 수호냥이였다."
   },
-  // v4.2 — 살림 위기(파산·방치) 3주 연속 → '다른 동네 소문' 아련한 엔딩 (moved_away_v42.js)
   "moved_away": {
     "title": "다른 동네로 떠난 길냥이",
     "art": "alley",
@@ -105,6 +104,102 @@ export const ENDINGS = {
     "kind": "bittersweet",
     "hint": "엽전 0 + 배부름 35 이하 또는 기본 사료·돌봄비 미납이 3주 연속 이어지면 — 사냥놀이·구역 민원으로 회복하세요",
     "line": "살림이 지쳐 버린 어느 아침, 작은 발자국이 다른 골목으로 이어졌다. 소문에 따르면 그곳 볕이 참 좋다고 한다."
+  },
+  "title_charm_star": {
+    "title": "애교 스타",
+    "art": "ending",
+    "artM3": "end_title_charm_star",
+    "kind": "happy",
+    "hint": "🌸 애교 대회에서 금상(1위)을 받고 순응 260 이상이면",
+    "line": "무대 위에서 고개를 살짝 숙였다. 그날의 애교는 골목 최고 — 금빛 메달이 목에 걸렸다."
+  },
+  "title_martial_champ": {
+    "title": "무술 챔피언",
+    "art": "ending",
+    "artM3": "end_title_martial_champ",
+    "kind": "happy",
+    "hint": "🐾 무술제에서 금상(1위)을 받고 야생 260 이상이면",
+    "line": "빠른 발놀림과 단단한 체력으로 무술제의 정상을 밟았다. 금빛 트로피가 햇살에 번쩍인다."
+  },
+  "title_grandslam": {
+    "title": "길냥이 왕 그랜드슬램",
+    "art": "ending",
+    "artM3": "end_title_grandslam",
+    "kind": "hidden",
+    "hint": "👑 길냥이 왕 우승을 포함해 타이틀전 금상을 2개 이상 받으면",
+    "line": "여러 계절의 무대에서 모은 금상이 한자리에 빛난다. 길냥이 왕의 왕관이 가장 눈부시다."
+  },
+  "legend_hunter": {
+    "title": "전설의 사냥꾼",
+    "art": "ending",
+    "artM3": "end_legend_hunter",
+    "kind": "happy",
+    "hint": "사냥놀이 S(대성공) 2회 이상 + 야생 240 이상이면",
+    "line": "수풀이 흔들리는 순간을 놓치지 않았다. 전설의 사냥꾼은 오늘도 숨을 죽이고 웃는다."
+  },
+  "alley_detective": {
+    "title": "골목 탐정냥",
+    "art": "ending",
+    "artM3": "end_alley_detective",
+    "kind": "happy",
+    "hint": "호기심 300 이상 + 영역 확장 구역 대장냥 격파 1회 이상(또는 구역 민원 4회+)이면",
+    "line": "이상한 냄새, 낯선 발자국. 골목의 비밀을 모두 꿰뚫은 탐정냥의 수염이 으쓱하다."
+  },
+  "sleep_monarch": {
+    "title": "수면의 제왕",
+    "art": "ending",
+    "artM3": "end_sleep_monarch",
+    "kind": "happy",
+    "hint": "휴식·담요 꾹꾹이 4회 이상 + 건강 80 · 기분 80 이상이면",
+    "line": "구름처럼 폭신한 이불 속에 파묻혀 코까지 덮었다. 오늘의 왕은 꿈나라를 다스린다."
+  },
+  "rich_azit_butler": {
+    "title": "재벌 아지트 집사",
+    "art": "ending",
+    "artM3": "end_rich_azit_butler",
+    "kind": "happy",
+    "hint": "아지트 Lv.3 3종(구름 이불·해먹 캣타워·샘물 분수) 모두 보유(또는 소품 6종+) + 엽전 150 이상이면",
+    "line": "구름 이불, 해먹 캣타워, 샘물 분수. 반짝이는 아지트에서 집사 냥이가 거만하게 기지개를 켠다."
+  },
+  "allround_balance": {
+    "title": "만능 균형냥",
+    "art": "ending",
+    "artM3": "end_allround_balance",
+    "kind": "happy",
+    "hint": "순응·야생·호기심·유대 네 스탯이 모두 220 이상이면",
+    "line": "순응도 야생도 호기심도 유대도, 어느 하나 빠진 곳 없이 반듯하다. 만능 균형냥의 완성이다."
+  },
+  "free_wanderer": {
+    "title": "자유로운 떠돌이",
+    "art": "ending",
+    "artM3": "end_free_wanderer",
+    "kind": "bittersweet",
+    "hint": "야생 240 이상 + 호기심 240 이상 + 유대 150~300 사이라면",
+    "line": "담장 너머 바람 냄새를 따라 길을 나섰다. 누구에게도 묶이지 않은 발끝이 가볍다."
+  },
+  "happy_chubby": {
+    "title": "배부른 뚱냥이",
+    "art": "ending",
+    "artM3": "end_happy_chubby",
+    "kind": "hidden",
+    "hint": "특식·간식 5회 이상 + 배부름 90 · 체력 85 이상 (사냥 S 1회 이하)이면",
+    "line": "햇살 좋은 마루에 배를 내밀고 뒹굴었다. 오늘은 세상에서 제일 둥글고 행복한 냥이."
+  },
+  "miser_safe_cat": {
+    "title": "구두쇠 금고냥",
+    "art": "ending",
+    "artM3": "end_miser_safe_cat",
+    "kind": "hidden",
+    "hint": "엽전 600 이상 모으고 아지트 유료 소품을 하나도 사지 않았으면",
+    "line": "반짝이는 엽전 더미 위에 앉았다. 한 푼도 그냥 쓰지 않았더니 아지트 금고가 가득하다."
+  },
+  "cafe_mascot": {
+    "title": "동네 카페 마스코트",
+    "art": "ending",
+    "artM3": "end_cafe_mascot",
+    "kind": "happy",
+    "hint": "유대 350 이상 + 순응 250 이상 + 꽃향기 젤리·특식 2회 이상이면",
+    "line": "카페 창가 자리는 늘 네 자리. 꽃향기를 품은 냥이가 손님들의 커피보다 달콤하다."
   }
 };
 

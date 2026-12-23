@@ -1,7 +1,9 @@
-// 추억 앨범 — 72장 폴라로이드(기본 50 + 고유 스토리 22) + 아깝게 놓친 앨범 TOP3 · 다음 회차 추천 + 업적/도감 입구
+// 추억 앨범 — 72장 폴라로이드(기본 50 + 고유 스토리 22) + v4.3.1 엔딩 도감 25종(해금 수채화·미해금 힌트) + 아까워 놓친 앨범 TOP3 · 다음 회차 추천 + 업적/도감 입구
 import { el, clear, assetUrl } from './dom.js';
-import { ALBUM_CATALOG } from '../data/album_catalog.js';
-import { albumArt, albumArtOwnBreed, albumArtInfo, specialScenes } from '../data/art_map.js';
+import { ALBUM_CATALOG, ENDING_DEX_IDS } from '../data/album_catalog.js';
+import { ENDINGS } from '../data/endings_data.js';
+import { endingHint } from '../core/endings_rule.js';
+import { albumArt, albumArtOwnBreed, albumArtInfo, specialScenes, endingCoverArt } from '../data/art_map.js';
 import { scaledStat } from '../core/store.js';
 import { analyzeAlbumAndNextRun, renderAlbumHintCardHTML } from '../util/album_hint_guide.js';
 import { openAchievementsSheet } from './achievements.js';
@@ -28,10 +30,55 @@ export function mountAlbum(shell, root, opts = {}) {
   ]);
   // v3.0 피드백 3 — 방금 얻은 새 사진으로 즉시 포커스(배너 + 해당 카드로 스크롤)
   const focusBanner = el('div', { class: 'album-focus-banner' });
+  // v4.3.1 — 엔딩 도감 25종 (해금: 전용 수채화 + 제목 + 한 줄 / 미해금: 잠금 카드 + 획득 힌트)
+  const endingDex = el('section', { class: 'ending-dex', 'data-ending-dex': '1' });
   const grid = el('div', { class: 'polaroids' });
   const specials = el('div', { class: 'special-scenes' });
   const hint = el('div', { class: 'hint-card' });
-  root.appendChild(el('div', { class: 'album' }, [backRow, head, focusBanner, specials, grid, hint]));
+  root.appendChild(el('div', { class: 'album' }, [backRow, head, focusBanner, endingDex, specials, grid, hint]));
+
+  const ENDING_KIND_LABEL = { happy: '해피', hidden: '히든', bittersweet: '아련', bad: '배드', npc: '인연' };
+
+  /** v4.3.1 — 앨범 안 엔딩 도감. 25종 전부 표시 + 상단 '엔딩 수집 N / 25' */
+  function renderEndingDex(s) {
+    const seen = new Set([...(s.seenEndings || []), ...((e.meta && e.meta.unlockedEndings) || [])]);
+    if (s.ending && s.ending.id) seen.add(s.ending.id);
+    const ids = ENDING_DEX_IDS.filter((id) => ENDINGS[id]);
+    const ownedCount = ids.filter((id) => seen.has(id)).length;
+    clear(endingDex);
+    endingDex.appendChild(
+      el('div', { class: 'section-title ending-dex-title', 'data-ending-dex-head': '1' }, [
+        '🏆 엔딩 도감',
+        el('span', { class: 'ending-dex-progress', 'data-ending-dex-progress': '1', text: `엔딩 수집 ${ownedCount} / ${ids.length}` }),
+      ])
+    );
+    const dexGrid = el('div', { class: 'ending-dex-grid' });
+    for (const id of ids) {
+      const info = ENDINGS[id];
+      const unlocked = seen.has(id);
+      const art = endingCoverArt(id, e.breed.artSuffix);
+      const ph = el('div', { class: 'ph' });
+      if (unlocked && art) {
+        ph.appendChild(el('img', { src: assetUrl(art), alt: info.title, loading: 'lazy' }));
+      } else {
+        ph.appendChild(el('span', { class: 'wash', text: '🔒' }));
+      }
+      const kindLabel = ENDING_KIND_LABEL[info.kind] || info.kind;
+      dexGrid.appendChild(
+        el('div', {
+          class: `ending-dex-card${unlocked ? ' unlocked' : ' locked'}`,
+          'data-ending-dex-card': id,
+          'data-ending-unlocked': unlocked ? '1' : '0',
+        }, [
+          ph,
+          el('div', { class: 'cap', text: unlocked ? info.title : '??? (잠긴 엔딩)' }),
+          el('div', { class: 'kind', text: `${kindLabel} 엔딩 · ${unlocked ? '수집 완료' : '미해금'}` }),
+          el('div', { class: 'dex-line', text: unlocked ? info.line : endingHint(id) }),
+        ])
+      );
+    }
+    endingDex.appendChild(dexGrid);
+  }
 
   function render() {
     const s = e.state;
@@ -49,6 +96,9 @@ export function mountAlbum(shell, root, opts = {}) {
     head.appendChild(el('span', { class: 'head-spacer' }));
     head.appendChild(el('button', { class: 'menu-chip', text: '🏆 업적', onclick: () => openAchievementsSheet(shell) }));
     head.appendChild(el('button', { class: 'menu-chip', text: '📖 도감', onclick: () => openEncyclopediaSheet(shell) }));
+
+    // v4.3.1 — 엔딩 도감 25종 + '엔딩 수집 N / 25'
+    renderEndingDex(s);
 
     clear(grid);
     for (const card of ALBUM_CATALOG) {

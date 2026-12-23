@@ -517,6 +517,48 @@ body { display: flex; justify-content: center; }
 }
 .polaroid .hintline { font-size: 9.5px; color: #9a7a54; margin-top: 2px; }
 
+/* v4.3.1 — 엔딩 도감 25종 (해금: 전용 수채화 + 제목 + 한 줄 / 미해금: 잠금 카드 + 획득 힌트) */
+.ending-dex { margin: 6px 0 4px; }
+.ending-dex-title { margin: 10px 2px 8px; }
+.ending-dex-progress {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7a4d1c;
+  background: #fbf0dc;
+  border: 1px solid #e6d1a8;
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.ending-dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ending-dex-card {
+  background: #fffdf8;
+  border: 1px solid #eadcc4;
+  border-radius: 10px;
+  padding: 6px 7px 8px;
+  box-shadow: 0 3px 10px rgba(90, 68, 44, 0.1);
+  min-width: 0;
+}
+.ending-dex-card .ph {
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, #f4e6cf, #e9dfc9 60%, #dde4d2);
+  position: relative;
+}
+.ending-dex-card .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ending-dex-card .ph .wash { font-size: 24px; opacity: 0.65; }
+.ending-dex-card .cap { font-size: 11.5px; font-weight: 800; margin-top: 5px; line-height: 1.3; }
+.ending-dex-card .kind { font-size: 9px; color: var(--ink-3); margin-top: 1px; }
+.ending-dex-card .dex-line { font-size: 10px; line-height: 1.4; color: #6b563a; margin-top: 3px; word-break: keep-all; }
+.ending-dex-card.locked .ph { filter: grayscale(1) brightness(0.97); opacity: 0.55; }
+.ending-dex-card.locked .cap { color: var(--ink-3); }
+.ending-dex-card.locked .dex-line { color: #9a7a54; }
+.ending-dex-card.unlocked { border-color: #dfc79d; }
+
 /* 특별 장면 띠 — 앨범 위쪽 가로 스크롤(평가전·계절·인연 장면) */
 .special-scenes { margin-top: 2px; }
 .scene-strip {

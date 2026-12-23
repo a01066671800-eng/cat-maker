@@ -179,6 +179,19 @@ export const ENDING_ALBUM_KEY = {
   boss_street: 'ending_boss_street',
   // v4.2 — 살림 위기 엔딩(다른 동네로 떠난 길냥이): 떠난 발자국 그림 재사용
   moved_away: 'ending_moved_away',
+  // v4.3.1 — 신규 엔딩 12종 (전용 수채화 assets/art/endings/end_{id}.webp)
+  title_charm_star: 'ending_title_charm_star',
+  title_martial_champ: 'ending_title_martial_champ',
+  title_grandslam: 'ending_title_grandslam',
+  legend_hunter: 'ending_legend_hunter',
+  alley_detective: 'ending_alley_detective',
+  sleep_monarch: 'ending_sleep_monarch',
+  rich_azit_butler: 'ending_rich_azit_butler',
+  allround_balance: 'ending_allround_balance',
+  free_wanderer: 'ending_free_wanderer',
+  happy_chubby: 'ending_happy_chubby',
+  miser_safe_cat: 'ending_miser_safe_cat',
+  cafe_mascot: 'ending_cafe_mascot',
 };
 
 /** 엔딩 앨범 카드 id → 원본 그림 base (기본 ending/) */
@@ -198,6 +211,29 @@ export const ENDING_ART = {
   ending_moved_away: 'end_depart', // 다른 동네로 떠난 길냥이 (v4.2 — 떠난 발자국 일러스트 재사용)
 };
 
+/** v4.3.1 — 신규 엔딩 12종 전용 수채화 (단일 그림 · 품종 변형 없음 · assets/art/endings/end_{id}.webp) */
+export const ENDING_SINGLE_ART = Object.freeze({
+  ending_title_charm_star: 'assets/art/endings/end_title_charm_star.webp',
+  ending_title_martial_champ: 'assets/art/endings/end_title_martial_champ.webp',
+  ending_title_grandslam: 'assets/art/endings/end_title_grandslam.webp',
+  ending_legend_hunter: 'assets/art/endings/end_legend_hunter.webp',
+  ending_alley_detective: 'assets/art/endings/end_alley_detective.webp',
+  ending_sleep_monarch: 'assets/art/endings/end_sleep_monarch.webp',
+  ending_rich_azit_butler: 'assets/art/endings/end_rich_azit_butler.webp',
+  ending_allround_balance: 'assets/art/endings/end_allround_balance.webp',
+  ending_free_wanderer: 'assets/art/endings/end_free_wanderer.webp',
+  ending_happy_chubby: 'assets/art/endings/end_happy_chubby.webp',
+  ending_miser_safe_cat: 'assets/art/endings/end_miser_safe_cat.webp',
+  ending_cafe_mascot: 'assets/art/endings/end_cafe_mascot.webp',
+});
+
+/** v4.3.1 — 모든 엔딩 id 의 커버 그림 (신규 12종 전용 수채화 → 기존 품종별 엔딩 컷 → 치즈 대표컷) */
+export function endingCoverArt(endingId, artSuffix) {
+  const key = ENDING_ALBUM_KEY[endingId] || '';
+  if (ENDING_SINGLE_ART[key]) return ENDING_SINGLE_ART[key];
+  return endingArt(key, artSuffix) || endingArt(key, 'cheese') || null;
+}
+
 /** v4.2.1 — 품종 변형이 없거나 접미사가 어긋나도 빈 칸 대신 대표 수채화 1장을 돌려준다 */
 function endingFallbackArt(base) {
   const list = (ART_DIRS.ending || {})[base];
@@ -206,8 +242,9 @@ function endingFallbackArt(base) {
   return `assets/art/ending/${base}__${rep}.webp`;
 }
 
-/** 엔딩 그림 — 없으면 null (v4.2.1: 품종 변형 누락 시 대표 변형으로 대체 → 빈 칸 0) */
+/** 엔딩 그림 — 없으면 null (v4.2.1: 품종 변형 누락 시 대표 변형으로 대체 → 빈 칸 0 · v4.3.1: 신규 12종 전용 단일 수채화 우선) */
 export function endingArt(endingAlbumKey, artSuffix) {
+  if (ENDING_SINGLE_ART[endingAlbumKey]) return ENDING_SINGLE_ART[endingAlbumKey];
   return artPath(ENDING_ART[endingAlbumKey], artSuffix, 'ending') || endingFallbackArt(ENDING_ART[endingAlbumKey]);
 }
 

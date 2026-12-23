@@ -660,6 +660,8 @@ export class Engine extends GameLoopStateMachine {
         neglect = recoverNeglectWeeks(s, repeatItem.neglectRecover || 1);
       }
       if (repeatItem.category === 'food' || repeatItem.category === 'snack') bumpQuests(s.quests, 'care.feed');
+      // v4.3.1 — 특식·간식 사용 횟수 (happy_chubby)
+      if (repeatItem.category === 'snack') s.snackUsedCount = (Number(s.snackUsedCount) || 0) + 1;
       const freshRepeat = evaluateAlbum(s);
       this.save();
       return {
@@ -691,6 +693,13 @@ export class Engine extends GameLoopStateMachine {
     if (item.buff && item.category === 'consumable') buffDef = activateBuff(s, item.buff);
     if (item.category === 'consumable') bumpQuests(s.quests, 'care.feed');
     else bumpQuests(s.quests, 'care.play_toy');
+    // v4.3.1 — 특식·간식 사용 횟수 · 꽃향기 젤리/방치 회복 특식 사용 횟수 (happy_chubby · cafe_mascot)
+    if (item.category === 'consumable') {
+      s.snackUsedCount = (Number(s.snackUsedCount) || 0) + 1;
+      if (item.id === 'item_flower_jelly' || item.neglectRecover) {
+        s.flowerMealUsedCount = (Number(s.flowerMealUsedCount) || 0) + 1;
+      }
+    }
     const fresh = evaluateAlbum(s);
     this.save();
     return {
@@ -2033,6 +2042,9 @@ export class Engine extends GameLoopStateMachine {
     let restGoalBonus = null;
     if (actId === 'rest_walk') {
       s.consecutiveWorkCount = 0;
+      // v4.3.1 — 휴식·담요 꾹꾹이 실행 추적: 직접 플레이(finishMinigame 'rest')로 이미 센 경우를 빼고 자동·건너뛰기 휴식만 +1
+      const manualRestCounted = Number(directPlayBoost) > 1 || grade === '아쉬움' || grade === '실패';
+      if (!manualRestCounted) s.restCount = (Number(s.restCount) || 0) + 1;
       restGoalBonus = this.v40RestGoalBonus();
       if (restGoalBonus.stamina) s.stats.stamina = clamp(Number(s.stats.stamina) + restGoalBonus.stamina, 0, 100);
       if (restGoalBonus.mood) s.mood = clamp(Number(s.mood || 0) + restGoalBonus.mood, 0, 100);
@@ -2153,6 +2165,9 @@ export class Engine extends GameLoopStateMachine {
     s.needs.clean = clamp(s.needs.clean - 3);
     s.needs.full = clamp(s.needs.full - 2);
     s.grades[kind] = grade;
+    // v4.3.1 — 엔딩 추적 카운터: 사냥놀이 S(대성공) 횟수 · 휴식/담요 꾹꾹이 실행 횟수
+    if (grade === '대성공' && (kind === 'hunt' || kind === 'real_hunt')) s.huntSCount = (Number(s.huntSCount) || 0) + 1;
+    if (kind === 'rest') s.restCount = (Number(s.restCount) || 0) + 1;
     s.minigamePlays = (s.minigamePlays || 0) + 1;
     s.weekMinigameCount = (s.weekMinigameCount || 0) + 1;
     if (grade === '대성공') s.manualGreat = (s.manualGreat || 0) + 1;
@@ -2589,6 +2604,8 @@ export class Engine extends GameLoopStateMachine {
       at: Date.now(),
     });
     if (s.musaExpeditions.length > 40) s.musaExpeditions = s.musaExpeditions.slice(-40);
+    // v4.3.1 — 영역 확장 구역 대장냥 격파 횟수 (alley_detective)
+    if (result.clearedBoss) s.areaBossClears = (Number(s.areaBossClears) || 0) + 1;
     s.musaExpedition = null;
     this.save();
     return { ok: true, applied, coins: s.coins, fame: s.fame || 0 };
@@ -3178,6 +3195,8 @@ export class Engine extends GameLoopStateMachine {
     s.craftedSnacks = Array.isArray(s.craftedSnacks) ? s.craftedSnacks : [];
     s.craftedSnacks.push(recipe.id);
     s.snacksEaten = (s.snacksEaten || 0) + 1;
+    // v4.3.1 — 수제 간식도 특식·간식 사용 횟수에 합산
+    s.snackUsedCount = (Number(s.snackUsedCount) || 0) + 1;
     const fresh = evaluateAlbum(s);
     this.save();
     return { ok: true, recipe, newAlbum: fresh };
