@@ -158,6 +158,13 @@ function ensureRunnerStyles() {
     .pm40-choice-layer[hidden] { display: none !important; }
     @keyframes pm40ChoiceIn { 0% { opacity: 0; transform: scale(0.95); } 100% { opacity: 1; transform: scale(1); } }
     .pm40-choice-card { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+    /* v4.4 — 상황 선택 카드에도 그 상황의 활동 수채화를 함께 (상황 문구 ↔ 일러스트 매칭) */
+    .pm40-choice-art {
+      align-self: center; width: min(200px, 62%); aspect-ratio: 4 / 3;
+      border-radius: 14px; overflow: hidden; border: 1.5px solid #e2be84;
+      box-shadow: 0 4px 10px rgba(90, 60, 30, 0.16); background: #f6e8cf;
+    }
+    .pm40-choice-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .pm40-choice-cap { align-self: center; padding: 4px 12px; border-radius: 999px; background: #ffe9c2; border: 1.5px solid #eab26c; font-size: 12px; font-weight: 900; color: #8a4a12; }
     .pm40-choice-prompt { margin: 2px 0 0; font-size: 15px; font-weight: 900; color: #4d3826; line-height: 1.4; text-align: center; word-break: keep-all; }
     .pm40-choice-hint { font-size: 11px; font-weight: 800; color: #8a6a48; text-align: center; }
@@ -240,10 +247,34 @@ function ensureRunnerStyles() {
     }
     .pm40-slot-pill[data-bonus="130"]::after { content: ' 🔥'; }
     .pm40-stage {
-      position: relative; width: 100%; height: 222px;
+      position: relative; width: 100%; height: auto; aspect-ratio: 4 / 3;
       border-radius: 16px; overflow: hidden;
       border: 2px solid #e6d3b5;
       background-size: cover; background-position: center;
+    }
+    /* v4.4 — 자동 실행 활동 수채화(768×576 = 4:3) 카드. 잘림·비율 왜곡 없이 꽉 채운다 */
+    .pm40-stage-art {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: center; z-index: 0; display: block;
+      transform-origin: center;
+      animation: pm40ArtDrift 11s ease-in-out infinite alternate;
+    }
+    .pm40-stage-art[hidden] { display: none !important; }
+    @keyframes pm40ArtDrift {
+      0% { transform: scale(1.0); }
+      100% { transform: scale(1.045); }
+    }
+    .pm40-scene-caption {
+      font-size: 11px; font-weight: 800; color: #5c4028; line-height: 1.35;
+      padding: 5px 10px; border-radius: 11px;
+      background: rgba(255, 250, 240, 0.94); border: 1px solid rgba(200, 168, 124, 0.6);
+      word-break: keep-all;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .pm40-scene-caption[hidden] { display: none !important; }
+    .pm40-scene-caption .pm40-scene-tag {
+      flex: 0 0 auto; font-size: 9.5px; font-weight: 900; color: #8a4a12;
+      padding: 2px 7px; border-radius: 999px; background: #ffe9c2; border: 1px solid #eab26c;
     }
     .pm40-modal.is-paused .pm40-stage::after {
       content: ''; position: absolute; inset: 0; z-index: 6;
@@ -316,6 +347,7 @@ function ensureRunnerStyles() {
       filter: drop-shadow(0 6px 8px rgba(60,40,20,0.22));
     }
     .pm40-cat-img[hidden], .pm40-cat-fallback[hidden] { display: none !important; }
+    .pm40-cat-wrap[hidden] { display: none !important; }
     .pm40-cat-fallback {
       width: 78px; height: 78px; border-radius: 50%;
       background: #f5d6a7; border: 2.5px solid #7a583b;
@@ -430,6 +462,7 @@ function resolveTheme(slot) {
     pose,
     poses: poseSeq,
     catImageUrl: slot.catImageUrl || '',
+    stageArt: slot.stageArt || null, // v4.4 — 활동 수채화 294장 (품종·활동·계절·최근 이력 반영)
     lines: Array.isArray(slot.catLines) && slot.catLines.length ? slot.catLines : (profile.lines || []),
     zzz: typeof slot.zzz === 'boolean' ? slot.zzz : !!profile.zzz,
     fxType: slot.fx || profile.fx || fxMeta.type,
@@ -961,6 +994,10 @@ export function openPmStageRunner(options = {}) {
   const CHOICE_DEADLINE_RATIO = 0.86;
   // v4.1 — 실행창 고양이 성장 배율 (v4.2.4: 액세서리 레이어 제거)
   const growthScale = Math.max(0.5, Math.min(1.2, Number(options.growthScale) || 1));
+  // v4.4 — 활동 수채화 로드 토큰(슬롯 전환 시 늦게 도착한 onload/onerror 무시) · 계절 표기
+  let stageArtSeq = 0;
+  const seasonNow = String((options.season || options.seasonId || '') || '').toLowerCase();
+  const artActivityLabel = (k) => ({ hunt: '사냥', patrol: '순찰', social: '동네 인사', train: '훈련', rest: '휴식' }[k] || '활동');
 
   const slotResults = [];
   const totalRewards = {};
@@ -1045,6 +1082,15 @@ export function openPmStageRunner(options = {}) {
   const stage = document.createElement('div');
   stage.className = 'pm40-stage';
 
+  // v4.4 — 활동 전용 수채화(품종별 42장). 로드되면 그림 속 고양이가 주인공이므로 스프라이트 레이어는 숨긴다.
+  //        해당 품종 파일이 없으면 cheese 동일 파일명 → 그래도 없으면 기존 배경+스프라이트로 안전 폴백.
+  const stageArtImg = document.createElement('img');
+  stageArtImg.className = 'pm40-stage-art';
+  stageArtImg.alt = '';
+  stageArtImg.decoding = 'async';
+  stageArtImg.dataset.stageArt = '1';
+  stageArtImg.hidden = true;
+
   const wash = document.createElement('div');
   wash.className = 'pm40-stage-wash';
 
@@ -1109,7 +1155,18 @@ export function openPmStageRunner(options = {}) {
   progressFill.className = 'pm40-progress-fill';
   progressTrack.appendChild(progressFill);
 
-  stage.append(wash, fxCanvas, fxDom, badge, countdownEl, catWrap, zzzEl, catLineEl, popupLayer, progressTrack);
+  stage.append(stageArtImg, wash, fxCanvas, fxDom, badge, countdownEl, catWrap, zzzEl, catLineEl, popupLayer, progressTrack);
+
+  // v4.4 — 수채화 아래 붙는 짧은 상황 캡션 (그림 ↔ 상황 매칭)
+  const sceneCaptionEl = document.createElement('div');
+  sceneCaptionEl.className = 'pm40-scene-caption';
+  sceneCaptionEl.dataset.sceneCaption = '1';
+  sceneCaptionEl.hidden = true;
+  const sceneCaptionTag = document.createElement('span');
+  sceneCaptionTag.className = 'pm40-scene-tag';
+  const sceneCaptionText = document.createElement('span');
+  sceneCaptionText.className = 'pm40-scene-text';
+  sceneCaptionEl.append(sceneCaptionTag, sceneCaptionText);
 
   const planLineEl = document.createElement('div');
   planLineEl.className = 'pm40-plan-line';
@@ -1152,7 +1209,7 @@ export function openPmStageRunner(options = {}) {
   manualHint.className = 'pm40-manual-hint';
   manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
 
-  modal.append(header, bonusBanner, slotsBar, stage, planLineEl, planDirectEl, choiceReplyEl, lastResultEl, lastCompareEl, manualBtn, manualHint, choiceLayer);
+  modal.append(header, bonusBanner, slotsBar, stage, sceneCaptionEl, planLineEl, planDirectEl, choiceReplyEl, lastResultEl, lastCompareEl, manualBtn, manualHint, choiceLayer);
   backdrop.appendChild(modal);
   host.appendChild(backdrop);
 
@@ -1236,9 +1293,74 @@ export function openPmStageRunner(options = {}) {
     stage.dataset.paused = paused ? '1' : '0';
     countdownEl.dataset.paused = paused ? '1' : '0';
 
-    stage.style.backgroundImage = theme.bgUrl
-      ? `url("${theme.bgUrl}"), ${theme.bgGradient}`
-      : theme.bgGradient;
+    // v4.4 — 활동 수채화 카드: 있으면 그림을 먼저 보여 주고, 없으면 기존 배경+스프라이트로 폴백
+    const art = theme.stageArt;
+    stageArtSeq += 1;
+    const artSeq = stageArtSeq;
+    stageArtImg.onerror = null;
+    stageArtImg.onload = null;
+    if (art && art.url) {
+      stage.style.backgroundImage = theme.bgGradient;
+      stage.dataset.stageArtStem = art.stem || '';
+      stage.dataset.stageArtFile = art.file || '';
+      stage.dataset.stageArtBreed = art.folder || '';
+      stage.dataset.stageArtActivity = art.activity || '';
+      stage.dataset.stageArtForced = art.forced ? '1' : '0';
+      stage.dataset.stageArtSeasonMatch = (art.seasons || []).includes(seasonNow) ? '1' : '0';
+      stage.dataset.stageArtState = 'loading';
+      delete stage.dataset.stageArtFallback;
+      stageArtImg.dataset.folder = art.folder || '';
+      stageArtImg.dataset.stem = art.stem || '';
+      delete stageArtImg.dataset.fallback;
+      stageArtImg.alt = art.caption || '활동 수채화';
+      stageArtImg.onload = () => {
+        if (artSeq !== stageArtSeq) return;
+        stageArtImg.hidden = false;
+        stage.dataset.stageArtState = stageArtImg.dataset.fallback === 'cheese' ? 'fallback-cheese' : 'loaded';
+        // 수채화 속 고양이가 주인공 — 스프라이트 레이어는 겹치지 않게 숨긴다
+        catWrap.hidden = true;
+      };
+      stageArtImg.onerror = () => {
+        if (artSeq !== stageArtSeq) return;
+        if (stageArtImg.dataset.fallback !== 'cheese' && art.folder !== 'cheese' && art.cheeseUrl) {
+          // 1차 폴백: cheese 동일 파일명
+          stageArtImg.dataset.fallback = 'cheese';
+          stage.dataset.stageArtFallback = 'cheese';
+          stageArtImg.src = art.cheeseUrl;
+          return;
+        }
+        // 2차 폴백: 기존 배경 + 포즈 스프라이트
+        stageArtImg.hidden = true;
+        stage.dataset.stageArtState = 'none';
+        catWrap.hidden = false;
+        stage.style.backgroundImage = theme.bgUrl ? `url("${theme.bgUrl}"), ${theme.bgGradient}` : theme.bgGradient;
+      };
+      stageArtImg.hidden = true;
+      stageArtImg.src = art.url;
+      sceneCaptionEl.hidden = !art.caption;
+      sceneCaptionTag.textContent = `${idx + 1}칸 · ${artActivityLabel(art.activity)}`;
+      sceneCaptionText.textContent = art.caption || '';
+      sceneCaptionEl.dataset.stem = art.stem || '';
+      sceneCaptionEl.dataset.breed = art.folder || '';
+    } else {
+      delete stage.dataset.stageArtStem;
+      delete stage.dataset.stageArtFile;
+      delete stage.dataset.stageArtBreed;
+      delete stage.dataset.stageArtActivity;
+      delete stage.dataset.stageArtForced;
+      delete stage.dataset.stageArtSeasonMatch;
+      delete stage.dataset.stageArtFallback;
+      stage.dataset.stageArtState = 'none';
+      stageArtImg.hidden = true;
+      stageArtImg.removeAttribute('src');
+      catWrap.hidden = false;
+      stage.style.backgroundImage = theme.bgUrl
+        ? `url("${theme.bgUrl}"), ${theme.bgGradient}`
+        : theme.bgGradient;
+      sceneCaptionEl.hidden = true;
+      delete sceneCaptionEl.dataset.stem;
+      delete sceneCaptionEl.dataset.breed;
+    }
     badge.textContent = `${idx + 1}칸 · ${theme.label} · 자동 100%`;
 
     // v4.0.5 → v4.0.6 — 활동별 포즈 스프라이트·배경·움직임·이펙트 메타
@@ -1356,6 +1478,28 @@ export function openPmStageRunner(options = {}) {
     choiceLayer.innerHTML = '';
     const card = document.createElement('div');
     card.className = 'pm40-choice-card';
+    // v4.4 — 상황 선택 카드 상단에 그 상황의 수채화(품종별) 표시 · 없으면 cheese 동일 파일명 폴백
+    const choiceArt = slot.stageArt;
+    let choiceArtBox = null;
+    if (choiceArt && choiceArt.url) {
+      choiceArtBox = document.createElement('div');
+      choiceArtBox.className = 'pm40-choice-art';
+      choiceArtBox.dataset.choiceArt = choiceArt.stem || '';
+      const cImg = document.createElement('img');
+      cImg.alt = choiceArt.caption || '상황 수채화';
+      cImg.dataset.choiceArtImg = '1';
+      cImg.dataset.folder = choiceArt.folder || '';
+      cImg.onerror = () => {
+        if (cImg.dataset.fallback !== 'cheese' && choiceArt.folder !== 'cheese' && choiceArt.cheeseUrl) {
+          cImg.dataset.fallback = 'cheese';
+          cImg.src = choiceArt.cheeseUrl;
+        } else {
+          choiceArtBox.hidden = true;
+        }
+      };
+      cImg.src = choiceArt.url;
+      choiceArtBox.appendChild(cImg);
+    }
     const cap = document.createElement('div');
     cap.className = 'pm40-choice-cap';
     cap.textContent = `💬 상황 선택 보너스 ${ev.icon || ''}`.trim();
@@ -1390,6 +1534,7 @@ export function openPmStageRunner(options = {}) {
       });
       optBox.appendChild(b);
     });
+    if (choiceArtBox) card.appendChild(choiceArtBox);
     card.append(cap, prompt, hint, optBox, timerTrack, note);
     choiceLayer.appendChild(card);
     choiceLayer._timerFill = timerFill;

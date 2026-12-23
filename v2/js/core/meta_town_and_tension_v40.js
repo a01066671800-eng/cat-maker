@@ -252,8 +252,8 @@ export function evaluateConditionTension(state = {}) {
       stamina,
       mood,
       label: '컨디션 급락 위기!',
-      message: '무리한 강행군으로 지쳐서 말썽이 날 수 있어요. 지금 바로 휴식이나 간식이 필요해요! (해제: 휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄으로 쉬면 즉시 풀려요)',
-      releaseCondition: '휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄',
+      message: '무리한 강행군으로 지쳐서 말썽이 날 수 있어요. 지금 바로 휴식이나 간식이 필요해요! (해제: 휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄/간식 먹이기로 쉬면 즉시 풀려요)',
+      releaseCondition: '휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄/간식 먹이기',
       rewardScale: 0.7,
     };
   }
@@ -265,8 +265,8 @@ export function evaluateConditionTension(state = {}) {
       stamina,
       mood,
       label: '피로 누적 경고',
-      message: `휴식 없이 ${streak}연속 활동 중이에요. 쉬지 않으면 컨디션이 크게 떨어질 수 있어요. (해제: 휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄으로 쉬면 즉시 풀려요)`,
-      releaseCondition: '휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄',
+      message: `휴식 없이 ${streak}연속 활동 중이에요. 쉬지 않으면 컨디션이 크게 떨어질 수 있어요. (해제: 휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄/간식 먹이기로 쉬면 즉시 풀려요)`,
+      releaseCondition: '휴식/산책 슬롯 1칸 실행 또는 낮잠·간식 돌봄/간식 먹이기',
       rewardScale: 0.9,
     };
   }
@@ -285,6 +285,7 @@ export function evaluateConditionTension(state = {}) {
 /**
  * 행동 후 피로/회복 갱신 및 위기 시 말썽 이벤트 판정
  * @param {'work'|'request'|'patrol'|'rest'|'snack'|'care_sleep'|'care_eat'} actionType
+ * v4.4 — 실제 해제 경로(rest_walk 슬롯 · care('nap') · care('churu') · 간식 먹이기)와 해제 문구를 일치시켰다: engine.js 가 streak=0 처리
  */
 export function recordActionFatigue(state = {}, actionType = 'work', shopRecoveryBonus = 0) {
   ensureTensionState(state);

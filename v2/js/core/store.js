@@ -199,8 +199,10 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     flowerMealUsedCount: 0, // 꽃향기 젤리·방치 회복 특식 사용 횟수 — cafe_mascot
     restCount: 0, // 수동 담요 꾹꾹이(휴식 미니게임) 성공 횟수 — sleep_monarch (v4.3.2)
     areaBossClears: 0, // 영역 확장 구역 대장냥 격파 횟수 — alley_detective
-    /* --- v4.3.2 스케줄 상황 선택 쿨다운 기록 (최근 2주 같은 상황 반복 방지) --- */
+    /* --- v4.3.2 스케줄 상황 선택 쿨다운 기록 (v4.4: 최근 6주·활동별 최근 4회 회피) --- */
     choiceEventHistory: [], // [{ week, activityId, slotIndex, eventId }]
+    /* --- v4.4 자동 실행 활동 수채화 최근 노출 이력 (연속 반복 방지) --- */
+    stageArtHistory: [], // [stem, ...] 최근 노출한 활동 수채화 stem (오래된 순)
     iapOwned: [], // 모의 구매한 IAP 상품 id
     iapPurchases: [], // [{ id, at }]
     dailyBonus: { stampedDays: 0, lastClaimDate: null, totalClaims: 0 },
@@ -376,6 +378,9 @@ export function loadState() {
     }
     if (!('pendingKneading' in merged)) merged.pendingKneading = null;
     if (!Array.isArray(merged.choiceEventHistory)) merged.choiceEventHistory = [];
+    // v4.4 — 활동 수채화 최근 노출 이력 필드 보정(옛 세이브 호환)
+    if (!Array.isArray(merged.stageArtHistory)) merged.stageArtHistory = [];
+    merged.stageArtHistory = merged.stageArtHistory.filter((x) => typeof x === 'string').slice(-24);
     if (!('activeCondition' in merged)) merged.activeCondition = null;
     if (!('activeCompanion' in merged)) merged.activeCompanion = null;
     if (!('challengeMode' in merged)) merged.challengeMode = null;

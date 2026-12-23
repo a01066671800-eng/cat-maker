@@ -87,6 +87,11 @@ export const CAT_DIARY_TEMPLATES = [
   { id: 'diary_36', tag: 'prop', text: '{week}주차: 오늘의 최애 자리는 {prop} 앞! 꾹꾹이 한 판 하고 곤히 잤다옹.' },
 ];
 
+/** v4.4 — 일기 중복 판정용: '[40주차] ...' / '40주차: ...' 접두사를 떼고 본문만 남긴다 */
+export function stripDiaryWeekPrefix(text) {
+  return String(text || '').replace(/^\s*(?:\[\s*)?\d+\s*주차(?:\s*\])?\s*[:.\-]?\s*/, '').trim();
+}
+
 function fillDiaryText(template, week, propsPool = []) {
   const pool = Array.isArray(propsPool) && propsPool.length ? propsPool : ['담요 방석'];
   const prop = pool[Math.abs(Number(week) || 1) % pool.length];
@@ -95,28 +100,52 @@ function fillDiaryText(template, week, propsPool = []) {
 
 /**
  * 주간 결산 상태에 맞춰 고양이 일기 한 줄을 생성합니다.
- * v4.3.2 — 최근 문구를 피하고(recentTexts), 아지트에 실제로 놓인 소품 이름(placedProps)을 {prop} 에 채운다.
+ * v4.4 — 중복 회피를 '주차 접두사를 뗀 본문'과 '템플릿 id' 두 축으로 판정한다.
+ *        (v4.3.2 는 '{week}주차:' 가 붙은 완성 문장을 비교해 주차가 다르면 항상 불일치 → 회피 필터가 무력했음)
  */
-export function pickWeeklyCatDiary({ week = 1, season = 'spring', tagHint = null, recentTexts = [], placedProps = [] } = {}) {
+export function pickWeeklyCatDiaryEntry({
+  week = 1,
+  season = 'spring',
+  tagHint = null,
+  recentTexts = [],
+  recentTemplateIds = [],
+  placedProps = [],
+} = {}) {
   let pool = tagHint
     ? CAT_DIARY_TEMPLATES.filter((t) => t.tag === tagHint || t.tag === season)
     : CAT_DIARY_TEMPLATES.slice();
-  // 겨울처럼 계절 태그 후보가 적으면(1종) 일상·소품 태그를 함께 풀에 넣어 5주 연속 같은 문구가 나오지 않게 한다
-  if (pool.length < 4) {
-    const extraTags = ['rest', 'bond', 'prop', 'care', 'growth', 'night', 'mood', 'curiosity'];
+  // v4.4 — 최근 6주 회피(6장)를 감안해 계절 후보가 8종 미만이면(겨울 5종 등) 일상·소품 태그를 함께 풀에 넣는다
+  if (pool.length < 8) {
+    const extraTags = ['rest', 'bond', 'prop', 'care', 'growth', 'night', 'mood', 'curiosity', 'explore', 'weather', 'health', 'memory', 'event', 'quest', 'dream'];
     pool = CAT_DIARY_TEMPLATES.filter((t) => t.tag === tagHint || t.tag === season || extraTags.includes(t.tag));
   }
-  const recent = (Array.isArray(recentTexts) ? recentTexts : []).join('\n');
-  if (recent) {
-    const fresh = pool.filter((t) => !recent.includes(fillDiaryText(t.text, week, placedProps)));
-    if (fresh.length) pool = fresh;
-  }
-  const chosen = pool[Math.floor(Math.random() * pool.length)] || CAT_DIARY_TEMPLATES[0];
-  return fillDiaryText(chosen.text, week, placedProps);
+  const recentIds = new Set((Array.isArray(recentTemplateIds) ? recentTemplateIds : []).filter(Boolean));
+  const recentBodies = new Set(
+    (Array.isArray(recentTexts) ? recentTexts : [])
+      .map((t) => stripDiaryWeekPrefix(t))
+      .filter(Boolean)
+  );
+  const isFresh = (t) => {
+    if (recentIds.has(t.id)) return false;
+    const body = stripDiaryWeekPrefix(fillDiaryText(t.text, week, placedProps));
+    return !recentBodies.has(body);
+  };
+  let candidates = pool.filter(isFresh);
+  if (!candidates.length) candidates = pool.filter((t) => !recentIds.has(t.id));
+  if (!candidates.length) candidates = pool.slice();
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)] || CAT_DIARY_TEMPLATES[0];
+  return { text: fillDiaryText(chosen.text, week, placedProps), templateId: chosen.id };
+}
+
+/** 이전 호출부 호환 — 일기 문장 문자열만 돌려준다 */
+export function pickWeeklyCatDiary(opts = {}) {
+  return pickWeeklyCatDiaryEntry(opts).text;
 }
 
 export default {
   PROP_REACTIONS_EXTRA,
   CAT_DIARY_TEMPLATES,
+  stripDiaryWeekPrefix,
+  pickWeeklyCatDiaryEntry,
   pickWeeklyCatDiary,
 };

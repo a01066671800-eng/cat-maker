@@ -96,7 +96,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_rich_butler',
     title: '간식 재벌',
-    description: '보유 엽전을 상한(150엽전)까지 모았습니다.',
+    description: '보유 엽전을 150개 이상 모았습니다. (보유 상한 9999엽전)',
     rewardTitle: '츄르 백만장자',
     rewardHint: '고급 아지트 소품 조기 해금 힌트',
     condition: (s) => (s.coins ?? 0) >= 150,

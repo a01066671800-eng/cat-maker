@@ -45,8 +45,9 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   item_salmon_steak: 55,
   item_catnip_ball: 90,
   // v4.3 — 대회·대결 준비 버프 간식 2종 (사용 시 다음 한 판 +15% 버프)
-  item_catnip_churu: 40,
-  item_flower_jelly: 40,
+  // v4.4 — 후반 엽전 남음(인플레이션) 완화: 40 → 60엽전 (1판 +15% 버프의 무게를 맞춤)
+  item_catnip_churu: 60,
+  item_flower_jelly: 60,
   toy_wool_mouse: 45,
   toy_pheasant_wand: 70,
   toy_laser_pointer: 110,

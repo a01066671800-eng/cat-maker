@@ -34,7 +34,7 @@ import { applyNgPlusToState } from './ng_plus.js';
 import { STORY_EVENT_CHAINS } from '../data/story_chains.js';
 // 6차 확장 배치 — 축제 4종 · 주간 일기 템플릿 30종 · 평가전 라이벌 4마리 (v4.2.4: 액세서리 제거)
 import { SEASON_FESTIVALS, getFestivalByWeek } from '../data/season_festivals_data.js';
-import { pickWeeklyCatDiary } from '../data/prop_reactions_diary_data.js';
+import { pickWeeklyCatDiaryEntry } from '../data/prop_reactions_diary_data.js';
 import { getRivalBySeason, evaluateRivalMatch } from '../data/rival_cats_data.js';
 // v4.1 — 무사수행(타일 탐험 미니 RPG) · 수확제(계절 품평회) 상태 반영
 import { getMusaCourse } from '../data/musa_expedition_data_v41.js';
@@ -679,6 +679,12 @@ export class Engine extends GameLoopStateMachine {
       return { ok: false, reason: 'ALREADY_ACTIVE', buff: item.buff, message: '이미 적용 중 (다음 1판 후 사용 가능)' };
     }
     if (item.category === 'consumable') s.inventory[item.id] = owned - 1;
+    // v4.4 — 간식(특식 포함)을 먹고 쉬는 것도 피로 streak 해제로 일관되게 처리
+    let fatigueCleared = false;
+    if (item.category === 'consumable' && (Number(s.consecutiveWorkCount) || 0) > 0) {
+      s.consecutiveWorkCount = 0;
+      fatigueCleared = true;
+    }
     if (item.statDelta) this._applyDirectStatDelta(item.statDelta);
     if (typeof item.staminaHeal === 'number') {
       s.stats.stamina = clamp(s.stats.stamina + item.staminaHeal, 0, 100);
@@ -713,6 +719,8 @@ export class Engine extends GameLoopStateMachine {
       fullGain,
       neglectRecovered: neglect.recovered, neglectBefore: neglect.before, neglectAfter: neglect.after,
       buffActivated: !!buffDef, buff: item.buff || null, buffChip: buffDef ? buffDef.chipText : null,
+      fatigueCleared,
+      tension: evaluateConditionTension(s),
     };
   }
 
@@ -1465,6 +1473,12 @@ export class Engine extends GameLoopStateMachine {
       return { ok: false, reason: 'UNKNOWN_ACTION' };
     }
 
+    // v4.4 — 피로 경고 해제 문구/동작 일치: 낮잠(nap)·간식(churu) 돌봄으로 쉬면 연속 강행군 streak 를 즉시 끊는다
+    let fatigueCleared = false;
+    if (!reactionOnly && (action === 'nap' || action === 'churu') && (Number(s.consecutiveWorkCount) || 0) > 0) {
+      s.consecutiveWorkCount = 0;
+      fatigueCleared = true;
+    }
     if (!reactionOnly) {
       if (verdict.countFunctional) wc.functionalCount += 1;
       if (verdict.countPetStat) wc.petStatCount += 1;
@@ -1498,6 +1512,8 @@ export class Engine extends GameLoopStateMachine {
       dream,
       weatherBonus,
       kneading,
+      fatigueCleared,
+      tension: evaluateConditionTension(s),
       condition: this.activeConditionDef,
       line: pickAzitLine({
         trait: this.trait,
@@ -2730,8 +2746,10 @@ export class Engine extends GameLoopStateMachine {
     const s = this.state;
     s.diaryEntries = Array.isArray(s.diaryEntries) ? s.diaryEntries : [];
     if (s.diaryEntries.some((d) => d && d.week === week && d.season === season)) return null;
-    // v4.3.2 — 최근 4주 일기 문구를 피하고, 아지트에 실제로 놓인 소품 이름을 일기에 반영한다
-    const recentDiaryTexts = (s.diaryEntries || []).slice(-5).map((d) => (d && d.text) || '');
+    // v4.4 — 최근 6주 일기를 '주차 접두사를 뗀 본문 + 템플릿 id' 로 비교해 연속 주차 동일 문장을 차단하고,
+    //        아지트에 실제로 놓인 소품 이름을 일기에 반영한다
+    const recentDiaryTexts = (s.diaryEntries || []).slice(-6).map((d) => (d && d.text) || '');
+    const recentDiaryTemplates = (s.diaryEntries || []).slice(-6).map((d) => (d && d.templateId) || '').filter(Boolean);
     const placedNames = (Array.isArray(s.placedProps) ? s.placedProps : [])
       .map((id) => {
         const extra = SHOP_ITEMS_EXTRA.find((it) => it && it.id === id);
@@ -2739,9 +2757,17 @@ export class Engine extends GameLoopStateMachine {
         return null;
       })
       .filter(Boolean);
-    const text = pickWeeklyCatDiary({ week, season, tagHint: season, recentTexts: recentDiaryTexts, placedProps: placedNames });
+    const picked = pickWeeklyCatDiaryEntry({
+      week,
+      season,
+      tagHint: season,
+      recentTexts: recentDiaryTexts,
+      recentTemplateIds: recentDiaryTemplates,
+      placedProps: placedNames,
+    });
+    const text = picked.text;
     const moodMap = { spring: '🌸', summer: '🌿', autumn: '🍁', winter: '❄️' };
-    const entry = { week, season, title: `${week}주차의 한 줄 일기`, text, mood: moodMap[season] || '☀️' };
+    const entry = { week, season, title: `${week}주차의 한 줄 일기`, text, mood: moodMap[season] || '☀️', templateId: picked.templateId || '' };
     s.diaryEntries.push(entry);
     if (s.diaryEntries.length > 60) s.diaryEntries = s.diaryEntries.slice(-60);
     return entry;

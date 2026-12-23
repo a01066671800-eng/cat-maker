@@ -473,19 +473,37 @@ export function openShop(shell) {
       body.appendChild(el('div', { class: 'section-title' }, ['가방 · 보유 아이템', el('span', { text: '눌러서 바로 써요' })]));
       const bag = el('div', { class: 'bag-list' });
       for (const item of ownedExtra) {
+        // v4.4 — 가방 섹션에도 버프 활성 가드: 이미 같은 버프가 켜져 있으면 '사용' 버튼 비활성 + '적용 중' 배지
+        const bagBuffDef = item.buff ? BUFF_SNACKS_V43[item.buff] : null;
+        const bagBuffActive = !!(bagBuffDef && s.activeBuffs && s.activeBuffs[bagBuffDef.id]);
         bag.appendChild(
-          el('div', { class: 'bag-item' }, [
+          el('div', { class: `bag-item${bagBuffActive ? ' is-buff-active' : ''}`, 'data-bag-item': item.id, 'data-buff-active': bagBuffActive ? '1' : '0' }, [
             el('span', { class: 'ico', text: ITEM_ICON[item.id] || '🎁' }),
             el('div', { class: 'bag-body' }, [
               el('b', { text: `${item.name} ×${s.inventory[item.id] || 0}` }),
               el('span', { text: effectChips(item) }),
+              bagBuffActive
+                ? el('span', {
+                    class: 'bag-buff-badge',
+                    'data-buff-active-badge': bagBuffDef.id,
+                    text: `${bagBuffDef.icon} 적용 중 — 다음 1판 후 해제`,
+                  })
+                : null,
             ]),
             el('button', {
-              class: 'btn small primary',
-              text: item.rawCategory === 'toy' ? '놀아주기' : '사용',
+              type: 'button',
+              class: `btn small ${bagBuffActive ? 'ghost' : 'primary'} si-bag-use`,
+              'data-bag-use': item.id,
+              'data-buff-active': bagBuffActive ? '1' : '0',
+              disabled: bagBuffActive ? true : undefined,
+              text: bagBuffActive ? `${bagBuffDef.icon} 적용 중` : (item.rawCategory === 'toy' ? '놀아주기' : '사용'),
               onclick: () => {
+                if (bagBuffActive) {
+                  shell.toast(BUFF_ALREADY_ACTIVE_MESSAGE_V432, 2000);
+                  return;
+                }
                 const res = e.useItem(item.id);
-                if (!res.ok) shell.toast('지금은 쓸 수 없어요.');
+                if (!res.ok) shell.toast(res && res.reason === 'ALREADY_ACTIVE' ? (res.message || BUFF_ALREADY_ACTIVE_MESSAGE_V432) : '지금은 쓸 수 없어요.');
                 else {
                   const extra = [];
                   if (res.neglectRecovered) extra.push(`방치 누적 -${res.neglectRecovered}주 회복!`);

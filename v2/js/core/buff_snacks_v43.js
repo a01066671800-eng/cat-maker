@@ -1,8 +1,8 @@
 // buff_snacks_v43.js — v4.3 대회·대결 준비 버프 간식 (단일 원본)
 //
-//  · ⚡ 매운 캣닢 츄르 (item_catnip_churu · 40🪙) → state.activeBuffs.fight = true
+//  · ⚡ 매운 캣닢 츄르 (item_catnip_churu · 60🪙 · v4.4 40→60) → state.activeBuffs.fight = true
 //      다음 영역 다툼 또는 길냥이 타이틀전 '무술제' 공격/파워 +15%
-//  · 🌸 꽃향기 젤리 간식 (item_flower_jelly · 40🪙) → state.activeBuffs.charm = true
+//  · 🌸 꽃향기 젤리 간식 (item_flower_jelly · 60🪙 · v4.4 40→60) → state.activeBuffs.charm = true
 //      다음 길냥이 타이틀전 '애교 대회 · 길냥이 왕' 총점 파워 +15%
 //  · 버프는 한 판(대회 출전/영역 다툼 1회전)이 끝나면 자동 소모된다.
 //  · 구 세이브에 activeBuffs 가 없어도 ensureActiveBuffs 가 기본값 { fight:false, charm:false } 로 보정한다 (에러 0).

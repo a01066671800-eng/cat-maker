@@ -81,7 +81,10 @@ export function calcWeeklyUpkeep(state = {}) {
   const territoryDiscount = hasTerritory ? 1 : 0;
 
   // 4) 보유 엽전이 목표 상단(60~100)을 넘지 않도록 특식·장난감·소모품 자동 보충 지출 (보유량 연동)
-  const surplusCareCost = coins >= 140 ? 18 : coins >= 130 ? 16 : coins >= 120 ? 14 : coins >= 110 ? 12 : coins >= 100 ? 10 : coins >= 90 ? 6 : coins >= 80 ? 4 : coins >= 70 ? 2 : coins >= 60 ? 1 : 0;
+  //    v4.4 — 후반 엽전 남음(인플레이션) 완화: 60~130 구간은 기존 그대로 두고, 큰 잔고 구간(170+)만 한 단계씩 더 쓴다
+  //           (200:19 · 250:21 · 320:24 · 400:28 · 500:40 · 650:54 · 800:70). 아지트 3단계 업그레이드 정가/할인 구조는 그대로.
+  //           52주 시뮬: 균형 289~336(중앙 318) · 균형 직접 389~412(398) · 타이틀전 4금상(상금 +480 포함) 515~556(532), 파산 0
+  const surplusCareCost = coins >= 800 ? 70 : coins >= 650 ? 54 : coins >= 500 ? 40 : coins >= 400 ? 28 : coins >= 320 ? 24 : coins >= 250 ? 21 : coins >= 200 ? 19 : coins >= 170 ? 18 : coins >= 140 ? 18 : coins >= 130 ? 16 : coins >= 120 ? 14 : coins >= 110 ? 12 : coins >= 100 ? 10 : coins >= 90 ? 6 : coins >= 80 ? 4 : coins >= 70 ? 2 : coins >= 60 ? 1 : 0;
 
   // 5) 4주마다 소모품 순환(간식·장난감·위생용품) 지출
   const consumableCost = week % ECONOMY_CONFIG.periodicConsumableEveryWeeks === 0 ? ECONOMY_CONFIG.periodicConsumableCost : 0;

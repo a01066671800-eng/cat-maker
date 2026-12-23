@@ -1994,3 +1994,29 @@ body { display: flex; justify-content: center; }
 /* v4.3 — 타이틀전 버프 간식 칩 (+15%) */
 .hc-power .chip.hc-buff-chip { background: #eef7e2; border-color: #9fc47e; color: #2f5d22; font-weight: 900; }
 .hc-power .chip.hc-buff-bonus, .hc-reward-box .hb-chips .chip.hc-buff-chip { background: #e6f3d8; border-color: #9fc47e; color: #2f5d22; font-weight: 900; }
+
+/* v4.4 — 상점 가방 버프 활성 가드 배지 */
+.bag-item.is-buff-active { border-color: #e9b56e; background: #fff8e8; }
+.bag-buff-badge {
+  display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 999px;
+  background: #ffe9c2; border: 1px solid #eab26c; color: #8a4a12;
+  font-size: 9px; font-weight: 900; line-height: 1.5;
+}
+
+/* v4.4 — 엔딩 도감 접힘/펼침 토글 + 카테고리 탭 (25장 스크롤 부담 축소) */
+.ending-dex-headbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 4px; }
+.ending-dex-headbar .ending-dex-title { margin: 4px 2px; flex: 1; min-width: 0; }
+.ending-dex-toggle {
+  flex: 0 0 auto; border: 1.5px solid #e2be84; background: #fff6e2; color: #7a4d1e;
+  border-radius: 999px; padding: 6px 12px; font-family: inherit; font-size: 11.5px; font-weight: 900;
+  cursor: pointer; touch-action: manipulation; white-space: nowrap;
+}
+.ending-dex-toggle:active { transform: translateY(1px); }
+.ending-dex-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.ending-dex-tab {
+  border: 1.5px solid #e4d2b6; background: #fffaf0; color: #7a6046;
+  border-radius: 999px; padding: 5px 10px; font-family: inherit; font-size: 10.5px; font-weight: 900;
+  cursor: pointer; touch-action: manipulation;
+}
+.ending-dex-tab.is-active, .ending-dex-tab[data-active="1"] { background: #ffe8cd; border-color: #eb8c44; color: #6c3a14; }
+.ending-dex-body { display: flex; flex-direction: column; }

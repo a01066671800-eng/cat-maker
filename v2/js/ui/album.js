@@ -38,22 +38,82 @@ export function mountAlbum(shell, root, opts = {}) {
   root.appendChild(el('div', { class: 'album' }, [backRow, head, focusBanner, endingDex, specials, grid, hint]));
 
   const ENDING_KIND_LABEL = { happy: '해피', hidden: '히든', bittersweet: '아련', bad: '배드', npc: '인연' };
+  // v4.4 — 엔딩 도감 25장: 기본 접힘 + 카테고리 탭(전체 / 해피·우승 / 스타일 / 인연 / 히든·배드)으로 스크롤 부담 축소
+  const ENDING_DEX_TABS = [
+    { id: 'all', label: '전체' },
+    { id: 'win', label: '해피·우승' },
+    { id: 'style', label: '스타일' },
+    { id: 'bond', label: '인연' },
+    { id: 'hidden', label: '히든·배드' },
+  ];
+  const ENDING_DEX_CAT = {
+    // 해피·우승 — 기존 해피 3종 + 골목 대장 + 타이틀전 우승 3종
+    happy: 'win', normal: 'win', wild: 'win', boss_street: 'win',
+    title_grandslam: 'win', title_charm_star: 'win', title_martial_champ: 'win',
+    // 스타일 — 플레이 스타일·스탯 조합 6종
+    legend_hunter: 'style', alley_detective: 'style', sleep_monarch: 'style',
+    rich_azit_butler: 'style', allround_balance: 'style', free_wanderer: 'style',
+    // 인연 — NPC 3종
+    npc_fish: 'bond', npc_conv: 'bond', npc_vet: 'bond',
+    // 히든·배드 — 히든·재미 5종 + 아련 1종 + 배드 3종
+    hidden: 'hidden', hidden_dad: 'hidden', happy_chubby: 'hidden', miser_safe_cat: 'hidden', cafe_mascot: 'hidden',
+    moved_away: 'hidden', bad_hunger: 'hidden', bad_sick: 'hidden', bad_cold: 'hidden',
+  };
+  let dexOpen = false; // v4.4 — 기본 접힘
+  let dexTab = 'all';
 
-  /** v4.3.1 — 앨범 안 엔딩 도감. 25종 전부 표시 + 상단 '엔딩 수집 N / 25' */
+  /** v4.3.1 → v4.4 — 앨범 안 엔딩 도감. 헤더의 '엔딩 수집 N / 25' 는 접혀 있어도 보이고, 펼치면 탭으로 걸러 본다 */
   function renderEndingDex(s) {
     const seen = new Set([...(s.seenEndings || []), ...((e.meta && e.meta.unlockedEndings) || [])]);
     if (s.ending && s.ending.id) seen.add(s.ending.id);
     const ids = ENDING_DEX_IDS.filter((id) => ENDINGS[id]);
     const ownedCount = ids.filter((id) => seen.has(id)).length;
     clear(endingDex);
-    endingDex.appendChild(
+    endingDex.dataset.endingDexOpen = dexOpen ? '1' : '0';
+    endingDex.dataset.endingDexTab = dexTab;
+
+    const headBar = el('div', { class: 'ending-dex-headbar' }, [
       el('div', { class: 'section-title ending-dex-title', 'data-ending-dex-head': '1' }, [
         '🏆 엔딩 도감',
         el('span', { class: 'ending-dex-progress', 'data-ending-dex-progress': '1', text: `엔딩 수집 ${ownedCount} / ${ids.length}` }),
-      ])
-    );
+      ]),
+      el('button', {
+        type: 'button',
+        class: 'ending-dex-toggle',
+        'data-ending-dex-toggle': '1',
+        'aria-expanded': dexOpen ? 'true' : 'false',
+        text: dexOpen ? '접기 ▴' : '펼쳐 보기 ▾',
+        onclick: () => {
+          dexOpen = !dexOpen;
+          renderEndingDex(e.state);
+        },
+      }),
+    ]);
+    endingDex.appendChild(headBar);
+
+    if (!dexOpen) return; // v4.4 — 기본 접힘: 25장 카드를 렌더하지 않아 스크롤이 짧아진다
+
+    const body = el('div', { class: 'ending-dex-body', id: 'ending-dex-body', 'data-ending-dex-body': '1' });
+    const tabs = el('div', { class: 'ending-dex-tabs', 'data-ending-dex-tabs': '1', role: 'tablist' }, ENDING_DEX_TABS.map((tab) => {
+      const count = tab.id === 'all' ? ids.length : ids.filter((id) => (ENDING_DEX_CAT[id] || 'hidden') === tab.id).length;
+      return el('button', {
+        type: 'button',
+        class: `ending-dex-tab${dexTab === tab.id ? ' is-active' : ''}`,
+        'data-ending-dex-tab': tab.id,
+        'data-active': dexTab === tab.id ? '1' : '0',
+        'aria-pressed': dexTab === tab.id ? 'true' : 'false',
+        text: `${tab.label} ${count}`,
+        onclick: () => {
+          dexTab = tab.id;
+          renderEndingDex(e.state);
+        },
+      });
+    }));
+    body.appendChild(tabs);
+
+    const shownIds = dexTab === 'all' ? ids : ids.filter((id) => (ENDING_DEX_CAT[id] || 'hidden') === dexTab);
     const dexGrid = el('div', { class: 'ending-dex-grid' });
-    for (const id of ids) {
+    for (const id of shownIds) {
       const info = ENDINGS[id];
       const unlocked = seen.has(id);
       const art = endingCoverArt(id, e.breed.artSuffix);
@@ -68,6 +128,7 @@ export function mountAlbum(shell, root, opts = {}) {
         el('div', {
           class: `ending-dex-card${unlocked ? ' unlocked' : ' locked'}`,
           'data-ending-dex-card': id,
+          'data-ending-cat': ENDING_DEX_CAT[id] || 'hidden',
           'data-ending-unlocked': unlocked ? '1' : '0',
         }, [
           ph,
@@ -77,9 +138,9 @@ export function mountAlbum(shell, root, opts = {}) {
         ])
       );
     }
-    endingDex.appendChild(dexGrid);
+    body.appendChild(dexGrid);
     // v4.3.2 — 신규 12종 엔딩 일러스트(대표 컷) 안내 한 줄
-    endingDex.appendChild(
+    body.appendChild(
       el('div', {
         class: 'ending-dex-note',
         'data-ending-dex-note': '1',
@@ -87,6 +148,7 @@ export function mountAlbum(shell, root, opts = {}) {
         text: '※ 신규 12종 엔딩 일러스트는 치즈태비 대표 컷으로 표시됩니다',
       })
     );
+    endingDex.appendChild(body);
   }
 
   function render() {

@@ -36,6 +36,8 @@ import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 // v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
 import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame } from './schedule_minigames_v42.js';
+// v4.4 — 자동 실행 활동 수채화 294장(품종 7종 × 활동 42장): 품종·활동·계절·최근 이력으로 한 장 고르기
+import { pickStageArtV44, pushStageArtHistoryV44 } from '../data/stage_art_catalog_v44.js';
 // v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
 import { boostRewardDelta } from '../core/pm_balance_v31.js';
 
@@ -745,6 +747,21 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     // v4.3.2 (M-5) — 이번 주·이번 칸에서 쓰는 상황 이벤트를 기록 → 최근 2주 같은 상황 반복 방지·같은 주 미리보기와 일치
     if (slotChoiceEvent) recordChoiceEventUse(st, activity.id, st.week, i, slotChoiceEvent.id);
     const gradeParts = buildGradeTableParts(activity, i, st, slotRng);
+    // v4.4 — 이번 칸에 깔릴 활동 수채화: 상황 선택 칸은 그 상황 문구의 그림(artStem)으로 고정, 나머지는 최근 이력·계절 가중치로 고른다
+    const recentStageKeys = Array.isArray(st.stageArtHistory) ? st.stageArtHistory : [];
+    const forcedStem = slotChoiceEvent && slotChoiceEvent.artStem ? slotChoiceEvent.artStem : null;
+    const stageArtPick = pickStageArtV44({
+      breed: st.breed,
+      activityId: activity.id,
+      seasonId: seasonNow,
+      recentKeys: recentStageKeys,
+      forcedStem,
+    });
+    if (stageArtPick) {
+      stageArtPick.url = assetUrl(stageArtPick.path);
+      stageArtPick.cheeseUrl = assetUrl(stageArtPick.cheesePath);
+      st.stageArtHistory = pushStageArtHistoryV44(recentStageKeys, stageArtPick.stem);
+    }
     runnerSlots.push({
       id: activity.id,
       title: `${activity.icon} ${activity.label}`,
@@ -755,6 +772,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       choiceEvent: slotChoiceEvent,
       bgKey,
       bgUrl: assetUrl(`assets/art/bg/${bgKey}.webp`),
+      stageArt: stageArtPick,
       catPose: poseCut,
       catImageUrl: assetUrl(catSpriteSrc(e, poseCut)),
       motion: profile.motion,
@@ -787,12 +805,14 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     return { finished: true, week: st.week };
   }
 
+  if (typeof e.save === 'function') e.save();
   return new Promise((resolve) => {
     let settled = false;
     openPmStageRunner({
       slots: runnerSlots,
       catImageUrl: assetUrl(catSpriteSrc(e, 'happy')),
       week: st.week,
+      season: seasonNow,
       // v4.1 — 성장 배율 반영 (v4.2.4: 액세서리 오버레이 제거)
       growthScale: (e.stage && e.stage.scale) || 1,
       // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
