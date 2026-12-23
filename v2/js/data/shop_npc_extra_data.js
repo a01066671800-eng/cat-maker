@@ -18,27 +18,67 @@ export const SHOP_ITEMS_EXTRA = [
     category: "decor",
     name: "원목 2단 나무 전망대",
     price: 150,
+    upgradeChain: "tower",
+    tier: 2,
     statDelta: { wild: 5, stamina: 5 },
     moodDelta: 12,
-    description: "처마보다 한 뼘 높이에서 골목을 내려다보기 좋은 튼튼한 편백나무 쉼터."
+    description: "처마보다 한 뼘 높이에서 골목을 내려다보기 좋은 튼튼한 편백나무 쉼터. (놀이터 Lv.2)"
   },
   {
     id: "decor_knitted_rug",
     category: "decor",
     name: "손뜨개 체크 방석",
     price: 65,
+    upgradeChain: "bed",
+    tier: 2,
     statDelta: { obedience: 4, stamina: 6 },
     moodDelta: 8,
-    description: "골목 할머니 스타일의 포근한 털실 방석. 낮잠 효율이 올라간다."
+    description: "골목 할머니 스타일의 포근한 털실 방석. 낮잠 효율이 올라간다. (잠자리 Lv.2)"
   },
   {
     id: "decor_ceramic_fountain",
     category: "decor",
     name: "도자기 물레 급수기",
     price: 145,
+    upgradeChain: "bowl",
+    tier: 2,
     statDelta: { curiosity: 4, stamina: 8 },
     moodDelta: 10,
-    description: "맑은 물이 졸졸 흘러 호기심과 수분 섭취를 동시에 채워 주는 그릇."
+    description: "맑은 물이 졸졸 흘러 호기심과 수분 섭취를 동시에 채워 주는 그릇. (밥·물 Lv.2)"
+  }, 
+  // --- v4.3 아지트 3단계 업그레이드 Lv.3 신상 소품 3종 (새 수채화 투명 WebP) ---
+  {
+    id: "decor_cloud_blanket",
+    category: "decor",
+    name: "구름 극세사 이불",
+    price: 250,
+    upgradeChain: "bed",
+    tier: 3,
+    statDelta: { bond: 10, stamina: 12 },
+    moodDelta: 20,
+    description: "포근한 크림·살구빛 둥근 극세사 이불 쿠션. 잠자리 Lv.3 — 기분·체력·유대가 푸근하게 올라간다."
+  },
+  {
+    id: "decor_hammock_tower",
+    category: "decor",
+    name: "해먹 캣타워",
+    price: 340,
+    upgradeChain: "tower",
+    tier: 3,
+    statDelta: { wild: 9, stamina: 10 },
+    moodDelta: 18,
+    description: "원목 3단 캣타워 + 천 해먹 + 스크래처. 놀이터 Lv.3 — 야생·체력·기분이 쑥쑥 올라간다."
+  },
+  {
+    id: "decor_spring_fountain",
+    category: "decor",
+    name: "샘물 분수",
+    price: 290,
+    upgradeChain: "bowl",
+    tier: 3,
+    statDelta: { curiosity: 9, stamina: 11 },
+    moodDelta: 18,
+    description: "이끼 돌과 도자기 2단 작은 분수 급수기. 밥·물 Lv.3 — 호기심·체력·기분이 솟아난다."
   },
   {
     id: "decor_catgrass_pot",
@@ -68,7 +108,10 @@ export const SHOP_ITEMS_EXTRA = [
     statDelta: { bond: 5, wild: 2 },
     staminaHeal: 25,
     moodDelta: 15,
-    description: "봉지 소리만 들어도 눈이 동그래지는 고단백 프리미엄 간식."
+    fullDelta: 24,
+    neglectRecover: 1,
+    specialMeal: true,
+    description: "고단백 프리미엄 특식 — 기분·유대·배부름↑ · 방치 -1주 회복."
   },
   {
     id: "item_goat_milk",
@@ -78,7 +121,10 @@ export const SHOP_ITEMS_EXTRA = [
     statDelta: { obedience: 4, bond: 4 },
     staminaHeal: 20,
     moodDelta: 12,
-    description: "아기 고양이부터 어른 고양이까지 속을 편안하게 채워 주는 영양 우유."
+    fullDelta: 20,
+    neglectRecover: 1,
+    specialMeal: true,
+    description: "속을 편하게 채우는 영양 특식 — 기분·유대·배부름↑ · 방치 -1주 회복."
   },
   {
     id: "item_catnip_ball",
@@ -88,7 +134,37 @@ export const SHOP_ITEMS_EXTRA = [
     statDelta: { curiosity: 6, wild: 4 },
     staminaHeal: 15,
     moodDelta: 20,
-    description: "스트레스를 한 번에 날려 주고 기분을 최고조로 끌어올리는 캣닢 볼."
+    fullDelta: 15,
+    neglectRecover: 1,
+    specialMeal: true,
+    description: "기분 최고조 캣닢 특식 — 호기심·배부름↑ · 방치 -1주 회복."
+  },
+  // --- v4.3 대회·대결 준비 버프 간식 2종 (사용 시 state.activeBuffs 활성 → 한 판 끝나면 자동 소모) ---
+  {
+    id: "item_catnip_churu",
+    category: "consumable",
+    name: "매운 캣닢 츄르",
+    price: 40,
+    icon: "⚡",
+    moodDelta: 6,
+    fullDelta: 14,
+    statDelta: { wild: 2 },
+    buff: "fight",
+    buffPercent: 15,
+    description: "다음 영역 다툼·타이틀전(무술제) 공격/파워 +15%! 1판 끝나면 자동 소모."
+  },
+  {
+    id: "item_flower_jelly",
+    category: "consumable",
+    name: "꽃향기 젤리 간식",
+    price: 40,
+    icon: "🌸",
+    moodDelta: 8,
+    fullDelta: 12,
+    statDelta: { bond: 2 },
+    buff: "charm",
+    buffPercent: 15,
+    description: "다음 타이틀전(애교 대회·길냥이 왕) 총점 파워 +15%! 1판 끝나면 자동 소모."
   },
   {
     id: "toy_pheasant_wand",

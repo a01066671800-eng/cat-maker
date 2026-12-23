@@ -38,7 +38,23 @@ export const AZIT_PROP_CATALOG = Object.freeze({
     actionType: 'sleep',
     propLabel: '방석',
     radius: 38,
-    description: '골목 할머니 스타일의 포근한 털실 방석. 큰 고양이가 누워도 넉넉한 왼쪽 앞자리.',
+    upgradeChain: 'bed',
+    tier: 2,
+    description: '골목 할머니 스타일의 포근한 털실 방석. 큰 고양이가 누워도 넉넉한 왼쪽 앞자리. (잠자리 Lv.2)',
+  },
+  decor_cloud_blanket: {
+    id: 'decor_cloud_blanket',
+    shopId: 'decor_cloud_blanket',
+    name: '구름 극세사 이불',
+    icon: '☁️',
+    slot: 'left_front',
+    stageProp: 'cloud_blanket',
+    actionType: 'sleep',
+    propLabel: '구름 이불',
+    radius: 42,
+    upgradeChain: 'bed',
+    tier: 3,
+    description: '포근한 크림·살구빛 둥근 극세사 이불 쿠션 — 잠자리 Lv.3. 기분·체력·유대가 푸근하게 올라가요.',
   },
   decor_ceramic_fountain: {
     id: 'decor_ceramic_fountain',
@@ -50,7 +66,23 @@ export const AZIT_PROP_CATALOG = Object.freeze({
     actionType: 'eat',
     propLabel: '급식소',
     radius: 36,
-    description: '맑은 물이 졸졸 흘러 호기심과 수분 섭취를 함께 채워 주는 오른쪽 앞자리 그릇.',
+    upgradeChain: 'bowl',
+    tier: 2,
+    description: '맑은 물이 졸졸 흘러 호기심과 수분 섭취를 함께 채워 주는 오른쪽 앞자리 그릇. (밥·물 Lv.2)',
+  },
+  decor_spring_fountain: {
+    id: 'decor_spring_fountain',
+    shopId: 'decor_spring_fountain',
+    name: '샘물 분수',
+    icon: '⛲',
+    slot: 'right_front',
+    stageProp: 'spring_fountain',
+    actionType: 'eat',
+    propLabel: '샘물 분수',
+    radius: 40,
+    upgradeChain: 'bowl',
+    tier: 3,
+    description: '이끼 돌과 도자기 2단 작은 분수 급수기 — 밥·물 Lv.3. 물줄기가 반짝이며 호기심·체력·기분을 채워요.',
   },
   decor_cat_tower_mini: {
     id: 'decor_cat_tower_mini',
@@ -62,7 +94,23 @@ export const AZIT_PROP_CATALOG = Object.freeze({
     actionType: 'climb',
     propLabel: '전망대',
     radius: 42,
-    description: '처마보다 한 뼘 높이에서 쉼터를 내려다보기 좋은 튼튼한 편백나무 궤짝 쉼터.',
+    upgradeChain: 'tower',
+    tier: 2,
+    description: '처마보다 한 뼘 높이에서 쉼터를 내려다보기 좋은 튼튼한 편백나무 궤짝 쉼터. (놀이터 Lv.2)',
+  },
+  decor_hammock_tower: {
+    id: 'decor_hammock_tower',
+    shopId: 'decor_hammock_tower',
+    name: '해먹 캣타워',
+    icon: '🪜',
+    slot: 'left_back',
+    stageProp: 'hammock_tower',
+    actionType: 'climb',
+    propLabel: '해먹 타워',
+    radius: 46,
+    upgradeChain: 'tower',
+    tier: 3,
+    description: '원목 3단 캣타워 + 천 해먹 + 스크래처 — 놀이터 Lv.3. 야생·체력·기분이 쑥쑥 올라가요.',
   },
   decor_catgrass_pot: {
     id: 'decor_catgrass_pot',
@@ -197,6 +245,15 @@ export const AZIT_PROP_CATALOG = Object.freeze({
   },
 });
 
+/**
+ * v4.3 — 업그레이드 체인 슬롯 그룹: 같은 체인의 단계(Lv.2·Lv.3)는 한 슬롯에 하나만 놓는다.
+ *  · 체인 소속이 아니면 기존처럼 무대 소품 종류(stageProp)가 슬롯 그룹.
+ */
+export function propSlotGroupOf(meta) {
+  if (!meta) return null;
+  return meta.upgradeChain ? `chain:${meta.upgradeChain}` : meta.stageProp;
+}
+
 /** 상점에서 실제로 파는 아지트 소품 6종만 추린 카탈로그 (배치 모달 목록의 단일 원본) */
 export const AZIT_SHOP_PROP_CATALOG = Object.freeze(
   Object.fromEntries(Object.entries(AZIT_PROP_CATALOG).filter(([, m]) => !m.compat))
@@ -249,8 +306,10 @@ export function ensureAzitPropState(state) {
   for (const id of [...new Set(state.placedProps)]) {
     if (!ownedSet.has(id)) continue;
     const meta = AZIT_PROP_CATALOG[id];
-    if (!meta || seenStage.has(meta.stageProp)) continue;
-    seenStage.add(meta.stageProp);
+    if (!meta) continue;
+    const group = propSlotGroupOf(meta);
+    if (seenStage.has(group)) continue;
+    seenStage.add(group);
     placed.push(id);
   }
   state.placedProps = placed;
@@ -279,9 +338,18 @@ export function purchaseAzitProp(state, propId) {
 
   state.ownedProps.push(propId);
 
+  // v4.3 — 같은 슬롯 그룹(업그레이드 체인 또는 무대 소품 종류)에 이미 다른 단계가 놓여 있으면
+  //        새로 산 '더 높은 단계'가 그 자리를 대신 차지한다 (현재 최고 구매 단계 자동 적용 · 이전 단계는 보유 유지).
   let autoPlaced = false;
-  const alreadyStage = state.placedProps.some((id) => AZIT_PROP_CATALOG[id]?.stageProp === meta.stageProp);
-  if (!alreadyStage) {
+  const myGroup = propSlotGroupOf(meta);
+  const placedSameGroup = state.placedProps.filter((id) => propSlotGroupOf(AZIT_PROP_CATALOG[id]) === myGroup);
+  const myTier = Number(meta.tier) || 0;
+  const higherPlaced = placedSameGroup.some((id) => (Number(AZIT_PROP_CATALOG[id]?.tier) || 0) > myTier);
+  if (placedSameGroup.length === 0) {
+    state.placedProps.push(propId);
+    autoPlaced = true;
+  } else if (!higherPlaced) {
+    state.placedProps = state.placedProps.filter((id) => !placedSameGroup.includes(id));
     state.placedProps.push(propId);
     autoPlaced = true;
   }
@@ -291,7 +359,10 @@ export function purchaseAzitProp(state, propId) {
     propId,
     prop: meta,
     autoPlaced,
-    toastMessage: `🏡 ${meta.name}이(가) 아지트에 놓였어요!`,
+    upgradedFrom: placedSameGroup.length && !higherPlaced ? placedSameGroup[0] : null,
+    toastMessage: placedSameGroup.length && !higherPlaced && myTier >= 3
+      ? `🏡 ${meta.name}(으)로 업그레이드! 아지트에 놓였어요!`
+      : `🏡 ${meta.name}이(가) 아지트에 놓였어요!`,
     ownedProps: [...state.ownedProps],
     placedProps: [...state.placedProps],
   };
@@ -316,8 +387,9 @@ export function togglePlacedProp(state, propId, forcePlaced = null) {
   const nextPlaced = typeof forcePlaced === 'boolean' ? forcePlaced : !isPlaced;
 
   if (nextPlaced && !isPlaced) {
-    // 같은 무대 소품 종류(stageProp)가 이미 배치돼 있으면 그 자리를 새 소품으로 바꾼다
-    state.placedProps = state.placedProps.filter((id) => AZIT_PROP_CATALOG[id]?.stageProp !== meta?.stageProp);
+    // 같은 슬롯 그룹(업그레이드 체인 · 같은 무대 소품 종류)이 이미 배치돼 있으면 그 자리를 새 소품으로 바꾼다
+    const myGroup = propSlotGroupOf(meta);
+    state.placedProps = state.placedProps.filter((id) => propSlotGroupOf(AZIT_PROP_CATALOG[id]) !== myGroup);
     state.placedProps.push(propId);
   } else if (!nextPlaced && isPlaced) {
     state.placedProps = state.placedProps.filter((id) => id !== propId);
@@ -381,8 +453,9 @@ export function getAzitStageProps(state) {
   const seenStage = new Set();
   const out = [];
   for (const item of list) {
-    if (seenStage.has(item.stageProp)) continue;
-    seenStage.add(item.stageProp);
+    const group = propSlotGroupOf(item);
+    if (seenStage.has(group)) continue;
+    seenStage.add(group);
     const slot = PROP_SLOTS[item.slot] || PROP_SLOTS.left_front;
     out.push({
       id: item.stageProp,
@@ -575,6 +648,7 @@ export default {
   AZIT_PROP_CATALOG,
   AZIT_SHOP_PROP_CATALOG,
   PROP_SLOTS,
+  propSlotGroupOf,
   ensureAzitPropState,
   purchaseAzitProp,
   togglePlacedProp,

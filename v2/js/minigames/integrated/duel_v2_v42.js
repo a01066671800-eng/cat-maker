@@ -458,6 +458,19 @@ body{
 .feedback-hint{font-size:11.5px;font-weight:700;color:#a1855f;line-height:1.3;text-align:center;}
 .grade-table-line{font-size:11px;font-weight:800;color:#5a3d24;background:rgba(255,248,232,.94);border:1.5px dashed #c79a5e;border-radius:12px;padding:5px 9px;text-align:center;line-height:1.35;max-width:100%;word-break:keep-all;}
 .grade-table-line[hidden]{display:none !important;}
+/* v4.3 — ⚡ 캣닢 츄르 버프 간식 +15% */
+.buff-panel{
+  width:100%;padding:6px 9px 7px;border-radius:14px;
+  background:linear-gradient(180deg,#f2fbe6 0%,#dff2c8 100%);
+  border:2px solid #8fbd62;box-shadow:0 3px 0 rgba(70,110,30,.25);
+  display:flex;flex-direction:column;gap:2px;align-items:center;
+}
+.buff-panel[hidden]{display:none !important;}
+.buff-row{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;}
+.buff-chip{font-size:12px;font-weight:900;color:#2f5d22;background:#fffaf0;border:1.5px solid #9fc47e;border-radius:999px;padding:2px 8px;white-space:nowrap;}
+.buff-num{font-size:12px;font-weight:900;color:#2f5d22;white-space:nowrap;}
+.buff-used-line{font-size:11.5px;font-weight:900;color:#2f5d22;background:#eef7e2;border:1.5px solid #9fc47e;border-radius:999px;padding:3px 10px;text-align:center;}
+.buff-used-line[hidden]{display:none !important;}
 `;
 const GAME_HTML = `<div id="app">
   <div id="stage">
@@ -546,6 +559,14 @@ const GAME_HTML = `<div id="app">
           <div id="rivalRow" class="rival-row"></div>
         </div>
 
+        <div class="buff-panel" id="buffPanel" data-duel-buff-chip="1" hidden>
+          <div class="panel-cap">대결 준비 버프</div>
+          <div class="buff-row">
+            <span class="buff-chip" id="buffChip">⚡ 캣닢 츄르 +15%</span>
+            <span class="buff-num" id="buffNum">공격 파워 100 → 115 (+15%)</span>
+          </div>
+        </div>
+
         <div class="grade-table-line" id="gradeTableLine" data-grade-table="1" hidden></div>
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 대결 시작</button>
         <div class="tiny-note">청기백기 한 판 · 하트 5개 · 링이 닫힐 때 누르면 퍼펙트!</div>
@@ -581,6 +602,7 @@ const GAME_HTML = `<div id="app">
             <div class="stat-val" id="statHearts">4</div>
           </div>
         </div>
+        <div class="buff-used-line" id="buffUsedLine" data-duel-buff-used="1" hidden></div>
         <button id="confirmBtn" class="big-btn next-btn" type="button">✅ 결과 확인 · 돌아가기</button>
         <div class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
       </div>
@@ -723,6 +745,7 @@ const elRankBadge = $('rankBadge'), elRankTitle = $('rankTitle');
 const elResultRivalImg = $('resultRivalImg'), elResultRivalText = $('resultRivalText');
 const elStatMaxCombo = $('statMaxCombo'), elStatPerfect = $('statPerfect'), elStatHearts = $('statHearts');
 const elConfirmBtn = $('confirmBtn');
+const elBuffPanel = $('buffPanel'), elBuffChip = $('buffChip'), elBuffNum = $('buffNum'), elBuffUsedLine = $('buffUsedLine');
 const dockBtns = Array.from(root.querySelectorAll('.act-btn'));
 
 // ---------------------------------------------------------------- assets
@@ -971,6 +994,10 @@ let time = 0;              // animation clock (slow-mo aware; frozen during hits
 let lastTs = 0;
 
 let hearts = MAX_HEARTS, rivalHp = 0, rivalMaxHp = 0;
+// v4.3 — ⚡ 매운 캣닢 츄르 버프: 영역 다툼 1판 공격 파워/데미지 +15%
+const buffFight = !!mctx.buffFight;
+const buffPct = buffFight ? (Number(mctx.buffPercent) || 15) : 0;
+let buffDmgCarry = 0;
 let combo = 0, maxCombo = 0, perfects = 0, hitsTaken = 0, successes = 0, moves = 0, moveIdx = 0;
 let roundT = 0, gapT = 0, lastType = null;
 let hitstop = 0;
@@ -1007,6 +1034,15 @@ function weightedPick(w) {
   let r = Math.random(), acc = 0;
   for (const k of ACTION_KEYS) { acc += w[k] || 0; if (r <= acc) return k; }
   return 'attack';
+}
+// v4.3 — 버프 활성 시 공격 데미지 +15% (소수점 누적 후 내림 → 한 판 전체가 정확히 +15%)
+function applyRivalDamage(base) {
+  if (!buffFight) { rivalHp = Math.max(0, rivalHp - base); return; }
+  buffDmgCarry += base * (1 + buffPct / 100);
+  const dmg = Math.floor(buffDmgCarry + 1e-9);
+  if (dmg <= 0) return;
+  buffDmgCarry -= dmg;
+  rivalHp = Math.max(0, rivalHp - dmg);
 }
 
 // ---------------------------------------------------------------- audio toggle
@@ -1360,7 +1396,7 @@ function resolveMove(outcome) {
   if (outcome === 'hold') {
     // ✋ 기다려! 성공 — 참았다! 반격 찬스! (bonus dmg 1 + combo 1 + guaranteed counter opening)
     successes++; combo++; if (combo > maxCombo) maxCombo = combo;
-    rivalHp = Math.max(0, rivalHp - 1);
+    applyRivalDamage(1);
     updateHud(); popCombo(); plateHurt();
     camPunch = Math.max(camPunch, 0.5);
     R.mode = 'stagger'; R.t = 0; R.dur = 0.62;
@@ -1380,7 +1416,7 @@ function resolveMove(outcome) {
     const perfect = outcome === 'perfect';
     const type = tele.type;
     successes++; combo++; if (combo > maxCombo) maxCombo = combo; if (perfect) perfects++;
-    rivalHp = Math.max(0, rivalHp - (perfect ? 2 : 1));
+    applyRivalDamage(perfect ? 2 : 1);
     updateHud(); popCombo(); plateHurt();
     hitstop = Math.max(hitstop, perfect ? 0.065 : 0.038);
     camPunch = Math.max(camPunch, perfect ? 1 : 0.35);
@@ -1492,7 +1528,7 @@ function mashHit() {
   finisher.hits++;
   const m = metrics(); const s = m.s;
   combo++; if (combo > maxCombo) maxCombo = combo;
-  rivalHp = Math.max(0, rivalHp - 1);
+  applyRivalDamage(1);
   updateHud(); popCombo(); plateHurt();
   const fx = m.rx - 4 * s + rand(-14, 14) * s, fy = m.rcy + rand(-10, 10) * s;
   addImpact('fx_paw', fx, fy, { size: (118 + finisher.hits * 8) * s, dur: 0.34, rot: rand(-0.35, 0.35) });
@@ -1579,6 +1615,11 @@ function showResult(won) {
   elStatMaxCombo.textContent = String(maxCombo);
   elStatPerfect.textContent = String(perfects);
   elStatHearts.innerHTML = hearts + '<small> / ' + MAX_HEARTS + '</small>';
+  // v4.3 — 버프 간식 적용 결과 표시 (한 판 한정 · 결과 확인 후 자동 소모)
+  if (buffFight && elBuffUsedLine) {
+    elBuffUsedLine.hidden = false;
+    elBuffUsedLine.textContent = `${mctx.buffChip || '⚡ 캣닢 츄르 +15%'} 적용 — 이번 판 한정 · 자동 소모`;
+  }
   container.dataset.v42Phase = 'result';
   container.dataset.v42Grade = rank.key;
   container.dataset.v42Won = won ? '1' : '0';
@@ -2402,14 +2443,16 @@ function bindUI() {
     if (state !== 'result' || !resultInfo) return;
     const st = STAGES[resultInfo.stage];
     const baseScore = (resultInfo.won ? 1000 : 0) + st.hp * 40 + resultInfo.maxCombo * 25 + resultInfo.perfects * 30 + resultInfo.hearts * 20 - resultInfo.hitsTaken * 25;
+    const buffScore = buffFight ? Math.round(baseScore * (buffPct / 100)) : 0;
     finishGame({
-      score: Math.max(0, Math.round(baseScore)),
+      score: Math.max(0, Math.round(baseScore + buffScore)),
       grade: resultInfo.rank,
       gradeTitle: resultInfo.rankTitle,
       bonus: {
         won: resultInfo.won, maxCombo: resultInfo.maxCombo, perfects: resultInfo.perfects,
         hearts: resultInfo.hearts, hitsTaken: resultInfo.hitsTaken, rival: resultInfo.rival,
         rivalTitle: resultInfo.rivalTitle, stage: resultInfo.stage, rivalHp: st.hp,
+        buffFight, buffPct, buffScore, baseScore: Math.round(baseScore),
       },
       stats: { wild: 1 },
     });
@@ -2436,6 +2479,19 @@ function boot() {
       gt.hidden = false;
       container.dataset.gradeTable = txt;
     }
+  }
+  // v4.3 — ⚡ 캣닢 츄르 버프 활성 시 시작 화면에 버프 칩 + 실제 공격 파워 상승 숫자 표시
+  if (buffFight && elBuffPanel) {
+    elBuffPanel.hidden = false;
+    const chipTxt = mctx.buffChip || '⚡ 캣닢 츄르 +15%';
+    const baseP = Number(mctx.buffPowerBase) || 100;
+    const buffedP = Number(mctx.buffPowerBuffed) || Math.round(baseP * (1 + buffPct / 100));
+    const numTxt = `공격 파워 ${baseP} → ${buffedP} (+${buffPct}%)`;
+    if (elBuffChip) elBuffChip.textContent = chipTxt;
+    if (elBuffNum) elBuffNum.textContent = numTxt;
+    container.dataset.duelBuff = '1';
+    container.dataset.duelBuffChip = chipTxt;
+    container.dataset.duelBuffPower = `${baseP}->${buffedP}`;
   }
   container.dataset.v42Phase = 'loading';
   /* v4.2 — 품종은 게임 상태(mctx)에서 고정 */

@@ -10,6 +10,8 @@ import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 import { REPEAT_CONSUMABLES, seasonLabelOf } from './food_and_sink_economy.js';
 // v4.0 — 엽전 보유 상한 9999 (구역 민원·대형 아지트 목표 180~950엽전 대비) — 상한 값의 단일 소스는 district_requests_and_stories_v40.js
 import { COIN_CAP_V40 } from './district_requests_and_stories_v40.js';
+// v4.3 — 아지트 3단계 업그레이드(Lv.2 보유 시 Lv.3 20% 업그레이드 할인) 단일 원본
+import { getUpgradeDiscountRate } from '../data/azit_upgrade_chains_v43.js';
 
 export const SHOP_CATEGORIES = Object.freeze({
   ESSENTIAL: 'essential', // 생존 필수재 — 저가 유지, 광고 강제 없음
@@ -42,6 +44,9 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   item_goat_milk: 35,
   item_salmon_steak: 55,
   item_catnip_ball: 90,
+  // v4.3 — 대회·대결 준비 버프 간식 2종 (사용 시 다음 한 판 +15% 버프)
+  item_catnip_churu: 40,
+  item_flower_jelly: 40,
   toy_wool_mouse: 45,
   toy_pheasant_wand: 70,
   toy_laser_pointer: 110,
@@ -52,6 +57,10 @@ export const SHOP_PRICE_TABLE = Object.freeze({
   decor_hanji_lamp: 130,
   decor_ceramic_fountain: 145,
   decor_cat_tower_mini: 150,
+  // v4.3 — 아지트 3단계 업그레이드 Lv.3 신상 3종 (Lv.2 보유 시 20% 업그레이드 할인)
+  decor_cloud_blanket: 250,
+  decor_hammock_tower: 340,
+  decor_spring_fountain: 290,
   // 앨범 프레임 (영구 해금)
   frame_hanji_gold: 75,
   frame_polaroid_star: 115,
@@ -181,7 +190,11 @@ export function getItemPrice(itemId, state = {}) {
   }
   if (def.source === 'extra') {
     const discount = state?.modifiers?.shopDiscountRate || 0;
-    return Math.max(0, Math.min(COIN_CAP, Math.round(base * (1 - discount))));
+    let price = Math.round(base * (1 - discount));
+    // v4.3 — 아지트 3단계 업그레이드: Lv.2 보유 시 Lv.3 20% 할인 (화면 표시가와 실제 차감액이 같이 움직인다)
+    const upDiscount = getUpgradeDiscountRate(state, itemId);
+    if (upDiscount > 0) price = Math.round(price * (1 - upDiscount));
+    return Math.max(0, Math.min(COIN_CAP, price));
   }
   // v2.6 반복 소비처는 정가 (영양 사료 22 · 수제 츄르 16 · 황태 트릿 26 · 계절 소모품 36~42 · 선물 키트 30)
   return base;
@@ -191,7 +204,12 @@ export function getItemPrice(itemId, state = {}) {
 export function isItemOwned(itemId, state = {}) {
   const def = SHOP_CATALOG[itemId];
   if (!def || !def.oneTime) return false;
-  if (def.source === 'extra') return (state?.decor || []).includes(itemId === 'decor_cat_tower_mini' ? 'cat_tower' : itemId);
+  if (def.source === 'extra') {
+    // v4.3 — v3.4 아지트 소품은 ownedProps 가 단일 보유 목록이다 (구 세이브 decor 배열도 함께 본다)
+    if (Array.isArray(state?.ownedProps) && state.ownedProps.includes(itemId)) return true;
+    const key = itemId === 'decor_cat_tower_mini' ? 'cat_tower' : itemId;
+    return (state?.decor || []).includes(key) || (state?.decor || []).includes(itemId);
+  }
   if (def.source === 'frame') return (state?.ownedShopItems || []).includes(itemId);
   return false;
 }
@@ -218,6 +236,9 @@ export function getShopDisplayList(state = {}, shopTab = null) {
         owned,
         canAfford: !owned && (state?.coins ?? 0) >= price,
         qty: item.oneTime ? 0 : state?.inventory?.[item.id] || 0,
+        // v4.3 — 업그레이드 할인 표시용 (Lv.2 보유 시 Lv.3 20% 할인)
+        upgradeDiscountRate: getUpgradeDiscountRate(state, item.id),
+        basePrice: Math.min(COIN_CAP, Number(SHOP_PRICE_TABLE[item.id]) || 0),
       };
     });
 }

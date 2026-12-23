@@ -240,6 +240,13 @@ import {
   buildMovedAwayEnding,
   ensureHouseholdStrainState,
 } from './moved_away_v42.js';
+// v4.3 — 대회·대결 준비 버프 간식(activeBuffs)·특식 방치 -1주 회복
+import {
+  ensureActiveBuffs,
+  activateBuff,
+  consumeBuff,
+  recoverNeglectWeeks,
+} from './buff_snacks_v43.js';
 /** v3.1 — 미니게임 스탯 보상에 적용하는 52주 성장 페이스 배율(직접 플레이 최소 +1, ⚡ 건드리뛰기 35%는 반올림 결과가 0이면 미지급) */
 const V31_MINIGAME_PACE_FACTOR = 0.14;
 
@@ -639,6 +646,7 @@ export class Engine extends GameLoopStateMachine {
   /** 보유한 특별 간식·장난감·반복 소비처 사용 (간식은 1개 소모, 장난감은 재사용) */
   useItem(itemId) {
     const s = this.state;
+    ensureActiveBuffs(s);
     // v2.6 — 반복 소비처(영양 사료·수제 간식·계절 소모품·이웃 선물 키트) 사용
     const repeatItem = REPEAT_CONSUMABLES[itemId];
     if (repeatItem) {
@@ -646,10 +654,18 @@ export class Engine extends GameLoopStateMachine {
       if (ownedRepeat <= 0) return { ok: false, reason: 'NO_ITEM' };
       s.inventory[itemId] = ownedRepeat - 1;
       applyConsumableEffects(s, repeatItem);
+      // v4.3 — 수제 간식 특식도 방치 누적 -1주 회복 (0 하한 · 있을 때만)
+      let neglect = { recovered: 0, before: Math.max(0, Number(s.neglectWeeks) || 0), after: Math.max(0, Number(s.neglectWeeks) || 0) };
+      if (repeatItem.category === 'snack' || repeatItem.neglectRecover) {
+        neglect = recoverNeglectWeeks(s, repeatItem.neglectRecover || 1);
+      }
       if (repeatItem.category === 'food' || repeatItem.category === 'snack') bumpQuests(s.quests, 'care.feed');
       const freshRepeat = evaluateAlbum(s);
       this.save();
-      return { ok: true, item: repeatItem, category: repeatItem.category, left: s.inventory[itemId], newAlbum: freshRepeat };
+      return {
+        ok: true, item: repeatItem, category: repeatItem.category, left: s.inventory[itemId], newAlbum: freshRepeat,
+        neglectRecovered: neglect.recovered, neglectBefore: neglect.before, neglectAfter: neglect.after,
+      };
     }
     const item = shopItemById(itemId);
     if (!item || item.category === 'decor') return { ok: false, reason: 'NOT_USABLE' };
@@ -661,11 +677,36 @@ export class Engine extends GameLoopStateMachine {
       s.stats.stamina = clamp(s.stats.stamina + item.staminaHeal, 0, 100);
     }
     if (item.moodDelta) s.mood = clamp(s.mood + item.moodDelta);
+    // v4.3 — 특식: 배부름 상승 + 방치 누적 -1주 회복 (있을 때만 안내 · 최대 0 하한)
+    let fullGain = 0;
+    if (item.fullDelta) {
+      const beforeFull = Number(s.needs?.full) || 0;
+      s.needs.full = clamp(beforeFull + Number(item.fullDelta), 0, 100);
+      fullGain = Math.round(s.needs.full - beforeFull);
+    }
+    let neglect = { recovered: 0, before: Math.max(0, Number(s.neglectWeeks) || 0), after: Math.max(0, Number(s.neglectWeeks) || 0) };
+    if (item.neglectRecover) neglect = recoverNeglectWeeks(s, item.neglectRecover);
+    // v4.3 — 대회·대결 준비 버프 간식: 사용 즉시 state.activeBuffs[buff] = true
+    let buffDef = null;
+    if (item.buff && item.category === 'consumable') buffDef = activateBuff(s, item.buff);
     if (item.category === 'consumable') bumpQuests(s.quests, 'care.feed');
     else bumpQuests(s.quests, 'care.play_toy');
     const fresh = evaluateAlbum(s);
     this.save();
-    return { ok: true, item, category: item.category, left: s.inventory[item.id] || 0, newAlbum: fresh };
+    return {
+      ok: true, item, category: item.category, left: s.inventory[item.id] || 0, newAlbum: fresh,
+      fullGain,
+      neglectRecovered: neglect.recovered, neglectBefore: neglect.before, neglectAfter: neglect.after,
+      buffActivated: !!buffDef, buff: item.buff || null, buffChip: buffDef ? buffDef.chipText : null,
+    };
+  }
+
+  /** v4.3 — 한 판(영역 다툼·타이틀전)이 끝나면 활성 버프 간식을 소모한다 */
+  consumeActiveBuff(buffId) {
+    const s = this.state;
+    const consumed = consumeBuff(s, buffId);
+    if (consumed) this.save();
+    return consumed;
   }
 
   /** v2.6 — 돌봄 시트·상점 공용 사료/간식 공급 현황 (엽전 부족 시에만 시트 내부 광고 노출) */

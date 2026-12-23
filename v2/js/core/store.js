@@ -215,6 +215,7 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     trophies: [], // 길냥이 타이틀전 트로피 [{ id, season, seasonLabel, eventId, eventName, eventIcon, rank, medal, medalIcon, tier, score, coins, fame, week, at }]
     harvestContests: [], // 길냥이 타이틀전 참가 기록
     titleMatchSeasons: {}, // 계절별 타이틀전 출전 기록 { spring: { season, week, eventId, eventName, rank, medal, tier, score, at } } — 한 계절 1회 · 1종목 잠금
+    activeBuffs: { fight: false, charm: false }, // v4.3 — 대회·대결 준비 버프 간식(⚡ 캣닢 츄르·🌸 꽃향기 젤리) 활성 상태 (한 판 끝나면 자동 소모)
     musaExpeditions: [], // 영역 확장 기록
     musaExpedition: null, // 진행 중 영역 확장 { courseId, week, startedAt }
     freeFoodWeeks: 0, // 전설의 벨라 '4주간 사료비 0엽전' 남은 주 수
@@ -438,6 +439,9 @@ export function loadState() {
     if (!Array.isArray(merged.musaExpeditions)) merged.musaExpeditions = [];
     if (!('musaExpedition' in merged)) merged.musaExpedition = null;
     if (typeof merged._lastSeniorVisitIdx !== 'number') merged._lastSeniorVisitIdx = -1;
+    // v4.3 — 대회·대결 준비 버프 간식 활성 상태 필드 보정(옛 세이브 호환 · 없어도 에러 0)
+    if (!merged.activeBuffs || typeof merged.activeBuffs !== 'object') merged.activeBuffs = { fight: false, charm: false };
+    else merged.activeBuffs = { fight: !!merged.activeBuffs.fight, charm: !!merged.activeBuffs.charm };
     // v3.4 아지트 소품 배치 필드 보정 — 옛 세이브에 ownedProps 가 없을 때만 decor 에서 한 번 이전한다
     if (Array.isArray(parsed.ownedProps) && Array.isArray(parsed.placedProps)) {
       merged.ownedProps = parsed.ownedProps;

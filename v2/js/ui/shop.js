@@ -7,8 +7,12 @@ import { APP_VERSION } from '../core/version.js';
 import { SHOP_TABS, getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
 // v4.0 — 대형 아지트 목표 5종(180~950엽전)
 import { LONG_TERM_SHOP_GOALS_V40, ensureShopGoalsState } from '../core/district_requests_and_stories_v40.js';
-// v4.2.2 — 상점에서 아지트 소품 '놓아보기' 미리보기 바로 열기
-import { openAzitDecorModal } from './azit_decor_ui_v34.js';
+// v4.2.2 — 상점에서 아지트 소품 '놓아보기' 미리보기 바로 열기 · v4.3 수채화 파츠·3단계 업그레이드
+import { openAzitDecorModal, AZIT_PROP_ART_SRC } from './azit_decor_ui_v34.js';
+import { AZIT_PROP_CATALOG } from '../stage/azit_prop_placement_v34.js';
+import { AZIT_UPGRADE_CHAINS_V43, getUpgradeChainProgress, upgradeChainOfProp } from '../data/azit_upgrade_chains_v43.js';
+// v4.3 — 대회·대결 준비 버프 간식 활성/대기 표시
+import { ensureActiveBuffs, BUFF_SNACKS_V43 } from '../core/buff_snacks_v43.js';
 
 const SHOP_TAB_LIST = [...SHOP_TABS, { id: 'goals', label: '🏡 아지트 목표' }];
 const GOAL_ICON = {
@@ -55,13 +59,30 @@ function effectChips(item) {
   }
   if (item.statDelta?.stamina) chips.push(`체력 ${item.statDelta.stamina > 0 ? '+' : ''}${item.statDelta.stamina}`);
   if (item.staminaHeal) chips.push(`체력 ${item.staminaHeal > 0 ? '+' : ''}${item.staminaHeal}`);
+  if (item.fullDelta) chips.push(`배부름 +${item.fullDelta}`);
   if (item.moodDelta) chips.push(`기분 +${item.moodDelta}`);
+  // v4.3 — 특식 방치 회복 · 버프 간식 효과를 상점 카드에 그대로 보여 준다
+  if (item.neglectRecover) chips.push(`방치 -${item.neglectRecover}주 회복`);
+  if (item.buff) {
+    const bdef = BUFF_SNACKS_V43[item.buff];
+    chips.push(bdef ? `${bdef.icon} ${bdef.targetLabel} +${Math.round(bdef.percent * 100)}%` : `버프 +${item.buffPercent || 15}%`);
+  }
   return chips.join(' · ');
+}
+
+/** 아지트 소품 수채화 투명 파츠 — 상점 썸네일용 (v4.3 Lv.3 신상 3종 포함) */
+function decorArtOf(item) {
+  if (!item) return null;
+  const meta = AZIT_PROP_CATALOG[item.id];
+  const stageProp = meta && meta.stageProp;
+  if (stageProp && AZIT_PROP_ART_SRC[stageProp]) return AZIT_PROP_ART_SRC[stageProp];
+  return propArt(SHOP_PROP_KEY[item.id] || '');
 }
 
 export function openShop(shell) {
   const e = shell.engine;
   const s = e.state;
+  ensureActiveBuffs(s);
   let tab = 'decor';
 
   const tabsEl = el('div', { class: 'shop-tabs' });
@@ -151,6 +172,191 @@ export function openShop(shell) {
     });
   }
 
+  /** v4.3 — 상점 카드 1장 (소품·특식·버프 간식 공용) */
+  function makeShopItemCard(item) {
+    const art = decorArtOf(item);
+    const qty = item.oneTime ? 0 : s.inventory[item.id] || 0;
+    const price = item.displayPrice;
+    const owned = item.owned;
+    const isDecor = item.source === 'extra' && item.rawCategory === 'decor';
+    const buffDef = item.buff ? BUFF_SNACKS_V43[item.buff] : null;
+    const buffActive = !!(buffDef && s.activeBuffs && s.activeBuffs[buffDef.id]);
+    const buyBtn = el('button', {
+      class: `btn small ${owned ? 'ghost' : 'primary'} si-buy`,
+      text: owned ? '보유 중' : `${price}🪙 구입`,
+      'data-price': String(price),
+      'data-shop-id': item.id,
+      disabled: owned ? true : undefined,
+      onclick: () => {
+        if (owned) return;
+        buyByDef(item, buyBtn);
+      },
+    });
+    // v4.3 — 보유 중인 버프 간식을 카드에서 바로 사용
+    const useBtn = buffDef && qty > 0
+      ? el('button', {
+          type: 'button',
+          class: 'btn small primary si-use-buff',
+          'data-use-buff': item.id,
+          text: `${buffDef.icon} 사용`,
+          onclick: () => {
+            const res = e.useItem(item.id);
+            if (!res || !res.ok) {
+              shell.toast('지금은 쓸 수 없어요.');
+            } else {
+              shell.toast(`${buffDef.icon} ${item.name} 사용! ${buffDef.chipText} 버프 활성!`, 2200);
+              shell.announceAlbum(res.newAlbum || []);
+            }
+            shell.refresh();
+            draw();
+          },
+        })
+      : null;
+    const actions = [buyBtn, tryBtnFor(item), useBtn].filter(Boolean);
+    return el('div', { class: `shop-item${owned ? ' owned' : ''}`, 'data-shop-id': item.id, 'data-price': String(price) }, [
+      el('div', { class: 'si-top' }, [
+        el('span', { class: `ico${art ? ' si-art' : ''}`, 'data-art': art || null }, [
+          art ? el('img', { src: assetUrl(art), alt: item.name, loading: 'lazy' }) : item.icon || ITEM_ICON[item.id] || '🎁',
+        ]),
+        el('b', { text: item.name }),
+        qty > 0 ? el('span', { class: 'si-qty', text: `×${qty}` }) : null,
+      ]),
+      el('div', { class: 'si-desc', text: item.desc || item.description || '' }),
+      el('div', { class: 'si-fx', text: effectChips(item) }),
+      buffDef
+        ? el('div', {
+            class: `si-buff-status${buffActive ? ' is-active' : ''}`,
+            'data-buff-status': buffDef.id,
+            'data-active': buffActive ? '1' : '0',
+            text: buffActive ? `${buffDef.chipText} 버프 활성 중!` : `버프 대기 중 — 사용하면 다음 한 판 ${buffDef.percentLabel} ↑`,
+          })
+        : null,
+      el('div', { class: 'si-actions' }, actions),
+    ]);
+  }
+
+  function tryBtnFor(item) {
+    const isDecor = item.source === 'extra' && item.rawCategory === 'decor';
+    if (!isDecor) return null;
+    return el('button', {
+      type: 'button',
+      class: 'btn small ghost si-tryon',
+      text: '👀 놓아보기',
+      'data-shop-tryon-decor': item.id,
+      onclick: (ev) => {
+        ev.stopPropagation();
+        openDecorFromShop(item.id);
+      },
+    });
+  }
+
+  /** v4.3 — 아지트 3단계 업그레이드 체인 3종 (Lv.1 → Lv.2 → Lv.3 진행도 + 수채화 썸네일 + 구매/업그레이드) */
+  function drawDecorChains(host) {
+    host.appendChild(
+      el('div', { class: 'v43-upgrades-head' }, [
+        el('span', { class: 'v43-upgrades-title', text: '🏡 아지트 3단계 업그레이드' }),
+        el('span', { class: 'v43-upgrades-sub', text: 'Lv.1 → Lv.2 → Lv.3 · Lv.2 보유 시 Lv.3 20% 할인' }),
+      ])
+    );
+    const display = getShopDisplayList(s, 'decor');
+    const byId = Object.fromEntries(display.map((it) => [it.id, it]));
+    for (const chain of AZIT_UPGRADE_CHAINS_V43) {
+      const prog = getUpgradeChainProgress(s, chain.id);
+      const card = el('div', {
+        class: `v43-chain-card v43-shop-chain${prog.highestOwnedTier >= 3 ? ' is-max' : ''}`,
+        'data-upgrade-chain': chain.id,
+        'data-highest-tier': String(prog.highestOwnedTier),
+        'data-placed-tier': String(prog.placedTier),
+        'data-next-tier': prog.nextTier ? String(prog.nextTier) : '',
+      });
+      card.appendChild(
+        el('div', { class: 'v43-chain-head' }, [
+          el('span', { class: 'v43-chain-name', text: `${chain.icon} ${chain.label}` }),
+          el('span', {
+            class: 'v43-chain-lv',
+            'data-chain-level': chain.id,
+            text: prog.highestOwnedTier >= 3 ? 'Lv.3 최고 단계 완성 🏆' : `Lv.${prog.highestOwnedTier} 보유 → Lv.${prog.nextTier} 업그레이드 가능`,
+          }),
+        ])
+      );
+      const track = el('div', { class: 'v43-tier-track', 'data-tier-track': chain.id });
+      chain.tiers.forEach((t, idx) => {
+        if (idx > 0) track.appendChild(el('span', { class: 'v43-tier-arrow', text: '→' }));
+        const ownedTier = !!prog.owned[t.tier];
+        const placedTier = prog.placedTier === t.tier;
+        const item = t.id ? byId[t.id] : null;
+        const price = item ? item.displayPrice : 0;
+        const discounted = !!(item && item.upgradeDiscountRate > 0);
+        const node = el('div', {
+          class: `v43-tier-node${ownedTier ? ' is-owned' : ''}${placedTier ? ' is-placed' : ''}${prog.nextTier === t.tier ? ' is-next' : ''}`,
+          'data-tier-node': String(t.tier),
+          'data-tier-id': t.id || '',
+          'data-owned': ownedTier ? '1' : '0',
+          'data-placed': placedTier ? '1' : '0',
+        });
+        node.appendChild(el('span', { class: 'tn-lv', text: `Lv.${t.tier}${t.tier === 1 ? ' 기본' : ''}` }));
+        const artSrc = item ? decorArtOf(item) : null;
+        if (artSrc) {
+          node.appendChild(el('span', { class: 'tn-thumb' }, [el('img', { src: assetUrl(artSrc), alt: t.name, 'data-tier-thumb': t.id })]));
+        } else {
+          node.appendChild(el('span', { class: 'tn-ico', text: t.icon || chain.icon }));
+        }
+        node.appendChild(el('span', { class: 'tn-name', text: t.name }));
+        let statusText;
+        if (t.tier === 1) statusText = '기본';
+        else if (ownedTier) statusText = placedTier ? '배치 중' : '보유 중';
+        else if (discounted) statusText = `${t.price}🪙 → ${price}🪙 (-20%)`;
+        else statusText = `${price}🪙`;
+        node.appendChild(
+          el('span', {
+            class: `tn-status${discounted ? ' is-deal' : ''}`,
+            'data-tier-status': t.id || 'lv1',
+            'data-price': t.id ? String(price) : '0',
+            text: statusText,
+          })
+        );
+        track.appendChild(node);
+      });
+      card.appendChild(track);
+
+      const actRow = el('div', { class: 'v43-shop-row' });
+      for (const t of chain.tiers.filter((x) => x.id)) {
+        const item = byId[t.id];
+        if (!item) continue;
+        const owned = item.owned;
+        const price = item.displayPrice;
+        const discounted = item.upgradeDiscountRate > 0;
+        const buyLabel = owned ? '보유 중' : discounted ? `${price}🪙 업그레이드` : `${price}🪙 구입`;
+        const buyBtn = el('button', {
+          type: 'button',
+          class: `btn small ${owned ? 'ghost' : 'primary'} si-buy`,
+          'data-shop-id': item.id,
+          'data-price': String(price),
+          'data-discount': discounted ? '20' : '0',
+          disabled: owned ? true : undefined,
+          text: buyLabel,
+          onclick: () => {
+            if (owned) return;
+            buyByDef(item, buyBtn);
+          },
+        });
+        const tryBtn = el('button', {
+          type: 'button',
+          class: 'si-try-mini',
+          'data-shop-tryon-decor': item.id,
+          text: '👀 놓아보기',
+          onclick: (ev) => {
+            ev.stopPropagation();
+            openDecorFromShop(item.id);
+          },
+        });
+        actRow.appendChild(el('div', { class: 'v43-shop-tier-act', 'data-tier': String(t.tier), 'data-shop-id': item.id }, [buyBtn, tryBtn]));
+      }
+      card.appendChild(actRow);
+      host.appendChild(card);
+    }
+  }
+
   function draw() {
     drawTabs();
     clear(body);
@@ -195,7 +401,6 @@ export function openShop(shell) {
       return;
     }
 
-    const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
     // v4.2.2 — 소품 탭 상단: 아지트 미리보기(놓아보기) 바로 열기
     if (tab === 'decor') {
       body.appendChild(
@@ -214,52 +419,39 @@ export function openShop(shell) {
         ])
       );
     }
-    for (const item of getShopDisplayList(s, tab)) {
-      const art = propArt(SHOP_PROP_KEY[item.id] || '');
-      const qty = item.oneTime ? 0 : s.inventory[item.id] || 0;
-      const price = item.displayPrice;
-      const owned = item.owned;
-      const isDecor = item.source === 'extra' && item.rawCategory === 'decor';
-      const buyBtn = el('button', {
-        class: `btn small ${owned ? 'ghost' : 'primary'} si-buy`,
-        text: owned ? '보유 중' : `${price}🪙 구입`,
-        'data-price': String(price),
-        'data-shop-id': item.id,
-        disabled: owned ? true : undefined,
-        onclick: () => {
-          if (owned) return;
-          buyByDef(item, buyBtn);
-        },
-      });
-      // v4.2.2 — 구매 전 미리보기(놓아보기) 바로가기
-      const tryBtn = isDecor
-        ? el('button', {
-            type: 'button',
-            class: 'btn small ghost si-tryon',
-            text: '👀 놓아보기',
-            'data-shop-tryon-decor': item.id,
-            onclick: (ev) => {
-              ev.stopPropagation();
-              openDecorFromShop(item.id);
-            },
-          })
-        : null;
-      grid.appendChild(
-        el('div', { class: `shop-item${owned ? ' owned' : ''}`, 'data-shop-id': item.id, 'data-price': String(price) }, [
-          el('div', { class: 'si-top' }, [
-            el('span', { class: `ico${art ? ' si-art' : ''}`, 'data-art': art || null }, [
-              art ? el('img', { src: assetUrl(art), alt: item.name, loading: 'lazy' }) : item.icon || ITEM_ICON[item.id] || '🎁',
-            ]),
-            el('b', { text: item.name }),
-            qty > 0 ? el('span', { class: 'si-qty', text: `×${qty}` }) : null,
-          ]),
-          el('div', { class: 'si-desc', text: item.desc || item.description || '' }),
-          el('div', { class: 'si-fx', text: effectChips(item) }),
-          el('div', { class: 'si-actions' }, [buyBtn, tryBtn]),
-        ])
+
+    if (tab === 'decor') {
+      // v4.3 — 3단계 업그레이드 체인 3종(Lv.1→2→3) + 기존 장식 소품 3종
+      drawDecorChains(body);
+      body.appendChild(
+        el('div', { class: 'v43-shop-section', 'data-shop-section': 'decor-extras', text: '🪴 장식 소품 — 기존 3종 그대로 유지' })
       );
+      const decorOnly = getShopDisplayList(s, 'decor').filter((it) => !upgradeChainOfProp(it.id));
+      const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
+      for (const item of decorOnly) grid.appendChild(makeShopItemCard(item));
+      body.appendChild(grid);
+    } else if (tab === 'consumable') {
+      // v4.3 — 방치 회복·컨디션 특식 / 대회·대결 준비 버프 간식 구역 분리
+      const list = getShopDisplayList(s, tab);
+      const meals = list.filter((it) => !it.buff);
+      const buffs = list.filter((it) => !!it.buff);
+      body.appendChild(
+        el('div', { class: 'v43-shop-section', 'data-shop-section': 'special-meals', text: '🍽️ 방치 회복 · 컨디션 특식 — 사용 시 방치 누적 -1주 회복' })
+      );
+      const gridMeals = el('div', { class: 'shop-grid shop-tab-' + tab });
+      for (const item of meals) gridMeals.appendChild(makeShopItemCard(item));
+      body.appendChild(gridMeals);
+      body.appendChild(
+        el('div', { class: 'v43-shop-section', 'data-shop-section': 'buff-snacks', text: '⚡🌸 대회 · 대결 준비 버프 간식 — 사용하면 다음 한 판 +15%' })
+      );
+      const gridBuffs = el('div', { class: 'shop-grid shop-tab-' + tab + ' shop-tab-buffs' });
+      for (const item of buffs) gridBuffs.appendChild(makeShopItemCard(item));
+      body.appendChild(gridBuffs);
+    } else {
+      const grid = el('div', { class: 'shop-grid shop-tab-' + tab });
+      for (const item of getShopDisplayList(s, tab)) grid.appendChild(makeShopItemCard(item));
+      body.appendChild(grid);
     }
-    body.appendChild(grid);
 
     // 보유한 특별 간식·장난감·v2.6 반복 소비처 — 바로 사용
     const ownedExtra = Object.values(getShopDisplayList(s))
@@ -282,7 +474,14 @@ export function openShop(shell) {
                 const res = e.useItem(item.id);
                 if (!res.ok) shell.toast('지금은 쓸 수 없어요.');
                 else {
-                  shell.toast(`${item.name} 사용! ${item.rawCategory === 'toy' ? '신나게 놀았어요.' : `남은 수량 ${res.left}개`}`);
+                  const extra = [];
+                  if (res.neglectRecovered) extra.push(`방치 누적 -${res.neglectRecovered}주 회복!`);
+                  const bdef = item.buff ? BUFF_SNACKS_V43[item.buff] : null;
+                  if (bdef && res.buffActivated) extra.push(`${bdef.chipText} 활성!`);
+                  shell.toast(
+                    `${item.name} 사용!${extra.length ? ' ' + extra.join(' · ') : ''} ${item.rawCategory === 'toy' ? '신나게 놀았어요.' : `남은 수량 ${res.left}개`}`,
+                    2200
+                  );
                   shell.announceAlbum(res.newAlbum || []);
                 }
                 refreshAll();

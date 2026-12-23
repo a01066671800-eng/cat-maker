@@ -6,6 +6,8 @@
 //    수채화 그림 + 2택 선택 순간으로 교체 (작은 돌봄 가중치·기질 시드 보너스)
 //  · 통합 모듈 규격: mount(container, mctx) → cleanup, mctx.done({ score, grade, bonus, stats })
 import { el, assetUrl } from './dom.js';
+// v4.3 — 영역 다툼 시작 화면 버프 간식(⚡ 캣닢 츄르 +15%) 표시·자동 소모
+import { ensureActiveBuffs, duelBuffInfo, consumeDuelBuff } from '../core/buff_snacks_v43.js';
 
 /* =========================================================================
  * 1. 스케줄 5대 활동 → v4.2 핵심 게임/상황 선택 메타
@@ -267,6 +269,10 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
     const week = Number(opts.week) || Number(st.week) || 1;
     const sfxVol = (st.settings && st.settings.sfxVolume != null) ? Number(st.settings.sfxVolume) : 80;
     const muted = Boolean(window.CM && window.CM.audio && (window.CM.audio.muted || sfxVol === 0));
+    // v4.3 — 영역 다툼 버프 활성 시 +15% 공격 파워를 mctx 로 넘기고, 한 판이 끝나면 자동 소모
+    ensureActiveBuffs(st);
+    const duelBuff = gameKey === 'duel_v2' ? duelBuffInfo(st) : null;
+    const hadDuelBuff = !!(duelBuff && duelBuff.active);
 
     let unmount = null;
     let settled = false;
@@ -330,6 +336,12 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
             muted,
             sfxVolume: sfxVol,
             onMuteChange: (m) => { lastMute = !!m; },
+            // v4.3 — 영역 다툼 버프 간식 (시작 화면 칩 + 공격 파워 숫자 + 데미지 +15%)
+            buffFight: hadDuelBuff,
+            buffChip: hadDuelBuff ? duelBuff.chips.join(' · ') : '',
+            buffPowerBase: hadDuelBuff ? duelBuff.basePower : 100,
+            buffPowerBuffed: hadDuelBuff ? duelBuff.buffedPower : 100,
+            buffPercent: hadDuelBuff ? Math.round(duelBuff.percent * 100) : 0,
             done: (res) => {
               if (settled) return;
               settled = true;
@@ -340,6 +352,14 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
                 try {
                   out = e.finishMinigame(meta.legacyKind, v2Grade, { score: res && res.score, difficulty });
                 } catch (err) { out = null; }
+              }
+              // v4.3 — 영역 다툼 한 판 종료 → 버프 간식 자동 소모
+              let buffConsumed = [];
+              if (gameKey === 'duel_v2' && hadDuelBuff) {
+                buffConsumed = consumeDuelBuff(st);
+                if (buffConsumed.length) {
+                  try { e.save(); } catch (err) { /* 무시 */ }
+                }
               }
               // 담요 꾹꾹이 — 골골송 보너스 츄르 적립 (최대 2개)
               let churuBonus = 0;
@@ -365,6 +385,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
                 difficulty,
                 out,
                 churuBonus,
+                buffConsumed,
                 muted: lastMute,
               });
             },

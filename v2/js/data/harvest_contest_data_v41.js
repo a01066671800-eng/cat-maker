@@ -11,6 +11,8 @@
 //    라운드마다 누적 점수 게이지가 올라가며 실시간 순위가 바뀐다.
 //  · 최종 순위: 1등 금상(+120엽전·명성) / 2등 은상(+70) / 3등 동상(+35) / 4등 참가상(+15)
 //  · 모든 라이벌은 수채화 스프라이트(assets/sprites/{sprite}_{pose}.webp)만 사용한다.
+//  · v4.3 — 대회 준비 버프 간식(⚡ 매운 캣닢 츄르 · 🌸 꽃향기 젤리) 활성 시 해당 종목 총점 파워 +15%
+import { titleMatchBuffInfo } from '../core/buff_snacks_v43.js';
 
 /** 개최 주차 — 계절 축제 주간(11 봄 · 23 여름 · 35 가을 · 47 겨울) */
 export const TITLE_MATCH_WEEKS_V41 = Object.freeze({ spring: 11, summer: 23, autumn: 35, winter: 47 });
@@ -204,10 +206,12 @@ export function getHarvestSeason(seasonId) {
 
 /**
  * 내 고양이의 종목별 기본 점수(0~100+) — 종목 가중 스탯(+균형 보너스) · v4.2.4: 액세서리 착용 보너스 없음
+ *   v4.3: 활성 버프 간식이 이 종목에 적용되면 총점 파워 +15% (예: 80 → 92, 버프 +12)
+ *         ⚡ 매운 캣닢 츄르 → 무술제 / 🌸 꽃향기 젤리 → 애교 대회 · 길냥이 왕
  */
 export function computeHarvestPower(eventOrId, state = {}) {
   const event = typeof eventOrId === 'string' ? getHarvestEvent(eventOrId) : eventOrId;
-  if (!event) return { base: 0, balanceBonus: 0, total: 0 };
+  if (!event) return { base: 0, balanceBonus: 0, subtotal: 0, total: 0, buffActive: false, buffPercent: 0, buffBonus: 0, buffChips: [], buffLabel: '' };
   const statScore = event.stats.reduce((sum, [key, w]) => sum + w * normalizeHarvestStat(key, state), 0);
   let balanceBonus = 0;
   if (event.balancedBonusFactor) {
@@ -215,8 +219,25 @@ export function computeHarvestPower(eventOrId, state = {}) {
     const minVal = vals.length ? Math.min(...vals) : 0;
     balanceBonus = Math.round(minVal * event.balancedBonusFactor);
   }
-  const total = Math.round((statScore + balanceBonus) * 10) / 10;
-  return { base: Math.round(statScore * 10) / 10, balanceBonus, total };
+  const base = Math.round(statScore * 10) / 10;
+  const subtotal = Math.round((statScore + balanceBonus) * 10) / 10;
+  const buff = titleMatchBuffInfo(state, event.id);
+  if (!buff.active) {
+    return { base, balanceBonus, subtotal, total: subtotal, buffActive: false, buffPercent: 0, buffBonus: 0, buffChips: [], buffLabel: '' };
+  }
+  const total = Math.round(subtotal * (1 + buff.percent) * 10) / 10;
+  const buffBonus = Math.round((total - subtotal) * 10) / 10;
+  return {
+    base,
+    balanceBonus,
+    subtotal,
+    total,
+    buffActive: true,
+    buffPercent: Math.round(buff.percent * 100),
+    buffBonus,
+    buffChips: buff.chips.slice(),
+    buffLabel: buff.label,
+  };
 }
 
 /** 결정적 난수 (같은 주차·계절·종목이면 같은 대결 결과) */

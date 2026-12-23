@@ -9,7 +9,14 @@ import {
   PROP_SLOTS,
   ensureAzitPropState,
   togglePlacedProp,
+  propSlotGroupOf,
 } from '../stage/azit_prop_placement_v34.js';
+// v4.3 — 아지트 3단계 업그레이드 체인(잠자리·놀이터·밥·물) 진행도 UI
+import {
+  AZIT_UPGRADE_CHAINS_V43,
+  upgradeChainOfProp,
+  getUpgradeChainProgress,
+} from '../data/azit_upgrade_chains_v43.js';
 
 /* =========================================================================
  * 1. 배경 에셋 분리 정의 (아지트 육아 쉼터 vs 동네 탐험 골목)
@@ -358,6 +365,44 @@ const DECOR_UI_CSS = `
 .v34-decor-toggle:disabled { background: #bfb1a0; border-color: #bfb1a0; color: #fff; cursor: default; }
 .v34-decor-foot { padding: 2px 4px 4px; display: flex; justify-content: center; }
 .v34-decor-foot button { border: 1px dashed #c9a97a; background: transparent; color: #7a5a3a; border-radius: 10px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+
+/* ---- v4.3 아지트 3단계 업그레이드 진행도 ---- */
+.v43-upgrades-head { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; margin: 2px 2px 0; }
+.v43-upgrades-title { font-size: 13.5px; font-weight: 900; color: #4a2f17; }
+.v43-upgrades-sub { font-size: 10px; font-weight: 700; color: #98795a; white-space: normal; }
+.v43-chain-card { border-radius: 16px; border: 1.4px solid rgba(209, 171, 132, 0.62); background: linear-gradient(180deg, #fffdf8 0%, #fdf4e4 100%); padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 8px; }
+.v43-chain-card.is-max { border-color: #d99a2b; box-shadow: 0 0 0 1.5px rgba(217, 154, 43, 0.18); }
+.v43-chain-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.v43-chain-name { font-size: 13px; font-weight: 900; color: #3f2b1d; }
+.v43-chain-lv { font-size: 10.5px; font-weight: 800; color: #a25c13; background: #fff3da; border: 1px solid #e6c382; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.v43-tier-track { display: flex; align-items: stretch; gap: 3px; }
+.v43-tier-node { flex: 1 1 0; min-width: 0; border-radius: 10px; border: 1px solid #e3d3ba; background: #f6eee0; padding: 5px 3px 5px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.v43-tier-node .tn-lv { font-size: 9px; font-weight: 900; color: #8f6a3f; letter-spacing: .2px; }
+.v43-tier-node .tn-name { font-size: 9.3px; font-weight: 800; color: #6d5a45; line-height: 1.18; word-break: keep-all; }
+.v43-tier-node .tn-ico { font-size: 13px; line-height: 1.1; }
+.v43-tier-node.is-owned { background: #eef7e6; border-color: #a8cc8c; }
+.v43-tier-node.is-owned .tn-lv { color: #3f7a2e; }
+.v43-tier-node.is-owned .tn-name { color: #33572a; }
+.v43-tier-node.is-placed { background: #fff1d4; border-color: #d99a2b; box-shadow: 0 0 0 1.5px rgba(217, 154, 43, 0.2); }
+.v43-tier-node.is-placed .tn-lv { color: #a25c13; }
+.v43-tier-node.is-next { border-style: dashed; border-color: #d0a266; }
+.v43-tier-arrow { flex: 0 0 auto; align-self: center; font-size: 11px; font-weight: 900; color: #c3a57f; }
+.v43-tier-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px; border-radius: 13px; background: #fffdf9; border: 1px solid rgba(209, 171, 132, 0.45); }
+.v43-tier-row.is-placed { background: #fff5e6; border-color: #d97c43; }
+.v43-tier-row.is-preview { border-color: #d99a2b; background: #fff8e8; box-shadow: 0 0 0 2px rgba(217, 154, 43, 0.22); }
+.v43-tier-row .v34-decor-thumb { width: 42px; height: 42px; }
+.v43-tier-tag { display: inline-block; font-size: 9.5px; font-weight: 900; border-radius: 999px; padding: 1px 6px; margin-right: 4px; vertical-align: 1px; }
+.v43-tier-tag.lv1 { background: #efe6d8; color: #735f48; }
+.v43-tier-tag.lv2 { background: #e2f0d6; color: #35642a; }
+.v43-tier-tag.lv3 { background: #ffe9c2; color: #9b5611; }
+.v43-tier-tag.deal { background: #ffe0d2; color: #b3451c; }
+.v43-tier-name { font-size: 12.8px; font-weight: 800; color: #3f2b1d; }
+.v43-tier-desc { margin-top: 2px; font-size: 10.8px; color: #7b604b; line-height: 1.32; }
+.v43-tier-btns { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.v43-tier-btns button { border-radius: 9px; padding: 6px 8px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.v43-tier-btns .v34-decor-toggle { padding: 6px 9px; font-size: 11px; }
+.v43-tier-btns .v34-decor-tryon { padding: 6px 8px; font-size: 11px; }
+.v43-section-title { margin: 4px 2px 0; font-size: 12.5px; font-weight: 900; color: #5d452e; }
 `;
 
 export function injectAzitDecorStyles(doc = document) {
@@ -406,7 +451,7 @@ function syncPlacedPropsToStage(state, azitStage, onUpdate, res = null) {
  *  · [아지트에 놓기] / [치우기] 토글 → state.placedProps · azitStage 실시간 반영
  *  · 미구매 시 안내 문구 + [상점 바로가기] 버튼
  */
-/** v4.2.2 — 아지트 소품 수채화 투명 파츠 (무대 azit_stage.js 와 같은 파일) */
+/** v4.2.2 — 아지트 소품 수채화 투명 파츠 (무대 azit_stage.js 와 같은 파일) · v4.3 Lv.3 신상 3종 추가 */
 export const AZIT_PROP_ART_SRC = Object.freeze({
   cushion: 'assets/art/azit_props/decor_knitted_rug.webp',
   bowl: 'assets/art/azit_props/decor_ceramic_fountain.webp',
@@ -414,11 +459,15 @@ export const AZIT_PROP_ART_SRC = Object.freeze({
   catgrass: 'assets/art/azit_props/decor_catgrass_pot.webp',
   lamp: 'assets/art/azit_props/decor_hanji_lamp.webp',
   wind_chime: 'assets/art/azit_props/decor_wind_chime.webp',
+  cloud_blanket: 'assets/art/azit_props/decor_cloud_blanket.webp',
+  hammock_tower: 'assets/art/azit_props/decor_hammock_tower.webp',
+  spring_fountain: 'assets/art/azit_props/decor_spring_fountain.webp',
 });
 
-/** 미리보기 패널에서 소품 가로 폭(px) — 시트 폭 356 기준 */
+/** 미리보기 패널에서 소품 가로 폭(px) — 시트 폭 356 기준 · v4.3 Lv.3 신상 3종은 비겹침 실측으로 보정 */
 const PREVIEW_PROP_W = Object.freeze({
-  cushion: 80, bowl: 68, cattower: 78, catgrass: 50, lamp: 32, wind_chime: 32,
+  cushion: 80, bowl: 68, cattower: 78, catgrass: 50, lamp: 22, wind_chime: 32,
+  cloud_blanket: 68, hammock_tower: 46, spring_fountain: 58,
   scratcher: 46, fishing_rod: 40, knit_nest: 72, hammock: 60, hanok_shelter: 80, wood_tower: 78, legend_signboard: 54,
 });
 
@@ -523,10 +572,15 @@ export function openAzitDecorModal(
     return { worldH, catLeft, catTopPct, catHeightPct };
   }
 
+  const groupOf = (id) => {
+    const meta = AZIT_PROP_CATALOG[id] || metaOf(id) || {};
+    return propSlotGroupOf(meta) || stageOf(id);
+  };
+
   function previewPlacedList() {
     if (!previewId) return Array.isArray(state.placedProps) ? state.placedProps.slice() : [];
-    const targetStage = stageOf(previewId);
-    const base = (state.placedProps || []).filter((id) => stageOf(id) !== targetStage);
+    const targetGroup = groupOf(previewId);
+    const base = (state.placedProps || []).filter((id) => groupOf(id) !== targetGroup);
     return [...base, previewId];
   }
 
@@ -547,9 +601,10 @@ export function openAzitDecorModal(
     const list = previewPlacedList();
     const seen = new Set();
     for (const id of list) {
+      const group = groupOf(id);
+      if (seen.has(group)) continue;
+      seen.add(group);
       const stageProp = stageOf(id);
-      if (seen.has(stageProp)) continue;
-      seen.add(stageProp);
       const meta = AZIT_PROP_CATALOG[id] || metaOf(id) || {};
       const slotKey = meta.slot || 'left_front';
       const slot = PROP_SLOTS[slotKey] || PROP_SLOTS.left_front;
@@ -657,92 +712,175 @@ export function openAzitDecorModal(
     else handle(res);
   }
 
+  function tierBasePriceOf(id) {
+    const chain = upgradeChainOfProp(id);
+    if (!chain) return 0;
+    const t = chain.tiers.find((x) => x.id === id);
+    return t ? Number(t.price) || 0 : 0;
+  }
+
+  /** 소품 1행(보유=놓기/치우기 · 미보유=구매 · 놓아보기) — 체인 행/장식 행 공용 */
+  function makeDecorRow(id, { showChainDeal = false } = {}) {
+    const item = metaOf(id);
+    if (!item) return null;
+    const owned = (state.ownedProps || []).includes(id);
+    const isPlaced = (state.placedProps || []).includes(id);
+    const isPreviewing = previewId === id;
+    const price = priceOf(id);
+    const basePrice = tierBasePriceOf(id);
+    const chain = upgradeChainOfProp(id);
+    const tier = chain ? (chain.tiers.find((x) => x.id === id) || {}).tier : 0;
+    const coins = Number(state.coins) || 0;
+    const row = document.createElement('div');
+    row.className = `v34-decor-item v43-tier-row${isPlaced ? ' is-placed' : ''}${isPreviewing ? ' is-preview' : ''}`;
+    row.dataset.propId = id;
+    row.dataset.tier = tier ? String(tier) : '';
+    row.dataset.placed = isPlaced ? '1' : '0';
+    row.dataset.owned = owned ? '1' : '0';
+    row.dataset.previewing = isPreviewing ? '1' : '0';
+    row.dataset.price = String(price);
+
+    const art = artOf(id);
+    const thumb = art
+      ? `<img src="${art}" alt="${item.name}" draggable="false">`
+      : `<span>${item.icon || '🧺'}</span>`;
+    const lvTag = tier ? `<span class="v43-tier-tag lv${tier}">Lv.${tier}</span>` : '';
+    const dealTag = showChainDeal && !owned && basePrice > 0 && price < basePrice
+      ? `<span class="v43-tier-tag deal" data-upgrade-deal="${id}">Lv.2 보유 -${Math.round((1 - price / basePrice) * 100)}%</span>`
+      : '';
+    row.innerHTML = `
+      <div class="v34-decor-info">
+        <span class="v34-decor-thumb">${thumb}</span>
+        <div>
+          <div class="v43-tier-name">${lvTag}${item.name}${dealTag ? ' ' + dealTag : ''}</div>
+          <div class="v43-tier-desc">${item.description || item.desc || '아지트에 놓을 수 있는 아늑한 소품'}</div>
+        </div>
+      </div>
+      <div class="v43-tier-btns"></div>
+    `;
+    const btns = row.querySelector('.v43-tier-btns');
+
+    if (owned) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = `v34-decor-toggle${isPlaced ? ' is-remove' : ''}`;
+      toggle.dataset.azitToggle = id;
+      toggle.textContent = isPlaced ? '치우기' : '아지트에 놓기';
+      toggle.addEventListener('click', () => {
+        const res = togglePlacedProp(state, id);
+        if (!res.ok) {
+          if (typeof onToast === 'function') onToast(res.message || '지금은 바꿀 수 없어요.');
+          return;
+        }
+        if (previewId && groupOf(previewId) === groupOf(id)) previewId = null;
+        syncPlacedPropsToStage(state, azitStage, onUpdate, res);
+        if (typeof onToast === 'function' && res.toastMessage) onToast(res.toastMessage);
+        renderAll();
+      });
+      btns.appendChild(toggle);
+    } else {
+      const buy = document.createElement('button');
+      buy.type = 'button';
+      buy.className = 'v34-decor-toggle';
+      buy.dataset.azitBuy = id;
+      buy.dataset.price = String(price);
+      buy.disabled = coins < price;
+      buy.textContent = coins >= price ? `${price}🪙 구매` : `엽전 부족 (${price}🪙)`;
+      buy.addEventListener('click', () => {
+        if (buy.disabled) return;
+        buyProp(id);
+      });
+      btns.appendChild(buy);
+    }
+
+    const tryBtn = document.createElement('button');
+    tryBtn.type = 'button';
+    tryBtn.className = `v34-decor-tryon${isPreviewing ? ' is-on' : ''}`;
+    tryBtn.dataset.azitTryon = id;
+    tryBtn.textContent = isPreviewing ? '👀 놓아보는 중' : '👀 놓아보기';
+    tryBtn.addEventListener('click', () => {
+      previewId = id;
+      syncStageToPreview();
+      renderAll();
+    });
+    btns.appendChild(tryBtn);
+    return row;
+  }
+
+  /** v4.3 — 업그레이드 체인 카드: Lv.1 → Lv.2 → Lv.3 진행도 트랙 + 단계별 행 */
+  function buildChainCard(chain) {
+    const prog = getUpgradeChainProgress(state, chain.id);
+    const card = document.createElement('div');
+    card.className = `v43-chain-card${prog.highestOwnedTier >= 3 ? ' is-max' : ''}`;
+    card.dataset.upgradeChain = chain.id;
+    card.dataset.highestTier = String(prog.highestOwnedTier);
+    card.dataset.placedTier = String(prog.placedTier);
+    card.dataset.nextTier = prog.nextTier ? String(prog.nextTier) : '';
+
+    const head = document.createElement('div');
+    head.className = 'v43-chain-head';
+    head.innerHTML = `<span class="v43-chain-name">${chain.icon} ${chain.label} 업그레이드</span>
+      <span class="v43-chain-lv" data-chain-level="${chain.id}">Lv.${prog.placedTier}/3 배치 · 최고 보유 Lv.${prog.highestOwnedTier}${prog.highestOwnedTier >= 3 ? ' 🏆' : ''}</span>`;
+    card.appendChild(head);
+
+    const track = document.createElement('div');
+    track.className = 'v43-tier-track';
+    track.dataset.tierTrack = chain.id;
+    chain.tiers.forEach((t, idx) => {
+      if (idx > 0) {
+        const arrow = document.createElement('span');
+        arrow.className = 'v43-tier-arrow';
+        arrow.textContent = '→';
+        track.appendChild(arrow);
+      }
+      const ownedTier = !!prog.owned[t.tier];
+      const placedTier = prog.placedTier === t.tier;
+      const isNext = prog.nextTier === t.tier;
+      const node = document.createElement('div');
+      node.className = `v43-tier-node${ownedTier ? ' is-owned' : ''}${placedTier ? ' is-placed' : ''}${isNext ? ' is-next' : ''}`;
+      node.dataset.tierNode = String(t.tier);
+      node.dataset.tierId = t.id || '';
+      node.dataset.owned = ownedTier ? '1' : '0';
+      node.dataset.placed = placedTier ? '1' : '0';
+      node.innerHTML = `<span class="tn-lv">Lv.${t.tier}${t.tier === 1 ? ' 기본' : ''}</span><span class="tn-ico">${t.icon || chain.icon}</span><span class="tn-name">${t.name}</span>`;
+      track.appendChild(node);
+    });
+    card.appendChild(track);
+
+    for (const t of chain.tiers.filter((x) => x.id)) {
+      const row = makeDecorRow(t.id, { showChainDeal: true });
+      if (row) card.appendChild(row);
+    }
+    return card;
+  }
+
   function renderList() {
     bodyEl.innerHTML = '';
     ensureAzitPropState(state);
     const ownedList = (state.ownedProps || []).filter((id) => !!metaOf(id));
-    // 목록 = 상점 아지트 소품 6종(decor_*) + 보유 중인 소품 (대형 목표 5종은 '아지트 목표' 탭에서 다룬다)
+    // 목록 = 3단계 업그레이드 체인 3종(잠자리·놀이터·밥·물) + 장식 소품 3종 + 보유 중인 소품 (대형 목표 5종은 '아지트 목표' 탭에서 다룬다)
     const shopIds = Object.keys(catalog).filter((id) => id.startsWith('decor_'));
-    const ids = Array.from(new Set([...shopIds, ...ownedList]));
+    const shownIds = new Set(AZIT_UPGRADE_CHAINS_V43.flatMap((c) => c.tiers.filter((t) => t.id).map((t) => t.id)));
     countEl.textContent = `보유 ${ownedList.length}종 · 배치 ${(state.placedProps || []).length}종`;
 
-    for (const id of ids) {
-      const item = metaOf(id);
-      if (!item) continue;
-      const owned = ownedList.includes(id);
-      const isPlaced = (state.placedProps || []).includes(id);
-      const isPreviewing = previewId === id;
-      const price = priceOf(id);
-      const coins = Number(state.coins) || 0;
-      const row = document.createElement('div');
-      row.className = `v34-decor-item${isPlaced ? ' is-placed' : ''}${isPreviewing ? ' is-preview' : ''}`;
-      row.dataset.propId = id;
-      row.dataset.placed = isPlaced ? '1' : '0';
-      row.dataset.owned = owned ? '1' : '0';
-      row.dataset.previewing = isPreviewing ? '1' : '0';
+    const head = document.createElement('div');
+    head.className = 'v43-upgrades-head';
+    head.innerHTML = `<span class="v43-upgrades-title">🏡 아지트 3단계 업그레이드</span><span class="v43-upgrades-sub">Lv.1 → Lv.2 → Lv.3 · Lv.2 보유 시 Lv.3 20% 할인</span>`;
+    bodyEl.appendChild(head);
+    for (const chain of AZIT_UPGRADE_CHAINS_V43) {
+      bodyEl.appendChild(buildChainCard(chain));
+    }
 
-      const art = artOf(id);
-      const thumb = art
-        ? `<img src="${art}" alt="${item.name}" draggable="false">`
-        : `<span>${item.icon || '🧺'}</span>`;
-      row.innerHTML = `
-        <div class="v34-decor-info">
-          <span class="v34-decor-thumb">${thumb}</span>
-          <div>
-            <div class="v34-decor-name">${item.name}</div>
-            <div class="v34-decor-desc">${item.description || item.desc || '아지트에 놓을 수 있는 아늑한 소품'}</div>
-          </div>
-        </div>
-        <div class="v34-decor-btns"></div>
-      `;
-      const btns = row.querySelector('.v34-decor-btns');
-
-      if (owned) {
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = `v34-decor-toggle${isPlaced ? ' is-remove' : ''}`;
-        toggle.dataset.azitToggle = id;
-        toggle.textContent = isPlaced ? '치우기' : '아지트에 놓기';
-        toggle.addEventListener('click', () => {
-          const res = togglePlacedProp(state, id);
-          if (!res.ok) {
-            if (typeof onToast === 'function') onToast(res.message || '지금은 바꿀 수 없어요.');
-            return;
-          }
-          if (previewId && stageOf(previewId) === stageOf(id)) previewId = null;
-          syncPlacedPropsToStage(state, azitStage, onUpdate, res);
-          if (typeof onToast === 'function' && res.toastMessage) onToast(res.toastMessage);
-          renderAll();
-        });
-        btns.appendChild(toggle);
-      } else {
-        const buy = document.createElement('button');
-        buy.type = 'button';
-        buy.className = 'v34-decor-toggle';
-        buy.dataset.azitBuy = id;
-        buy.dataset.price = String(price);
-        buy.disabled = coins < price;
-        buy.textContent = coins >= price ? `${price}🪙 구매` : `엽전 부족 (${price}🪙)`;
-        buy.addEventListener('click', () => {
-          if (buy.disabled) return;
-          buyProp(id);
-        });
-        btns.appendChild(buy);
+    const decorIds = Array.from(new Set([...shopIds, ...ownedList])).filter((id) => !shownIds.has(id) && metaOf(id));
+    if (decorIds.length) {
+      const title = document.createElement('div');
+      title.className = 'v43-section-title';
+      title.textContent = '🪴 장식 소품 — 기존 3종 그대로 유지';
+      bodyEl.appendChild(title);
+      for (const id of decorIds) {
+        const row = makeDecorRow(id);
+        if (row) bodyEl.appendChild(row);
       }
-
-      const tryBtn = document.createElement('button');
-      tryBtn.type = 'button';
-      tryBtn.className = `v34-decor-tryon${isPreviewing ? ' is-on' : ''}`;
-      tryBtn.dataset.azitTryon = id;
-      tryBtn.textContent = isPreviewing ? '👀 놓아보는 중' : '👀 놓아보기';
-      tryBtn.addEventListener('click', () => {
-        previewId = id;
-        syncStageToPreview();
-        renderAll();
-      });
-      btns.appendChild(tryBtn);
-
-      bodyEl.appendChild(row);
     }
 
     if (typeof onOpenShop === 'function') {

@@ -25,6 +25,8 @@ import {
   titleMatchEntryOf,
 } from '../data/harvest_contest_data_v41.js';
 import { playFestivalFirework, playAchievementChime, playBrassWindchime } from '../minigames/sfx_extra.js';
+// v4.3 — 대회 준비 버프 간식(⚡ 캣닢 츄르 · 🌸 꽃향기 젤리) 활성 표시·자동 소모
+import { ensureActiveBuffs, BUFF_SNACKS_V43, consumeTitleMatchBuff } from '../core/buff_snacks_v43.js';
 
 /** 계절 축제(11·23·35·47주)에 어울리는 계절 대표 종목 */
 export const HARVEST_SEASON_SUGGESTION_V41 = Object.freeze({
@@ -166,7 +168,18 @@ export function openHarvestContest(shell, options = {}) {
     clear(body);
     clear(foot);
     setSeason(seasonId);
-    body.appendChild(el('p', { class: 'hc-intro', text: `${season.icon} ${season.intro} 계절 맞춤 3종목 중 하나를 골라 라이벌 3마리와 3라운드 승부를 펼쳐요. 이번 ${season.label} 타이틀전은 1종목만 출전할 수 있어요.` }));
+    body.appendChild(el('p', { class: 'hc-intro', text: `${season.icon} ${season.intro} 계절 맞춤 3종목 중 하나를 골라 라이벌 3마리와 3라운드 승부를 펼쳐보세요. 이번 ${season.label} 타이틀전은 1종목만 출전할 수 있어요.` }));
+
+    // v4.3 — 지금 켜져 있는 버프 간식이 있으면 종목 선택 화면에도 표시
+    ensureActiveBuffs(s);
+    const activeDefs = ['fight', 'charm'].map((k) => BUFF_SNACKS_V43[k]).filter((d) => s.activeBuffs[d.id]);
+    if (activeDefs.length) {
+      body.appendChild(
+        el('div', { class: 'hc-power', 'data-hc-buff-banner': '1' }, activeDefs.map((d) =>
+          el('span', { class: 'chip hc-buff-chip', 'data-hc-active-buff': d.id, text: `${d.chipText} — ${d.targetLabel}` })
+        ))
+      );
+    }
 
     // 보유 트로피 진열장
     const trophies = Array.isArray(s.trophies) ? s.trophies : [];
@@ -223,13 +236,25 @@ export function openHarvestContest(shell, options = {}) {
     const power = sim.power;
     body.appendChild(el('h4', { class: 'v35-journal-section-title', text: `${event.icon} ${event.name} · ${season.label} 타이틀전` }));
     body.appendChild(el('p', { class: 'hc-intro', text: event.desc }));
-    body.appendChild(
-      el('div', { class: 'hc-power', 'data-hc-power-chips': '1' }, [
-        el('span', { class: 'chip', text: `기본 ${power.base}` }),
-        power.balanceBonus ? el('span', { class: 'chip', text: `균형 +${power.balanceBonus}` }) : null,
-        el('span', { class: 'chip', text: `총점 파워 ${power.total}` }),
-      ])
+    const powerChips = [
+      el('span', { class: 'chip', text: `기본 ${power.base}` }),
+      power.balanceBonus ? el('span', { class: 'chip', text: `균형 +${power.balanceBonus}` }) : null,
+    ];
+    if (power.buffActive) {
+      powerChips.push(
+        el('span', { class: 'chip hc-buff-chip', 'data-hc-buff-chip': event.id, 'data-buff-percent': String(power.buffPercent), text: power.buffLabel }),
+        el('span', { class: 'chip hc-buff-bonus', 'data-hc-buff-bonus': String(power.buffBonus), text: `버프 +${power.buffBonus} (+${power.buffPercent}%)` })
+      );
+    }
+    powerChips.push(
+      el('span', {
+        class: 'chip hc-power-total',
+        'data-hc-power-total': String(power.total),
+        'data-hc-power-subtotal': String(power.subtotal),
+        text: `총점 파워 ${power.buffActive ? `${power.subtotal} → ${power.total}` : power.total}`,
+      })
     );
+    body.appendChild(el('div', { class: 'hc-power', 'data-hc-power-chips': '1' }, powerChips));
 
     // 내 고양이 vs 수채화 라이벌 3마리
     const vs = el('div', { class: 'hc-rivals-preview', 'data-hc-rivals': '1' });
@@ -435,6 +460,14 @@ export function openHarvestContest(shell, options = {}) {
         reward,
         totalScore: me.total,
       });
+      // v4.3 — 한 판이 끝났으니 이 종목에 적용된 버프 간식을 자동 소모 (결과 저장 성공 시에만)
+      if (resultApplied && resultApplied.ok) {
+        const consumed = consumeTitleMatchBuff(s, event.id);
+        if (consumed.length) {
+          resultApplied.buffConsumed = consumed.slice();
+          try { if (typeof e.save === 'function') e.save(); } catch (err) { /* 무시 */ }
+        }
+      }
       if (me.rank === 1) sfx(playFestivalFirework);
       else sfx(playBrassWindchime);
       if (typeof shell.refresh === 'function') shell.refresh();
@@ -469,6 +502,9 @@ export function openHarvestContest(shell, options = {}) {
         el('span', { class: 'chip', 'data-hc-reward-fame': String(reward.fame), text: `✨ 명성 +${reward.fame}` }),
         el('span', { class: 'chip', text: `🏆 트로피 ${reward.medal}` }),
         el('span', { class: 'chip', text: `총점 ${me.total}` }),
+        sim.power && sim.power.buffActive
+          ? el('span', { class: 'chip hc-buff-chip', 'data-hc-result-buff': '1', text: `${sim.power.buffLabel} +${sim.power.buffBonus} 반영 · 자동 소모` })
+          : null,
       ]),
     ]);
     body.appendChild(box);

@@ -106,6 +106,10 @@ const AZIT_PROP_ART_V422 = {
   catgrass: { src: 'assets/art/azit_props/decor_catgrass_pot.webp', w: 50, bottom: 4 },
   lamp: { src: 'assets/art/azit_props/decor_hanji_lamp.webp', w: 30, top: -16, hang: true },
   wind_chime: { src: 'assets/art/azit_props/decor_wind_chime.webp', w: 30, top: -18, hang: true },
+  // v4.3 — 아지트 3단계 업그레이드 Lv.3 신상 소품 3종 (새 수채화 투명 WebP) · Lv.2 소품과 비겹침 실측 보정
+  cloud_blanket: { src: 'assets/art/azit_props/decor_cloud_blanket.webp', w: 82, bottom: 14 },
+  hammock_tower: { src: 'assets/art/azit_props/decor_hammock_tower.webp', w: 60, bottom: 8 },
+  spring_fountain: { src: 'assets/art/azit_props/decor_spring_fountain.webp', w: 72, bottom: 14 },
 };
 
 const TIME_THEMES = {
@@ -2055,7 +2059,7 @@ export class AzitStage {
 
     // v2.5 — 수채화 지면 그림자 (넓고 연한 펜움브라 → 접지점 핵) · 처마에 매다는 소품은 그림자 없음
     if (!prop.hanging) {
-      const shadowW = stageProp === 'cattower' ? 44 : stageProp === 'cushion' ? 34 : stageProp === 'fishing_rod' ? 23 : stageProp === 'bowl' ? 31 : stageProp === 'catgrass' ? 24 : 25;
+      const shadowW = stageProp === 'cattower' ? 44 : stageProp === 'cushion' ? 34 : stageProp === 'fishing_rod' ? 23 : stageProp === 'bowl' ? 31 : stageProp === 'catgrass' ? 24 : stageProp === 'cloud_blanket' ? 40 : stageProp === 'hammock_tower' ? 40 : stageProp === 'spring_fountain' ? 34 : 25;
       this._drawGroundShadow(ctx, 0, 11, shadowW, 8.5, { night, strength: isInteracting ? 1.08 : 1 });
     }
 
