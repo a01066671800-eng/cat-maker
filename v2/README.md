@@ -1083,6 +1083,7 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 
 ### 3) 검증 (`tools/qa_v2_v442.py` · 390×844 · has_touch · DPR2 · 로컬·라이브)
 - **로컬 42/42 PASS** · 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0.
+- **라이브 42/42 PASS** (`https://a01066671800-eng.github.io/cat-maker/v2/?v=442`, 커밋 `2b22ac6`): 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0 — 로컬과 동일 42항목 전부 통과.
 - **84장(7품종×12종) + 루트 치즈 원본 12장 = 96장 전수 HTTP 200 · 768×576 WebP 디코드** · 폴더 내 중복 0 · 같은 엔딩 12종이 7품종에서 모두 다른 그림(12/12) · 다운로드 원본 MD5 일치(6품종) · `cheese/` = 루트 원본 일치.
 - `art_map` 품종→폴더 매핑 **84조합 전부 일치**(cover·art·single·fallback) · 별칭(mackerel→tabby · brown_tabby→brown · unknown→cheese) · 기존 엔딩 13종 경로 유지 · `endingsWithoutArt` 신규 누락 0.
 - 실제 UI 7품종(치즈태비·고등어태비·삼색이·턱시도·갈색태비·까망·하양): 시작 품종 상태 확인 → 엔딩 도감 25종 펼침 → **품종별 신규 12종 이미지 전부 해당 폴더 경로 · naturalWidth×naturalHeight 768×576 · '대표 컷' 문구 없음** → 엔딩 연출 화면 1종씩(`title_charm_star`→`title_martial_champ`→`title_grandslam`→`legend_hunter`→`alley_detective`→`sleep_monarch`→`cafe_mascot`) 해당 품종 폴더 이미지 768×576 로드.
