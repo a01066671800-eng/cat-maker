@@ -89,12 +89,19 @@ export function purchaseLongTermGoal(state = {}, itemId) {
   }
 
   state.coins = clampCoinV40(state.coins - item.price);
+  // v4.4.1 — 아지트 목표 직접 구매도 상점 지출 원장(chargeItem 과 동일 규칙)에 누적한다.
+  //          누락 시 180~950엽전 아이템을 사고도 '무지출 52주'(totalSpent === 0)가 오달성된다.
+  state.totalSpent = (Number(state.totalSpent) || 0) + item.price;
+  state.weekSpent = (Number(state.weekSpent) || 0) + item.price;
   state.ownedShopGoals.push(item.id);
 
   return {
     ok: true,
     item,
+    spent: item.price,
     remainingCoins: state.coins,
+    totalSpent: state.totalSpent,
+    weekSpent: state.weekSpent,
     message: `「${item.name}」을(를) 아지트에 들였습니다!`,
   };
 }

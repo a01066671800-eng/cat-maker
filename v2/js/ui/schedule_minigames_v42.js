@@ -314,7 +314,8 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_morning_stretch',
-      artStem: null,
+      // v4.4.1 — 훈련 수채화 8장은 모두 다른 8상황과 1:1이라, 문구(마루·기지개)와 가장 일치하는 기존 수채화를 지정
+      artStem: 'rest_08_belly_stretch',
       icon: '🌅',
       prompt: '아침 아지트 마루. 몸이 뻣뻣한데, 하루를 여는 준비 운동을 해 볼까요?',
       hint: '어떻게 할까요?',
@@ -326,13 +327,14 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_puddle_step',
-      artStem: null,
+      // v4.4.1 — '빗물 웅덩이를 뛰어넘어 젖은 골목' 수채화가 문구와 가장 일치(훈련 8장은 8상황에 각 1장씩 소진)
+      artStem: 'patrol_04_rainy_patrol',
       icon: '💧',
-      prompt: '비 온 뒤 골목, 발밑에 작은 웅덩이들이 반짝여요. 발소리를 죽여 지나가 볼까요?',
+      prompt: '비 온 뒤 골목, 발밑에 작은 웅덩이들이 반짝여요. 웅덩이를 뛰어넘어 지나가 볼까요?',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
-        Object.freeze({ key: 'a', label: '🐾 조심조심 발끝을 딛고 웅덩이를 피해 간다', correct: true, reply: '한 방울도 안 튀겼어! 발놀림이 점점 날랜해져요.' }),
+        Object.freeze({ key: 'a', label: '🐾 가볍게 뛰어올라 웅덩이를 넘어간다', correct: true, reply: '한 방울도 안 튀겼어! 발놀림이 점점 날랜해져요.' }),
         Object.freeze({ key: 'b', label: '💦 일부러 첨벙첨벙 물장구를 친다', correct: false, reply: '흠뻑 젖었지만 기분은 나쁘지 않아요. 다음엔 살살!' }),
       ]),
     }),
@@ -368,8 +370,11 @@ export function choiceEventFor(activityId, week = 1, slotIndex = 0, state = null
     const ev = list.find((e) => e.id === fixed.eventId);
     if (ev) return ev;
   }
+  // v4.4.1 — 같은 주라도 앞선 칸(slotIndex < slot)의 기록을 먼저 반영한다.
+  //          같은 활동을 한 주에 2칸 편성해도 두 칸이 같은 상황을 쓰지 않고 쿨다운(6주·최근 4회)도 지킨다.
   const prior = history
-    .filter((h) => h && h.activityId === activityId && Number(h.week) < w)
+    .filter((h) => h && h.activityId === activityId
+      && (Number(h.week) < w || (Number(h.week) === w && Number(h.slotIndex) < slot)))
     .slice()
     .sort((a, b) => Number(a.week) - Number(b.week) || Number(a.slotIndex) - Number(b.slotIndex));
   const recentUseIds = new Set(prior.slice(-V42_CHOICE_COOLDOWN_USES).map((h) => h.eventId));
@@ -378,8 +383,17 @@ export function choiceEventFor(activityId, week = 1, slotIndex = 0, state = null
   );
   const seenAll = new Set(prior.map((h) => h.eventId));
   let pool = list.filter((e) => !recentUseIds.has(e.id) && !recentWeekIds.has(e.id));
-  if (!pool.length) pool = list.filter((e) => !recentUseIds.has(e.id));
-  if (!pool.length) pool = list.slice();
+  if (!pool.length) {
+    // v4.4.1 — 10종으로 6주 쿨다운을 전부 지킬 수 없는 밀집 편성(예: 같은 활동을 매주 2칸)에서는
+    //          이번 주에 이미 쓴 상황을 빼고 '가장 오래전에 쓴 상황'부터 골라 간격을 최대한 벌린다.
+    const sameWeekIds = new Set(prior.filter((h) => Number(h.week) === w).map((h) => h.eventId));
+    const lastUseWeek = {};
+    for (const h of prior) lastUseWeek[h.eventId] = Math.max(lastUseWeek[h.eventId] ?? -1, Number(h.week));
+    const notThisWeek = list.filter((e) => !sameWeekIds.has(e.id));
+    const base = notThisWeek.length ? notThisWeek : list.slice();
+    const minLast = Math.min(...base.map((e) => lastUseWeek[e.id] ?? -1));
+    pool = base.filter((e) => (lastUseWeek[e.id] ?? -1) === minLast);
+  }
   // 가중치: 한 번도 안 나온 상황 3 · 예전에 나온 상황 1
   const weights = pool.map((e) => (seenAll.has(e.id) ? 1 : 3));
   const total = weights.reduce((a, b) => a + b, 0);
@@ -750,12 +764,45 @@ export const BABY_STORY_MOMENTS = Object.freeze({
   ]),
 });
 
-/** 주차·순서로 아기 수채화 선택 순간 고르기 */
-export function babyStoryMomentFor(actionId, week = 1, seq = 0) {
+/**
+ * 아기 수채화 선택 순간 고르기 (v4.4.1)
+ *  · 주간 전체 순번(seq)의 홀짝 대신 '활동별 누적 사용 횟수 + 최근 사용 ID 회피'로 고른다.
+ *  · state.babyStoryLog([{week, actionId, storyId}]) 가 있으면 같은 활동의 직전 순간과
+ *    같은 주에 이미 쓴 순간을 후보에서 빼서 1~4주 연속 동일 순간을 막는다.
+ *  · 세 번째 인자에 숫자를 주면 그 활동의 누적 사용 횟수로 본다(구 호출·단위 테스트 호환).
+ */
+export function babyStoryMomentFor(actionId, week = 1, stateOrCount = null, seq = 0) {
   const list = BABY_STORY_MOMENTS[actionId];
   if (!Array.isArray(list) || !list.length) return null;
-  const i = (Math.max(1, Number(week) || 1) + Number(seq || 0)) % list.length;
-  return list[i];
+  const w = Math.max(1, Number(week) || 1);
+  let history = [];
+  let countArg = 0;
+  let isCountArg = false;
+  if (stateOrCount && typeof stateOrCount === 'object') {
+    history = Array.isArray(stateOrCount.babyStoryLog) ? stateOrCount.babyStoryLog : [];
+  } else if (typeof stateOrCount === 'number') {
+    isCountArg = true;
+    countArg = Math.max(0, Number(stateOrCount) || 0);
+  }
+  if (isCountArg) {
+    // 이력 없이 활동별 누적 사용 횟수만 받은 구 호출·단위 테스트 호환 — 그 횟수만큼 순환
+    return list[(Math.max(0, Number(seq) || 0) + countArg) % list.length];
+  }
+  const actionHistory = history.filter((h) => h && h.actionId === actionId && h.storyId);
+  const totalUses = actionHistory.length;
+  const lastIds = new Set(actionHistory.length ? actionHistory.slice(-1).map((h) => h.storyId) : []);
+  const sameWeekIds = new Set(actionHistory.filter((h) => Number(h.week) === w).map((h) => h.storyId));
+  let pool = list.filter((m) => !lastIds.has(m.id) && !sameWeekIds.has(m.id));
+  if (!pool.length) pool = list.filter((m) => !lastIds.has(m.id));
+  if (!pool.length) pool = list.slice();
+  const counts = {};
+  for (const m of list) counts[m.id] = 0;
+  for (const h of actionHistory) if (h.storyId in counts) counts[h.storyId] += 1;
+  const minCount = Math.min(...pool.map((m) => counts[m.id]));
+  const leastUsed = pool.filter((m) => counts[m.id] === minCount);
+  if (leastUsed.length <= 1) return leastUsed[0] || pool[0] || list[0];
+  const idx = (w + totalUses + Math.max(0, Number(seq) || 0)) % leastUsed.length;
+  return leastUsed[idx];
 }
 
 /**
@@ -767,7 +814,7 @@ export function openBabyStoryChoice(shell, actionId, opts = {}) {
   return new Promise((resolve) => {
     const e = shell.engine;
     const st = e.state;
-    const moment = opts.moment || babyStoryMomentFor(actionId, st.week, st.babyActionsThisWeek || 0);
+    const moment = opts.moment || babyStoryMomentFor(actionId, st.week, st);
     if (!moment) { resolve({ cancelled: true }); return; }
 
     const breedKey = (e.breed && e.breed.sprite) || 'calico';
@@ -780,6 +827,12 @@ export function openBabyStoryChoice(shell, actionId, opts = {}) {
       if (settled) return;
       settled = true;
       overlay.remove();
+      // v4.4.1 — 실제로 고른 순간만 기록해 다음 돌봄에서 같은 활동의 최근 ID를 피한다 (건너뛰기는 기록 0)
+      if (!payload.cancelled && payload.storyId) {
+        if (!Array.isArray(st.babyStoryLog)) st.babyStoryLog = [];
+        st.babyStoryLog.push({ week: Number(st.week) || 1, actionId, storyId: payload.storyId });
+        if (st.babyStoryLog.length > 40) st.babyStoryLog = st.babyStoryLog.slice(-40);
+      }
       resolve(payload);
     };
 

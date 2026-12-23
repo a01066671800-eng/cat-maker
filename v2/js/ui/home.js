@@ -665,7 +665,7 @@ export function mountHome(shell, root) {
       })
     );
     scheduleBtn.onclick = () => {
-      if (typeof e.recordActualTouch === 'function') e.recordActualTouch('schedule_open', '이번 주 스케줄');
+      // v4.4.1 — schedule_open 계측은 openScheduleModal 안 1곳에서만 기록(이중 계측 제거)
       openScheduleModal(shell);
     };
 

@@ -88,7 +88,8 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_no_spend_52',
     title: '무지출 52주',
-    description: '상점 지출(0원) 없이 52주 완주에 성공했습니다.',
+    // v4.4.1 — 지출 원장(totalSpent)은 '상점·아지트 목표 직접 구매'만 누적한다 (자동 보충·원터치 돌봄 자동 구매 제외)
+    description: '상점·아지트 목표에서 직접 구매한 적 없이(자동 보충·원터치 자동 구매 제외) 52주를 완주했습니다.',
     rewardTitle: '전설의 자급자족 길냥이',
     rewardHint: '엔딩 앨범 특수 배지 해금',
     condition: (s) => (s.week ?? 0) >= 52 && (s.totalSpent ?? 0) === 0,
@@ -99,7 +100,8 @@ export const ACHIEVEMENTS = [
     description: '보유 엽전을 150개 이상 모았습니다. (보유 상한 9999엽전)',
     rewardTitle: '츄르 백만장자',
     rewardHint: '고급 아지트 소품 조기 해금 힌트',
-    condition: (s) => (s.coins ?? 0) >= 150,
+    // v4.4.1 — 업적 상태 어댑터(achievements_rules.achievementState)의 단일 출처 필드 gold 사용
+    condition: (s) => (s.gold ?? 0) >= 150,
   },
   {
     id: 'ach_minimalist',
@@ -107,7 +109,7 @@ export const ACHIEVEMENTS = [
     description: '보유 엽전 100 이하로 52주를 따뜻하게 마쳤습니다.',
     rewardTitle: '마음이 부자인 길냥이',
     rewardHint: '감동 엔딩 대사 추가 해금',
-    condition: (s) => (s.week ?? 0) >= 52 && (s.coins ?? 999) <= 100,
+    condition: (s) => (s.week ?? 0) >= 52 && (s.gold ?? 999) <= 100,
   },
 
   // --- 3. 탐험 / 관계 / 상호작용 ---

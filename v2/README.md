@@ -1020,3 +1020,46 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
   - **순종 직접(집중 육성)**: 봄 무술 63.5·왕 58.1 금상 / 여름 무술 62.6·왕 67.5 금상 / 가을 왕 74.7 금상(무술 61.4 2위→버프 70.6 1위, 애교 53.5 4위→버프 61.5 2위) / 겨울 애교 75.4·왕 83.0 금상 → 시즌별 금상 + 길냥이 왕 금상으로 **그랜드슬램** 도달(`title_grandslam`, 탐욕 시뮬 6/6).
   - (시드별 난수로 회차마다 ±1~2 차이. 위 수치는 `qa_v440_result.json` 1회차 실측.)
 - 스크린샷·결과: `deliverables/길냥이메이커_v4_4_검증_2026-12-23/{local,live}/` (`01_자동실행_수채화_사냥_고등어` · `02_상황선택_수채화_일러스트매칭` · `03_자동실행_수채화_동네인사` · `04_품종전환_삼색이_순찰수채화` · `05_onerror_폴백_cheese수채화` · `06_가방_버프적용중_사용비활성` · `07_피로경고_배너_낮잠간식문구` · `07b_피로경고_낮잠후_해제` · `08_업적_간식재벌_9999` · `09_엔딩도감_기본접힘` · `10_엔딩도감_펼침_카테고리탭` · `qa_v440_result.json`/`qa_v440_live_result.json`).
+
+## v4.4.1 (2026-12-24) — v4.4 버그·마감 8건 일괄 수정 (3사 공통 확인 항목)
+
+`APP_VERSION = 'v4.4.1'` · `index.html <title>` = **길냥이 메이커 v4.4.1** · 캐시 쿼리 **`?v=441`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=441`. 새 메뉴·새 재화·새 시스템 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6, 조건부 특보 칩 별도) · 루트 `cat-maker/` v12.1·4개 독립 프로토타입 무변경 · 피클 내장 `images` 명령 미사용.
+
+### 1) 업적 엽전 판정 단일 출처 (`간식 재벌`·`소박한 행복` 달성 불가 수정)
+- `js/data/achievements_data.js` — `ach_rich_butler`(간식 재벌) `(s.gold ?? 0) >= 150`, `ach_minimalist`(소박한 행복) `week>=52 && (s.gold ?? 999) <= 100`. 어댑터 `js/core/achievements_rules.js` `achievementState()` 가 넘기는 `gold: state.coins` 한 곳만 읽는다(`s.coins` 참조 0).
+- 실측: 150🪙 이상 `간식 재벌` 달성 · 149🪙 미달성 · 52주 80🪙 `소박한 행복` 달성 · 52주 150🪙 미달성 · UI 업적 시트에서 200🪙 보유 시 `간식 재벌 달성`, 52주 80🪙 시 `소박한 행복 달성`.
+
+### 2) `아지트 목표` 구매 지출 원장 반영 (`무지출 52주` 오달성 차단 · 정의 정리)
+- `js/core/district_requests_and_stories_v40.js` `purchaseLongTermGoal()` — 엽전 차감과 함께 `totalSpent`·`weekSpent`에 `item.price` 누적(`chargeItem`과 동일 규칙). `js/core/engine.js` `purchaseLongTermGoalV40()` 에 챌린지 `forbidShopPurchase` 잠금도 직접 구매 경로와 같게 적용.
+- 지출 원장 정의: `totalSpent`/`weekSpent` = **상점·아지트 목표 직접 구매** 누적. **원터치 연속 돌봄의 자동 츄르·사료 구매는 `autoSpent` 로 분리**(`chargeItem(state,itemId,{auto:true})` · `engine.buy(item,{auto:true})` · `careWithInstantBuy`)해 `무지출 52주` 판정과 모순되지 않게 한다. 주간 자동 보충 유지비는 원래 원장 밖.
+- `ach_no_spend_52` 문구를 기준과 일치: `상점·아지트 목표에서 직접 구매한 적 없이(자동 보충·원터치 자동 구매 제외) 52주를 완주했습니다.` (`store.js` `totalSpent/weekSpent/autoSpent` 주석·옛 세이브 보정 포함.)
+- 실측: `week=52, coins=1000, totalSpent=0` → 아지트 목표 `포근한 손뜨개 둥지` 180🪙 구매 → coins 820 · **totalSpent 180 · weekSpent 180** · 업적 시트 `무지출 52주` **미달성**. 자동 구매 12🪙는 `autoSpent` 12·totalSpent 0 유지. 사료 4🪙 직접 구매는 totalSpent 4.
+
+### 3) 아기 1~4주 돌봄 2택 순간 연속 반복 해소
+- `js/ui/schedule_minigames_v42.js` `babyStoryMomentFor()` — `(week + seq) % 2` 제거. **활동별 누적 사용 횟수 + 최근 사용 ID 회피**(`state.babyStoryLog=[{week,actionId,storyId}]` · `store.js` 기본값·옛 세이브 보정) 기반. `openBabyStoryChoice()` 가 실제 선택 시에만 기록(나중에 하기 제외).
+- 실측(빈 저장소 → 1~4주 실제 UI 돌봄 12회): 기록 8건 — 1주차 touch `touch_blanket` → 2주차 touch `touch_palm`(다름) → 4주차 `touch_blanket` · sleep `sleep_lullaby`→`sleep_groom`→`sleep_lullaby` · sibling `sibling_tail`→`sibling_sunbeam`. **연속 동일 순간 0건**(UI 로그·state 로그 모두).
+
+### 4) 같은 활동 주 2칸 편성 시 선택지 중복·쿨다운 위반 수정
+- `js/ui/schedule_minigames_v42.js` `choiceEventFor()` — `prior` 필터를 `week < w` 에서 **같은 주 앞선 칸(`week === w && slotIndex < slot`) 포함**으로 변경. 같은 주 두 칸은 서로 다른 상황, 뒤 주 쿨다운 계산에도 앞 칸이 반영된다. 밀집 편성에서 6주 쿨다운 풀이 비면 이번 주 사용 상황을 빼고 가장 오래전 사용 상황부터 고르는 폴백 추가.
+- 실측: 표준 1칸×48주 최단 재등장 **7주**·위반 0 · 4주마다 같은 활동 2칸(60택) 같은 주 중복 **0**·6주 쿨다운 위반 **0**·최단 7주 · 매주 2칸(96택) 같은 주 중복 **0**·최단 5주(10종·주2칸 이론 최대 간격). 실제 UI 실행(훈련 2칸)에서 두 칸 이벤트 서로 다름 확인.
+
+### 5) `train_morning_stretch`·`train_puddle_step` `artStem` 연결
+- `V42_CHOICE_EVENTS.train_groom` 의 `artStem: null` 2종 해소 — 훈련 수채화 8장은 다른 8상황과 1:1이라, 문구와 가장 맞는 기존 수채화를 지정: `train_morning_stretch → rest_08_belly_stretch`(아침 마루 기지개), `train_puddle_step → patrol_04_rainy_patrol`(빗물 웅덩이 뛰어넘기). 웅덩이 문구·정답 선택지 문구도 그림(뛰어오르기)에 맞춰 정리. `train_08_quiet_sit` 캡션을 상황 문구(`밥그릇`)에 맞춤.
+- 실측: 20상황·40택 전부 `artStem` 존재·카탈로그 1:1·문구↔캡션 키워드 불일치 **0** · 48주×2활동 **96택 전수**에서 상황 그림 고정(`forcedStem`) = `artStem` · 불일치 **0/96**. UI: 훈련 2칸 '아침 기지개' → `rest_08_belly_stretch` 고정·캡션 `마루에서 기지개를 쭉…` ↔ 문구 일치, '웅덩이' → `patrol_04_rainy_patrol` 고정.
+
+### 6) 반복 소비 간식 3종 피로 경고 즉시 해제
+- `js/core/engine.js` `useItem()` repeat 분기 — `handmade_churu`(수제 참치 츄르)·`pollack_treat`(황태 수제 트릿)·`nutritious_food`(영양 사료) 사용 시 조기 return 전에 `consecutiveWorkCount = 0` · `fatigueCleared` 반환. 문구 `낮잠·간식 돌봄/간식 먹이기로 쉬면 즉시 풀려요` 와 동작 일치.
+- 실측: 세 품목 각각 streak 4→0 · 경고 warning→normal · UI 홈 배너 표시→품목 사용 즉시 소멸(3종 모두).
+
+### 7) `schedule_open` 이중 계측 제거
+- `js/ui/home.js` 스케줄 버튼 핸들러의 `recordActualTouch('schedule_open')` 삭제, `js/ui/schedule_ui.js` `openScheduleModal()` 1곳만 기록.
+- 실측: 홈 스케줄 버튼 1회 → `weeklyPacing.touchLog` 에 `schedule_open` **정확히 1건**·`actualTouches` 1.
+
+### 8) 수채화 42장 계절 태그 확대
+- `js/data/stage_art_catalog_v44.js` 계절 태그 6장(`hunt_01~04`·`rest_06~07`) → **41/42장**(`patrol_01_wall_watch` 만 중립). 각 그림 파일명·묘사에 맞춰 spring/summer/autumn/winter 지정 — hunt 8 · patrol 7 · social 10 · train 8 · rest 8, **5활동 모두 4계절 태그 보유**.
+- 실측: 5활동×4계절 가중 선택 400회씩 — 해당 계절 그림 선택률이 무가중 비율(baseline)을 **20/20 조합 모두 상회**.
+
+### 검증 (`tools/qa_v2_v441.py` · 390×844)
+- **로컬 49/49 PASS** · 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 활동 수채화 294장 HTTP 200/768×576.
+- 1주차 메인 버튼 4개 · 5주차+ 메인 버튼 6개(+조건부 특보 칩 1 = 7) 유지.
+- 라이브 결과·커밋: 아래 `v4.4.1` 라이브 검증 기록 참조. 스크린샷·결과: `deliverables/길냥이메이커_v4_4_1_검증_2026-12-24/{local,live}/` (`01_아기1주차_돌봄순간` · `02_아기2주차_다른돌봄순간` · `03_업적_간식재벌_달성` · `04_아지트목표_구매_무지출미달성` · `05_훈련_기지개_상황수채화_일치` · `qa_v441_result.json`/`qa_v441_live_result.json`).

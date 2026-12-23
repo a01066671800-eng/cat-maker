@@ -17,7 +17,7 @@ export function achievementState(state, meta = {}) {
   const visited = Array.isArray(state.visitedLocations) ? state.visitedLocations : [];
   return {
     week: state.week,
-    gold: state.coins,
+    gold: state.coins, // v4.4.1 — 업적 모듈의 엽전 필드 단일 출처(gold). 개별 업적은 s.gold만 읽는다
     totalSpent: state.totalSpent || 0,
     breed: state.breed,
     stats: state.stats || {},

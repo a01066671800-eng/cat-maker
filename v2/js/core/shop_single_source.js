@@ -248,7 +248,7 @@ export function getShopDisplayList(state = {}, shopTab = null) {
  * 실제 차감 (단일 소스) — 엔진 buy/buyShopItem 이 가격 계산을 대신 부르지 않고 이 함수만 쓴다.
  * 효과 적용(소품 배치·스탯·앨범)은 엔진이 이어서 한다.
  */
-export function chargeItem(state, itemId) {
+export function chargeItem(state, itemId, opts = {}) {
   const def = SHOP_CATALOG[itemId];
   if (!def) return { ok: false, reason: 'NO_ITEM' };
   if (isItemOwned(itemId, state)) return { ok: false, reason: 'OWNED', price: getItemPrice(itemId, state) };
@@ -256,9 +256,16 @@ export function chargeItem(state, itemId) {
   const coins = Number(state?.coins) || 0;
   if (coins < price) return { ok: false, reason: 'NO_COINS', price, needed: price - coins };
   state.coins = coins - price;
-  state.totalSpent = (state.totalSpent || 0) + price;
-  state.weekSpent = (state.weekSpent || 0) + price;
-  return { ok: true, price, def };
+  // v4.4.1 — 지출 원장의 '직접 구매' 기준을 단일화:
+  //  · 직접 구매(상점·아지트 목표·수동 즉시 구매) → totalSpent / weekSpent 누적 ('무지출 52주' 판정 근거)
+  //  · 자동 구매(원터치 연속 돌봄의 재고 0 자동 츄르·사료) → autoSpent 에만 누적해 업적 판정과 모순되지 않게 한다
+  if (opts && opts.auto) {
+    state.autoSpent = (Number(state.autoSpent) || 0) + price;
+  } else {
+    state.totalSpent = (Number(state.totalSpent) || 0) + price;
+    state.weekSpent = (Number(state.weekSpent) || 0) + price;
+  }
+  return { ok: true, price, def, auto: !!(opts && opts.auto) };
 }
 
 export default {

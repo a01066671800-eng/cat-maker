@@ -560,7 +560,7 @@ export class Engine extends GameLoopStateMachine {
 
   /* ---------------------------------------------------------------- 상점 */
   /** 기본 상점(사료·츄르) 구매 — 가격은 상점 단일 가격 소스(getItemPrice)에서만 나온다 */
-  buy(item) {
+  buy(item, opts = {}) {
     const s = this.state;
     const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
     if (ch && ch.rules?.forbidShopPurchase) return { ok: false, reason: 'CHALLENGE_FORBID' };
@@ -568,7 +568,7 @@ export class Engine extends GameLoopStateMachine {
     if (!def || def.source !== 'goods') return { ok: false, reason: 'NO_ITEM' };
     // 9차 — 벨라의 '4주간 사료비 0엽전' · 영역 다툼 사료 자리 할인은 getItemPrice 안에서만 계산한다
     const basePrice = shopPriceOf(item, { ...s, freeFoodWeeks: 0, territoryBuff: null, modifiers: {} });
-    const charged = chargeItem(s, item);
+    const charged = chargeItem(s, item, opts);
     if (!charged.ok) return { ok: false, reason: charged.reason === 'NO_COINS' ? 'NO_COINS' : charged.reason, price: charged.price };
     const payPrice = charged.price;
     const saved = basePrice - payPrice;
@@ -661,6 +661,13 @@ export class Engine extends GameLoopStateMachine {
         neglect = recoverNeglectWeeks(s, repeatItem.neglectRecover || 1);
       }
       if (repeatItem.category === 'food' || repeatItem.category === 'snack') bumpQuests(s.quests, 'care.feed');
+      // v4.4.1 — 반복 소비 간식 3종(영양 사료·수제 참치 츄르·황태 수제 트릿)도 조기 return 전에 피로 streak 해제
+      //          (문구: '낮잠·간식 돌봄/간식 먹이기로 쉬면 즉시 풀려요' 와 동작 일치)
+      let fatigueCleared = false;
+      if ((repeatItem.category === 'food' || repeatItem.category === 'snack') && (Number(s.consecutiveWorkCount) || 0) > 0) {
+        s.consecutiveWorkCount = 0;
+        fatigueCleared = true;
+      }
       // v4.3.1 — 특식·간식 사용 횟수 (happy_chubby)
       if (repeatItem.category === 'snack') s.snackUsedCount = (Number(s.snackUsedCount) || 0) + 1;
       const freshRepeat = evaluateAlbum(s);
@@ -668,6 +675,8 @@ export class Engine extends GameLoopStateMachine {
       return {
         ok: true, item: repeatItem, category: repeatItem.category, left: s.inventory[itemId], newAlbum: freshRepeat,
         neglectRecovered: neglect.recovered, neglectBefore: neglect.before, neglectAfter: neglect.after,
+        fatigueCleared,
+        tension: evaluateConditionTension(s),
       };
     }
     const item = shopItemById(itemId);
@@ -740,7 +749,9 @@ export class Engine extends GameLoopStateMachine {
     });
   }
 
-  /** v2.6 — 사료·간식이 0개여도 엽전이 있으면 즉시 구매 후 급여 (단일 가격 소스 buy 경유) */
+  /** v2.6 — 사료·간식이 0개여도 엽전이 있으면 즉시 구매 후 급여 (단일 가격 소스 buy 경유)
+   *  v4.4.1 — 원터치 연속 돌봄 실행 중의 자동 구매(auto:true)는 autoSpent 에만 기록한다 →
+   *           '무지출 52주'는 상점·아지트 목표 '직접 구매' 0회 기준(totalSpent===0)으로 문구·동작 일치 */
   careWithInstantBuy(action) {
     const s = this.state;
     const itemId = action === 'churu' ? 'churu' : 'dryFood';
@@ -749,7 +760,7 @@ export class Engine extends GameLoopStateMachine {
       if (Number(s.coins ?? 0) < price) {
         return { ok: false, reason: 'need_coins_for_food', showRewardedAdInSheet: true, price, coins: s.coins };
       }
-      const bought = this.buy(itemId);
+      const bought = this.buy(itemId, { auto: true });
       if (!bought.ok) return { ok: false, reason: bought.reason || 'NO_COINS', showRewardedAdInSheet: true };
     }
     const res = this.care(action);
@@ -1970,6 +1981,9 @@ export class Engine extends GameLoopStateMachine {
   /** v4.0 — 대형 아지트 목표 구매(엽전 차감) → 아지트 ownedProps·placedProps에 바로 배치 */
   purchaseLongTermGoalV40(itemId) {
     const s = this.state;
+    const ch = s.challengeMode ? getChallengeModeById(s.challengeMode) : null;
+    // v4.4.1 — 직접 구매 경로(buy/buyShopItem)와 같은 챌린지 상점 구매 잠금을 적용해 원장·판정 구멍을 막는다
+    if (ch && ch.rules?.forbidShopPurchase) return { ok: false, reason: 'CHALLENGE_FORBID', message: '이번 챌린지에서는 상점 구매를 할 수 없어요.' };
     ensureShopGoalsState(s);
     const res = purchaseLongTermGoal(s, itemId);
     if (!res.ok) return res;
