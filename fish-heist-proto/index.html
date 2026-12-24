@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2b211c">
+<title>생선가게 몰래 서리 · 길냥이 메이커 미니게임</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage" aria-label="생선가게 몰래 서리">
+    <canvas id="game" aria-label="생선가게 좌판과 주인, 몰래 다가가는 고양이"></canvas>
+    <div id="fxFlash" class="flash" aria-hidden="true"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div id="hearts" class="hearts" aria-label="기회 3번">
+          <span class="heart" data-i="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6S4.4 15.7 4.4 10.3A4.4 4.4 0 0 1 12 7.7a4.4 4.4 0 0 1 7.6 2.6c0 5.4-7.6 10.3-7.6 10.3z" fill="currentColor"/></svg></span>
+          <span class="heart" data-i="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6S4.4 15.7 4.4 10.3A4.4 4.4 0 0 1 12 7.7a4.4 4.4 0 0 1 7.6 2.6c0 5.4-7.6 10.3-7.6 10.3z" fill="currentColor"/></svg></span>
+          <span class="heart" data-i="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6S4.4 15.7 4.4 10.3A4.4 4.4 0 0 1 12 7.7a4.4 4.4 0 0 1 7.6 2.6c0 5.4-7.6 10.3-7.6 10.3z" fill="currentColor"/></svg></span>
+        </div>
+        <div id="fishSlots" class="fish-slots" aria-label="훔친 생선 0 / 3"></div>
+      </div>
+      <div class="hud-right">
+        <div class="timer">
+          <div class="timer-top"><span id="timeVal">45.0</span><span class="timer-sec">초</span></div>
+          <div class="timer-bar"><div id="timeBar"></div></div>
+        </div>
+        <button id="muteBtn" class="mute-btn" type="button" aria-label="소리 켜기/끄기" aria-pressed="false">
+          <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z" fill="currentColor"/><path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.7 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z" fill="currentColor"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 거리 게이지 -->
+    <div id="progWrap" class="prog-wrap hidden" aria-hidden="true">
+      <div class="prog-cap">거리</div>
+      <div class="prog-track">
+        <div id="progFill" class="prog-fill"></div>
+        <div class="prog-tick" style="bottom:30%"></div>
+        <div class="prog-tick" style="bottom:60%"></div>
+        <div id="progKnob" class="prog-knob">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="15.2" rx="5.4" ry="4.4" fill="currentColor"/><ellipse cx="5.4" cy="10.8" rx="2.2" ry="2.9" transform="rotate(-22 5.4 10.8)" fill="currentColor"/><ellipse cx="9.5" cy="6.2" rx="2.1" ry="2.9" transform="rotate(-6 9.5 6.2)" fill="currentColor"/><ellipse cx="14.5" cy="6.2" rx="2.1" ry="2.9" transform="rotate(6 14.5 6.2)" fill="currentColor"/><ellipse cx="18.6" cy="10.8" rx="2.2" ry="2.9" transform="rotate(22 18.6 10.8)" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <div id="progPct" class="prog-pct">0%</div>
+    </div>
+
+    <!-- 주인 말풍선 -->
+    <div id="ownerBubble" class="owner-bubble" role="status" aria-live="polite"></div>
+
+    <!-- 배너 -->
+    <div id="banner" class="banner"><div id="bannerMain" class="banner-main"></div><div id="bannerSub" class="banner-sub"></div></div>
+
+    <!-- 낚아채기 프롬프트 -->
+    <div id="grabTag" class="grab-tag hidden"><span class="grab-finger" aria-hidden="true">
+      <svg viewBox="0 0 48 48"><path d="M19 40V23.5a2.6 2.6 0 0 1 5.2 0V30l.2-12.8a2.6 2.6 0 0 1 5.2 0V30l.2-8.6a2.6 2.6 0 0 1 5.2 0V32c0 5-3.4 8.6-8.6 8.6h-1.5c-3 0-5.4-1.3-7.2-3.9l-4.3-6.3a2.3 2.3 0 0 1 3.8-2.6L19 30" fill="#ffd45c" stroke="#5a3a12" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    </span>지금 탭!</div>
+
+    <!-- 하단 안내 -->
+    <div id="tip" class="tip hidden">
+      <span class="tip-finger" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M19 40V23.5a2.6 2.6 0 0 1 5.2 0V30l.2-12.8a2.6 2.6 0 0 1 5.2 0V30l.2-8.6a2.6 2.6 0 0 1 5.2 0V32c0 5-3.4 8.6-8.6 8.6h-1.5c-3 0-5.4-1.3-7.2-3.9l-4.3-6.3a2.3 2.3 0 0 1 3.8-2.6L19 30" fill="#fff3dc" stroke="#4a2e16" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      </span>
+      <span class="tip-text">꾹 눌러 살금살금 · 돌아보기 전 손 떼기!</span>
+    </div>
+
+    <!-- 시작 화면 -->
+    <div id="titleOverlay" class="title-overlay">
+      <div class="title-top">
+        <div class="title-eyebrow">길냥이 메이커 · 미니게임 프로토타입</div>
+        <h1 class="title-main">생선가게 <span>몰래 서리</span></h1>
+        <div class="title-sub">무궁화 꽃이 피었습니다 × 고양이 잠입</div>
+      </div>
+      <div class="title-cta">
+        <div class="title-rule">꾹 눌러 살금살금 · 돌아보기 전 손 떼기!</div>
+        <div class="title-meta">45초 안에 생선 3마리 · 기회 3번</div>
+        <div class="cta-pill">
+          <span class="cta-finger" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><path d="M19 40V23.5a2.6 2.6 0 0 1 5.2 0V30l.2-12.8a2.6 2.6 0 0 1 5.2 0V30l.2-8.6a2.6 2.6 0 0 1 5.2 0V32c0 5-3.4 8.6-8.6 8.6h-1.5c-3 0-5.4-1.3-7.2-3.9l-4.3-6.3a2.3 2.3 0 0 1 3.8-2.6L19 30" fill="#fff6e2" stroke="#4a2e16" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+          </span>
+          꾹 눌러 출발
+        </div>
+      </div>
+    </div>
+
+    <!-- 결과 화면 -->
+    <div id="resultOverlay" class="result-overlay" aria-hidden="true">
+      <div class="result-card">
+        <div class="card-eyebrow">🐟 생선가게 몰래 서리</div>
+        <div class="rank-wrap">
+          <div id="rankBadge" class="rank-badge" data-rank="S">S</div>
+          <div class="rank-text">
+            <div class="rank-cap">이번 판 등급</div>
+            <div id="rankTitle" class="rank-title">전설의 골목 도둑냥!</div>
+            <div id="rankSub" class="rank-sub"></div>
+          </div>
+        </div>
+        <div id="resultFish" class="result-fish"></div>
+        <div class="stats">
+          <div class="stat"><div class="stat-cap">훔친 생선</div><div class="stat-val"><span id="statStolen">0</span> / 3</div></div>
+          <div class="stat"><div class="stat-cap">들킨 횟수</div><div class="stat-val"><span id="statCaught">0</span> 번</div></div>
+          <div class="stat"><div class="stat-cap">남은 시간</div><div class="stat-val"><span id="statTime">0.0</span> 초</div></div>
+          <div class="stat"><div class="stat-cap">완벽한 앞발</div><div class="stat-val"><span id="statPerfect">0</span> 번</div></div>
+        </div>
+        <div id="bestLine" class="best-line"></div>
+        <button id="againBtn" class="big-btn again-btn" type="button">↻ 한 판 더</button>
+        <div class="result-row">
+          <button id="shareBtn" class="mid-btn" type="button">📸 결과 카드 저장</button>
+          <button id="titleBtn" class="mid-btn ghost" type="button">처음으로</button>
+        </div>
+        <div class="feedback-hint">어떠셨나요? 느낌 그대로 알려주세요</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
