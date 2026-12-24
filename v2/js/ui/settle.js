@@ -235,7 +235,16 @@ export function openSettle(shell) {
                     .filter(([, v]) => v)
                     .map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`)
                     .join(' · ');
-                  const parts = [statText, slot.coinGain ? `엽전 +${slot.coinGain}` : '', slot.foodGain ? `사료 +${slot.foodGain}` : ''].filter(Boolean).join(' · ');
+                  // v4.6 — 칸별 엽전 수입(스케줄 엽전 + 직접 미니게임 엽전)과 상한 초과 앨범 조각을 빠짐없이 표시
+                  const slotCoins = Math.round(Number(slot.coinGain) || 0);
+                  const manualCoins = Math.round(Number(slot.manualCoins) || 0);
+                  const shardGain = Math.round(Number(slot.albumShardsGained) || 0);
+                  const parts = [
+                    statText,
+                    slotCoins || manualCoins ? `엽전 +${slotCoins + manualCoins}${manualCoins ? ` (미니게임 +${manualCoins})` : ''}` : '',
+                    shardGain ? `🧩 앨범 조각 +${shardGain}` : '',
+                    slot.foodGain ? `사료 +${slot.foodGain}` : '',
+                  ].filter(Boolean).join(' · ');
                   const boostPct = Math.round((Number(slot.directPlayBoost) || 1) * 100);
                   return el(
                     'div',
@@ -243,6 +252,10 @@ export function openSettle(shell) {
                       class: 'settle-row v3-settle-slot',
                       'data-slot-boost': String(boostPct),
                       'data-slot-activity': String(slot.activityId || ''),
+                      'data-slot-coins': String(slotCoins),
+                      'data-slot-minigame-coins': String(manualCoins),
+                      'data-slot-total-coins': String(slotCoins + manualCoins),
+                      'data-slot-album-shards': String(shardGain),
                     },
                     [
                       el('span', { class: 'k', text: `${slot.activityIcon || ''} ${slot.activityLabel || '일정'}`.trim() }),
@@ -260,6 +273,20 @@ export function openSettle(shell) {
                     ]
                   );
                 }),
+                (() => {
+                  const tot = res.schedule.slots.reduce((n, sl) => n + Math.round(Number(sl.coinGain) || 0) + Math.round(Number(sl.manualCoins) || 0), 0);
+                  const shardTot = res.schedule.slots.reduce((n, sl) => n + Math.round(Number(sl.albumShardsGained) || 0), 0);
+                  if (!tot && !shardTot) return null;
+                  return el('div', {
+                    class: 'settle-row v3-settle-slot-total',
+                    'data-settle-slot-coins': String(tot),
+                    'data-settle-slot-shards': String(shardTot),
+                  }, [
+                    el('span', { class: 'k', text: '칸별 합계' }),
+                    el('span', { class: 'v', text: `💰 엽전 +${tot}🪙 (엽전 잔액 반영)${shardTot ? ` · 🧩 앨범 조각 +${shardTot}` : ''}`, style: { fontWeight: '700', fontSize: '11px' } }),
+                    el('span', { class: 'd up', text: `${res.schedule.slots.length}칸` }),
+                  ]);
+                })(),
               ]
             );
           })()

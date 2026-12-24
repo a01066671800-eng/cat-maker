@@ -8,6 +8,8 @@ import { scaledStat } from '../core/store.js';
 import { analyzeAlbumAndNextRun, renderAlbumHintCardHTML } from '../util/album_hint_guide.js';
 import { openAchievementsSheet } from './achievements.js';
 import { openEncyclopediaSheet } from './encyclopedia.js';
+// v4.6 — 상한(500) 초과분 → 앨범 조각 / 미해금 엔딩 이름 힌트 (기존 앨범 화면 안에만 표시)
+import { albumShardStatusV46 } from '../core/album_shards_v46.js';
 
 export function mountAlbum(shell, root, opts = {}) {
   const e = shell.engine;
@@ -30,12 +32,14 @@ export function mountAlbum(shell, root, opts = {}) {
   ]);
   // v3.0 피드백 3 — 방금 얻은 새 사진으로 즉시 포커스(배너 + 해당 카드로 스크롤)
   const focusBanner = el('div', { class: 'album-focus-banner' });
-  // v4.3.1 — 엔딩 도감 25종 (해금: 전용 수채화 + 제목 + 한 줄 / 미해금: 잠금 카드 + 획득 힌트)
+  // v4.4 — 엔딩 도감 25장: 기본 접힘 + 카테고리 탭으로 스크롤 부담 축소
+  // v4.6 — 상한(500) 초과분 앨범 조각 현황 한 줄 (기존 앨범 화면 안 · 새 화면/재화 없음)
+  const shardLine = el('div', { class: 'album-shard-line', 'data-album-shards': '0', 'data-album-shard-hints': '0' });
   const endingDex = el('section', { class: 'ending-dex', 'data-ending-dex': '1' });
   const grid = el('div', { class: 'polaroids' });
   const specials = el('div', { class: 'special-scenes' });
   const hint = el('div', { class: 'hint-card' });
-  root.appendChild(el('div', { class: 'album' }, [backRow, head, focusBanner, endingDex, specials, grid, hint]));
+  root.appendChild(el('div', { class: 'album' }, [backRow, head, focusBanner, shardLine, endingDex, specials, grid, hint]));
 
   const ENDING_KIND_LABEL = { happy: '해피', hidden: '히든', bittersweet: '아련', bad: '배드', npc: '인연' };
   // v4.4 — 엔딩 도감 25장: 기본 접힘 + 카테고리 탭(전체 / 해피·우승 / 스타일 / 인연 / 히든·배드)으로 스크롤 부담 축소
@@ -66,6 +70,8 @@ export function mountAlbum(shell, root, opts = {}) {
   function renderEndingDex(s) {
     const seen = new Set([...(s.seenEndings || []), ...((e.meta && e.meta.unlockedEndings) || [])]);
     if (s.ending && s.ending.id) seen.add(s.ending.id);
+    const shardStatus = albumShardStatusV46(s);
+    const shardHints = new Set(shardStatus.unlocked);
     const ids = ENDING_DEX_IDS.filter((id) => ENDINGS[id]);
     const ownedCount = ids.filter((id) => seen.has(id)).length;
     clear(endingDex);
@@ -136,18 +142,21 @@ export function mountAlbum(shell, root, opts = {}) {
         ph.appendChild(el('span', { class: 'wash', text: '🔒' }));
       }
       const kindLabel = ENDING_KIND_LABEL[info.kind] || info.kind;
+      const shardHint = !unlocked && shardHints.has(id);
       dexGrid.appendChild(
         el('div', {
           class: `ending-dex-card${unlocked ? ' unlocked' : ' locked'}`,
           'data-ending-dex-card': id,
           'data-ending-cat': ENDING_DEX_CAT[id] || 'hidden',
           'data-ending-unlocked': unlocked ? '1' : '0',
+          'data-ending-shard-hint': shardHint ? '1' : '0',
           'data-ending-art-src': unlocked && art ? art : '',
           'data-ending-breed': endingBreedFolder(e.breed.artSuffix),
         }, [
           ph,
-          el('div', { class: 'cap', text: unlocked ? info.title : '??? (잠긴 엔딩)' }),
-          el('div', { class: 'kind', text: `${kindLabel} 엔딩 · ${unlocked ? '수집 완료' : '미해금'}` }),
+          // v4.6 — 앨범 조각으로 연 '이름 힌트'는 미해금 카드의 제목을 보여 준다
+          el('div', { class: 'cap', text: unlocked ? info.title : shardHint ? `🔮 ${info.title}` : '??? (잠긴 엔딩)' }),
+          el('div', { class: 'kind', text: `${kindLabel} 엔딩 · ${unlocked ? '수집 완료' : shardHint ? '미해금 · 🧩 이름 힌트 열림' : '미해금'}` }),
           el('div', { class: 'dex-line', text: unlocked ? info.line : endingHint(id) }),
         ])
       );
@@ -174,6 +183,16 @@ export function mountAlbum(shell, root, opts = {}) {
     head.appendChild(el('button', { class: 'menu-chip', text: '🏆 업적', onclick: () => openAchievementsSheet(shell) }));
     head.appendChild(el('button', { class: 'menu-chip', text: '📖 도감', onclick: () => openEncyclopediaSheet(shell) }));
 
+    // v4.6 — 상한(500) 초과분 앨범 조각 현황 한 줄 (기존 앨범 화면 안)
+    {
+      const sh = albumShardStatusV46(s);
+      shardLine.dataset.albumShards = String(sh.total);
+      shardLine.dataset.albumShardHints = String(sh.hints);
+      shardLine.dataset.albumShardCost = String(sh.cost);
+      shardLine.textContent = sh.total > 0
+        ? `🧩 상한 초과 앨범 조각 ${sh.total}개 · 미해금 엔딩 이름 힌트 ${sh.hints}개 열림 — ${sh.cost}개마다 다음 힌트 (${sh.toNext}개 남음)`
+        : `🧩 앨범 조각 0개 — 능력치 상한(500)을 넘긴 성장은 여기 모여 ${sh.cost}개마다 미해금 엔딩 이름 힌트로 열려요`;
+    }
     // v4.3.1 — 엔딩 도감 25종 + '엔딩 수집 N / 25'
     renderEndingDex(s);
 

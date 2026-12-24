@@ -164,11 +164,47 @@ export function recordNarrativeShownV35(state = {}, narrative = {}, { week = sta
     isMilestone: isCoreMilestoneNarrative(narrative),
   };
 
-  if (!ns.narrativeArchive.some((n) => n.id === id && n.week === w)) {
-    ns.narrativeArchive.unshift(archived);
-    if (ns.narrativeArchive.length > 60) ns.narrativeArchive = ns.narrativeArchive.slice(0, 60);
-  }
+  pushNarrativeArchiveV46(ns, archived);
   return archived;
+}
+
+/**
+ * v4.6 — 이야기 수첩 보관 공용(상한 60→120 · 접힌 이야기 우선 보존)
+ *  · 접힌 선택 칸 이야기(id: `slot_choice:주차:칸`)는 52주 동안 54편 쌓여도 밀리지 않게 우선 보존하고,
+ *    상한을 넘으면 일반 서사 중 가장 오래된 것부터 정리한다.
+ */
+export const NARRATIVE_ARCHIVE_CAP_V46 = 120;
+export const NARRATIVE_ARCHIVE_FOLDED_CAP_V46 = 100;
+
+export function isFoldedChronicleV46(entry = {}) {
+  return !!(entry && typeof entry.id === 'string' && entry.id.startsWith('slot_choice:'));
+}
+
+export function pushNarrativeArchiveV46(ns, entry) {
+  if (!ns || !Array.isArray(ns.narrativeArchive) || !entry) return;
+  if (ns.narrativeArchive.some((n) => n && n.id === entry.id && n.week === entry.week)) return;
+  ns.narrativeArchive.unshift(entry);
+  if (ns.narrativeArchive.length <= NARRATIVE_ARCHIVE_CAP_V46) return;
+  let over = ns.narrativeArchive.length - NARRATIVE_ARCHIVE_CAP_V46;
+  // 1차: 일반 서사 중 가장 오래된 것부터 정리 (접힌 이야기는 그대로 보존)
+  for (let i = ns.narrativeArchive.length - 1; i >= 0 && over > 0; i -= 1) {
+    if (!isFoldedChronicleV46(ns.narrativeArchive[i])) {
+      ns.narrativeArchive.splice(i, 1);
+      over -= 1;
+    }
+  }
+  // 2차: 접힌 이야기만으로 상한을 넘으면 접힌 이야기 상한(100편)을 넘는 가장 오래된 것부터 정리
+  if (over > 0) {
+    let folded = ns.narrativeArchive.filter(isFoldedChronicleV46).length;
+    for (let i = ns.narrativeArchive.length - 1; i >= 0 && over > 0; i -= 1) {
+      if (isFoldedChronicleV46(ns.narrativeArchive[i]) && folded > NARRATIVE_ARCHIVE_FOLDED_CAP_V46) {
+        ns.narrativeArchive.splice(i, 1);
+        folded -= 1;
+        over -= 1;
+      }
+    }
+  }
+  if (ns.narrativeArchive.length > NARRATIVE_ARCHIVE_CAP_V46) ns.narrativeArchive.length = NARRATIVE_ARCHIVE_CAP_V46;
 }
 
 /** 1탭 건너뛰기 또는 X 버튼 닫기 시 즉시 잠금 처리 (해당 주차 재노출 방지) */

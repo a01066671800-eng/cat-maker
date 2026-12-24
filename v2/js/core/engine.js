@@ -214,7 +214,10 @@ import {
   replaceDevKeywords,
   scrubDevTextFromDom,
   findDevKeywordLeaks,
+  pushNarrativeArchiveV46,
 } from './v35_narrative_cleanup.js';
+// v4.6 — 상한(500) 초과분 → 앨범 조각 / 미해금 엔딩 이름 힌트 전환
+import { capOverflowFromAppliedV46, applyAlbumShardsV46, ensureAlbumShardStateV46 } from './album_shards_v46.js';
 // v4.0 — 구역 민원 해결 · 3~4화 연작 스토리 · 대형 아지트 목표 180~950엽전 (대선(@daeseon9) 비서 모듈)
 import {
   LONG_TERM_SHOP_GOALS_V40,
@@ -880,7 +883,8 @@ export class Engine extends GameLoopStateMachine {
     const week = Number(entry.week ?? s.week) || s.week;
     const id = String(entry.id || `deferred_${week}_${ns.narrativeArchive.length + 1}`);
     if (!ns.narrativeArchive.some((n) => n && n.id === id && n.week === week)) {
-      ns.narrativeArchive.unshift({
+      // v4.6 — 상한 120편 · 접힌 이야기(slot_choice:) 우선 보존 (52주 완주 후에도 밀리지 않음)
+      pushNarrativeArchiveV46(ns, {
         id,
         week,
         title: replaceDevKeywords(entry.title || '동네 이야기'),
@@ -888,7 +892,6 @@ export class Engine extends GameLoopStateMachine {
         isMilestone: false,
         deferred: true,
       });
-      if (ns.narrativeArchive.length > 60) ns.narrativeArchive = ns.narrativeArchive.slice(0, 60);
     }
     return { id, week };
   }
@@ -2028,7 +2031,7 @@ export class Engine extends GameLoopStateMachine {
    * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
    *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
    */
-  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1, rng = null } = {}) {
+  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1, rng = null, manualSummary = null } = {}) {
     const s = this.state;
     const slots = ensurePmScheduleSlots(s);
     const actId = SCHEDULE_ACTIVITIES[activityId] ? activityId : slots[slotIndex] || 'rest_walk';
@@ -2053,6 +2056,10 @@ export class Engine extends GameLoopStateMachine {
     const growthDelta = { ...(g.statDelta || {}) };
     delete growthDelta.stamina;
     const appliedStats = this._applyV31StatDelta(growthDelta);
+    // v4.6 — 상한(500)에 막혀 버려진 성장분 → 앨범 조각 (자동 100% / 직접 130% 투트랙 그대로 · 실패 0%는 0)
+    ensureAlbumShardStateV46(s);
+    const overflowShards = capOverflowFromAppliedV46(growthDelta, appliedStats);
+    const shardRes = overflowShards > 0 ? applyAlbumShardsV46(s, overflowShards) : null;
     if (g.coinGain > 0) s.coins = Math.max(0, Number(s.coins || 0) + g.coinGain);
     if (g.territoryWeeks > 0) s.territoryWeeks = Math.max(Number(s.territoryWeeks) || 0, g.territoryWeeks);
     let foodGain = 0;
@@ -2124,6 +2131,11 @@ export class Engine extends GameLoopStateMachine {
       troubleOccurred: !!(tensionResult && tensionResult.troubleOccurred),
       troubleMessage: (tensionResult && tensionResult.message) || '',
       coinPenalty: (tensionResult && tensionResult.coinPenalty) || 0,
+      // v4.6 — 상한 초과분 → 앨범 조각 누적 · 직접 플레이 미니게임 자체 엽전(정산 칸별 엽전 수입 표시용)
+      albumShardsGained: shardRes ? shardRes.gained : 0,
+      albumShardHintsUnlocked: shardRes ? shardRes.unlocked.slice() : [],
+      manualCoins: Math.max(0, Math.round(Number(manualSummary && manualSummary.coinsGained) || 0)),
+      manualDelta: manualSummary && manualSummary.delta && typeof manualSummary.delta === 'object' ? { ...manualSummary.delta } : null,
     };
     if (!Array.isArray(s.scheduleLog)) s.scheduleLog = [];
     s.scheduleLog = s.scheduleLog.filter((l) => l.slotIndex !== slotIndex).concat(entry).sort((a, b) => a.slotIndex - b.slotIndex);

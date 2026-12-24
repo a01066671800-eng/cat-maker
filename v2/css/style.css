@@ -2020,3 +2020,16 @@ body { display: flex; justify-content: center; }
 }
 .ending-dex-tab.is-active, .ending-dex-tab[data-active="1"] { background: #ffe8cd; border-color: #eb8c44; color: #6c3a14; }
 .ending-dex-body { display: flex; flex-direction: column; }
+
+/* ============================================================================
+   v4.6 — 상한 초과 앨범 조각 · 선택지 셔플 · 타이머 대기 · 마지막 밤 문장 줄바꿈 방어
+   ============================================================================ */
+.album-shard-line {
+  margin: 8px 2px 2px; padding: 8px 10px; border-radius: 12px;
+  background: #f6efe1; border: 1px dashed #d9c3a0;
+  font-size: 11px; font-weight: 800; color: #6b4a24; line-height: 1.45;
+  word-break: keep-all;
+}
+.cutscene .cs-text { overflow-wrap: anywhere; word-break: break-word; }
+.cutscene .cs-dialogue { flex: 0 0 auto; }
+.pm40-choice-compare, .v3-slot-compare { word-break: keep-all; }

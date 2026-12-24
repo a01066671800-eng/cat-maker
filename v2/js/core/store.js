@@ -288,6 +288,9 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
       dismissedKeyMap: {},
       narrativeArchive: [],
     }, // v3.5 — 꿈 4주 간격·수첩 아카이브 배지·강제 서사 주 1회/닫기 가드
+    // v4.6 — 상한(500) 초과분 → 앨범 조각 · 조각으로 연 미해금 엔딩 이름 힌트
+    albumShards: 0,
+    endingHintUnlocked: [],
     settings: { bgmVolume: 70, sfxVolume: 80, vibration: true, lowPowerMode: false, lang: 'ko' },
     /* --- v4.0 구역 민원·연작 스토리·대형 아지트 목표·메타 성장·컨디션 위기감 --- */
     ownedShopGoals: [], // 구매한 대형 아지트 목표 id (180~950엽전)

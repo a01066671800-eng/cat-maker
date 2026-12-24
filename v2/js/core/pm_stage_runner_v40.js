@@ -24,6 +24,9 @@ export const AUTO_REWARD_MULT = 1.0;
 export const MANUAL_REWARD_MULT = 1.3;
 
 import { boostRewardDelta } from './pm_balance_v31.js';
+// v4.6 — 상한(500) 초과분 앨범 조각 문구 · 상황 선택지 결정적 셔플
+import { formatAlbumShardCompareTextV46 } from './album_shards_v46.js';
+import { orderedChoiceOptionsV46, choiceOptionOrderV46 } from '../ui/schedule_minigames_v42.js';
 
 /** v4.5 — 실행 전 한 줄 보상 비교 합계(성장 능력치 양수 + 엽전) — 자동 100% vs 직접 성공/알맞은 선택 %
  *  · 실제 applyScheduleSlot 과 같은 boostRewardDelta 규칙(양수만 ×배율 · 최소 +1 보정)을 그대로 쓴다.
@@ -44,15 +47,17 @@ export function rewardCompareTotals(rewards = {}, pct = 130) {
   return { auto, direct, diff: direct - auto, pct: Math.round(mult * 100) };
 }
 
-/** v4.5 — 한 줄 보상 비교 문구: `⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)` (선택 칸은 '알맞은 선택 시') */
-export function formatRewardCompareText(totals, { choice = false, folded = false, stopSlot = 1 } = {}) {
+/** v4.5 → v4.6 — 한 줄 보상 비교 문구: `⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z · C등급은 자동보다 적을 수 있음)`
+ *  · v4.6: C등급(실패)은 자동 100%보다 적을 수 있음(0) 안내를 같은 한 줄에 녹이고, 상한 초과분이 있으면 앨범 조각 전환을 이어 붙인다. */
+export function formatRewardCompareText(totals, { choice = false, folded = false, stopSlot = 1, shards = null } = {}) {
   if (!totals) return '';
+  const shardTxt = shards ? formatAlbumShardCompareTextV46(shards, { choice, folded }) : '';
   if (folded) {
-    return `⚖️ 자동 +${totals.auto} · 이번 주 선택 상황은 ${stopSlot}칸 먼저 — 이 칸은 이야기로 흐름`;
+    return `⚖️ 자동 +${totals.auto} · 이번 주 선택 상황은 ${stopSlot}칸 먼저 — 이 칸은 이야기로 흐름${shardTxt ? ` · ${shardTxt}` : ''}`;
   }
   const who = choice ? '알맞은 선택 시' : '직접 성공 시';
   const sign = totals.diff > 0 ? '+' : '';
-  return `⚖️ 자동 +${totals.auto} / ${who} +${totals.direct} (차이 ${sign}${totals.diff})`;
+  return `⚖️ 자동 +${totals.auto} / ${who} +${totals.direct} (차이 ${sign}${totals.diff} · C등급은 자동보다 적을 수 있음)${shardTxt ? ` · ${shardTxt}` : ''}`;
 }
 
 
@@ -167,9 +172,11 @@ function ensureRunnerStyles() {
       display: flex; align-items: center; justify-content: center;
       padding: 16px; box-sizing: border-box;
       touch-action: manipulation;
+      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     }
     .pm40-modal {
       width: 100%; max-width: 372px;
+      flex: 0 0 auto; margin: auto;
       background: #fffaf1;
       border: 2px solid #dfcaa8;
       border-radius: 22px;
@@ -189,7 +196,7 @@ function ensureRunnerStyles() {
     }
     .pm40-choice-layer[hidden] { display: none !important; }
     @keyframes pm40ChoiceIn { 0% { opacity: 0; transform: scale(0.95); } 100% { opacity: 1; transform: scale(1); } }
-    .pm40-choice-card { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+    .pm40-choice-card { position: relative; width: 100%; display: flex; flex-direction: column; gap: 7px; }
     /* v4.4 — 상황 선택 카드에도 그 상황의 활동 수채화를 함께 (상황 문구 ↔ 일러스트 매칭) */
     .pm40-choice-art {
       align-self: center; width: min(200px, 62%); aspect-ratio: 4 / 3;
@@ -210,6 +217,14 @@ function ensureRunnerStyles() {
     .pm40-choice-opt:active { transform: translateY(1px); }
     .pm40-choice-timer { height: 8px; border-radius: 999px; background: #f0dfc4; overflow: hidden; margin-top: 4px; }
     .pm40-choice-timer-fill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffc16b, #f08a24); transition: width 0.08s linear; }
+    /* v4.6 — 카드가 화면에 보이기 전에는 타이머가 줄지 않고 '카드를 보면 시작'만 보인다 (카드 상단 가장자리에 붙어 일부만 보여도 읽힌다) */
+    .pm40-choice-timer-state {
+      position: absolute; top: -14px; left: 50%; transform: translateX(-50%); z-index: 3;
+      padding: 4px 12px; border-radius: 999px; background: #fff3d6; border: 1.5px solid #eab26c;
+      box-shadow: 0 3px 8px rgba(120, 70, 20, 0.18);
+      font-size: 11px; font-weight: 900; color: #a8551a; text-align: center; line-height: 1.3; white-space: nowrap;
+    }
+    .pm40-choice-timer-state[hidden] { display: none !important; }
     .pm40-choice-note { font-size: 10.5px; font-weight: 800; color: #8a6a48; text-align: center; line-height: 1.3; }
     .pm40-choice-reply {
       padding: 8px 10px; border-radius: 12px; font-size: 11.5px; font-weight: 800; line-height: 1.35;
@@ -599,6 +614,8 @@ function formatActualSummary(res) {
       if (!Number(v)) continue;
       parts.push(`${needLabels[k] || k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
     }
+    // v4.6 — 상한(500) 초과분 → 앨범 조각
+    if (Number(a.albumShardsGained) > 0) parts.push(`🧩 앨범 조각 +${Math.round(Number(a.albumShardsGained))}`);
   }
   const pct = Math.round((Number(res && res.rewardMultiplier) || 1) * 100);
   if (res && res.mode === 'manual' && pct >= Math.round(MANUAL_REWARD_MULT * 100)) parts.push(`🔥 ${pct}% 보너스`);
@@ -1031,11 +1048,67 @@ export function openPmStageRunner(options = {}) {
   let fxState = createStageFxState();
   let fxDomSpawned = 0;
   const pendingTimers = new Set();
+  /** v4.6 — 선택 카드 타이머 시작/대기 상태 표시 (대기 중엔 '👀 카드를 보면 시작' · 타이머 바는 100% 유지) */
+  const setChoiceTimerState = (state) => {
+    if (stage) stage.dataset.choiceTimer = state;
+    if (modal) modal.dataset.choiceTimer = state;
+    if (choiceLayer) choiceLayer.dataset.choiceTimer = state;
+    const hint = choiceLayer && choiceLayer.querySelector ? choiceLayer.querySelector('[data-choice-timer-state]') : null;
+    if (hint) {
+      hint.hidden = state !== 'waiting';
+      hint.textContent = state === 'waiting' ? '👀 카드를 보면 시작' : '';
+    }
+    if (choiceLayer && choiceLayer._timerFill && state === 'waiting') choiceLayer._timerFill.style.width = '100%';
+  };
+  const disconnectChoiceObserver = () => {
+    if (choiceObserver) {
+      try { choiceObserver.disconnect(); } catch (_) { /* 무시 */ }
+      choiceObserver = null;
+    }
+  };
+  const armChoiceTimer = () => {
+    if (choiceArmed || choiceResolved || closed) return;
+    choiceArmed = true;
+    choiceElapsedMs = 0;
+    disconnectChoiceObserver();
+    setChoiceTimerState('running');
+  };
+  /** 화면 안 실보임 비율 (0~1) — 60% 이상이면 타이머 시작 */
+  const visibleRatioOf = (node) => {
+    if (!node || typeof node.getBoundingClientRect !== 'function') return 0;
+    const r = node.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 844;
+    const w = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0));
+    const h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+    return (w * h) / Math.max(1, r.width * r.height);
+  };
+  const watchChoiceVisibility = (card) => {
+    if (!card) { armChoiceTimer(); return; }
+    // 이미 화면 안에 보이는 상태로 열렸으면 즉시 시작
+    if (visibleRatioOf(card) >= CHOICE_VISIBLE_RATIO) { armChoiceTimer(); return; }
+    setChoiceTimerState('waiting');
+    if (typeof IntersectionObserver !== 'function') { armChoiceTimer(); return; }
+    disconnectChoiceObserver();
+    choiceObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio >= CHOICE_VISIBLE_RATIO) { armChoiceTimer(); break; }
+      }
+    }, { threshold: [0, CHOICE_VISIBLE_RATIO, 0.8, 1] });
+    choiceObserver.observe(card);
+  };
   // v4.2 — 상황 선택 보너스 이벤트 상태 (동네 인사 · 훈련 칸)
   let choiceShown = false;
   let choiceResolved = null;
+  // v4.6 — 선택 카드가 화면에 60% 이상 보인 뒤에만 타이머 시작 (스크롤 중 시간 초과 방지)
+  let choiceArmed = false;
+  let choiceElapsedMs = 0;
+  let choiceObserver = null;
   const CHOICE_SHOW_RATIO = 0.1;
   const CHOICE_DEADLINE_RATIO = 0.86;
+  const CHOICE_WINDOW_MS = (CHOICE_DEADLINE_RATIO - CHOICE_SHOW_RATIO) * SLOT_DURATION_MS; // 7600ms
+  const CHOICE_VISIBLE_RATIO = 0.6;
+  const choiceWeek = Math.max(1, Number(options.week) || 1);
   // v4.1 — 실행창 고양이 성장 배율 (v4.2.4: 액세서리 레이어 제거)
   const growthScale = Math.max(0.5, Math.min(1.2, Number(options.growthScale) || 1));
   // v4.4 — 활동 수채화 로드 토큰(슬롯 전환 시 늦게 도착한 onload/onerror 무시) · 계절 표기
@@ -1446,7 +1519,7 @@ export function openPmStageRunner(options = {}) {
     zzzEl.hidden = !theme.zzz;
     stage.dataset.zzzOn = theme.zzz ? '1' : '0';
 
-    currentSlotLines = theme.lines || [];
+    currentSlotLines = Array.isArray(slot.catLines) && slot.catLines.length ? slot.catLines.slice() : (theme.lines || []);
     catLineEl.textContent = currentSlotLines[0] || '';
     catLineEl.dataset.lineIndex = '0';
 
@@ -1484,22 +1557,30 @@ export function openPmStageRunner(options = {}) {
     // v4.5 — 한 줄 보상 비교 예고 (schedule_ui 가 계산해 넘긴 compareText · 없으면 슬롯 보상으로 즉석 계산)
     {
       const cmp = slot.compareTotals || rewardCompareTotals(slot.rewards || {}, directPct);
-      const cmpText = slot.compareText || formatRewardCompareText(cmp, { choice: !!slot.v42Choice, folded: !!slot.choiceFolded, stopSlot: slot.choiceStopSlot || 1 });
+      const cmpText = slot.compareText || formatRewardCompareText(cmp, { choice: !!slot.v42Choice, folded: !!slot.choiceFolded, stopSlot: slot.choiceStopSlot || 1, shards: slot.overflowShards || null });
       planCompareEl.textContent = cmpText || '';
       planCompareEl.hidden = !cmpText;
       planCompareEl.dataset.auto = String(cmp.auto);
       planCompareEl.dataset.direct = String(cmp.direct);
       planCompareEl.dataset.diff = String(cmp.diff);
       planCompareEl.dataset.folded = slot.choiceFolded ? '1' : '0';
+      planCompareEl.dataset.shardsAuto = String((slot.overflowShards && slot.overflowShards.auto) || 0);
+      planCompareEl.dataset.shardsDirect = String((slot.overflowShards && slot.overflowShards.direct) || 0);
     }
 
     updateCountdown();
     // v4.2 — 상황 선택 이벤트 칸: 직접 플레이 버튼 대신 선택 카드가 칸 진행 중에 뜬다
     choiceShown = false;
     choiceResolved = null;
+    choiceArmed = false;
+    choiceElapsedMs = 0;
+    disconnectChoiceObserver();
+    delete stage.dataset.choiceTimer;
+    delete modal.dataset.choiceTimer;
     choiceLayer.hidden = true;
     choiceLayer.innerHTML = '';
     choiceLayer._timerFill = null;
+    choiceLayer._card = null;
     choiceReplyEl.hidden = true;
     delete modal.dataset.choiceOutcome;
     delete modal.dataset.choiceBonus;
@@ -1595,26 +1676,40 @@ export function openPmStageRunner(options = {}) {
     timerFill.className = 'pm40-choice-timer-fill';
     timerFill.dataset.choiceTimerFill = '1';
     timerTrack.appendChild(timerFill);
+    // v4.6 — 카드가 화면에 보이기 전에는 타이머가 줄지 않고 이 문구만 보인다
+    const timerState = document.createElement('div');
+    timerState.className = 'pm40-choice-timer-state';
+    timerState.dataset.choiceTimerState = '1';
+    timerState.textContent = '👀 카드를 보면 시작';
+    timerState.hidden = true;
     const note = document.createElement('div');
     note.className = 'pm40-choice-note';
     const pct = Math.round((Math.max(1.2, Math.min(1.3, Number(ev.bonusMult) || 1.3))) * 100);
     note.textContent = `알맞은 선택 = 보상 ${pct}% · 무시/시간초과 = 자동 100%`;
-    // v4.5 — 선택 카드 안에 한 줄 보상 비교: ⚖️ 자동 +X / 알맞은 선택 시 +Y (차이 +Z)
+    // v4.5 → v4.6 — 선택 카드 안에 한 줄 보상 비교: ⚖️ 자동 +X / 알맞은 선택 시 +Y (차이 +Z · C등급은 자동보다 적을 수 있음) (+ 상한 초과 앨범 조각)
     const compareEl = document.createElement('div');
     compareEl.className = 'pm40-choice-compare';
     compareEl.dataset.rewardCompare = '1';
     {
       const cmp = slot.compareTotals || rewardCompareTotals(slot.rewards || {}, pct);
-      compareEl.textContent = formatRewardCompareText(cmp, { choice: true });
+      compareEl.textContent = formatRewardCompareText(cmp, { choice: true, shards: slot.overflowShards || null });
       compareEl.dataset.auto = String(cmp.auto);
       compareEl.dataset.direct = String(cmp.direct);
       compareEl.dataset.diff = String(cmp.diff);
+      compareEl.dataset.shardsAuto = String((slot.overflowShards && slot.overflowShards.auto) || 0);
+      compareEl.dataset.shardsDirect = String((slot.overflowShards && slot.overflowShards.direct) || 0);
     }
-    (ev.options || []).forEach((o, oi) => {
+    // v4.6 — 선택지 표시 순서를 week+slot+eventId 결정적 시드로 섞는다 (정답·보상 매핑은 옵션 객체 그대로)
+    const slotIndexForOrder = slot._slotIndex != null ? slot._slotIndex : currentIdx;
+    const displayOpts = orderedChoiceOptionsV46(ev, choiceWeek, slotIndexForOrder);
+    const displayOrder = choiceOptionOrderV46(ev, choiceWeek, slotIndexForOrder);
+    card.dataset.choiceOrder = displayOrder.join('>');
+    displayOpts.forEach((o, oi) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'pm40-choice-opt';
       b.dataset.choiceOpt = String(oi);
+      b.dataset.choiceKey = o.key || '';
       b.dataset.choiceCorrect = o.correct ? '1' : '0';
       b.textContent = o.label;
       b.addEventListener('click', () => {
@@ -1624,9 +1719,10 @@ export function openPmStageRunner(options = {}) {
       optBox.appendChild(b);
     });
     if (choiceArtBox) card.appendChild(choiceArtBox);
-    card.append(cap, prompt, hint, optBox, compareEl, timerTrack, note);
+    card.append(cap, prompt, hint, optBox, compareEl, timerTrack, timerState, note);
     choiceLayer.appendChild(card);
     choiceLayer._timerFill = timerFill;
+    choiceLayer._card = card;
   };
 
   /** v4.5 — 시간 초과·자동 흐름 때 대신 고르는 선택지(정답이 아닌 한 수 · 없으면 첫 선택지) */
@@ -1657,6 +1753,9 @@ export function openPmStageRunner(options = {}) {
     const outcome = isCorrect ? 'correct' : timedOut ? 'timeout' : 'other';
     modal.dataset.choiceOutcome = outcome;
     stage.dataset.choiceOutcome = outcome;
+    disconnectChoiceObserver();
+    choiceArmed = false;
+    setChoiceTimerState('done');
     choiceLayer.hidden = true;
     choiceLayer._timerFill = null;
     choiceReplyEl.hidden = false;
@@ -1825,7 +1924,10 @@ export function openPmStageRunner(options = {}) {
     lastFrame = now;
 
     if (!pausedForManual) {
-      if (!paused) {
+      const curCfg = slots[currentIdx];
+      // v4.6 — 선택 카드가 아직 화면에 보이지 않아 타이머가 대기 중이면 칸 시간도 멈춘다 (스크롤 중 시간 초과 방지)
+      const choiceWaiting = !!(choiceShown && !choiceResolved && !choiceArmed && curCfg && curCfg.choiceEvent && !curCfg.choiceFolded);
+      if (!paused && !choiceWaiting) {
         const dt = rawDt * speedMult;
         const dtSec = dt / 1000;
         slotElapsedMs += dt;
@@ -1833,19 +1935,22 @@ export function openPmStageRunner(options = {}) {
         progressFill.style.width = `${Math.round(ratio * 100)}%`;
         updateCountdown();
 
-        // v4.2 — 상황 선택 보너스 이벤트: 칸 10% 시점에 카드 팝업 → 86%까지 미해결 시 자동 100%
+        // v4.2 — 상황 선택 보너스 이벤트: 칸 10% 시점에 카드 팝업 → 카드가 화면에 보인 뒤 7.6초까지 미해결 시 자동 100%
         // v4.5 — 같은 주 두 번째 이후 선택 칸(choiceFolded)은 카드를 띄우지 않고 이야기로 흘러간다
-        if (slots[currentIdx].choiceEvent && !slots[currentIdx].choiceFolded) {
+        // v4.6 — 카드가 화면에 60% 이상 보이면(IntersectionObserver) 그때부터 타이머 시작 · 이미 보이면 즉시 시작
+        if (curCfg && curCfg.choiceEvent && !curCfg.choiceFolded) {
           if (!choiceShown && ratio >= CHOICE_SHOW_RATIO) {
             choiceShown = true;
-            buildChoiceLayer(slots[currentIdx]);
+            buildChoiceLayer(curCfg);
             choiceLayer.hidden = false;
             stage.dataset.choicePrompt = '1';
+            requestAnimationFrame(() => { if (!closed && choiceShown && !choiceResolved) watchChoiceVisibility(choiceLayer._card); });
           }
-          if (choiceShown && !choiceResolved) {
-            const cp = Math.min(1, Math.max(0, (ratio - CHOICE_SHOW_RATIO) / (CHOICE_DEADLINE_RATIO - CHOICE_SHOW_RATIO)));
+          if (choiceShown && !choiceResolved && choiceArmed) {
+            choiceElapsedMs += dt;
+            const cp = Math.min(1, Math.max(0, choiceElapsedMs / CHOICE_WINDOW_MS));
             if (choiceLayer._timerFill) choiceLayer._timerFill.style.width = `${Math.round((1 - cp) * 100)}%`;
-            if (ratio >= CHOICE_DEADLINE_RATIO) resolveChoice(slots[currentIdx], null, true);
+            if (choiceElapsedMs >= CHOICE_WINDOW_MS) resolveChoice(curCfg, null, true);
           }
         }
 
@@ -1970,6 +2075,7 @@ export function openPmStageRunner(options = {}) {
     if (closed) return;
     closed = true;
     if (rafId != null) cancelAnimationFrame(rafId);
+    disconnectChoiceObserver();
     pendingTimers.forEach((id) => window.clearTimeout(id));
     pendingTimers.clear();
     speedBtn.removeEventListener('click', onToggleSpeed);

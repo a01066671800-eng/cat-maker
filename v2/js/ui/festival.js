@@ -76,7 +76,7 @@ export function openFestivalSheet(shell) {
     return box;
   }
 
-  function render() {
+  function render(prev = null) {
     info = e.festivalInfo();
     if (!info) {
       shell.close();
@@ -85,6 +85,7 @@ export function openFestivalSheet(shell) {
     const { stageDef, stage, totalStages } = info;
     badge.textContent = `${stage} / ${totalStages}단계`;
     body.innerHTML = '';
+    foot.innerHTML = '';
     // 9차 — 4계절 축제 일러스트 6장(festival/fest_*)을 단계별로 1:1 연결. 없으면 기존 계절 배경으로 폴백
     const festArt = festivalArt(festival.id, stage, e.breed.artSuffix);
     if (festArt || stage === 1) {
@@ -92,6 +93,14 @@ export function openFestivalSheet(shell) {
     }
     if (stage === 1) {
       body.appendChild(el('div', { class: 'ev-desc festival-intro', text: festival.intro }));
+    }
+    // v4.6 — 다단계 축제: '다음 장면 ▶' 버튼 클릭을 없애고, 방금 고른 결과 한 줄을 다음 장면 위에 이어서 보여 준다(보상·단계 판정 불변)
+    if (prev && prev.reply) {
+      const prevChips = statChips(Object.assign({}, ...(prev.applied || [])));
+      body.appendChild(el('div', { class: 'result-box festival-result festival-prev-result', 'data-festival-prev-reply': '1' }, [
+        el('p', { class: 'reply festival-reply', text: prev.reply }),
+        prevChips.length ? el('div', { class: 'reward-chips' }, prevChips) : null,
+      ]));
     }
     body.appendChild(el('div', { class: 'festival-prompt', text: stageDef.prompt }));
     const list = el('div', { class: 'choice-list festival-choices' });
@@ -163,14 +172,8 @@ export function openFestivalSheet(shell) {
         })
       );
     } else {
-      foot.innerHTML = '';
-      foot.appendChild(
-        el('button', {
-          class: 'btn primary grow festival-next',
-          text: '다음 장면 ▶',
-          onclick: () => render(),
-        })
-      );
+      // v4.6 — 다음 장면은 버튼 없이 바로 이어서 표시 (연속 다단계 선택의 불필요한 끊김 제거 · 선택·보상은 그대로)
+      render({ reply: res.reply, applied: res.applied });
     }
   }
 

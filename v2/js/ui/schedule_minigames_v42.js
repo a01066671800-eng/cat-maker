@@ -101,6 +101,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🐟',
       prompt: '생선가게 할머니가 무거운 생선 상자를 들고 계세요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['생선 상자… 무거워 보여! 내가 문을 열어 드릴게!', '앞발로 밀었더니 문이 활짝—!', '할머니가 생선 한 토막을 건네셨어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 달려가 앞발로 문을 활짝 열어 드린다', correct: true, reply: '할머니가 “이 녀석 참 다정하네!” 하며 생선 한 토막을 건네셨어요.' }),
@@ -114,6 +115,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🤝',
       prompt: '골목 어귀에서 새로 온 아기 고양이가 쭈뼛거리며 울고 있어요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['새 아기 고양이… 쭈뼛쭈뼛 울고 있네.', '냄새를 살살 맡혀 주며 인사해 볼까?', '꼬리가 살랑! 이제 골목 친구야!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 냄새를 천천히 맡혀 주며 자리를 알려 준다', correct: true, reply: '아기 고양이의 꼬리가 살랑 올라갔어요. 골목 친구가 늘었어요!' }),
@@ -127,6 +129,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🧑‍⚕️',
       prompt: '동물병원 선생님이 창문 너머로 우리 고양이를 보고 손을 흔들어요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['동물병원 선생님이 손을 흔들어 주세요!', '머리를 비비며 다가가 인사!', '선생님이 맛있는 간식을 주셨어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 다가가 머리를 비비며 인사한다', correct: true, reply: '선생님이 “오늘도 씩씩하구나!” 하며 간식을 주셨어요.' }),
@@ -140,6 +143,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🥐',
       prompt: '빵집 창가에서 갓 구운 빵 냄새가 솔솔 풍겨 와요. 앞발을 올리고 냄새를 맡는 중이에요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['갓 구운 빵 냄새가 솔솔~', '뒤꿈치를 세우고 냠냠 인사 한 번!', '작은 빵 조각을 받았어! 냠냠!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 뒤꿈치를 세우고 냠냠 인사를 올린다', correct: true, reply: '아주머니가 “냄새 맡은 고양이!” 하며 작은 빵 조각을 건넸어요.' }),
@@ -153,6 +157,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🏪',
       prompt: '동네 가게 아저씨가 문가에 서서 따뜻한 간식을 내밀어 보여요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['가게 아저씨가 따뜻한 간식을 내미세요!', '머리를 비비며 반갑게 받아 간다!', '“오늘도 출근이네!” 하며 웃어 주셨어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 다가가 머리를 비비며 반갑게 받아 간다', correct: true, reply: '아저씨가 “오늘도 출근이네!” 하며 간식을 챙겨 줬어요.' }),
@@ -166,6 +171,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🚲',
       prompt: '집배원 아저씨가 자전거를 타고 지나가며 담장 위의 우리 고양이에게 손을 흔들어요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['집배원 아저씨가 자전거를 타고 지나가요!', '고개를 끄덕이며 앞발로 답례!', '“수고 많지!” 하고 웃어 넘겼어요!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 고개를 끄덕이며 앞발을 들어 답례한다', correct: true, reply: '아저씨가 “오늘도 수고 많지!” 하며 웃어 넘겼어요.' }),
@@ -179,6 +185,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🧒',
       prompt: '골목에서 꼬마 친구들이 풀잎을 흔들며 “고양이야!” 하고 불러요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['“고양이야!” 꼬마 친구들이 풀잎을 흔들어요!', '천천히 다가가 풀잎을 콕 건드려 보자!', '까르르 웃으며 같이 놀았어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 천천히 다가가 풀잎을 콕 건드려 본다', correct: true, reply: '친구들이 까르르 웃으며 “우리랑 놀자!” 하고 뛰어놀았어요.' }),
@@ -192,6 +199,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '👵',
       prompt: '골목 어귀 평상에 할머니가 앉아 계세요. 옆자리가 비어 보여요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['평상에 할머니가 앉아 계세요. 옆자리가 비었어!', '살며시 올라가 나란히 앉아 본다.', '“내 옆자리는 네 자리지.” 하며 등을 쓸어 주셨어!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 평상에 올라가 옆에 나란히 앉는다', correct: true, reply: '할머니가 “내 옆자리는 네 자리지.” 하며 등을 쓸어 주셨어요.' }),
@@ -205,6 +213,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🌸',
       prompt: '꽃집 앞에 향기로운 꽃들이 가득! 주인이 꽃에 물을 주고 있어요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['꽃집 앞이 향기로 가득해!', '화분 옆에 앉아 냄새를 맡으며 인사!', '작은 꽃 한 송이를 꽂아 주셨어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 꽃 화분 옆에 앉아 냄새를 맡으며 인사한다', correct: true, reply: '꽃집 주인이 “향기에 취했어?” 하며 작은 꽃 한 송이를 꽂아 줬어요.' }),
@@ -218,6 +227,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '☔',
       prompt: '갑자기 내리는 비! 골목에 우산을 든 사람이 한쪽을 내밀어 보여요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['갑자기 비가 내려요! 우산이 한쪽 내밀어져요!', '슬쩍 들어가 나란히 걸어 볼까?', '우산이 내 쪽으로 더 기울었어! 따뜻해!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 우산 아래로 슬쩍 들어가 나란히 걷는다', correct: true, reply: '사람이 픽 웃으며 우산을 내 쪽으로 더 기울여 줬어요.' }),
@@ -233,6 +243,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🥣',
       prompt: '아지트 마루에 밥그릇을 올려 두고 균형 감각을 익히는 연습이에요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['머리 위 밥그릇, 중심을 잡아라!', '한 발씩 천천히— 살짝 흔들려도 괜찮아!', '멋지게 중심 잡기 성공!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 천천히 한 발씩 내딛으며 중심을 잡는다', correct: true, reply: '밥그릇이 살짝 흔들렸지만 멋지게 중심을 잡았어요!' }),
@@ -246,6 +257,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🪮',
       prompt: '빗질을 하기 전, 털이 엉킨 곳을 발견했어요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['빗질 전, 엉킨 털을 발견했어!', '끝부터 조심조심 풀어 보자!', '뽀송뽀송 반짝반짝!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 끝부터 조심조심 풀어 준다', correct: true, reply: '뽀송뽀송한 털결이 반짝반짝 빛났어요!' }),
@@ -259,6 +271,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🔔',
       prompt: '이름을 부르면 달려오는 연습 — 방울 소리가 골목에 울려 퍼져요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['딸랑— 방울 소리가 울려 퍼져요!', '소리를 듣고 바로 달려가 볼까!', '“착하지!” 간식도 받았어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 방울 소리를 듣고 바로 달려간다', correct: true, reply: '“착하지!” 칭찬과 함께 맛있는 간식을 받았어요!' }),
@@ -272,6 +285,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🦘',
       prompt: '담장 너머 높은 지붕으로 폴짝 뛰어오르는 점프 연습이에요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['높은 담장 너머로 폴짝!', '몸을 낮게 웅크렸다가— 도약!', '가뿐히 착지! 점점 높아져!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 몸을 낮게 웅크렸다가 부드럽게 도약한다', correct: true, reply: '담장 위에 가뿐히 착지! 체공 시간이 점점 길어져요.' }),
@@ -285,6 +299,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🐾',
       prompt: '마당에 놓인 발톱 긁개 앞, 앞발을 어떻게 쓸지 고민돼요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['발톱 긁개 앞, 앞발을 어떻게 쓸까?', '조심조심 세워 긁고 스트레칭까지!', '발톱이 깔끔, 몸도 시원해!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 조심조심 세워 긁고 스트레칭까지 한다', correct: true, reply: '발톱이 깔끔하게 정돈되고 몸까지 시원해졌어요!' }),
@@ -298,6 +313,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🪞',
       prompt: '물동이에 비친 내 모습을 보고 당당한 자세를 연습해요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['물동이에 비친 내 모습, 어때?', '턱을 들고 등을 곧게— 멋지게 앉자!', '의젓한 모습! 자신감 한 스푼!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 턱을 들고 등을 곧게 펴서 멋지게 앉는다', correct: true, reply: '물동이에 비친 모습이 의젓해졌어요! 자신감 한 스푼!' }),
@@ -311,6 +327,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🧶',
       prompt: '굴러오는 실타래가 발밑으로 슝— 피할지 놀지 고르는 순간이에요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['실타래가 발밑으로 슝—!', '타이밍을 맞춰 가볍게 데굴 점프!', '멋지게 뛰어넘어 반사 신경 쑥!']),
       bonusMult: 1.2,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 타이밍을 맞춰 가볍게 데굴 점프한다', correct: true, reply: '실타래를 멋지게 뛰어넘어 반사 신경이 좋아졌어요!' }),
@@ -324,6 +341,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🍽️',
       prompt: '밥그릇을 앞에 두고 “기다려” 연습을 하고 있어요.',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['밥그릇 앞에서 “기다려” 연습!', '꼬리를 감고 얌전히… 참자!', '“착해!” 칭찬과 간식이 들어왔어!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 꼬리를 감고 얌전히 기다린다', correct: true, reply: '“착해!” 칭찬과 함께 맛있는 간식이 들어왔어요.' }),
@@ -339,9 +357,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '🌅',
       prompt: '아침 아지트 마루. 몸이 뻣뻣한데, 하루를 여는 준비 운동을 해 볼까요?',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['아침 마루, 몸이 뻣뻣한데?', '기지개를 길게 쭉— 등과 꼬리까지!', '몸이 한결 가벼워졌어! 하루 시작!']),
       bonusMult: 1.2,
       options: Object.freeze([
-        Object.freeze({ key: 'a', label: '🐾 기지개를 길게 쭉 — 등과 꼬리까지 늘린다', correct: true, reply: '몸이 한결 가뻐졌어요! 오늘 하루도 파이팅!' }),
+        Object.freeze({ key: 'a', label: '🐾 기지개를 길게 쭉 — 등과 꼬리까지 늘린다', correct: true, reply: '몸이 한결 가벼워졌어요! 오늘 하루도 파이팅!' }),
         Object.freeze({ key: 'b', label: '🛏️ 이불 속으로 다시 파고든다', correct: false, reply: '결국 늦잠을 잤어요. 다음엔 기지개부터!' }),
       ]),
     }),
@@ -354,6 +373,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       icon: '💧',
       prompt: '비 온 뒤 골목, 발밑에 작은 웅덩이들이 반짝여요. 웅덩이를 뛰어넘어 지나가 볼까요?',
       hint: '어떻게 할까요?',
+      stageLines: Object.freeze(['비 온 뒤 골목, 웅덩이들이 반짝여요!', '가볍게 뛰어올라 웅덩이를 넘어간다!', '한 방울도 안 튀겼어! 발놀림이 날래!']),
       bonusMult: 1.3,
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 가볍게 뛰어올라 웅덩이를 넘어간다', correct: true, reply: '한 방울도 안 튀겼어! 발놀림이 점점 날랜해져요.' }),
@@ -477,6 +497,35 @@ export function autoChoiceOption(event) {
   const opts = event && Array.isArray(event.options) ? event.options : [];
   if (!opts.length) return null;
   return opts.find((o) => o && !o.correct) || opts[0];
+}
+
+/** v4.6 — 상황 선택지 표시 순서: week+slot+eventId 결정적 시드 셔플 (정답이 항상 1번에 몰리지 않게) */
+export function choiceOptionOrderV46(event, week = 1, slotIndex = 0) {
+  const opts = event && Array.isArray(event.options) ? event.options : [];
+  const n = opts.length;
+  const order = opts.map((_, i) => i);
+  if (n < 2) return order;
+  const key = `v46|${Math.max(1, Number(week) || 1)}|${Number(slotIndex) || 0}|${(event && event.id) || ''}`;
+  let seed = 2166136261 >>> 0;
+  for (let i = 0; i < key.length; i += 1) { seed ^= key.charCodeAt(i); seed = Math.imul(seed, 16777619) >>> 0; }
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = n - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+  }
+  return order;
+}
+
+/** v4.6 — 화면에 보여 줄 선택지 순서대로 정렬한 배열 (클릭·정답 매핑은 옵션 객체 그대로라 보상 규칙 불변) */
+export function orderedChoiceOptionsV46(event, week = 1, slotIndex = 0) {
+  const opts = event && Array.isArray(event.options) ? event.options : [];
+  return choiceOptionOrderV46(event, week, slotIndex).map((i) => opts[i]).filter(Boolean);
 }
 
 /** 이번 주·이번 칸에서 실제로 쓰는 상황 이벤트를 쿨다운 기록에 남긴다 */
