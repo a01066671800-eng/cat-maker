@@ -21,12 +21,12 @@
 | **엉덩이 (궁디팡팡)** | 톡톡 연타 시 스프링 스쿼시(통통 튀는 엉덩이)·교대 기울기·먼지·"톡!/냥냥!"·콤보 배지(궁디팡팡 ×N)·저음 타격음. **10연타 이상 과하면** 삐침(sulk) "냥!! 그만 좀!" (−기분 4.5·친밀 1.2) |
 | **배 (위험 구역)** | 친밀 <55 또는 기분 <40: **하악(sulk 전 angry 포즈) + 앞발 훅 스와이프 + 화면 흔들림 + 뒤로 물러남 + 하악 음성** (−기분 5·친밀 3), 0.9초 뒤 삐친 표정. 친밀 ≥55 & 기분 ≥40: **발라당 애교**(옆으로 누워 뒹굴기 + 하트·음표·반짝임, +기분 4·친밀 2) |
 | **발끝** | "발끝은 간지러워~" 짧은 반응 |
-| **눈 근처 긴 터치** | 0.85초 홀드 링 → 눈꺼풀 커튼(awake→happy로 위에서 아래로 덮임)으로 **천천히 감았다 뜨는 눈키스**(2.05초 타임라인), 따뜻한 글로우, +친밀 5·기분 3 |
+| **눈 근처 긴 터치** | 0.85초 홀드 링 → 원본 뜬 눈(calico_idle) ↔ 감은 눈(happy) **크로스페이드**로 **천천히 감았다 뜨는 눈키스**(2.05초 타임라인), 따뜻한 글로우, +친밀 5·기분 3 |
 | **낚싯대** | 깃털이 손가락을 따라 흔들림 → 고양이가 curious/hunt 자세로 따라옴(가까우면 웅크림) → 0.30초 정지 시 jump 포즈로 폴짝 덮치기("톡!", 먼지·반짝임, 사냥 성공 콤보) |
 | **츄르** | 손가락 쪽으로 다가와(최대 ±56px) 입 근처(48px)에서 happy 포즈로 챱챱 — 0.42초마다 한 입(+기분 1.6·친밀 0.8), 6입에 만족 "츄르 최고♪", 9입이면 다 먹음 |
 
 ### 살아있는 대기(Idle)
-- 숨쉬기(호흡 스케일), 자연 깜빡임(2.4~5.4초 · 눈꺼풀 커튼), 가끔 혼자 고개 갸웃(curious)·기울기·기지개·하품(sleepy)·둘러보기, 첫 화면의 「고양이를 직접 만져 보세요」 안내.
+- 숨쉬기(호흡 스케일), 자연 깜빡임(2.4~5.4초 · 원본 뜬 눈 ↔ 감은 눈 크로스페이드), 가끔 혼자 고개 갸웃(curious = 기본 대기 수채화를 살짝 더 기울여 표현)·기울기·기지개·하품(sleepy)·둘러보기, 첫 화면의 「고양이를 직접 만져 보세요」 안내.
 - **22초 방치 → 졸기**: 눈 감고(콘텐츠 happy) 꾸벅꾸벅(z…), 터치하면 "…으응? 부른 냥?" 하고 깸.
 - 봄 아지트 배경 위로 꽃잎이 계속 흩날림, 골골송 수치에 따라 몸이 미세하게 떨림(퍼링 진동).
 - 상태 표시는 최소화: 하단에 **기분(분홍 하트)·친밀(노란 발바닥)** 얇은 게이지 + 고양이 위 한 줄 말풍선.
@@ -37,26 +37,27 @@
 - **합성 효과음**: 궁디 톡톡(콤보에 따라 음정 상승), 낚싯대 톡(팝), 반짝/하트 차임, 눈키스 두 음, 하악(노이즈+mp3), 츄르 챱챱, 하품.
 - 지원 기기에서 `navigator.vibrate` 미세 햅틱(쓰다듬기 5~8ms, 궁디 10ms, 하악 14-40-14ms).
 
-## 아트 — 새로 그린 것 없음(기존 수채화 재사용 + 눈 편집 1장)
+## 아트 — 새로 그린 것 없음(기존 수채화 원본만 재사용)
 | 파일 | 출처 |
 |---|---|
 | `assets/bg/azit_spring.webp` | v2_rebuild `art/bg/bg_azit_shelter_spring.webp` (720×1280 봄 아지트) |
 | `assets/cat/calico_{happy,sleepy,jump,angry,hungry,hunt}.webp` | v2_rebuild `assets/sprites/` (삼색 수채화 6포즈) |
-| `assets/cat/calico_{sulk,curious,proud,pet,brush}.webp` | `cat-maker/assets_v2/cat_emo_*` · `cat_action_*` 원본 |
-| `assets/cat/calico_awake.webp` | **`tools/build_awake.py`로 happy 스프라이트의 감은 눈 선만 주변 털색으로 덮고 올리브 홍채·큰 동공·하이라이트를 그려 만든 '뜬 눈' 1장** (이미지 생성 없이 편집) |
+| `assets/cat/calico_{sulk,proud,pet,brush}.webp` | `cat-maker/assets_v2/cat_emo_*` · `cat_action_*` 원본 |
+| `assets/cat/calico_idle.webp` (**기본 대기**) | `cat-maker/assets_v2/cat_emo_curious@2x.webp` **원본 수채화 그대로** — 앉아 살짝 갸웃하며 예쁘게 눈을 뜬 삼색이 (2026-12-24 수정: happy에 파이썬으로 덧그린 가짜 눈 `calico_awake.webp`·`tools/build_awake.py` 완전 삭제) |
 | `assets/items/feather_rod.webp` | `cat-maker/assets_v2/m2/item_feather_rod@2x.webp` |
 | `assets/items/churu.webp` | `cat-maker/assets_v2/item_churu@2x.webp` |
 | `assets/voices/*.mp3` | v2_rebuild `assets/voices/` |
 
-- 눈키스·깜빡임은 `calico_awake`(뜬 눈)와 `calico_happy`(감은 눈)가 같은 그림에서 나왔기 때문에, happy의 눈 부위를 위에서 아래로 드러내는 **눈꺼풀 커튼 클립**만으로 이음새 없이 감긴다.
+- 눈 깜빡임·눈키스는 가짜 눈 대신 **원본 뜬 눈 `calico_idle`(awake) ↔ 원본 감은 눈 `calico_happy`** 의 짧은 크로스페이드다 — 감는 구간 후반(`blink` 0.55→0.85)에만 페이드하고, 그동안 happy의 얼굴(눈선)을 awake 얼굴(눈 중심 u=-19, v=212)에 겹치도록 위치를 맞춰 올린다. 다 감으면 순수 `calico_happy`, 다시 뜨면 `calico_idle`.
+- 부위 판정(눈·턱·머리)과 눈키스 홀드 링 중심도 기본 대기 `calico_idle`의 얼굴 실측값(눈 중심 u=-19, v=212)에 맞춰 보정했다.
+- `curious` 포즈는 별도 그림 없이 `calico_idle`을 살짝 더 기울여(-0.09rad·1.02배) 표현한다.
 - 피클 내장 `images` 명령은 사용하지 않았다.
 
 ## QA
-- `python3 tools/qa_local.py local` / `python3 tools/qa_local.py live` — Playwright 390×844(dsf 2, mobile, touch), 콘솔/페이지/HTTP 에러 0, 가로 오버플로 0, 이미지 15종 로드, 머리·등(드래그·만족)·궁디(연타·콤보·스프링)·배(낮은/높은 신뢰)·눈키스·낚싯대·츄르·부위 디버그·음소거·졸기·잠깨기 실제 입력 검증.
+- `python3 tools/qa_local.py local` / `python3 tools/qa_local.py live` — Playwright 390×844(dsf 2, mobile, touch), 콘솔/페이지/HTTP 에러 0, 가로 오버플로 0, 이미지 14종 로드, 머리·등(드래그·만족)·궁디(연타·콤보·스프링)·배(낮은/높은 신뢰)·눈키스·낚싯대·츄르·부위 디버그·음소거·졸기·잠깨기 실제 입력 검증.
 - `python3 tools/qa_viewports.py` — 360×640 / 390×844 / 430×932 / 1280×900 데스크톱 / 844×390 가로 레이아웃 스모크.
-- `python3 tools/build_awake.py` — `calico_awake.webp` 재생성(수채화 눈 편집).
-- 스크린샷: `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/`
-- 디버그 훅 `window.__hideout` (읽기 전용 스냅샷 + `zoneCenter(name)`, `setTrust(v)`, `setTool(name)` 등 QA용).
+- 스크린샷: `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/` (눈 수정: `01_기본대기_눈수정_390x844.png`, `03_궁디팡팡_눈수정_390x844.png`, `05b_눈깜빡임_크로스페이드_중간_390x844.png`)
+- 디버그 훅 `window.__hideout` (읽기 전용 스냅샷 + `zoneCenter(name)`, `setTrust(v)`, `setMood(v)`, `setBlink(v)`, `setTool(name)` 등 QA용).
 
 ### 검증 결과 (2026-12-24)
 - `qa_local.py local` **40/40 PASS** — 390×844, 콘솔·페이지·HTTP 에러 0, 가로 오버플로 0, 이미지 15/15 로드

@@ -45,7 +45,8 @@ const NOMINAL_W = 168;
 // ───────────────────────── 에셋 ─────────────────────────
 const IMG_SRC = {
   bg: 'assets/bg/azit_spring.webp',
-  awake: 'assets/cat/calico_awake.webp',
+  // 기본 대기 = 원본 수채화 눈 뜬 삼색이(cat-maker/assets_v2/cat_emo_curious@2x.webp 그대로). 덧그린 가짜 눈 없음.
+  awake: 'assets/cat/calico_idle.webp',
   happy: 'assets/cat/calico_happy.webp',
   sleepy: 'assets/cat/calico_sleepy.webp',
   jump: 'assets/cat/calico_jump.webp',
@@ -53,7 +54,6 @@ const IMG_SRC = {
   hungry: 'assets/cat/calico_hungry.webp',
   hunt: 'assets/cat/calico_hunt.webp',
   sulk: 'assets/cat/calico_sulk.webp',
-  curious: 'assets/cat/calico_curious.webp',
   proud: 'assets/cat/calico_proud.webp',
   pet: 'assets/cat/calico_pet.webp',
   brush: 'assets/cat/calico_brush.webp',
@@ -350,6 +350,9 @@ function showComboTag(text) {
 
 // ───────────────────────── 부위 판정 ─────────────────────────
 // 로컬 좌표: u = x - cat.x (좌우), v = cat.baseY - y (바닥에서 높이)
+// 기본 대기 스프라이트(calico_idle = 원본 수채화 갸웃한 눈 뜬 자세) 실측 얼굴 중심
+const FACE_U = -19, FACE_V = 212;
+const HAPPY_EYE_V = 249;   // 감은 눈(happy) 스프라이트의 눈선 높이 — 크로스페이드 시 얼굴 맞춤용
 function ellHit(u, v, cx, cy, rx, ry) {
   const dx = (u - cx) / rx, dy = (v - cy) / ry;
   return dx * dx + dy * dy <= 1;
@@ -358,10 +361,10 @@ function zoneAt(lx, ly) {
   const u = (lx - cat.x) / USC, v = (cat.baseY - ly) / VSC;
   if (v < -16 || v > CAT_BASE_H + 12 || Math.abs(u) > 100) return null;
   const au = Math.abs(u);
-  if (ellHit(u, v, -3, 249, 34, 16)) return 'eyes';
-  if (v >= 220) return 'head';
-  if (v >= 200 && au >= 44) return 'head';
-  if (v >= 172 && v < 222 && au <= 42) return 'chin';
+  if (ellHit(u, v, FACE_U, FACE_V, 36, 28)) return 'eyes';
+  if (v >= 202) return 'head';
+  if (v >= 185 && au >= 44) return 'head';
+  if (v >= 164 && v < 202 && Math.abs(u - FACE_U) <= 44) return 'chin';
   if (v < 22 && au <= 32) return 'paw';
   if (v < 86 && au >= 33) return 'butt';
   if (au >= 33) return 'back';
@@ -370,7 +373,7 @@ function zoneAt(lx, ly) {
 }
 function zoneCenter(name) {
   const p = {
-    eyes: [-3, 249], head: [0, 262], chin: [0, 196], back: [58, 130],
+    eyes: [FACE_U, FACE_V], head: [0, 262], chin: [-22, 182], back: [58, 130],
     butt: [58, 40], belly: [0, 86], paw: [0, 10],
   }[name] || [0, 150];
   return { x: cat.x + p[0] * USC, y: cat.baseY - p[1] * VSC };
@@ -527,7 +530,7 @@ function onHandDown(p) {
 
 function nearEyes(x, y) {
   const u = (x - cat.x) / USC, v = (cat.baseY - y) / VSC;
-  return Math.abs(u + 3) <= 46 && Math.abs(v - 236) <= 34;
+  return Math.abs(u - FACE_U) <= 48 && Math.abs(v - FACE_V) <= 34;
 }
 
 function onHandMove(p, dx, dy, dist) {
@@ -830,7 +833,7 @@ function eyeKiss() {
   say('eyes', { dur: 1700, force: true });
   AudioKit.chimeSoft();
   haptic(8);
-  emitSparks(2, cat.x - 20, cat.baseY - 246, 22);
+  emitSparks(2, cat.x + FACE_U * USC, cat.baseY - FACE_V * VSC, 22);
   state.evt = '눈키스 시작';
 }
 
@@ -853,8 +856,8 @@ function updateKiss(dt) {
       trustAdd(5);
       moodAdd(3);
       purrAdd(0.32);
-      emitHearts(5, cat.x, cat.baseY - 220, 54);
-      emitSparks(4, cat.x, cat.baseY - 240, 40);
+      emitHearts(5, cat.x, cat.baseY - FACE_V * VSC, 54);
+      emitSparks(4, cat.x, cat.baseY - FACE_V * VSC, 40);
       say('eyesDone', { dur: 2400, force: true });
       AudioKit.chime();
       haptic([6, 20, 6]);
@@ -1499,26 +1502,23 @@ function drawCat(t) {
   ctx.beginPath(); ctx.arc(cat.x, cat.baseY + 5, shW, 0, TAU); ctx.fill();
   ctx.restore();
 
-  const drawPose = (key, alpha, band = 0) => {
-    if (!images[key] || !images[key].img) return;
-    const img = images[key].img;
+  // 'curious' 포즈는 별도 그림 없이 기본 대기 원본 수채화(calico_idle)를 조금 더 갸웃(tilt)·살짝 들뜨게 그린다
+  const POSE_ALIAS = { curious: 'awake' };
+  const drawPose = (key, alpha, dxShift = 0, dyShift = 0) => {
+    const srcKey = POSE_ALIAS[key] || key;
+    if (!images[srcKey] || !images[srcKey].img) return;
+    const img = images[srcKey].img;
     const aspect = img.naturalWidth / img.naturalHeight;
     let dw, dh;
-    if (POSE_PORTRAIT[key] !== false) { dh = CAT_H; dw = dh * aspect; }
+    if (POSE_PORTRAIT[srcKey] !== false) { dh = CAT_H; dw = dh * aspect; }
     else { dw = Math.min(CAT_H * 0.96, 304); dh = dw / aspect; }
+    let pRot = rot, pSx = sx, pSy = sy;
+    if (key === 'curious') { pRot -= 0.09; pSx *= 1.02; pSy *= 1.02; }
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(cxDraw, y);
-    ctx.rotate(rot);
-    ctx.scale(sx, sy);
-    if (band > 0) {
-      // 눈꺼풀 커튼: happy(감은 눈)의 눈 부위를 위에서 아래로 드러내 awake를 덮는다
-      const topY = -dh + dh * 0.125;
-      const bandH = dh * 0.175;
-      ctx.beginPath();
-      ctx.rect(-dw / 2, topY, dw, bandH * clamp(band, 0, 1));
-      ctx.clip();
-    }
+    ctx.translate(cxDraw + dxShift, y + dyShift);
+    ctx.rotate(pRot);
+    ctx.scale(pSx, pSy);
     ctx.drawImage(img, -dw / 2, -dh, dw, dh);
     ctx.restore();
   };
@@ -1529,9 +1529,16 @@ function drawCat(t) {
   } else {
     drawPose(cat.pose, 1);
   }
-  // 눈 깜빡임(눈키스·자연 깜빡임) — 눈꺼풀이 천천히 내려오며 happy(감은 눈)로 덮인다
+  // 눈 깜빡임·눈키스 — 가짜 눈 대신 원본 뜬 눈(calico_idle) ↔ 감은 눈(happy)의 부드러운 크로스페이드
+  // 감는 구간 후반에만 짧게 페이드(자연 깜빡임은 거의 한 프레임 전환, 눈키스는 0.3초 남짓).
+  // happy는 얼굴(눈선)이 awake 얼굴에 겹치도록 위치를 맞춰가며 페이드 인한다.
   if (cat.pose === 'awake' && state.blink > 0.01) {
-    drawPose('happy', 1, state.blink);
+    const b = clamp(state.blink, 0, 1);
+    const k = clamp((b - 0.55) / 0.30, 0, 1);
+    const e = k * k * (3 - 2 * k);
+    if (e > 0.001) {
+      drawPose('happy', e, FACE_U * USC * (1 - e), (HAPPY_EYE_V - FACE_V) * VSC * (1 - e));
+    }
   }
 }
 
@@ -1543,9 +1550,9 @@ function drawZonesDebug() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const cx = cat.x, by = cat.baseY;
   const zones = [
-    { key: 'head', ell: [0, 268, 86, 46], color: '#3d7bd6' },
-    { key: 'eyes', ell: [-3, 249, 34, 16], color: '#d13f8c' },
-    { key: 'chin', ell: [0, 197, 42, 24], color: '#2f9e6e' },
+    { key: 'head', ell: [0, 254, 80, 56], color: '#3d7bd6' },
+    { key: 'eyes', ell: [FACE_U, FACE_V, 36, 28], color: '#d13f8c' },
+    { key: 'chin', ell: [FACE_U, 180, 44, 16], color: '#2f9e6e' },
     { key: 'back', ell: [-58, 130, 26, 48], color: '#b57b1d' },
     { key: 'back', ell: [58, 130, 26, 48], color: '#b57b1d' },
     { key: 'back', ell: [0, 163, 36, 14], color: '#b57b1d' },
@@ -1576,7 +1583,7 @@ function drawZonesDebug() {
 function drawHoldRing() {
   if (!(ptr.down && state.tool === 'hand' && ptr.holdCand && !ptr.lock)) return;
   const u = clamp(ptr.holdT / HOLD_KISS, 0, 1);
-  const cx = cat.x, cy = cat.baseY - 250 * VSC;
+  const cx = cat.x + FACE_U * USC, cy = cat.baseY - FACE_V * VSC;
   const rr = 46 * USC;
   ctx.save();
   ctx.lineWidth = Math.max(2.4, 4 * USC);
@@ -1844,6 +1851,7 @@ window.__hideout = {
   zoneAt(x, y) { return zoneAt(x, y); },
   setTrust(v) { state.trust = clamp(v, 0, 100); },
   setMood(v) { state.mood = clamp(v, 0, 100); },
+  setBlink(v) { state.blink = clamp(v, 0, 1); state.blinkAnim = null; },
   setTool(name) { setTool(name); },
   wake() { state.dozing = false; state.idleT = 0; resetPose(); },
   forceDoze() { state.idleT = 23; },
