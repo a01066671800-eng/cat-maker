@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#e6cfae">
+<title>아지트 — 살아있는 고양이 교감 프로토타입</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" aria-label="아지트에 앉아 있는 고양이"></canvas>
+
+    <!-- 말풍선 -->
+    <div id="bubble" class="bubble" role="status" aria-live="polite"></div>
+
+    <!-- 연타 콤보 배지 -->
+    <div id="comboTag" class="combo-tag"></div>
+
+    <!-- 상단 작은 버튼 -->
+    <div id="hudTop">
+      <button id="zoneBtn" class="chip-btn" type="button" aria-pressed="false" aria-label="터치 부위 표시">부위</button>
+      <button id="muteBtn" class="round-btn" type="button" aria-label="소리 켜기/끄기" aria-pressed="false">
+        <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z" fill="currentColor"/><path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.7 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z" fill="currentColor"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="zoneChip" class="zone-chip hidden">부위: —</div>
+    <div id="debugPanel" class="debug-panel hidden"></div>
+
+    <!-- 하단: 최소 게이지 + 도구 3개 -->
+    <div id="hudBottom">
+      <div id="gauges" class="gauges" aria-hidden="true">
+        <div class="gauge">
+          <svg class="g-ico heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2s-7.2-4.3-7.2-9.6A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.2 2.6c0 5.3-7.2 9.6-7.2 9.6z" fill="currentColor"/></svg>
+          <div class="g-track"><div id="moodFill" class="g-fill mood"></div></div>
+          <span id="moodVal" class="g-val">62</span>
+        </div>
+        <div class="gauge">
+          <svg class="g-ico paw" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="15.4" rx="5.2" ry="4.2" fill="currentColor"/><ellipse cx="5.6" cy="11.2" rx="2.2" ry="2.9" transform="rotate(-22 5.6 11.2)" fill="currentColor"/><ellipse cx="9.6" cy="6.8" rx="2.1" ry="2.9" transform="rotate(-6 9.6 6.8)" fill="currentColor"/><ellipse cx="14.4" cy="6.8" rx="2.1" ry="2.9" transform="rotate(6 14.4 6.8)" fill="currentColor"/><ellipse cx="18.4" cy="11.2" rx="2.2" ry="2.9" transform="rotate(22 18.4 11.2)" fill="currentColor"/></svg>
+          <div class="g-track"><div id="trustFill" class="g-fill trust"></div></div>
+          <span id="trustVal" class="g-val">34</span>
+        </div>
+      </div>
+
+      <div id="tools" class="tools" role="tablist" aria-label="놀이 도구">
+        <button class="tool active" type="button" role="tab" aria-selected="true" data-tool="hand" aria-label="손길 — 직접 쓰다듬기">
+          <span class="tool-ico hand" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 12.4V6.3a1.4 1.4 0 0 1 2.8 0v4.6"/><path d="M11 11V4.9a1.4 1.4 0 0 1 2.8 0V11"/><path d="M13.8 11V5.9a1.4 1.4 0 0 1 2.8 0v6"/><path d="M16.6 11.9V8.8a1.4 1.4 0 0 1 2.8 0v6.1c0 3.4-2.4 5.7-5.6 5.7h-1.1c-1.8 0-3.2-.7-4.3-2.1l-3.5-4.3a1.5 1.5 0 0 1 2.3-1.9l1.5 1.5"/></svg>
+          </span>
+          <span class="tool-lbl">손길</span>
+        </button>
+        <button class="tool" type="button" role="tab" aria-selected="false" data-tool="wand" aria-label="낚싯대 — 깃털 장난감">
+          <span class="tool-ico img"><img src="assets/items/feather_rod.webp" alt="" draggable="false"></span>
+          <span class="tool-lbl">낚싯대</span>
+        </button>
+        <button class="tool" type="button" role="tab" aria-selected="false" data-tool="churu" aria-label="츄르 — 간식">
+          <span class="tool-ico img"><img src="assets/items/churu.webp" alt="" draggable="false"></span>
+          <span class="tool-lbl">츄르</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
