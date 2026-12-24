@@ -72,6 +72,8 @@ export const MINIGAME_UNLOCK_SCHEDULE = [
   { slot: 16, unlockWeek: 33, id: 'butt_pat', title: '궁디팡팡', emoji: '🍑', category: '리듬' },
   // 9차 17번째 — 야생 루트 '영역 다툼 & 사료 자리 차지하기' (9주차 해금)
   { slot: 17, unlockWeek: 9, id: 'territory_fight', title: '영역 다툼 · 사료 자리', emoji: '⚔️', category: '야생' },
+  // v4.7 18번째 — 5번째 정식 통합 미니게임 '생선가게 몰래 서리' (5주차 해금 · 사냥 칸 직접 하기/연습 목록)
+  { slot: 18, unlockWeek: 5, id: 'fish_heist', title: '생선가게 몰래 서리', emoji: '🐟', category: '잠입' },
 ];
 
 const STAGE_TO_DIFFICULTY = {

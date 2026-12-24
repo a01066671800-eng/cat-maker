@@ -84,6 +84,7 @@ export const V42_RAW_TO_V2_GRADE = Object.freeze({
   A: '성공',
   B: '성공',
   C: '아쉬움',
+  F: '아쉬움', // v4.7 — 생선가게 몰래 서리 빈손(F)도 실패(보상 0)
 });
 
 /* =========================================================================
@@ -572,6 +573,24 @@ function injectV42Styles() {
     }
     .v42-game-host { width: 100%; max-width: 460px; height: 100%; min-height: 0; position: relative; }
 
+    /* v4.7 — 사냥 칸 직접 하기: 🎯 사냥놀이 / 🐟 생선가게 몰래 서리 선택 시트 */
+    .v47-hunt-sheet .v47-hunt-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+    .v47-hunt-choice {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      padding: 11px 12px; border-radius: 16px; border: 1.5px solid #e2be84;
+      background: linear-gradient(180deg, #fff8ea 0%, #ffedd2 100%); color: #4a3220;
+      font-family: inherit; cursor: pointer; box-shadow: 0 3px 0 rgba(180, 130, 70, 0.22);
+    }
+    .v47-hunt-choice:active { transform: translateY(1px); }
+    .v47-hunt-choice .v47-hc-emoji { font-size: 30px; flex: 0 0 auto; }
+    .v47-hunt-choice .v47-hc-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .v47-hunt-choice .v47-hc-title { font-size: 15px; font-weight: 900; }
+    .v47-hunt-choice .v47-hc-desc { font-size: 11.5px; font-weight: 700; color: #7a5a3a; line-height: 1.35; word-break: keep-all; }
+    .v47-hc-compare {
+      font-size: 11.5px; font-weight: 900; color: #8a3a0c; background: #fff1d6; border: 1.5px solid #e8b06a;
+      border-radius: 10px; padding: 6px 9px; line-height: 1.35; word-break: keep-all;
+    }
+
     /* v4.2 — 1~4주 아기 시절 짧은 수채화 선택 순간 */
     .v42-baby-story-overlay {
       position: fixed; inset: 0; z-index: 10060; display: flex; align-items: center; justify-content: center;
@@ -627,6 +646,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       duel_v2: { title: '⚔️ 영역 다툼 v2.1', module: '../minigames/integrated/duel_v2_v42.js', legacyKind: 'territory_fight' },
       blanket_knead: { title: '🛏️ 담요 꾹꾹이', module: '../minigames/integrated/blanket_knead_v42.js', legacyKind: 'rest' },
       knead_baby: { title: '🤱 어미젖 꾹꾹이', module: '../minigames/integrated/knead_baby_v42.js', legacyKind: null },
+      fish_heist: { title: '🐟 생선가게 몰래 서리', module: '../minigames/integrated/fish_heist_v47.js', legacyKind: 'fish_heist' },
     }[gameKey];
     if (!meta) {
       resolve({ cancelled: true, error: true });
@@ -726,7 +746,12 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
               let out = null;
               if (meta.legacyKind) {
                 try {
-                  out = e.finishMinigame(meta.legacyKind, v2Grade, { score: res && res.score, difficulty });
+                  // v4.7 — 생선가게 몰래 서리: 성공 시 훔친 생선만큼 포만감(+bonus.foodGain) 반영 · 실패 등급은 모듈이 0으로 넘김
+                  out = e.finishMinigame(meta.legacyKind, v2Grade, {
+                    score: res && res.score,
+                    difficulty,
+                    bonus: gameKey === 'fish_heist' ? ((res && res.bonus) || {}) : undefined,
+                  });
                 } catch (err) { out = null; }
               }
               // v4.3 — 영역 다툼 한 판 종료 → 버프 간식 자동 소모
@@ -790,12 +815,62 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
 export async function openV42ScheduleGame(shell, activityId, opts = {}) {
   const g = V42_SCHEDULE_GAMES[activityId];
   if (!g || !g.module) return { cancelled: true };
-  const res = await launchIntegratedGame(shell, g.id, {
+  // v4.7 — 사냥 칸에서 고른 놀이(🎯 사냥놀이 / 🐟 생선가게 몰래 서리)로 실행
+  const fish = opts.gameKey === 'fish_heist';
+  const res = await launchIntegratedGame(shell, fish ? 'fish_heist' : g.id, {
     ...opts,
-    topTitle: `${g.emoji} ${g.title}`,
-    topStep: opts.topStep || `${opts.week || shell.engine.state.week}주 · ${g.short} 직접 플레이 130%`,
+    topTitle: fish ? '🐟 생선가게 서리' : `${g.emoji} ${g.title}`,
+    topStep: opts.topStep || `${opts.week || shell.engine.state.week}주 · ${fish ? '잠입' : g.short} 직접 플레이 130%`,
   });
   return res;
+}
+
+/* =========================================================================
+ * 3b) v4.7 — 사냥(hunt_forage) 칸 직접 하기: 🎯 사냥놀이 / 🐟 생선가게 몰래 서리 선택
+ *     · 같은 사냥 활동 보상(직접 성공 130% · 실패 0)을 그대로 쓰고 놀이만 고른다
+ *     · 생선가게 몰래 서리 연습/다시하기는 ☰ 메뉴 > 손맛 놀이 목록(fish_heist)에서
+ * ========================================================================= */
+export const V47_HUNT_GAME_CHOICES = Object.freeze([
+  Object.freeze({ key: 'hunt_play', emoji: '🎯', title: '사냥놀이', desc: '수풀이 흔들리면 톡! 독두꺼비·가시벌레는 피하세요 (20초)' }),
+  Object.freeze({ key: 'fish_heist', emoji: '🐟', title: '생선가게 몰래 서리', desc: '꾹 눌러 살금살금 · 돌아보기 전 손 떼기! 45초 안에 생선 3마리' }),
+]);
+
+/** 사냥 칸 직접 하기 놀이 선택 시트 → 'hunt_play' | 'fish_heist' | null(그만두기) */
+export function openV47HuntGameChooser(shell, opts = {}) {
+  injectV42Styles();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      try { shell.close(); } catch (e) { /* 무시 */ }
+      resolve(v);
+    };
+    const card = (c) => el('button', {
+      type: 'button',
+      class: 'v47-hunt-choice',
+      'data-hunt-game': c.key,
+      onclick: () => finish(c.key),
+    }, [
+      el('span', { class: 'v47-hc-emoji', text: c.emoji }),
+      el('span', { class: 'v47-hc-body' }, [
+        el('span', { class: 'v47-hc-title', text: c.title }),
+        el('span', { class: 'v47-hc-desc', text: c.desc }),
+      ]),
+    ]);
+    const sheet = el('div', { class: 'sheet v47-hunt-sheet', 'data-v47-hunt-chooser': '1' }, [
+      el('div', { class: 'sheet-head' }, [el('h3', { text: '🌿 사냥 · 어떤 놀이로 나갈까요?' })]),
+      el('div', { class: 'sheet-body' }, [
+        el('p', { class: 'ev-desc', text: '이번 칸은 사냥/먹이수급 활동이에요. 어느 놀이로 나가도 같은 사냥 보상(직접 성공 130% · 실패 0)이 적용돼요.' }),
+        opts.compareText ? el('div', { class: 'v47-hc-compare', 'data-reward-compare': '1', text: opts.compareText }) : null,
+        el('div', { class: 'v47-hunt-list' }, V47_HUNT_GAME_CHOICES.map(card)),
+      ]),
+      el('div', { class: 'sheet-foot' }, [
+        el('button', { type: 'button', class: 'btn ghost grow v47-hc-cancel', text: '그만두기', onclick: () => finish(null) }),
+      ]),
+    ]);
+    shell.open(sheet, { onClose: () => { if (!done) { done = true; resolve(null); } } });
+  });
 }
 
 /* =========================================================================
@@ -989,6 +1064,8 @@ export default {
   autoChoiceOption,
   launchIntegratedGame,
   openV42ScheduleGame,
+  V47_HUNT_GAME_CHOICES,
+  openV47HuntGameChooser,
   babyStoryMomentFor,
   openBabyStoryChoice,
 };

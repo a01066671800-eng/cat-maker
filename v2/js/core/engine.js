@@ -299,6 +299,8 @@ export const MINIGAME_REWARD_TABLE = {
   real_hunt: { wild: 7, curiosity: 3, stamina: 1 },
   // 9차 신규 — 영역 다툼 & 사료 자리 차지하기 (야생 루트)
   territory_fight: { wild: 7, stamina: 2, curiosity: 2 },
+  // v4.7 신규 — 생선가게 몰래 서리 (한국 전통시장 생선가게 잠입 · 야생·유대 중심)
+  fish_heist: { wild: 6, bond: 4, curiosity: 2 },
 };
 
 /** ES 모듈 미니게임이 자체 calcBonus 안에서 이미 곱한 난이도 보상 배수 — 엔진의 1.0/1.3/1.6/2.0 배수로 정규화하기 위해 나눈다 */

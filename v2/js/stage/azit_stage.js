@@ -390,6 +390,18 @@ export class AzitStage {
     this._onPointerDown = this._handlePointerDown.bind(this);
     this._onResize = this._handleResize.bind(this);
     this._onVisibility = this._handleVisibilityChange.bind(this);
+    // v4.7 — 아지트 살아있는 고양이 교감 컨트롤러(azit_touch_v47) 훅
+    this.touch = null;
+    this._touchPointerId = null;
+    this._onPointerMove = this._handlePointerMove.bind(this);
+    this._onPointerUp = this._handlePointerUp.bind(this);
+    this._onPointerCancel = this._handlePointerUp.bind(this);
+  }
+
+  /** v4.7 — 아지트 교감 컨트롤러 연결(없으면 예전 아지트 터치 반응 그대로) */
+  setTouchController(ctrl) {
+    this.touch = ctrl || null;
+    this._touchPointerId = null;
   }
 
   init(canvas) {
@@ -405,6 +417,9 @@ export class AzitStage {
     this._warmPropArt();
 
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    this.canvas.addEventListener('pointermove', this._onPointerMove);
+    this.canvas.addEventListener('pointerup', this._onPointerUp);
+    this.canvas.addEventListener('pointercancel', this._onPointerCancel);
     document.addEventListener('visibilitychange', this._onVisibility);
 
     if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
@@ -433,7 +448,11 @@ export class AzitStage {
     }
     if (this.canvas) {
       this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+      this.canvas.removeEventListener('pointermove', this._onPointerMove);
+      this.canvas.removeEventListener('pointerup', this._onPointerUp);
+      this.canvas.removeEventListener('pointercancel', this._onPointerCancel);
     }
+    this._touchPointerId = null;
     document.removeEventListener('visibilitychange', this._onVisibility);
     window.removeEventListener('resize', this._onResize);
     if (this._resizeObserver) {
@@ -616,6 +635,51 @@ export class AzitStage {
     const w = drawW * es;
     const h = drawH * es;
     return { left: c.x - w / 2, top: c.y - h, w, h, x: c.x, y: c.y, cut, scale: es, breed: this.stage.breed, growthStage: this.growthStageId, growthScale: this.growthScale };
+  }
+
+  /** v4.7 — 품종 스프라이트의 그릴 박스(월드 좌표). AzitTouch 컨트롤러의 부위 판정·포즈별 박스 기준
+   *  (calico/cheese 폴백 없이 현재 품종의 해당 컷 원본만 본다) */
+  getDrawnCatBox(cutName) {
+    const c = this.cat;
+    if (!c) return null;
+    const cut = cutName || this._cutFor(c);
+    const es = this.catEntityScale || this.entityScale || 1;
+    const frame = CUT_FRAME[cut] || CUT_FRAME.happy;
+    let drawW = frame.w;
+    let drawH = frame.h;
+    const entry = this._spriteEntry(this.stage.breed, cut);
+    if (entry && entry.state === 'loaded' && entry.natural && entry.natural.w > 0) {
+      const scaleFit = Math.min(frame.w / entry.natural.w, frame.h / entry.natural.h);
+      drawW = entry.natural.w * scaleFit;
+      drawH = entry.natural.h * scaleFit;
+    }
+    const w = drawW * es;
+    const h = drawH * es;
+    return { left: c.x - w / 2, top: c.y - h, w, h, x: c.x, y: c.y, cut };
+  }
+
+  /** v4.7 — 캔버스 이벤트 → 월드 논리 좌표 */
+  _localFromPointerEvent(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      lx: ((e.clientX - rect.left) / rect.width) * LOGICAL_W,
+      ly: ((e.clientY - rect.top) / rect.height) * this.worldH,
+    };
+  }
+
+  _handlePointerMove(e) {
+    if (!this.touch || this.babyMode) return;
+    if (this._touchPointerId === null || e.pointerId !== this._touchPointerId) return;
+    const { lx, ly } = this._localFromPointerEvent(e);
+    this.touch.onPointerMove(lx, ly);
+  }
+
+  _handlePointerUp(e) {
+    if (this._touchPointerId === null || e.pointerId !== this._touchPointerId) return;
+    const { lx, ly } = this._localFromPointerEvent(e);
+    this._touchPointerId = null;
+    try { if (this.canvas && this.canvas.releasePointerCapture) this.canvas.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    if (this.touch && !this.babyMode) this.touch.onPointerUp(lx, ly);
   }
 
   setMood(mood) {
@@ -946,6 +1010,17 @@ export class AzitStage {
     const catEs = this.catEntityScale || 1;
     const propEs = this.entityScale || 1;
 
+    // 0) v4.7 — 아지트 살아있는 고양이 교감(손길 도구일 때만 고양이 부위를 잡고, 밖이면 false → 기존 반응)
+    if (this.touch && !this.babyMode) {
+      const handled = this.touch.onPointerDown(lx, ly);
+      if (handled) {
+        this._touchPointerId = e.pointerId;
+        try { if (this.canvas.setPointerCapture) this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+        try { e.preventDefault(); } catch (err) { /* 무시 */ }
+        return;
+      }
+    }
+
     // 1) 고양이 터치 판정 — 고양이는 제자리에 앉은 채 좌우 반전·점프 없이 잔잔히 반응한다
     const dxCat = lx - this.cat.x;
     const dyCat = ly - (this.cat.y - 30 * catEs);
@@ -1162,6 +1237,11 @@ export class AzitStage {
       m.y += m.vy * dt;
       if (m.x > LOGICAL_W - 16) m.x = 16;
       if (m.y < 70) m.y = this.worldH - 40;
+    }
+
+    // v4.7 — 아지트 교감 컨트롤러(골골송·스프링·파티클·대기 행동)
+    if (this.touch && !this.babyMode) {
+      try { this.touch.update(dt); } catch (err) { /* 무시 */ }
     }
   }
 
@@ -1953,6 +2033,11 @@ export class AzitStage {
     // 시간대 분위기 오버레이
     ctx.fillStyle = theme.ambientOverlay;
     ctx.fillRect(0, 0, LOGICAL_W, this.worldH);
+
+    // v4.7 — 아지트 교감 이펙트(하트·음표·궁디팡팡·홀드링·낚싯대·츄르·글로우)
+    if (this.touch && !this.babyMode) {
+      try { ctx.save(); this.touch.drawOverlay(ctx); ctx.restore(); } catch (err) { /* 무시 */ }
+    }
   }
 
   _drawAlleyWeather(ctx, theme) {
@@ -2871,28 +2956,60 @@ export class AzitStage {
     const breed = this.stage.breed;
     const prefix = BREED_SPRITE[breed] || 'calico';
     const cut = this._cutFor(c);
-    const entry = this._spriteEntry(breed, cut);
+    const tf = (this.touch && !this.babyMode) ? this.touch.drawState() : null;
+    const drawCut = tf && tf.cut ? tf.cut : cut;
+    const entry = this._spriteEntry(breed, drawCut);
 
     if (entry.state === 'loaded' && entry.natural.w > 0) {
-      const frame = CUT_FRAME[cut] || CUT_FRAME.happy;
+      const frame = CUT_FRAME[drawCut] || CUT_FRAME.happy;
       const scaleFit = Math.min(frame.w / entry.natural.w, frame.h / entry.natural.h);
       const drawW = entry.natural.w * scaleFit;
       const drawH = entry.natural.h * scaleFit;
-      const img = this._tintedSprite(prefix, cut, entry);
+      const img = this._tintedSprite(prefix, drawCut, entry);
+      const ox = tf ? tf.dx : 0;
+      const oy = tf ? tf.dy : 0;
+      const tsx = tf ? tf.sx : 1;
+      const tsy = tf ? tf.sy : 1;
+      const trot = tf ? tf.rot : 0;
 
       ctx.save();
-      ctx.translate(c.x, c.y);
-      // 좌우 고정(facing=1) · 미세 호흡(발끝 기준) — 이동/바운스/스쿼시 없음
-      ctx.scale(c.facing * breathScale * es, breathScale * es);
+      ctx.translate(c.x + ox, c.y + oy);
+      // 좌우 고정(facing=1) · 미세 호흡(발끝 기준) + v4.7 교감 스프링 스쿼시·기울기
+      ctx.rotate(trot);
+      ctx.scale(c.facing * breathScale * es * tsx, breathScale * es * tsy);
       ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
       ctx.restore();
+
+      // v4.7 — 눈 깜빡임·눈키스: 덧그린 눈 금지! 현재 품종의 원본 감은 눈(happy) 스프라이트를 짧게 크로스페이드
+      if (tf && tf.blink > 0.01 && drawCut !== 'happy') {
+        const kb = Math.min(1, Math.max(0, (tf.blink - 0.45) / 0.40));
+        const e2 = kb * kb * (3 - 2 * kb);
+        if (e2 > 0.001) {
+          const hEntry = this._spriteEntry(breed, 'happy');
+          if (hEntry && hEntry.state === 'loaded' && hEntry.natural.w > 0) {
+            const hFrame = CUT_FRAME.happy || CUT_FRAME.happy;
+            const hFit = Math.min(hFrame.w / hEntry.natural.w, hFrame.h / hEntry.natural.h);
+            const hW = hEntry.natural.w * hFit;
+            const hH = hEntry.natural.h * hFit;
+            const hImg = this._tintedSprite(prefix, 'happy', hEntry);
+            ctx.save();
+            ctx.globalAlpha = e2;
+            ctx.translate(c.x + ox, c.y + oy);
+            ctx.rotate(trot);
+            ctx.scale(c.facing * breathScale * es * tsx, breathScale * es * tsy);
+            ctx.drawImage(hImg, -hW / 2, -hH, hW, hH);
+            ctx.restore();
+          }
+        }
+      }
 
       // v3.2 — 1주차 눈 감은 아기 오버레이 (실제 스프라이트 눈 위치에 정확히 맞춤)
       const box = { x: c.x, y: c.y, width: drawW * es, height: drawH * es };
       const timeMs = this._elapsed * 1000;
       if (this.babyMode) {
         if (this.babyEyesClosed) drawBabyEyesClosedOverlay(ctx, box, timeMs, { blush: true, label: true, intensity: 1 });
-      } else if (c.isBlinking && cut !== 'happy') {
+      } else if (!this.touch && c.isBlinking && cut !== 'happy') {
+        // v4.7 — 교감 컨트롤러가 붙으면 덧그린 눈 대신 품종 원본 happy 크로스페이드로 깜박인다
         drawBabyEyesClosedOverlay(ctx, box, timeMs, { blush: false, label: false, intensity: 0.5 });
       }
       return;

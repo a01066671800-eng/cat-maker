@@ -1,6 +1,7 @@
 // 아지트 홈 — 실시간 무대(AzitStage + SeasonWeatherFX) + 돌봄 + 미니게임 입구 + 업적/도감/상점
 import { el, clear, assetUrl } from './dom.js';
 import { AzitStage } from '../stage/azit_stage.js';
+import { createAzitTouch } from '../stage/azit_touch_v47.js';
 import { SeasonWeatherFX } from '../stage/season_weather_fx.js';
 import { pickAzitLine } from '../data/azit_lines.js';
 import { STAT_LABEL } from '../core/store.js';
@@ -197,7 +198,15 @@ export function mountHome(shell, root) {
   const schedRow = el('div', { class: 'home-schedule-row' }, [scheduleBtn]);
   const menuRow = el('div', { class: 'home-main-row four' }, [careBtn, albumBtn, shopBtn, menuBtn]);
   const actions = el('div', { class: 'home-actions' }, [goBtn]);
-  const dock = el('div', { class: 'azit-bottom' }, [bubble, schedRow, menuRow, actions]);
+  // v4.7 — 아지트 교감 도구 막대(손길 · 낚싯대 · 츄르): 5주차+ 메인 도크에 한 줄 추가(최상위 버튼 수 불변)
+  const touchToolBtns = {};
+  const touchChuruLb = el('span', { class: 'azit-tool-lb', text: '츄르' });
+  const touchToolsBar = el('div', { class: 'azit-tools-v47', 'data-azit-tools': '1', 'aria-label': '고양이 교감 도구' }, [
+    (touchToolBtns.hand = el('button', { type: 'button', class: 'azit-tool-btn is-on', 'data-azit-tool': 'hand', title: '손길 — 부위별 쓰다듬기 (머리·턱·등·엉덩이·배)' }, [el('span', { class: 'azit-tool-ic', text: '✋' }), el('span', { class: 'azit-tool-lb', text: '손길' })])),
+    (touchToolBtns.wand = el('button', { type: 'button', class: 'azit-tool-btn', 'data-azit-tool': 'wand', title: '낚싯대 — 깃뚈을 흔들면 따라와 덮쳐요' }, [el('span', { class: 'azit-tool-ic', text: '🪶' }), el('span', { class: 'azit-tool-lb', text: '낚싯대' })])),
+    (touchToolBtns.churu = el('button', { type: 'button', class: 'azit-tool-btn', 'data-azit-tool': 'churu', title: '츄르 — 입가에 대면 냠냠 (재고 0이면 엽전 구매)' }, [el('span', { class: 'azit-tool-ic', text: '🍥' }), touchChuruLb])),
+  ]);
+  const dock = el('div', { class: 'azit-bottom' }, [bubble, touchToolsBar, schedRow, menuRow, actions]);
 
   // v3.2 — 1~4주차 심쿵 아기 독: 돌봄 버튼(주차별 · 2~4주차 형제들이랑 놀기 포함) + 📸 추억 앨범
   // v3.2.1 — 버튼을 누르면 실제 아기 미니게임이 열린다 (브리지 스펙을 따라 매 갱신 시 동적 렌더)
@@ -259,6 +268,161 @@ export function mountHome(shell, root) {
   stage.setBabyPhase({ babyMode: isBabyPrologueWeek(e.state.week || 1), eyesClosed: !!e.state.eyesClosed });
   stage.setMood(moodFor(e));
   shell.lastStage = stage; // QA·검증용 (무대 인스턴스)
+
+  /* ---------------------------------------------------------------- v4.7 아지트 살아있는 고양이 교감 (hideout_touch_proto 이식) */
+  const AZIT_TOUCH_BOND_WEEKLY_CAP = 6; // 주당 친밀 → 유대(bond) 반영 상한(밸런스 보호)
+  let azitTouchBondAccum = 0;
+
+  function ensureAzitTouchState() {
+    const st = e.state;
+    if (!Number.isFinite(Number(st.azitTrust))) st.azitTrust = 34;
+    st.azitTrust = Math.max(0, Math.min(100, Number(st.azitTrust)));
+    if (Number(st.azitTouchBondWeek) !== Number(st.week || 1)) {
+      st.azitTouchBondWeek = Number(st.week || 1);
+      st.azitTouchBond = 0;
+    }
+    if (!Number.isFinite(Number(st.azitTouchBond))) st.azitTouchBond = 0;
+  }
+  ensureAzitTouchState();
+
+  function refreshTouchTools() {
+    const stock = Math.max(0, Number(e.state.inventory.churu || 0));
+    touchChuruLb.textContent = stock > 0 ? `츄르 ×${stock}` : '츄르';
+    const cur = (typeof touchCtrl !== 'undefined' && touchCtrl) ? touchCtrl.getTool() : 'hand';
+    Object.keys(touchToolBtns).forEach((k) => touchToolBtns[k].classList.toggle('is-on', k === cur));
+    touchToolsBar.dataset.tool = cur;
+  }
+
+  function azitTouchSay(text) { say(text, s.catName); }
+
+  function afterAzitCare(res) {
+    if (!res || !res.ok) return;
+    try { if (res.questsDone && res.questsDone.length) shell.toast(`📜 의뢰 달성: ${res.questsDone[0].text}`); } catch (err) { /* 무시 */ }
+    try { if (res.newAlbum && res.newAlbum.length && shell.announceAlbum) shell.announceAlbum(res.newAlbum); } catch (err) { /* 무시 */ }
+    try { shell.refresh(); } catch (err) { /* 무시 */ }
+    if (res.kneading || res.dream) { import('./story_flow.js').then((m) => m.runPending(shell)).catch(() => {}); }
+  }
+
+  /** 츄르 1통 먹이기 — 기존 돌봄 churu 경로(주간 한도·재고 소진·부족 시 엽전 직접 구매 → totalSpent 원장) */
+  function azitRequestChuruFeed() {
+    ensureAzitTouchState();
+    const stock = Number(e.state.inventory.churu || 0);
+    let bought = false;
+    let price = 0;
+    if (stock <= 0) {
+      let buyRes = null;
+      try { buyRes = e.buy('churu'); } catch (err) { buyRes = null; }
+      if (!buyRes || !buyRes.ok) {
+        const msg = buyRes && buyRes.reason === 'NO_COINS'
+          ? `엽전이 모자라 츄르를 살 수 없어요 (필요 ${getItemPrice('churu', e.state)}🪙)`
+          : '지금은 츄르를 살 수 없어요';
+        return { ok: false, reason: (buyRes && buyRes.reason) || 'BUY_FAIL', message: msg };
+      }
+      bought = true;
+      price = buyRes.price;
+    }
+    let careRes = null;
+    try { careRes = e.care('churu'); } catch (err) { careRes = null; }
+    if (!careRes || !careRes.ok) {
+      const r = careRes && careRes.reason;
+      const msg = r === 'WEEKLY_CARE_LIMIT'
+        ? (careRes.message || '이번 주 돌봄을 다 마쳤어요 — 다음 주에 또 줘요')
+        : r === 'NO_CHURU' ? '간식이 없어요' : '지금은 먹일 수 없어요';
+      return { ok: false, reason: r || 'CARE_FAIL', message: msg };
+    }
+    try { if (typeof e.recordActualTouch === 'function') e.recordActualTouch('care', 'churu'); } catch (err) { /* 무시 */ }
+    afterAzitCare(careRes);
+    return { ok: true, bought, price, left: Number(e.state.inventory.churu || 0) };
+  }
+
+  /** 낚싯대 놀이 — 기존 돌봄 play_toy 경로(주간 한도 공유) */
+  function azitRequestPlayToy() {
+    let res = null;
+    try { res = e.care('play_toy'); } catch (err) { res = null; }
+    if (!res || !res.ok) {
+      const msg = res && res.reason === 'WEEKLY_CARE_LIMIT'
+        ? (res.message || '이번 주 놀이는 다 했어요 — 다음 주에 또 놀자!')
+        : '지금은 놀아줄 수 없어요';
+      return { ok: false, reason: (res && res.reason) || 'CARE_FAIL', message: msg };
+    }
+    try { if (typeof e.recordActualTouch === 'function') e.recordActualTouch('care', 'play_toy'); } catch (err) { /* 무시 */ }
+    afterAzitCare(res);
+    return { ok: true };
+  }
+
+  /** 교감 이벤트 → 기존 돌봄 연동 (쓰다듬기 탭은 1.2초 스로틀로 `pet` 1회 · 주간 한도는 엔진이 관리) */
+  function azitTouchCareTick(kind) {
+    if (kind === 'tap') {
+      const now = Date.now();
+      if (now - lastTap < 1200) return;
+      lastTap = now;
+      e.recordCatTap();
+      let tapRes = null;
+      try { tapRes = e.care('pet'); } catch (err) { tapRes = null; }
+      if (tapRes && tapRes.ok) {
+        if (e.state.ending) {
+          const epi = e.epilogueDialogue('pet');
+          if (epi) say(epi.line, s.catName);
+        }
+        if (tapRes.kneading) {
+          // v4.6과 같은 흐름: 새로고침만 하고 꾹꾹이 모달은 기존 runPending 경로가 띄운다
+          try { shell.refresh(); } catch (err) { /* 무시 */ }
+        }
+        if (tapRes.newAlbum && tapRes.newAlbum.length && shell.announceAlbum) shell.announceAlbum(tapRes.newAlbum);
+      }
+      return;
+    }
+    if (kind === 'kiss') { try { e.recordCatTap(); } catch (err) { /* 무시 */ } return; }
+    if (kind === 'churu' || kind === 'love' || kind === 'satisfied') {
+      try { e.save(); } catch (err) { /* 무시 */ }
+    }
+  }
+
+  /** 친밀(신뢰) → 주당 상한까지 유대(bond) 스탯 반영 */
+  function azitTouchBondGain(pts) {
+    ensureAzitTouchState();
+    if (e.state.azitTouchBond >= AZIT_TOUCH_BOND_WEEKLY_CAP) return;
+    azitTouchBondAccum += Number(pts) || 0;
+    const want = Math.floor(azitTouchBondAccum / 2);
+    if (want <= 0) return;
+    const give = Math.min(want, AZIT_TOUCH_BOND_WEEKLY_CAP - e.state.azitTouchBond);
+    if (give <= 0) { azitTouchBondAccum = 0; return; }
+    azitTouchBondAccum -= give * 2;
+    e.state.azitTouchBond += give;
+    try { e._applyDirectStatDelta({ bond: give }); } catch (err) { /* 무시 */ }
+    try { shell.refresh(); } catch (err) { /* 무시 */ }
+  }
+
+  const touchCtrl = createAzitTouch(stage, {
+    getMood: () => Number(e.state.mood) || 0,
+    setMood: (v) => { e.state.mood = Math.max(0, Math.min(100, Math.round(v))); },
+    getTrust: () => { ensureAzitTouchState(); return Number(e.state.azitTrust) || 0; },
+    setTrust: (v) => { ensureAzitTouchState(); e.state.azitTrust = Math.max(0, Math.min(100, Math.round(v))); },
+    onTrustGain: (d) => azitTouchBondGain(d),
+    onCareTick: azitTouchCareTick,
+    say: azitTouchSay,
+    isMuted: () => Boolean(window.CM && window.CM.audio && window.CM.audio.muted) || ((Number((e.state.settings && e.state.settings.sfxVolume) ?? 80) || 0) <= 0),
+    requestChuruFeed: azitRequestChuruFeed,
+    requestPlayToy: azitRequestPlayToy,
+    onStockChange: () => { try { refreshTouchTools(); } catch (err) { /* 무시 */ } },
+    onInteractEnd: () => { try { e.save(); } catch (err) { /* 무시 */ } },
+    onToolChange: () => { try { refreshTouchTools(); } catch (err) { /* 무시 */ } },
+  });
+  shell.lastTouch = touchCtrl; // QA·검증용
+  window.__azitTouch = touchCtrl;
+  Object.keys(touchToolBtns).forEach((k) => {
+    touchToolBtns[k].addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      touchCtrl.setTool(k);
+      refreshTouchTools();
+      if (k === 'churu') {
+        const stock = Number(e.state.inventory.churu || 0);
+        if (stock > 0) say(`🍥 츄르 ${stock}개 있어요 — 고양이 입가에 대 보세요`, s.catName);
+        else say(`츄르가 없어요 — 입가에 대면 엽전으로 1개 살게요 (${getItemPrice('churu', e.state)}🪙)`, s.catName);
+      }
+    });
+  });
+  refreshTouchTools();
 
   let bubbleTimer = null;
   function say(text, who = null) {
@@ -722,6 +886,16 @@ export function mountHome(shell, root) {
     stageWrap.dataset.growthStage = growth ? growth.id : '';
     stageWrap.dataset.growthScale = growth ? String(growth.scale) : '';
     stage.setMood(moodFor(e));
+
+    // v4.7 — 아지트 교감: 아기 시절(1~4주)에는 예전 터치 반응 그대로, 5주차+만 살아있는 교감 + 도구 막대
+    const touchOn = !babyMode;
+    touchToolsBar.hidden = !touchOn;
+    if (stage.setTouchController) {
+      const want = touchOn ? touchCtrl : null;
+      if (stage.touch !== want) stage.setTouchController(want);
+    }
+    ensureAzitTouchState();
+    if (touchOn) refreshTouchTools();
   }
 
   /** v2.4 P0-2 — 돌봄 실행 + 돌봄 시트에 돌려줄 결과
@@ -892,6 +1066,8 @@ export function mountHome(shell, root) {
     update,
     destroy() {
       clearTimeout(bubbleTimer);
+      try { if (touchCtrl && touchCtrl.destroy) touchCtrl.destroy(); } catch (err) { /* 무시 */ }
+      try { if (window.__azitTouch === touchCtrl) window.__azitTouch = null; } catch (err) { /* 무시 */ }
       stage.destroy();
       weather.destroy();
     },

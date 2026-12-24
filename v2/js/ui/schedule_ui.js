@@ -35,7 +35,7 @@ import { seasonName } from '../core/store.js';
 import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 // v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
-import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame, weeklyChoiceStopIndexV45 } from './schedule_minigames_v42.js';
+import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame, weeklyChoiceStopIndexV45, openV47HuntGameChooser } from './schedule_minigames_v42.js';
 // v4.4 — 자동 실행 활동 수채화 294장(품종 7종 × 활동 42장): 품종·활동·계절·최근 이력으로 한 장 고르기
 import { pickStageArtV44, pushStageArtHistoryV44, stageActivityKeyV44 } from '../data/stage_art_catalog_v44.js';
 // v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
@@ -1027,10 +1027,17 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         if (!vg || !vg.module) {
           return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
         }
+        // v4.7 — 사냥 칸 직접 하기: 🎯 사냥놀이 / 🐟 생선가게 몰래 서리 중 고른 놀이로
+        let gameKey = null;
+        if (plan.activityId === 'hunt_forage') {
+          gameKey = await openV47HuntGameChooser(shell, { compareText: slot.compareText || '' });
+          if (!gameKey) return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
+        }
         const payload = await openV42ScheduleGame(shell, plan.activityId, {
           difficulty: slot._stage.difficulty,
           week: st.week,
           scaleWrap: true,
+          gameKey,
           gradeTable: slot.gradeTable || '',
           gradeTableParts: slot.gradeTableParts || null,
           planDirectText: slot.directText || '',

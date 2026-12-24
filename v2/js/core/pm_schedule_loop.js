@@ -108,6 +108,7 @@ const MINIGAME_CATEGORY = Object.freeze({
   roof_balance: 'patrol',
   butt_pat: 'train',
   territory_fight: 'patrol',
+  fish_heist: 'hunt', // v4.7 — 생선가게 몰래 서리 (사냥/먹이수급 계열)
 });
 
 export const MINIGAME_UNLOCK_TABLE = Object.freeze(

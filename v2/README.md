@@ -1159,3 +1159,33 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - **라이브 64/64 PASS** (`https://a01066671800-eng.github.io/cat-maker/v2/?v=460`, 커밋 `1dcb536`, 86.9s) — 로컬과 동일 64항목 전부 통과.
 - 핵심 캡처(라이브): `deliverables/길냥이메이커_v4_6_검증_2026-12-24/live/` — `01_선택지셔플_두번째유리_390x844.png` · `02_선택카드_타이머대기_390x844.png` · `03_보상비교줄_C등급안내_일치_390x844.png` · `04_수첩_접힌이야기_보존_390x844.png` · `05_상한초과분_앨범조각_힌트_390x844.png` (+ `_raw/` 실행창 비교줄 일치 · 타이머 시작 · 상한 한줄예고 · 정산 칸별 엽전 · 축제 이어짐 · 엔딩 마지막 밤 컷신).
 - 실측 핵심: 첫 선택지 유리 비율 대화형 24/48 = 50.0% · 전체 49/96 = 51.0% · 비교 줄↔실제 지급 오차 0(일반 8주 + 상한 30주, 자동·직접 두 트랙 모두) · 수첩 접힌 이야기 54/54 보존(총 62편) · 상한 초과 10조각 → 앨범 화면 반영(35조각에서 이름 힌트 1개) · 실패 0 보상 0.
+
+## v4.7 (2026-12-24) — 합격 프로토타입 2종 본편 통합·배포 (① 아지트 살아있는 고양이 교감 ② 생선가게 몰래 서리 + 사장님 한국 전통시장 비주얼)
+
+`APP_VERSION = 'v4.7'` · `index.html <title>` = **길냥이 메이커 v4.7** · 캐시 쿼리 **`?v=470`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=470`. 새 최상위 버튼·새 재화·새 화면 0(도구 막대는 5주차+ 기존 하단 도크 안 한 줄) · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 루트 `cat-maker/` v12.1·독립 프로토타입(`hideout_touch_proto/`·`fish_heist_proto/`·`hunt_proto/`) 무변경 · 피클 내장 `images` 미사용(새 이미지 0 · 기존 한지 수채화·합격 에셋만 재사용).
+
+### 1) 아지트 살아있는 고양이 교감 (`hideout_touch_proto` → 본편 아지트)
+- **신규 `js/stage/azit_touch_v47.js`** — `createAzitTouch(stage, deps)`: 부위별 반응(머리·턱·등 드래그 쓰다듬기 → 골골송·감은 눈, 궁디팡팡 연타 콤보(10회 또는 6회+빠르기 → 삐침), 배 밀당(신뢰 55·기분 40 이상 → 발라당, 미만 → 하악!·앞발 스와이프), 발끝 잔심부름, 눈 0.85초 홀드 → 눈키스 2.05초, 22초 방치 시 졸기).
+- **도구 막대** `.azit-tools-v47` (5주차+ 하단 도크 안 · `data-azit-tool="hand|wand|churu"`): ✋ 손길 / 🪶 낚싯대(깃털 흔들면 따라와 멈추면 덮치기) / 🍥 츄르(입가에 대면 냠냠 9번). 1~4주차 아기 시절에는 숨김(`[data-baby-phase="true"]`)·컨트롤러 미연결 → 예전 아기 터치 반응 그대로.
+- **본편 연동(필수 항목)**: 탭 → `e.recordCatTap()` + 1.2초 스로틀로 `e.care('pet')`(기존 주간 한도·꾹꾹이 흐름 그대로) · 낚싯대 덮치기 → `e.care('play_toy')`(주간 돌봄 한도 공유) · 츄르 → `e.care('churu')`, **재고 0이면 `e.buy('churu')` 직접 구매 → 지출 원장 `totalSpent`·`weekSpent` 누적**(부족 시 안내 · 원터치 자동 구매 `autoSpent` 아님) · 신뢰도 `state.azitTrust`(0~100, 저장) → **주당 상한 6까지 유대(bond) 스탯 반영**(밸런스 보호) · 기분은 `state.mood`에 반영.
+- **품종 스프라이트 일관성**: 현재 품종 원본(`assets/sprites/{품종}_{happy,hungry,sleepy,jump,hunt,angry}.webp`)만 사용. 대기=hungry(눈 뜬 원본) · 감은 눈/눈키스=`happy` 원본과의 **짧은 크로스페이드**(덧그린 눈 절대 금지 — 교감 컨트롤러가 붙으면 `drawBabyEyesClosedOverlay` 미사용) · 삐침/자랑/갸웃은 해당 품종 원본에 스쿼시·스트레치·기울기(calico/cheese 폴백 0) · 발라당 플롭·하악 스와이프·궁디팡팡 스쿼시는 스프링 물리.
+- **Web Audio 골골송**(브라운 노이즈 115Hz + 24Hz AM + 몸통 31Hz) · 효과음은 본편 음소거(`CM.audio.muted` · `sfxVolume 0`) 존중 + 상단 음소거 토글 미사용(기존 토글 유지).
+- `js/stage/azit_stage.js` — `setTouchController` · `getDrawnCatBox(cut)` · 포인터 move/up/cancel 훅 · `_drawCat` 스프링/크로스페이드 · `_render` 오버레이(파티클·홀드링·도구·글로우). 도구 이미지는 합격 프로토타입 에셋 재사용(`assets/art/azit_props/touch_feather_rod.webp`·`touch_churu.webp`).
+- `js/ui/home.js` — 컨트롤러 생성·`window.__azitTouch`/`shell.lastTouch` QA 훅 · 도구 버튼 · `refreshTouchTools()`(츄르 재고 라벨).
+
+### 2) 생선가게 몰래 서리 — 5번째 정식 통합 미니게임 (`fish_heist_proto` → `/v2/`)
+- **신규 `js/minigames/integrated/fish_heist_v47.js`** — Shadow DOM `mount(container, mctx)`: 45초 · 기회 3 · 전조("음?") · 시선 원뿔("!" 빨간 경보) · 페이크/더블 페이크 · 들킴 컷신(기회 -1·뒤로 튕김) · 체크포인트 0/30/60% · 낚아채기 타이밍 링(PERFECT/GOOD/OK) · 도주 3연 도약 · S/A/B/C/F 등급 · 결과 카드 저장(share).
+- **진입 경로**: ① 5주차+ 편성 시트 → 실행창 `✋ 직접 해서 130% 받기` → **놀이 선택 시트**(🎯 사냥놀이 / 🐟 생선가게 몰래 서리, 같은 사냥 칸 비교 줄 그대로) → 선택한 놀이로 실행(`openV47HuntGameChooser` · `openV42ScheduleGame(..., { gameKey })`) ② ☰ 메뉴 > 손맛 놀이 목록(`MINIGAMES` 18번째 · 5주차 해금 `MINIGAME_UNLOCK_SCHEDULE slot 18`) → **연습 모드**(`mctx.practice=true`): [↻ 한 판 더]는 보상 없이 재시작, [✅ 결과 확인 · 돌아가기]에서 **정산 1회**(중복 지급 0) · [처음으로].
+- **품종 연동**: 현재 키우는 고양이 품종(`mctx.sprite`)의 원본 6컷만 사용(`CAT_SPRITE_CUT`: curious→hungry · hunt→hunt · guard→hunt 납작 스쿼시 · jump→jump · angry→angry · sulk→angry 웅크림 · happy→happy). 배경은 기존 한지 수채화 `assets/art/bg/ev_fish_market.webp`.
+- **보상 본편 연동**: 원등급 → v2 등급 `V42_RAW_TO_V2_GRADE`: S→대성공 · A/B→성공 · C/F→아쉬움. 결과 화면 한 줄 대조 `🔎 예고(직접 130%): … → 획득 등급 X(제목) → 이 등급 지급: …` + `SCHEDULE_MODE`에서는 [✅ 정산하고 돌아가기]만(한 판 더 없음 → 중복 지급 차단). `launchIntegratedGame` → `e.finishMinigame('fish_heist', v2Grade, { score, difficulty, bonus })` — `MINIGAME_REWARD_TABLE.fish_heist = { wild: 6, bond: 4, curiosity: 2 }` + **성공(S·A·B) 시 `bonus.foodGain = 훔친 생선 수(최대 3)` 포만감 반영 · 실패(C·F)는 0** — 사냥 칸 자체 보상은 기존 단일 계산 그대로(직접 성공 130% · 실패·0점 0 · 순응 −1 트레이드오프 유지).
+- **사장님 비주얼 한국 전통시장 풍 교체 (대선님 지시: "일본느낌이야")** — 통합 모듈의 `drawOwner`/`drawOwnerPose`만 전면 교체(독립 프로토타입 `fish_heist_proto/` 무변경): 하치마키·일본풍 조리복 제거 → **남청색 캡모자**(뒤: 뒤통수·조절끈·버클 / 앞: 챙·챙 그늘·물고기 자수) · **회색 체크 남방** · **짙은 청록 방수 고무 앞치마**(목 일자 스트랩·주머니·물고기 스티치·젖은 광택) · **팔토시** · **빨간 고무장갑** · **짙은 고무장화** · **파란 플라스틱 물통(바가지)** · **나무 빗자루** — 뒷모습 / "음?"(3/4 고개) / "!"(정면) / "야!!"(화난 정면·빗자루 스윙) 4포즈 일관.
+
+### 3) 변경 파일
+- 신규: `js/stage/azit_touch_v47.js` · `js/minigames/integrated/fish_heist_v47.js` · `tools/qa_v2_v470.py` · `assets/art/azit_props/touch_feather_rod.webp` · `touch_churu.webp`
+- 수정: `js/stage/azit_stage.js` · `js/ui/home.js` · `js/ui/schedule_minigames_v42.js` · `js/ui/schedule_ui.js` · `js/ui/minigame.js` · `js/core/engine.js` · `js/core/pm_schedule_loop.js` · `js/data/difficulty_scaling.js` · `js/core/version.js` · `css/style.css` · `index.html`(`?v=470` · title) · `README.md`
+
+### 4) 검증 (`tools/qa_v2_v470.py` · 390×844 · has_touch · DPR2 · 빈 localStorage)
+- **로컬 86/86 PASS** (`deliverables/길냥이메이커_v4_7_검증_2026-12-24/local/qa_v470_result.json`) · console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 / 5주차+ 6.
+- 아지트 교감 실측: 머리 쓰다듬기 → 감은 눈 원본(happy) + 골골송 purr 0.84 + 기분 80→93 · 궁디팡팡 ×5 · 배 터치 신뢰 34(<55) → 하악! · 신뢰 70(≥55) → 발라당 · 눈키스 홀드 → +신뢰 5 · 낚싯대 덮치기 → `play_toy` 1회(functional 0→1) · 츄르 재고 0 → 엽전 120→108 · totalSpent 0→12 · `churu` 1회 · 새로고침 후 신뢰·원장 유지.
+- 생선가게 몰래 서리 실측: 선택 시트 2종 → 갈색태비(brown) 스프라이트 진입 → 카운트다운 → 홀드 전진(27%) → 전조 "음?" → "!" 경보(front·고양이 얼음) → 들킴(기회 2·"야!! 이 도둑고양이야!"·배너 "들켰다!") → 체크포인트 복귀(30%) → 3마리 서리(등급 A) → 결과 대조 → 정산 130% → 야생 150→153 · 호기심 140→143 · 순응 160→159 · 엽전 120→124 · 미니게임 정산 1회 → 9주차 진행. 연습 모드: [한 판 더] 재시작 시 지급 0 · 확인 시 단일 정산 시뮬레이션과 성장·엽전 완전 일치 · F(빈손) → 성장·엽전 0.
+- v4.6 회귀: 셔플 48주 대화형 50.0% · 전체 51.0% · 단일 보상 계산 오차 0 · 상한 초과 조각(자동 9/직접 13) · 수첩 120편(접힌 54) · 타이머 대기("👀 카드를 보면 시작" → 보이자 시작 → 정답 130% → 정산 일치) · 수채화 294장(7×42) · 엔딩 84장(7×12).

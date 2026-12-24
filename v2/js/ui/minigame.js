@@ -31,6 +31,8 @@ export const MINIGAMES = [
   { kind: 'butt_pat', icon: '🍑', label: '궁디팡팡', hint: '꼬리 리듬 톡톡', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래', v2: true },
   // 9차 최종 완성 — 17번째 미니게임: 야생 루트 영역 다툼 & 사료 자리 차지하기 (9주차 해금)
   { kind: 'territory_fight', icon: '⚔️', label: '영역 다툼 · 사료 자리', hint: '가드 · 연타', cut: 'angry', bg: 'bg_lot', scene: '뒷골목', v2: true },
+  // v4.7 — 18번째 · 5번째 정식 통합 미니게임: 생선가게 몰래 서리 (사냥 칸 직접 하기 · 여기서는 자유 연습/다시하기)
+  { kind: 'fish_heist', icon: '🐟', label: '생선가게 몰래 서리', hint: '잠입 · 타이밍', cut: 'hunt', bg: 'bg_alley', scene: '생선시장', v2: true },
 ];
 
 /** v2.2 — 미니게임 배경은 계절에 맞춰 고른다(방 배경·다른 계절 그림 금지).
@@ -61,6 +63,7 @@ const V2_MINIGAME_MODULES = {
   roof_balance: '../minigames/minigame_roof_balance.js',
   butt_pat: '../minigames/minigame_butt_pat.js',
   territory_fight: '../minigames/territory_fight.js',
+  fish_heist: '../minigames/integrated/fish_heist_v47.js', // v4.7 통합 미니게임 (연습 모드)
 };
 const V2_MINIGAME_TIPS = {
   star_walk: '좌우로 움직여 떨어지는 별과 별똥별을 받아내세요! (15초)',
@@ -74,6 +77,7 @@ const V2_MINIGAME_TIPS = {
   roof_balance: '화면 왼쪽/오른쪽을 톡톡 터치해 바람에 맞서 중심을 잡으세요! (15초)',
   butt_pat: '리듬 원이 맞춰질 때 궁디 존을 톡톡! 기분 75%면 골골송 절정! (15초)',
   territory_fight: '라이벌의 ! 예고에 [가드/회피] → 빈틈에 [냥냥펀치] 연타! 게이지 100%면 [할퀴기 필살]! 승리하면 2~3주 사료 자리를 차지합니다! (18초)',
+  fish_heist: '꾹 눌러 살금살금 · 사장님이 돌아보기 전에 손 떼기! 45초 안에 생선 3마리(전갱이·고등어·특대 도미)를 훔쳐요!',
 };
 
 const CUT_OF = { pet: 'happy', hunt: 'hunt', feed: 'hungry', groom: 'happy', wall: 'jump', rest: 'sleepy' };
@@ -269,11 +273,15 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
         muted: Boolean(window.CM && window.CM.audio && window.CM.audio.muted),
         sfxVolume: sfxVol,
         alreadyCountedDown: true,
+        practice: true, // v4.7 — 연습/다시하기 모드(스케줄 보상 없이 미니게임 자체 보상만·한 판 더 허용)
         done: (res) => {
           if (finished) return;
           finished = true;
           const raw = res.grade || 'C';
-          const grade = V2_GRADE[raw] || '아쉬움';
+          // v4.7 — 생선가게 몰래 서리 등급: S 대성공 · A/B 성공 · C/F 아쉬움(0)
+          const grade = game.kind === 'fish_heist'
+            ? (({ S: '대성공', A: '성공', B: '성공', C: '아쉬움', F: '아쉬움' })[String(raw).toUpperCase()] || '아쉬움')
+            : (V2_GRADE[raw] || '아쉬움');
           const out = e.finishMinigame(game.kind, grade, { score: res.score, bonus: res.bonus, rawGrade: raw, difficulty });
           try {
             if (typeof unmount === 'function') unmount();

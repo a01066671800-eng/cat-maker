@@ -2033,3 +2033,29 @@ body { display: flex; justify-content: center; }
 .cutscene .cs-text { overflow-wrap: anywhere; word-break: break-word; }
 .cutscene .cs-dialogue { flex: 0 0 auto; }
 .pm40-choice-compare, .v3-slot-compare { word-break: keep-all; }
+
+/* ================================================================ v4.7 — 아지트 살아있는 고양이 교감 도구 막대 (손길 · 낚싯대 · 츄르) */
+.azit-tools-v47 {
+  display: flex; gap: 6px; margin: 0 0 6px; pointer-events: auto;
+}
+.azit-tools-v47[hidden] { display: none !important; }
+.azit-tool-btn {
+  flex: 1 1 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 8px; border-radius: 999px;
+  font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: -0.2px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 251, 243, 0.9); color: #4a3a2c;
+  box-shadow: 0 3px 9px rgba(44, 30, 16, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  cursor: pointer; touch-action: manipulation; white-space: nowrap;
+}
+.azit-tool-btn .azit-tool-ic { font-size: 14px; line-height: 1; }
+.azit-tool-btn .azit-tool-lb { overflow: hidden; text-overflow: ellipsis; }
+.azit-tool-btn.is-on {
+  background: linear-gradient(180deg, rgba(226, 162, 103, 0.98), rgba(201, 113, 63, 0.98));
+  border-color: rgba(255, 255, 255, 0.35); color: #fff8ef;
+  box-shadow: 0 4px 12px rgba(120, 62, 24, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+.azit-tool-btn:active { transform: translateY(1px); }
+/* 1~4주차 아기 시절: 도구 막대 숨김(예전 아기 터치 반응 유지) */
+[data-baby-phase="true"] .azit-tools-v47 { display: none !important; }
