@@ -278,7 +278,13 @@ export function openSettle(shell) {
         return el('details', { class: 'settle-archive', 'data-settle-archive': String(total) }, [
           el('summary', { text: `📖 이번 주에 접어 둔 이야기 ${total}편 (주 정산 뒤 한꺼번에 모음 · 펼쳐 보기)` }),
           ...dreams.map((d) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'dream', text: `🌙 ${d.title || '꿈'}` })),
-          ...stories.map((n) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'story', text: `📖 ${n.title || '이야기'}` })),
+          // v4.5 — 흘러간 선택 칸의 접힌 이야기도 제목 + 한 줄 요약으로 모아 보여 준다
+          ...stories.map((n) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'story', 'data-archive-id': n.id || '', 'data-archive-folded': n.id && String(n.id).startsWith('slot_choice:') ? '1' : '0' }, [
+            el('div', { class: 'settle-archive-title', text: `📖 ${n.title || '이야기'}` }),
+            n.body
+              ? el('div', { class: 'settle-archive-body', text: n.body, style: { fontWeight: '500', fontSize: '10.5px', color: '#6b5a48', lineHeight: '1.4', marginTop: '2px' } })
+              : null,
+          ])),
           el('button', {
             type: 'button',
             class: 'btn ghost small settle-archive-open',

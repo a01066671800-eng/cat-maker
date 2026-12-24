@@ -235,6 +235,9 @@ export function resolveLegendaryChoice(state, encounterState, choiceId) {
   state.stats = state.stats || {};
   if (cost > 0) {
     state.coins = coins - cost;
+    // v4.5 — 전설 조우 코인 소비도 직접 구매 지출 원장에 누적 ('무지출 52주' 우회 차단 · 알밤2호 S-1)
+    state.totalSpent = (Number(state.totalSpent) || 0) + cost;
+    state.weekSpent = (Number(state.weekSpent) || 0) + cost;
   }
 
   const log = choice.apply(state);

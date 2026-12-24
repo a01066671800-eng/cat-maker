@@ -23,6 +23,38 @@ export const SLOT_DURATION_MS = 10000;
 export const AUTO_REWARD_MULT = 1.0;
 export const MANUAL_REWARD_MULT = 1.3;
 
+import { boostRewardDelta } from './pm_balance_v31.js';
+
+/** v4.5 — 실행 전 한 줄 보상 비교 합계(성장 능력치 양수 + 엽전) — 자동 100% vs 직접 성공/알맞은 선택 %
+ *  · 실제 applyScheduleSlot 과 같은 boostRewardDelta 규칙(양수만 ×배율 · 최소 +1 보정)을 그대로 쓴다.
+ *  · 음수 트레이드오프(순응 -1 등)는 배율 대상이 아니므로 합계에서 뺀다.
+ *  · 반환: { auto, direct, diff, pct }
+ */
+export function rewardCompareTotals(rewards = {}, pct = 130) {
+  const mult = Math.max(1, Math.min(2, (Number(pct) || 100) / 100));
+  let auto = 0;
+  let direct = 0;
+  for (const [k, v] of Object.entries(rewards || {})) {
+    if (typeof v !== 'number' || !(v > 0)) continue;
+    if (!(k in STAT_LABELS) && k !== 'coins' && k !== 'gold') continue;
+    const n = Math.round(v);
+    auto += n;
+    direct += mult > 1 ? boostRewardDelta(n, mult) : n;
+  }
+  return { auto, direct, diff: direct - auto, pct: Math.round(mult * 100) };
+}
+
+/** v4.5 — 한 줄 보상 비교 문구: `⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)` (선택 칸은 '알맞은 선택 시') */
+export function formatRewardCompareText(totals, { choice = false, folded = false, stopSlot = 1 } = {}) {
+  if (!totals) return '';
+  if (folded) {
+    return `⚖️ 자동 +${totals.auto} · 이번 주 선택 상황은 ${stopSlot}칸 먼저 — 이 칸은 이야기로 흐름`;
+  }
+  const who = choice ? '알맞은 선택 시' : '직접 성공 시';
+  const sign = totals.diff > 0 ? '+' : '';
+  return `⚖️ 자동 +${totals.auto} / ${who} +${totals.direct} (차이 ${sign}${totals.diff})`;
+}
+
 
 const STAT_LABELS = {
   coins: '엽전',
@@ -395,6 +427,18 @@ function ensureRunnerStyles() {
       font-size: 10px; font-weight: 800; color: #6b543c; line-height: 1.35;
       padding: 0 2px; min-height: 13px;
     }
+    /* v4.5 — 미니게임 중심성: 실행 전 한 줄 보상 비교(자동 +X / 직접 성공 시 +Y · 차이 +Z) */
+    .pm40-plan-compare {
+      font-size: 11px; font-weight: 900; color: #8a3a0c; line-height: 1.35;
+      padding: 5px 9px; border-radius: 10px; background: #fff1d6; border: 1.5px solid #e8b06a;
+      text-align: center; word-break: keep-all;
+    }
+    .pm40-plan-compare[hidden] { display: none !important; }
+    .pm40-choice-compare {
+      font-size: 11.5px; font-weight: 900; color: #8a3a0c; line-height: 1.35; text-align: center; word-break: keep-all;
+      padding: 5px 9px; border-radius: 10px; background: #fff1d6; border: 1.5px solid #e8b06a;
+    }
+    .pm40-choice-compare[hidden] { display: none !important; }
     .pm40-last-result {
       font-size: 10px; font-weight: 800; color: #2a6a43; line-height: 1.35;
       padding: 4px 8px; border-radius: 10px;
@@ -1177,6 +1221,12 @@ export function openPmStageRunner(options = {}) {
   planDirectEl.className = 'pm40-plan-line pm40-plan-line--direct';
   planDirectEl.dataset.planDirectLine = '1';
 
+  // v4.5 — 한 줄 보상 비교: ⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)
+  const planCompareEl = document.createElement('div');
+  planCompareEl.className = 'pm40-plan-compare';
+  planCompareEl.dataset.rewardCompare = '1';
+  planCompareEl.hidden = true;
+
   const lastResultEl = document.createElement('div');
   lastResultEl.className = 'pm40-last-result';
   lastResultEl.dataset.lastResult = '1';
@@ -1209,7 +1259,7 @@ export function openPmStageRunner(options = {}) {
   manualHint.className = 'pm40-manual-hint';
   manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
 
-  modal.append(header, bonusBanner, slotsBar, stage, sceneCaptionEl, planLineEl, planDirectEl, choiceReplyEl, lastResultEl, lastCompareEl, manualBtn, manualHint, choiceLayer);
+  modal.append(header, bonusBanner, slotsBar, stage, sceneCaptionEl, planLineEl, planDirectEl, planCompareEl, choiceReplyEl, lastResultEl, lastCompareEl, manualBtn, manualHint, choiceLayer);
   backdrop.appendChild(modal);
   host.appendChild(backdrop);
 
@@ -1338,7 +1388,8 @@ export function openPmStageRunner(options = {}) {
       stageArtImg.hidden = true;
       stageArtImg.src = art.url;
       sceneCaptionEl.hidden = !art.caption;
-      sceneCaptionTag.textContent = `${idx + 1}칸 · ${artActivityLabel(art.activity)}`;
+      // v4.5 — 상황 선택 칸은 그림의 원래 활동이 아니라 이 칸의 활동(훈련 등) 라벨로 표시
+      sceneCaptionTag.textContent = `${idx + 1}칸 · ${artActivityLabel(art.forcedActivityKey || art.activity)}`;
       sceneCaptionText.textContent = art.caption || '';
       sceneCaptionEl.dataset.stem = art.stem || '';
       sceneCaptionEl.dataset.breed = art.folder || '';
@@ -1425,6 +1476,22 @@ export function openPmStageRunner(options = {}) {
     planDirectEl.dataset.planDirect = directText;
     planDirectEl.dataset.planDirectPct = String(directPct);
     planDirectEl.hidden = !directText;
+    if (slot.choiceFolded) {
+      // v4.5 — 이야기로 흐르는 선택 칸은 '알맞은 선택 %' 줄 대신 접힘 표시(한 줄 비교에 이미 안내)
+      planDirectEl.hidden = true;
+      planDirectEl.textContent = '';
+    }
+    // v4.5 — 한 줄 보상 비교 예고 (schedule_ui 가 계산해 넘긴 compareText · 없으면 슬롯 보상으로 즉석 계산)
+    {
+      const cmp = slot.compareTotals || rewardCompareTotals(slot.rewards || {}, directPct);
+      const cmpText = slot.compareText || formatRewardCompareText(cmp, { choice: !!slot.v42Choice, folded: !!slot.choiceFolded, stopSlot: slot.choiceStopSlot || 1 });
+      planCompareEl.textContent = cmpText || '';
+      planCompareEl.hidden = !cmpText;
+      planCompareEl.dataset.auto = String(cmp.auto);
+      planCompareEl.dataset.direct = String(cmp.direct);
+      planCompareEl.dataset.diff = String(cmp.diff);
+      planCompareEl.dataset.folded = slot.choiceFolded ? '1' : '0';
+    }
 
     updateCountdown();
     // v4.2 — 상황 선택 이벤트 칸: 직접 플레이 버튼 대신 선택 카드가 칸 진행 중에 뜬다
@@ -1442,14 +1509,25 @@ export function openPmStageRunner(options = {}) {
       manualBtn.hidden = true;
       manualBtn.disabled = true;
       const cpct = Math.round((Math.max(1.2, Math.min(1.3, Number(slot.choiceEvent.bonusMult) || 1.3))) * 100);
-      manualHint.textContent = `💬 상황 선택: 알맞게 고르면 ${cpct}% 보너스 · 그냥 두면 자동 100%`;
-      stage.dataset.choiceEvent = '1';
-      slotPills[idx].dataset.choice = '1';
+      if (slot.choiceFolded) {
+        // v4.5 — 같은 주 두 번째 선택 칸: 막지 않고 이야기로 흐른다(자동 100%) → 정산 뒤 '접어 둔 이야기'
+        manualHint.textContent = `📖 이번 주 선택 상황은 ${slot.choiceStopSlot || 1}칸 먼저 — 이 칸은 자동 100%로 흐르고 이야기는 정산 뒤에 접어 둬요`;
+        stage.dataset.choiceEvent = '1';
+        stage.dataset.choiceFolded = '1';
+        slotPills[idx].dataset.choice = 'folded';
+      } else {
+        manualHint.textContent = `💬 상황 선택: 알맞게 고르면 ${cpct}% 보너스 · 그냥 두면 자동 100%`;
+        stage.dataset.choiceEvent = '1';
+        delete stage.dataset.choiceFolded;
+        slotPills[idx].dataset.choice = '1';
+      }
     } else {
       manualBtn.hidden = false;
       manualHint.textContent = '🔥 직접 플레이 성공 시 성장·엽전 130% (+30% 추가) · 실패·0점은 보상 0!';
       manualBtn.disabled = !options.launchManualMinigame && !slot.onManual;
       delete stage.dataset.choiceEvent;
+      delete stage.dataset.choiceFolded;
+      delete slotPills[idx].dataset.choice;
     }
   };
 
@@ -1521,6 +1599,17 @@ export function openPmStageRunner(options = {}) {
     note.className = 'pm40-choice-note';
     const pct = Math.round((Math.max(1.2, Math.min(1.3, Number(ev.bonusMult) || 1.3))) * 100);
     note.textContent = `알맞은 선택 = 보상 ${pct}% · 무시/시간초과 = 자동 100%`;
+    // v4.5 — 선택 카드 안에 한 줄 보상 비교: ⚖️ 자동 +X / 알맞은 선택 시 +Y (차이 +Z)
+    const compareEl = document.createElement('div');
+    compareEl.className = 'pm40-choice-compare';
+    compareEl.dataset.rewardCompare = '1';
+    {
+      const cmp = slot.compareTotals || rewardCompareTotals(slot.rewards || {}, pct);
+      compareEl.textContent = formatRewardCompareText(cmp, { choice: true });
+      compareEl.dataset.auto = String(cmp.auto);
+      compareEl.dataset.direct = String(cmp.direct);
+      compareEl.dataset.diff = String(cmp.diff);
+    }
     (ev.options || []).forEach((o, oi) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1535,23 +1624,35 @@ export function openPmStageRunner(options = {}) {
       optBox.appendChild(b);
     });
     if (choiceArtBox) card.appendChild(choiceArtBox);
-    card.append(cap, prompt, hint, optBox, timerTrack, note);
+    card.append(cap, prompt, hint, optBox, compareEl, timerTrack, note);
     choiceLayer.appendChild(card);
     choiceLayer._timerFill = timerFill;
   };
 
+  /** v4.5 — 시간 초과·자동 흐름 때 대신 고르는 선택지(정답이 아닌 한 수 · 없으면 첫 선택지) */
+  const autoOptionOf = (ev) => {
+    const opts = (ev && Array.isArray(ev.options)) ? ev.options : [];
+    if (!opts.length) return null;
+    return opts.find((o) => o && !o.correct) || opts[0];
+  };
+
   const resolveChoice = (slot, option, timedOut) => {
     const ev = slot.choiceEvent || {};
-    const isCorrect = !timedOut && !!(option && option.correct);
+    // v4.5 — 시간 초과면 고양이가 대신 고른 선택지를 결과 줄에 명시한다: '시간 초과 → [선택지명] 자동 선택'
+    const autoOpt = timedOut ? autoOptionOf(ev) : null;
+    const picked = option || autoOpt || null;
+    const isCorrect = !timedOut && !!(picked && picked.correct);
     const rawMult = Number(ev.bonusMult) || 1.3;
     const mult = isCorrect ? Math.max(1.2, Math.min(1.3, rawMult)) : AUTO_REWARD_MULT;
     choiceResolved = {
       eventId: ev.id || '',
       correct: isCorrect,
       timedOut: !!timedOut,
+      autoSelected: !!timedOut,
+      autoOptionKey: autoOpt ? (autoOpt.key || '') : '',
       mult,
-      optionLabel: option ? option.label : '',
-      reply: option ? (option.reply || '') : ''
+      optionLabel: picked ? picked.label : '',
+      reply: picked ? (picked.reply || '') : ''
     };
     const outcome = isCorrect ? 'correct' : timedOut ? 'timeout' : 'other';
     modal.dataset.choiceOutcome = outcome;
@@ -1561,9 +1662,18 @@ export function openPmStageRunner(options = {}) {
     choiceReplyEl.hidden = false;
     choiceReplyEl.dataset.choiceOutcome = outcome;
     choiceReplyEl.dataset.choiceMult = String(mult);
+    if (timedOut) {
+      choiceReplyEl.dataset.autoOption = choiceResolved.optionLabel || '';
+      modal.dataset.autoChoice = choiceResolved.optionLabel || '';
+      stage.dataset.autoChoice = choiceResolved.optionLabel || '';
+    } else {
+      delete choiceReplyEl.dataset.autoOption;
+      delete modal.dataset.autoChoice;
+      delete stage.dataset.autoChoice;
+    }
     const pct = Math.round(mult * 100);
     if (isCorrect) choiceReplyEl.textContent = `✨ 좋은 선택! (${pct}%) — ${choiceResolved.reply}`;
-    else if (timedOut) choiceReplyEl.textContent = '⏳ 시간이 지나 자동으로 진행됐어요. (보상 100%)';
+    else if (timedOut) choiceReplyEl.textContent = `⏳ 시간 초과 → ${choiceResolved.optionLabel || '기본 선택지'} 자동 선택 (보상 100%)`;
     else choiceReplyEl.textContent = `💬 ${choiceResolved.reply || '다음엔 더 알맞은 선택을 해 봐요!'} (보상 100%)`;
   };
 
@@ -1607,6 +1717,14 @@ export function openPmStageRunner(options = {}) {
       lastResultEl.dataset.actualNeeds = JSON.stringify(actual.needsDelta || {});
     }
     lastResultEl.textContent = `✅ ${idx + 1}칸 실제 결과 · ${summary || '반영 완료'}`;
+    // v4.5 — 시간 초과 자동 선택 / 접힌 이야기 결과를 확정 결과 한 줄에도 남긴다
+    if (extra.choiceOutcome && extra.choiceOutcome.timedOut) {
+      lastResultEl.textContent += ` · ⏳ 시간 초과 → ${extra.choiceOutcome.optionLabel || '기본 선택지'} 자동 선택 (100%)`;
+      lastResultEl.dataset.autoChoice = extra.choiceOutcome.optionLabel || '';
+    }
+    if (extra.choiceOutcome && extra.choiceOutcome.folded) {
+      lastResultEl.textContent += ' · 📖 이야기는 정산 뒤에 접어 둬요 (자동 100%)';
+    }
     const cmp = formatResultCompare(res);
     if (cmp) {
       lastCompareEl.hidden = false;
@@ -1716,7 +1834,8 @@ export function openPmStageRunner(options = {}) {
         updateCountdown();
 
         // v4.2 — 상황 선택 보너스 이벤트: 칸 10% 시점에 카드 팝업 → 86%까지 미해결 시 자동 100%
-        if (slots[currentIdx].choiceEvent) {
+        // v4.5 — 같은 주 두 번째 이후 선택 칸(choiceFolded)은 카드를 띄우지 않고 이야기로 흘러간다
+        if (slots[currentIdx].choiceEvent && !slots[currentIdx].choiceFolded) {
           if (!choiceShown && ratio >= CHOICE_SHOW_RATIO) {
             choiceShown = true;
             buildChoiceLayer(slots[currentIdx]);
@@ -1814,7 +1933,25 @@ export function openPmStageRunner(options = {}) {
 
         if (slotElapsedMs >= SLOT_DURATION_MS) {
           const curSlot = slots[currentIdx];
-          if (curSlot && curSlot.choiceEvent) {
+          if (curSlot && curSlot.choiceEvent && curSlot.choiceFolded) {
+            // v4.5 — 이야기로 흐르는 선택 칸: 막지 않고 자동 선택지로 100% 진행 → 정산 뒤 '접어 둔 이야기'
+            const ev = curSlot.choiceEvent || {};
+            const autoOpt = autoOptionOf(ev);
+            const foldedOutcome = {
+              eventId: ev.id || '',
+              correct: false,
+              timedOut: false,
+              folded: true,
+              autoSelected: true,
+              autoOptionKey: autoOpt ? (autoOpt.key || '') : '',
+              mult: AUTO_REWARD_MULT,
+              optionLabel: autoOpt ? autoOpt.label : '',
+              reply: autoOpt ? (autoOpt.reply || '') : '',
+            };
+            choiceResolved = foldedOutcome;
+            const committed = commitSlotResult(currentIdx, 'choice-fold', AUTO_REWARD_MULT, { choiceOutcome: foldedOutcome });
+            if (committed.rewardMultiplier >= 1.2) showBonusBanner(committed);
+          } else if (curSlot && curSlot.choiceEvent) {
             if (!choiceResolved) resolveChoice(curSlot, null, true);
             const committed = commitSlotResult(currentIdx, 'choice', choiceResolved.mult, { choiceOutcome: choiceResolved });
             if (choiceResolved.correct && committed.rewardMultiplier >= 1.2) showBonusBanner(committed);

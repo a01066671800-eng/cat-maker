@@ -69,26 +69,27 @@ export const STAGE_ART_ENTRIES_V44 = Object.freeze([
   entry('patrol', 'patrol_01_wall_watch', [], '기와 담장 위에 올라 골목 구석구석을 살핀다'),
   entry('patrol', 'patrol_02_newcomer_standoff', ['autumn'], '새로 온 고양이와 담장 앞에서 팽팽한 기 싸움'),
   entry('patrol', 'patrol_03_roof_sunset', ['autumn'], '노을진 지붕 위, 내 영역을 한눈에 내려다본다'),
-  entry('patrol', 'patrol_04_rainy_patrol', ['summer'], '빗물 웅덩이를 뛰어넘어 젖은 골목을 순찰 중'),
+  // v4.5 — train_puddle_step(빗물 웅덩이 뛰어넘기) 고정 그림과도 어울리게 활동 중립 문구로 정리
+  entry('patrol', 'patrol_04_rainy_patrol', ['summer'], '빗물 웅덩이를 가볍게 뛰어넘어 젖은 골목을 지난다'),
   entry('patrol', 'patrol_05_lantern_night', ['winter'], '홍등이 켜진 야시장 골목, 밤 순찰은 지금부터'),
   entry('patrol', 'patrol_06_scent_mark', ['autumn'], '돌기둥에 냄새를 남기며 내 영역을 표시한다'),
   entry('patrol', 'patrol_07_dog_alert', ['spring'], '멀리서 들린 개소리에 담장 위로 몸을 낮춰 경계'),
   entry('patrol', 'patrol_08_boss_pride', ['summer'], '내 영역 최고 자리에서 여유롭게 영역을 과시한다'),
 
-  /* ---- 동네 인사 social (10) — 2택 상황 선택 social_01~10 과 1:1 ---- */
-  entry('social', 'social_01_fish_box', ['spring'], '생선가게 할머니가 무거운 얼음 상자를 끌고 계세요.'),
+  /* ---- 동네 인사 social (10) — 2택 상황 선택 social_01~10 과 1:1 (v4.5: 그림에 맞춰 캡션·문구 정합) ---- */
+  entry('social', 'social_01_fish_box', ['spring'], '생선가게 할머니가 무거운 생선 상자를 들고 계세요.'),
   entry('social', 'social_02_tabby_greet', ['spring'], '골목 어귀에서 새로 온 아기 고양이가 쭈뼛거리고 있어요.'),
   entry('social', 'social_03_vet_wave', ['spring'], '동물병원 선생님이 창문 너머로 손을 흔들어 주세요.'),
   entry('social', 'social_04_bakery_smell', ['winter'], '빵집 창가에서 갓 구운 빵 냄새가 솔솔 풍겨 와요.'),
-  entry('social', 'social_05_conv_store', ['autumn'], '편의점 알바생이 문가에서 따뜻한 봉투를 흔들어 보여요.'),
+  entry('social', 'social_05_conv_store', ['autumn'], '동네 가게 아저씨가 문가에서 따뜻한 간식을 내밀어요.'),
   entry('social', 'social_06_postman_bike', ['spring'], '집배원 아저씨의 자전거가 골목을 지나며 손을 흔들어요.'),
-  entry('social', 'social_07_kids_play', ['summer'], '놀이터에서 꼬마 친구들이 풀잎을 흔들며 불러요.'),
-  entry('social', 'social_08_grandma_bench', ['autumn'], '골목 어귀 평상에서 할머니가 혼자 앉아 계세요.'),
-  entry('social', 'social_09_flower_shop', ['spring'], '꽃집 앞 진한 꽃내음, 주인이 꽃다발을 챙기고 있어요.'),
+  entry('social', 'social_07_kids_play', ['summer'], '골목에서 꼬마 친구들이 풀잎을 흔들며 불러요.'),
+  entry('social', 'social_08_grandma_bench', ['autumn'], '골목 어귀 평상, 할머니 곁에 앉은 고양이'),
+  entry('social', 'social_09_flower_shop', ['spring'], '꽃집 앞 진한 꽃내음, 주인이 꽃에 물을 주고 있어요.'),
   entry('social', 'social_10_umbrella_share', ['summer'], '갑자기 내리는 비, 골목에 우산을 든 사람이 서 있어요.'),
 
   /* ---- 훈련 · 그루밍 train (8) — 2택 상황 선택 train_01~08 과 1:1 ---- */
-  entry('train', 'train_01_bowl_balance', ['spring'], '지붕 위 밥그릇을 올려 두고 균형 감각을 익히는 중'),
+  entry('train', 'train_01_bowl_balance', ['spring'], '마루에 밥그릇을 올려 두고 균형 감각을 익히는 중'),
   entry('train', 'train_02_brush_ritual', ['spring'], '살랑살랑 털을 빗어 주면 더 뽀송한 고양이가 된다'),
   entry('train', 'train_03_call_name', ['summer'], '방울 소리를 듣고 이름을 부르면 폴짝 달려오기!'),
   entry('train', 'train_04_high_jump', ['autumn'], '담장을 훌쩍 뛰어넘는 점프 연습에 한창이다'),
@@ -105,7 +106,8 @@ export const STAGE_ART_ENTRIES_V44 = Object.freeze([
   entry('rest', 'rest_05_star_gaze', ['winter'], '별이 쏟아지는 지붕 위, 초승달을 바라보며 휴식'),
   entry('rest', 'rest_06_cherry_nap', ['spring'], '벚꽃잎 흩날리는 담장 아래 봄잠 한숨'),
   entry('rest', 'rest_07_autumn_leaves', ['autumn'], '낙엽이 깔린 마당에서 낙엽 이불 덮고 낮잠'),
-  entry('rest', 'rest_08_belly_stretch', ['spring'], '마루에서 기지개를 쭉, 늘어지게 배를 스트레칭'),
+  // v4.5 — train_morning_stretch 고정 그림과도 어울리게(마루 기지개 실루엣) 문구 정리
+  entry('rest', 'rest_08_belly_stretch', ['spring'], '마루에서 기지개를 길게 쭉, 하루를 여는 몸풀기'),
 ]);
 
 const ENTRY_BY_STEM_V44 = Object.freeze(Object.fromEntries(STAGE_ART_ENTRIES_V44.map((e) => [e.stem, e])));

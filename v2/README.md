@@ -1042,6 +1042,7 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 ### 4) 같은 활동 주 2칸 편성 시 선택지 중복·쿨다운 위반 수정
 - `js/ui/schedule_minigames_v42.js` `choiceEventFor()` — `prior` 필터를 `week < w` 에서 **같은 주 앞선 칸(`week === w && slotIndex < slot`) 포함**으로 변경. 같은 주 두 칸은 서로 다른 상황, 뒤 주 쿨다운 계산에도 앞 칸이 반영된다. 밀집 편성에서 6주 쿨다운 풀이 비면 이번 주 사용 상황을 빼고 가장 오래전 사용 상황부터 고르는 폴백 추가.
 - 실측: 표준 1칸×48주 최단 재등장 **7주**·위반 0 · 4주마다 같은 활동 2칸(60택) 같은 주 중복 **0**·6주 쿨다운 위반 **0**·최단 7주 · 매주 2칸(96택) 같은 주 중복 **0**·최단 5주(10종·주2칸 이론 최대 간격). 실제 UI 실행(훈련 2칸)에서 두 칸 이벤트 서로 다름 확인.
+- **v4.5 문구 정리(알밤2호 S-2)**: 활동별 상황 풀은 10종이라 매주 2칸(주 2픽·48주 96택) 밀집 편성에서는 6주(12픽) 쿨다운이 물리적으로 불가(10<12) → **같은 주 중복 0 · 최소 9픽 간격(≈4.5~5주)** 이 실제 보장치다. 표준 1칸/주 편성에서만 최근 6주 회피가 지켜져 최단 7주가 된다. `schedule_minigames_v42.js`·`version.js` 주석도 같은 기준으로 정리.
 
 ### 5) `train_morning_stretch`·`train_puddle_step` `artStem` 연결
 - `V42_CHOICE_EVENTS.train_groom` 의 `artStem: null` 2종 해소 — 훈련 수채화 8장은 다른 8상황과 1:1이라, 문구와 가장 맞는 기존 수채화를 지정: `train_morning_stretch → rest_08_belly_stretch`(아침 마루 기지개), `train_puddle_step → patrol_04_rainy_patrol`(빗물 웅덩이 뛰어넘기). 웅덩이 문구·정답 선택지 문구도 그림(뛰어오르기)에 맞춰 정리. `train_08_quiet_sit` 캡션을 상황 문구(`밥그릇`)에 맞춤.
@@ -1090,3 +1091,32 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - `onerror` 폴백: 별도 컨텍스트에서 `endings/tabby/end_title_grandslam.webp` 요청 차단 → 도감·엔딩 연출 화면 모두 루트 `endings/end_title_grandslam.webp`(치즈태비 원본 · 768×576 · `fallbackTried=1`) 로드.
 - 메인 버튼 수 유지: 1주차 4개 · 5주차+ 6개.
 - 스크린샷·결과: `deliverables/길냥이메이커_v4_4_2_검증_2026-12-24/{local,live}/` (`01_엔딩도감_고등어태비_신규12종_390x844.png` · `02_엔딩화면_까망_수면의제왕_390x844.png` · `03_엔딩도감_삼색이_신규12종_390x844.png` · `04_엔딩화면_하양_카페마스코트_390x844.png` · `qa_v442_result.json`/`qa_v442_live_result.json`).
+
+## v4.5 (2026-12-24) — 미니게임 중심성·체감 중단 개선 + 알밤2호 사소 3건 + 뮤즈 잔여 캡션·썸네일
+
+`APP_VERSION = 'v4.5'` · `index.html <title>` = **길냥이 메이커 v4.5** · 캐시 쿼리 **`?v=450`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=450`. 새 엔딩·새 메뉴·새 재화·새 시스템 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 루트 `cat-maker/` v12.1·독립 프로토타입 무변경 · 피클 내장 `images` 명령 미사용(새 이미지 생성 0 · 기존 수채화만 사용).
+
+### 1) 미니게임 중심성 — 실행 전 한 줄 보상 비교 · 시간 초과 자동 선택 결과 한 줄 (뮤즈 -0.6)
+- `js/core/pm_stage_runner_v40.js` — `rewardCompareTotals(rewards, pct)` · `formatRewardCompareText(totals, { choice, folded, stopSlot })` 추가. 합계 = **성장 능력치 양수 + 엽전** (음수 트레이드오프 제외 · 실제 `applyScheduleSlot` 과 같은 `boostRewardDelta` 규칙). 문구 `⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)` · 상황 선택 칸은 `알맞은 선택 시` · 접힌 칸은 `이야기로 흐름`.
+- 표시 위치(기존 카드 안 · 새 팝업/버튼 없음): ① 스케줄 편성 슬롯 카드(`.v3-slot-compare` `data-reward-compare`) ② 실행창 사전 예고 줄(`.pm40-plan-compare`) ③ 상황 선택 카드(`.pm40-choice-compare`) ④ 직접 플레이 시작 화면(`hunt_play_v42`·`duel_v2_v42`·`blanket_knead_v42` 의 `#gradeTableLine` 맨 위 `.reward-compare-line`).
+- 실패 보상 0 유지: `calculateScaledOutcome(miss)` → 성장·엽전 0(음수 트레이드오프만 유지) · 문구 `실패·0점은 보상 0!` / `직접 실패·0점 = 보상 0` / `C(실패) → …0` 그대로.
+- **시간 초과 결과 한 줄**: 자동 실행 중 2택 상황 카드를 86%까지 고르지 않으면 고양이가 대신 **정답 아닌 선택지**를 골라 100%로 진행하고, `⏳ 시간 초과 → [선택지명] 자동 선택 (보상 100%)` 한 줄을 선택 카드 뒤 `choiceReplyEl`·확정 결과 줄(`lastResultEl`)·토스트에 표시(`data-auto-option`·`data-auto-choice`).
+
+### 2) 체감 중단 축소 — 같은 주 대화형 2택 선택은 1번, 나머지는 접힌 이야기로 (뮤즈 -0.6)
+- `js/ui/schedule_minigames_v42.js` `weeklyChoiceStopIndexV45(activityIds)` = 이번 주 3칸 중 **가장 앞선 상황 선택 칸 1개**만 대화형으로 남기고(상수 `V42_WEEKLY_INTERACTIVE_CHOICE_STOPS = 1`), 나머지 선택 칸은 실행창에서 카드를 띄우지 않고 자동 100%로 흐른다. 재개(`startIndex>0`)도 같은 기준(앞 칸이 이미 그 1번이면 남은 선택 칸은 접힘).
+- 접힌 칸은 `slot.choiceFolded` → 실행창 `data-choice-folded="1"`, pill `data-choice="folded"`, 안내 `📖 이번 주 선택 상황은 N칸 먼저 — 이 칸은 자동 100%로 흐르고 이야기는 정산 뒤에 접어 둬요`. 칸이 끝나면 `mode='choice-fold'`(배율 1.0)로 반영하고, 그 상황(문구 → 자동 선택지 → 답변)을 `engine.archiveDeferredChronicle({id:'slot_choice:{week}:{slot}'})` 로 보관 → **주간 정산 '📖 이번 주에 접어 둔 이야기'**(`data-archive-folded="1"` · 제목+요약 본문)와 수첩 '이야기 수첩'에 모여 보인다.
+- 스케줄 편성 시트에도 `💬 이번 주 대화형 상황 선택은 N칸에서 1번 · 나머지 선택 칸은 이야기로 흐르며 정산 뒤에 모여요` 안내(`data-choice-cap-guide`) · 접힌 칸 예고 `📖 이야기로 흐름 (자동 100%)`.
+- **전후 계측(48주 = 5~52주 · 균형형 = 사냥·훈련·인사 2선택 칸/주)**: v4.4.2 자체 실행 검증 실플레이 로그(`work_v442_audit/play52_progress.json`) 기준 — **이전** 강제 중단 124회(강제 오버레이 23회 + 칸별 2택 선택 101회) = **2.58회/주** · **이후** 같은 일정·같은 오버레이 23회 + 대화형 선택 최대 1회/주 48회 = **71회 = 1.48회/주(−42.7%)**, 남은 53개 선택 상황은 막지 않고 접힌 이야기로 정산에 모임. 실제 UI(8주차 3칸)에서 선택 카드 1번 + 접힘 1번 + 정산 접힘 1편 확인.
+
+### 3) 알밤2호 `v4.4.2` 사소 3건
+- **S-1 지출 원장**: `js/ui/musa_expedition_v41.js` `buyOffer()`(무사 수행 숨은 상인)·`js/data/legendary_encounter_data.js` `resolveLegendaryChoice()`(전설 조우 코인 선택)가 엽전 차감 시 `totalSpent`·`weekSpent`도 누적 → 그 경로로만 소비해도 `무지출 52주` 달성 불가. 실측: 숨은 상인 할인 츄르 8🪙 → coins 92 · totalSpent 8 · weekSpent 8 / 은빛 갈기 야성 비기 40🪙 → coins 60 · totalSpent 40 · weekSpent 40(UI 클릭·엔진 경로 둘 다).
+- **S-2 쿨다운 문구**: `schedule_minigames_v42.js`·`version.js`·README 주석을 실제 수학에 맞춤(활동별 10종 풀 · 2칸/주 밀집은 최소 9픽≈4.5~5주 · 같은 주 중복 0 · 1칸/주는 최근 6주 회피=최단 7주). 실측 96택 최소 간격 9픽 · 같은 주 중복 0.
+- **S-3 도감 2단 폴백**: `js/ui/album.js` 엔딩 도감 `onerror` 를 엔딩 화면과 같은 2단으로(품종 폴더 → 루트 치즈태비 원본 [`fallbackLevel=cheese`] → `assets/art/ending/end_normal_local__cheese.webp` [`fallbackLevel=none`]) + 썸네일 `loading:'eager'`(지연 로딩 빈칸 제거).
+
+### 4) 뮤즈 `v4.4.2` 잔여 2건 — 썸네일 전수 점검 · 상황 캡션 정합
+- **엔딩 도감/엔딩 커버 25종×7품종 = 175조합** (기존 13종 `assets/art/ending/{base}__{suffix}.webp` + 신규 12종 `assets/art/endings/{folder}/end_*.webp`, `moved_away`·`bad_hunger` 는 같은 `end_depart` 그림 공유 → 고유 URL 168개): HTTP 200 · 768×576 디코드 168/168 · **headless Chromium 도감 DOM 7품종×25종 = 175/175 `naturalWidth 768×576` · complete · eager · 폴백 0 · 깨진 썸네일 0**. 2단 폴백도 별도 컨텍스트에서 실동작 확인.
+- **상황 캡션·활동 태그 정합**: 실행창(`pm_stage_runner_v40.js`)이 상황 선택 칸에서 그림의 원래 활동(휴식/순찰) 대신 **이 칸의 활동(훈련 등)과 상황 문구**를 캡션·태그로 표시(`stageArt.caption=ev.prompt` · `forcedActivityKey`). `train_morning_stretch`(rest_08_belly_stretch) → `2칸 · 훈련 아침 아지트 마루…`, `train_puddle_step`(patrol_04_rainy_patrol) → `2칸 · 훈련 비 온 뒤 골목, 발밑에 작은 웅덩이…`. 그림에 맞춰 캡션·문구를 다듬음(`stage_art_catalog_v44.js`): rest_08 `…기지개를 길게 쭉, 하루를 여는 몸풀기` · patrol_04 `…뛰어넘어 젖은 골목을 지난다` · social_01 얼음→생선 상자 · social_03 창문 너머 · social_04 앞발 올리고 냄새 · social_05 동네 가게 아저씨 · social_07 골목 · social_08 평상·옆자리 · social_09 꽃에 물 주기 · train_01 지붕→마루. 20상황 40택 문구↔캡션 키워드 불일치 0 · 20상황 모두 `short` 제목(접힌 이야기 제목)·`autoChoiceOption` 연결.
+
+### 5) 검증 (`tools/qa_v2_v450.py` · 390×844 · has_touch · DPR2 · 빈 localStorage)
+- **로컬 62/62 PASS** · 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 · 5주차+ 6.
+- 핵심 캡처(로컬): `deliverables/길냥이메이커_v4_5_검증_2026-12-24/local/` — `01_실행전_한줄보상비교_스케줄` · `02_시간초과_자동선택_결과한줄` · `03_잔여선택칸_이야기흐름` · `04_접힌이야기_정산모음` · `05_훈련_기지개_캡션수채화_일치` · `06_엔딩도감_25종_썸네일검증` (+ `_raw/` 선택 카드 비교·직접 플레이 시작 화면 비교·웅덩이 캡션·2단 폴백 · `qa_v450_result.json`).

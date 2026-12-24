@@ -119,12 +119,17 @@ export function mountAlbum(shell, root, opts = {}) {
       const art = endingCoverArt(id, e.breed.artSuffix);
       const ph = el('div', { class: 'ph' });
       if (unlocked && art) {
-        ph.appendChild(el('img', { src: assetUrl(art), alt: info.title, loading: 'lazy', 'data-ending-dex-art': id, onerror: (ev) => {
-          // v4.4.2 — 품종별 수채화 로드 실패 시 루트 치즈태비 원본(신규 12종) 또는 치즈태비 컷으로 폴백
+        // v4.5 — 엔딩 화면과 같은 2단 폴백(품종 폴더 → 루트 치즈태비 원본 → end_normal_local__cheese) + eager 로딩(원거리 지연 로딩 빈칸 방지)
+        ph.appendChild(el('img', { src: assetUrl(art), alt: info.title, loading: 'eager', decoding: 'async', 'data-ending-dex-art': id, onerror: (ev) => {
           const img = ev && ev.currentTarget;
-          if (img && !img.dataset.fallbackTried) {
+          if (!img) return;
+          if (!img.dataset.fallbackTried) {
             img.dataset.fallbackTried = '1';
+            img.dataset.fallbackLevel = 'cheese';
             img.src = assetUrl(endingArtFallback(ENDING_ALBUM_KEY[id] || '', e.breed.artSuffix) || 'assets/art/ending/end_normal_local__cheese.webp');
+          } else if (img.dataset.fallbackLevel === 'cheese') {
+            img.dataset.fallbackLevel = 'none';
+            img.src = assetUrl('assets/art/ending/end_normal_local__cheese.webp');
           }
         } }));
       } else {

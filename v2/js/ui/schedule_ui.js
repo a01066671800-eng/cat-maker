@@ -10,7 +10,7 @@ import { catSpriteEl, catSpriteSrc } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { seasonBadge } from '../core/display.js';
 // v4.0 → v4.0.5 → v4.0.6 — 프메식 3칸 스케줄 미니 실행창(각 10초 · 일시정지 · 자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속 · 활동별 포즈/배경/대사/이펙트)
-import { openPmStageRunner, ACTIVITY_STAGE_PROFILES } from '../core/pm_stage_runner_v40.js';
+import { openPmStageRunner, ACTIVITY_STAGE_PROFILES, rewardCompareTotals, formatRewardCompareText } from '../core/pm_stage_runner_v40.js';
 import { evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 import {
   SCHEDULE_ACTIVITIES,
@@ -35,9 +35,9 @@ import { seasonName } from '../core/store.js';
 import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 // v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
-import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame } from './schedule_minigames_v42.js';
+import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame, weeklyChoiceStopIndexV45 } from './schedule_minigames_v42.js';
 // v4.4 — 자동 실행 활동 수채화 294장(품종 7종 × 활동 42장): 품종·활동·계절·최근 이력으로 한 장 고르기
-import { pickStageArtV44, pushStageArtHistoryV44 } from '../data/stage_art_catalog_v44.js';
+import { pickStageArtV44, pushStageArtHistoryV44, stageActivityKeyV44 } from '../data/stage_art_catalog_v44.js';
 // v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
 import { boostRewardDelta } from '../core/pm_balance_v31.js';
 
@@ -67,6 +67,11 @@ function injectScheduleStyles() {
     .v3-slot-game { font-size: 11.5px; font-weight: 800; color: #7a4d1e; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .v3-slot-game .v3-slot-diff { font-size: 10px; font-weight: 700; color: #8a6a48; background: #f6efe1; border-radius: 999px; padding: 1px 6px; }
     .v3-slot-statline { font-size: 10px; color: #6b5a48; font-weight: 700; }
+    /* v4.5 — 같은 주 선택 상황 1번 제한 안내 · 실행 전 한 줄 보상 비교 */
+    .v3-choice-cap-guide { color: #8a4a12; font-weight: 800; }
+    .v3-slot-compare { font-size: 10.5px; font-weight: 900; color: #8a3a0c; background: #fff1d6; border: 1px solid #e8b06a; border-radius: 8px; padding: 2px 7px; margin-top: 2px; align-self: flex-start; }
+    .v3-slot-statline--folded { color: #6b543c; }
+    .v3-slot-dual-guide { font-size: 10.5px; font-weight: 800; color: #7a4a1a; background: #fff4e2; border: 1px solid #e8c38f; border-radius: 10px; padding: 6px 9px; line-height: 1.35; }
     .v3-preset-bar { display: flex; flex-wrap: wrap; gap: 5px; }
     .v3-preset-btn { border: 1.5px solid #e2c79c; border-radius: 999px; background: #fff8ec; color: #5b4630; font-family: inherit; font-size: 11px; font-weight: 800; padding: 7px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
     .v3-preset-btn.on { border-color: #d98e55; background: #ffe9cc; color: #7a3f12; box-shadow: 0 0 0 2px rgba(217, 142, 85, 0.18); }
@@ -139,6 +144,8 @@ function injectScheduleStyles() {
 }
 
 const KIND_TO_GAME = Object.fromEntries(MINIGAMES.map((g) => [g.kind, g]));
+/** v4.5 — 같은 주 화면을 멈추는 대화형 2택 상황 선택은 1번 */
+const V45_WEEKLY_CHOICE_STOP = 1;
 
 /** v4.0.5 — 스케줄 활동별 실행창 배경 키 (존재하는 실제 파일만 사용)
  *  · 휴식·훈련 → 아지트 쉼터(bg_azit_shelter_{season})
@@ -237,6 +244,28 @@ function statPreviewLineDirect(activity, slotIndex, state, boost = 1.3) {
   return statPreviewParts(activity, slotIndex, state, boost);
 }
 
+/** v4.5 — 실행 전 한 줄 보상 비교(자동 vs 직접·알맞은 선택)용 값 맵 — 예고 두 줄과 같은 계산(_previewGrowth rng 0.5 · 상한 clamp) */
+function previewRewardMap(activity, slotIndex, state) {
+  const g = _previewGrowth(activity, slotIndex, state);
+  const rewards = {};
+  for (const [k, v] of Object.entries(g.statDelta || {})) {
+    if (k === 'stamina' || !v) continue;
+    let n = Math.round(Number(v) || 0);
+    if (n > 0) {
+      const cap = capOfStatV411(k);
+      if (Number.isFinite(cap)) {
+        const cur = currentOfStatV411(state, k);
+        if (cur >= cap) continue;
+        n = Math.min(n, cap - cur);
+      }
+    }
+    if (n) rewards[k] = n;
+  }
+  const coins = Math.round(Number(g.coinGain) || 0);
+  if (coins) rewards.coins = coins;
+  return rewards;
+}
+
 /** v4.2.1 — 상황 선택 이벤트의 실제 보너스 배율(1.2~1.3)을 주차·칸으로 결정 (v4.3.2: 상태의 쿨다운 기록을 받는다) */
 function choiceBonusMultAt(activityId, week, slotIndex, state = null) {
   const ev = choiceEventFor(activityId, week, slotIndex, state);
@@ -299,6 +328,8 @@ export function openScheduleModal(shell) {
   function render() {
     const info = e.scheduleInfo();
     const s = e.state;
+    // v4.5 — 이번 주 3칸 중 화면을 멈추는 대화형 2택 상황 선택 칸(가장 앞선 choice 칸 · 없으면 -1)
+    const stopIdx = weeklyChoiceStopIndexV45(info.slots);
     body.innerHTML = '';
     body.dataset.week = String(info.week);
     body.dataset.stage = info.stageLabel;
@@ -345,6 +376,16 @@ export function openScheduleModal(shell) {
         text: '🤖 자동 진행 = 보상 100% · ✋ 직접 플레이 성공 = 성장·엽전 130% (+30%) · 직접 실패·0점 = 보상 0',
       })
     );
+    // v4.5 — 같은 주 대화형 2택 선택은 1번만: 나머지 선택 칸은 이야기로 흐른다
+    if (info.slots.filter((id) => { const g = scheduleGameInfo(id); return !!(g && g.choice); }).length > 1) {
+      body.appendChild(
+        el('div', {
+          class: 'v3-last-week v3-choice-cap-guide',
+          'data-choice-cap-guide': String(V45_WEEKLY_CHOICE_STOP),
+          text: `💬 이번 주 대화형 상황 선택은 ${stopIdx + 1}칸에서 1번 · 나머지 선택 칸은 이야기로 흐르며 정산 뒤에 모여요`,
+        })
+      );
+    }
 
     // v3.5 — 후반(17~52주) 성장 목표 · 특별 주간 의뢰 · 라이벌 평가전 안내 (있을 때만)
     const late = typeof e.lateGameStatus === 'function' ? e.lateGameStatus() : null;
@@ -465,15 +506,44 @@ export function openScheduleModal(shell) {
             ]),
             el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLine(a, p.slotIndex, s), text: `🤖 자동 100%: ${statPreviewLine(a, p.slotIndex, s)}` }),
             (() => {
+              const isChoiceSlot = !!vg.choice;
+              // v4.5 — 같은 주 대화형 2택 선택은 1칸만(가장 앞선 choice 칸), 나머지 choice 칸은 이야기로 흐른다
+              const isFoldedSlot = isChoiceSlot && p.slotIndex !== stopIdx;
+              if (isFoldedSlot) {
+                return el('span', {
+                  class: 'v3-slot-statline v3-slot-statline--direct v3-slot-statline--folded',
+                  'data-slot-direct-preview': '',
+                  'data-slot-direct-pct': '100',
+                  'data-slot-folded': '1',
+                  text: `📖 이야기로 흐름 (자동 100%): 이번 주 선택 상황은 ${stopIdx + 1}칸 먼저 — 이 칸은 정산 뒤에 접어 둬요`,
+                });
+              }
               // v4.2.1 — 상황 선택은 그 주차·칸의 실제 이벤트 배율(120% 또는 130%)로 예고를 맞춘다 (v4.3.2: 쿨다운 반영)
-              const directMult = vg.choice ? choiceBonusMultAt(a.id, s.week, p.slotIndex, s) : 1.3;
+              const directMult = isChoiceSlot ? choiceBonusMultAt(a.id, s.week, p.slotIndex, s) : 1.3;
               const directPct = Math.round(directMult * 100);
               const directLine = statPreviewLineDirect(a, p.slotIndex, s, directMult);
               return el('span', {
                 class: 'v3-slot-statline v3-slot-statline--direct',
                 'data-slot-direct-preview': directLine,
                 'data-slot-direct-pct': String(directPct),
-                text: vg.choice ? `💬 알맞은 선택 ${directPct}%: ${directLine}` : `✋ 직접 130%: ${directLine}`,
+                text: isChoiceSlot ? `💬 알맞은 선택 ${directPct}%: ${directLine}` : `✋ 직접 130%: ${directLine}`,
+              });
+            })(),
+            (() => {
+              // v4.5 — 실행 전 한 줄 보상 비교: 자동 +X / 직접 성공 시 +Y (차이 +Z)
+              const isChoiceSlot = !!vg.choice;
+              const isFoldedSlot = isChoiceSlot && p.slotIndex !== stopIdx;
+              const directMult = isFoldedSlot ? 1 : isChoiceSlot ? choiceBonusMultAt(a.id, s.week, p.slotIndex, s) : 1.3;
+              const totals = rewardCompareTotals(previewRewardMap(a, p.slotIndex, s), Math.round(directMult * 100));
+              const txt = formatRewardCompareText(totals, { choice: isChoiceSlot, folded: isFoldedSlot, stopSlot: stopIdx + 1 });
+              return el('span', {
+                class: 'v3-slot-statline v3-slot-compare',
+                'data-reward-compare': '1',
+                'data-auto': String(totals.auto),
+                'data-direct': String(totals.direct),
+                'data-diff': String(totals.diff),
+                'data-folded': isFoldedSlot ? '1' : '0',
+                text: txt,
               });
             })(),
           ]),
@@ -681,6 +751,8 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
   // 이번 실행에서 돌릴 칸(재개 시 startIndex 부터)을 프메 실행창 슬롯 스펙으로 변환
   const runnerSlots = [];
   const seasonNow = STAGE_SEASON_ALLEY_BG[e.seasonId] ? e.seasonId : 'spring';
+  // v4.5 — 이번 주 3칸 중 대화형 2택 상황 선택은 1칸만(가장 앞선 choice 칸). 재개(startIndex>0)해도 같은 기준
+  const stopIdx = weeklyChoiceStopIndexV45(info.slots);
   for (let i = startIndex; i < total; i += 1) {
     const plan = info.plan[i];
     const activity = plan.activity;
@@ -743,7 +815,10 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     const poseCut = profile.pose || 'happy';
     // v4.2 — 활동별 핵심 통합 게임/상황 선택 메타
     const vg = scheduleGameInfo(activity.id) || { id: plan.minigameId, emoji: '🎮', title: plan.minigameId, desc: '', choice: false };
-    const slotChoiceEvent = vg.choice ? choiceEventFor(activity.id, st.week, i, st) : null;
+    const isChoiceSlot = !!vg.choice;
+    // v4.5 — 같은 주 두 번째 이후 선택 칸은 막지 않고 이야기로 흐른다(자동 100% · 정산 뒤 '접어 둔 이야기')
+    const isChoiceFolded = isChoiceSlot && i !== stopIdx;
+    const slotChoiceEvent = isChoiceSlot ? choiceEventFor(activity.id, st.week, i, st) : null;
     // v4.3.2 (M-5) — 이번 주·이번 칸에서 쓰는 상황 이벤트를 기록 → 최근 2주 같은 상황 반복 방지·같은 주 미리보기와 일치
     if (slotChoiceEvent) recordChoiceEventUse(st, activity.id, st.week, i, slotChoiceEvent.id);
     const gradeParts = buildGradeTableParts(activity, i, st, slotRng);
@@ -758,18 +833,33 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       forcedStem,
     });
     if (stageArtPick) {
+      if (slotChoiceEvent) {
+        // v4.5 — 상황 선택 칸은 그림의 원래 활동(휴식·순찰) 캡션이 아니라 이 상황의 문구·활동(훈련 등)으로 보여 준다
+        stageArtPick.caption = slotChoiceEvent.prompt;
+        stageArtPick.forcedActivityKey = stageActivityKeyV44(activity.id) || stageArtPick.activity;
+      }
       stageArtPick.url = assetUrl(stageArtPick.path);
       stageArtPick.cheeseUrl = assetUrl(stageArtPick.cheesePath);
       st.stageArtHistory = pushStageArtHistoryV44(recentStageKeys, stageArtPick.stem);
     }
+    // v4.5 — 실행 전 한 줄 보상 비교: 자동 +X / 직접 성공 시(알맞은 선택 시) +Y (차이 +Z)
+    const comparePct = isChoiceSlot
+      ? Math.round(Math.max(1.2, Math.min(1.3, Number(slotChoiceEvent && slotChoiceEvent.bonusMult) || 1.3)) * 100)
+      : 130;
+    const compareTotals = rewardCompareTotals(rewardsPreview, comparePct);
+    const compareText = formatRewardCompareText(compareTotals, { choice: isChoiceSlot, folded: isChoiceFolded, stopSlot: stopIdx + 1 });
     runnerSlots.push({
       id: activity.id,
       title: `${activity.icon} ${activity.label}`,
       activityId: activity.id,
       minigameId: plan.minigameId,
       v42GameId: vg.id,
-      v42Choice: !!vg.choice,
+      v42Choice: isChoiceSlot,
+      choiceFolded: isChoiceFolded,
+      choiceStopSlot: stopIdx >= 0 ? stopIdx + 1 : 0,
       choiceEvent: slotChoiceEvent,
+      compareText,
+      compareTotals,
       bgKey,
       bgUrl: assetUrl(`assets/art/bg/${bgKey}.webp`),
       stageArt: stageArtPick,
@@ -831,6 +921,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           gradeTableParts: slot.gradeTableParts || null,
           planDirectText: slot.directText || '',
           planAutoText: slot.planText || '',
+          rewardCompare: slot.compareText || '',
         });
         if (!payload || payload.cancelled) {
           return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
@@ -854,7 +945,9 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const plan = slot._plan;
         const i = slot._slotIndex;
         const isManual = res.mode === 'manual';
-        const isChoice = res.mode === 'choice';
+        // v4.5 — 같은 주 두 번째 이후 선택 칸은 'choice-fold'(막지 않고 이야기로 흘러감 · 자동 100%)
+        const isChoiceFold = res.mode === 'choice-fold';
+        const isChoice = res.mode === 'choice' || isChoiceFold;
         const outcome = res.manualOutcome || null;
         const choiceOutcome = res.choiceOutcome || null;
         const skipped = isManual && !!(outcome && outcome.skipped);
@@ -876,10 +969,21 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           directPlayBoost: boost,
           rng: slot.rng, // v4.0.5 — 예고·팝업과 같은 엽전 굴림으로 실제 결과 일치
         });
+        if (isChoiceFold && choiceOutcome && choiceOutcome.folded && slot.choiceEvent) {
+          // v4.5 — 흘러간 선택 칸의 상황을 '접어 둔 이야기'(정산 접힘 목록·수첩)에 모아 둔다
+          const ev = slot.choiceEvent;
+          const actLabel = `${(plan.activity && plan.activity.icon) || ''} ${(plan.activity && plan.activity.label) || ''}`.trim();
+          const title = `${ev.icon || '💬'} ${actLabel} · ${ev.short || '지나친 상황'}`;
+          const body = `${ev.prompt} → ${choiceOutcome.optionLabel || '가만히 지나가기'}. ${choiceOutcome.reply || ''} (자동 100% · 이번 주 선택 상황은 ${(slot.choiceStopSlot || stopIdx + 1)}칸)`.trim();
+          if (typeof e.archiveDeferredChronicle === 'function') {
+            e.archiveDeferredChronicle({ id: `slot_choice:${st.week}:${i}`, week: st.week, title, body });
+            e.save();
+          }
+        }
         shell.announceAlbum((entry && entry.newAlbum) || []);
         if (entry && entry.troubleOccurred) shell.toast(`🚨 ${entry.troubleMessage}`, 2800);
         else if (entry && entry.tension && entry.tension.level === 'warning' && !skipped) shell.toast(`⚠️ ${entry.tension.message}`, 2200);
-        else if (isChoice && choiceOutcome && !choiceOutcome.correct) shell.toast(choiceOutcome.timedOut ? '⏳ 선택을 놓쳐 자동 100%로 진행했어요.' : '💬 다음엔 더 알맞은 선택을 해 봐요! (보상 100%)', 1800);
+        else if (isChoice && !isChoiceFold && choiceOutcome && !choiceOutcome.correct) shell.toast(choiceOutcome.timedOut ? `⏳ 시간 초과 → ${choiceOutcome.optionLabel || '기본 선택지'} 자동 선택 (보상 100%)` : '💬 다음엔 더 알맞은 선택을 해 봐요! (보상 100%)', 1800);
         shell.refresh();
         return entry; // v4.0.5 — 실행창 '실제 결과' 한 줄(data-actual-*)에 반영
       },

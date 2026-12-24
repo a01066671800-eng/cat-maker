@@ -2501,7 +2501,21 @@ function boot() {
     const gt = root.getElementById('gradeTableLine');
     if (gt) {
       const txt = mctx.gradeTable || '등급 지급표 · S(대성공)·A·B(성공) → 성장·엽전 130% ／ C(패배) → 성장·엽전 0';
-      gt.textContent = txt;
+      gt.textContent = '';
+      // v4.5 — 시작 화면(실행 전)에 한 줄 보상 비교: ⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)
+      const cmpTxt = String(mctx.rewardCompare || '');
+      if (cmpTxt) {
+        const cmp = document.createElement('div');
+        cmp.className = 'reward-compare-line';
+        cmp.dataset.rewardCompare = '1';
+        cmp.style.cssText = 'font-weight:900;color:#8a3a0c;background:#fff1d6;border:1.5px solid #e8b06a;border-radius:10px;padding:5px 8px;margin-bottom:4px;font-size:11.5px;line-height:1.35;';
+        cmp.textContent = cmpTxt;
+        gt.appendChild(cmp);
+        container.dataset.rewardCompare = cmpTxt;
+      }
+      const gtLine = document.createElement('div');
+      gtLine.textContent = txt;
+      gt.appendChild(gtLine);
       gt.hidden = false;
       container.dataset.gradeTable = txt;
     }

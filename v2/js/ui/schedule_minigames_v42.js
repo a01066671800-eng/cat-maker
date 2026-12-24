@@ -96,9 +96,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
   social_parttime: Object.freeze([
     Object.freeze({
       id: 'social_fish_box',
+      short: '생선가게 문 열어 드리기',
       artStem: 'social_01_fish_box',
       icon: '🐟',
-      prompt: '생선가게 할머니가 무거운 얼음 상자를 끌어당기고 계세요.',
+      prompt: '생선가게 할머니가 무거운 생선 상자를 들고 계세요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
@@ -108,6 +109,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_tabby_greet',
+      short: '새 아기 고양이 인사',
       artStem: 'social_02_tabby_greet',
       icon: '🤝',
       prompt: '골목 어귀에서 새로 온 아기 고양이가 쭈뼛거리며 울고 있어요.',
@@ -120,9 +122,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_vet_wave',
+      short: '동물병원 선생님 인사',
       artStem: 'social_03_vet_wave',
       icon: '🧑‍⚕️',
-      prompt: '동물병원 선생님이 골목을 지나다 우리 고양이를 보고 손을 흔들어요.',
+      prompt: '동물병원 선생님이 창문 너머로 우리 고양이를 보고 손을 흔들어요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
@@ -132,9 +135,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_bakery_smell',
+      short: '빵집 창가 냄새 맡기',
       artStem: 'social_04_bakery_smell',
       icon: '🥐',
-      prompt: '빵집 창가에서 갓 구운 빵 냄새가 솔솔 풍겨 와요. 아주머니가 고개를 내밀어요.',
+      prompt: '빵집 창가에서 갓 구운 빵 냄새가 솔솔 풍겨 와요. 앞발을 올리고 냄새를 맡는 중이에요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.2,
       options: Object.freeze([
@@ -144,18 +148,20 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_conv_store',
+      short: '동네 가게 간식 받기',
       artStem: 'social_05_conv_store',
       icon: '🏪',
-      prompt: '편의점 알바생이 문가에 쪼그려 앉아 따뜻한 봉투를 흔들어 보여요.',
+      prompt: '동네 가게 아저씨가 문가에 서서 따뜻한 간식을 내밀어 보여요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
-        Object.freeze({ key: 'a', label: '🐾 다가가 머리를 비비며 반갑게 받아 간다', correct: true, reply: '알바생이 “오늘도 출근이네!” 하며 간식을 챙겨 줬어요.' }),
-        Object.freeze({ key: 'b', label: '😼 모른 척 고개를 돌린다', correct: false, reply: '봉투 소리가 멀어져 가요. 다음엔 반가움을 표현해 봐요.' }),
+        Object.freeze({ key: 'a', label: '🐾 다가가 머리를 비비며 반갑게 받아 간다', correct: true, reply: '아저씨가 “오늘도 출근이네!” 하며 간식을 챙겨 줬어요.' }),
+        Object.freeze({ key: 'b', label: '😼 모른 척 고개를 돌린다', correct: false, reply: '간식 냄새가 멀어져 가요. 다음엔 반가움을 표현해 봐요.' }),
       ]),
     }),
     Object.freeze({
       id: 'social_postman_bike',
+      short: '집배원 아저씨 답례',
       artStem: 'social_06_postman_bike',
       icon: '🚲',
       prompt: '집배원 아저씨가 자전거를 타고 지나가며 담장 위의 우리 고양이에게 손을 흔들어요.',
@@ -168,9 +174,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_kids_play',
+      short: '골목 꼬마 친구들과 놀기',
       artStem: 'social_07_kids_play',
       icon: '🧒',
-      prompt: '놀이터에서 꼬마 친구들이 풀잎을 흔들며 “고양이야!” 하고 불러요.',
+      prompt: '골목에서 꼬마 친구들이 풀잎을 흔들며 “고양이야!” 하고 불러요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
@@ -180,9 +187,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_grandma_bench',
+      short: '평상의 할머니 곁자리',
       artStem: 'social_08_grandma_bench',
       icon: '👵',
-      prompt: '골목 어귀 평상에서 할머니가 혼자 앉아 고개를 끄덕이고 계세요.',
+      prompt: '골목 어귀 평상에 할머니가 앉아 계세요. 옆자리가 비어 보여요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.2,
       options: Object.freeze([
@@ -192,18 +200,20 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'social_flower_shop',
+      short: '꽃집 앞 인사',
       artStem: 'social_09_flower_shop',
       icon: '🌸',
-      prompt: '꽃집 앞에 향기로운 꽃들이 가득! 주인이 가방에 꽃을 한 다발 챙기고 있어요.',
+      prompt: '꽃집 앞에 향기로운 꽃들이 가득! 주인이 꽃에 물을 주고 있어요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
-        Object.freeze({ key: 'a', label: '🐾 꽃다발 옆을 따라가며 길 안내를 돕는다', correct: true, reply: '꽃집 주인이 “향기에 취했어?” 하며 작은 꽃 한 송이를 꽂아 줬어요.' }),
-        Object.freeze({ key: 'b', label: '🌼 꽃밭에 얼굴을 묻고 한참 꼼짝 못 한다', correct: false, reply: '주인이 먼저 출발해 버렸어요. 다음엔 먼저 움직여 봐요.' }),
+        Object.freeze({ key: 'a', label: '🐾 꽃 화분 옆에 앉아 냄새를 맡으며 인사한다', correct: true, reply: '꽃집 주인이 “향기에 취했어?” 하며 작은 꽃 한 송이를 꽂아 줬어요.' }),
+        Object.freeze({ key: 'b', label: '🌼 꽃밭에 얼굴을 묻고 한참 꼼짝 못 한다', correct: false, reply: '꽃향기에 취해 한참 서 있다가 눈을 떴어요. 다음엔 먼저 인사해 봐요.' }),
       ]),
     }),
     Object.freeze({
       id: 'social_umbrella_share',
+      short: '우산 아래 나란히',
       artStem: 'social_10_umbrella_share',
       icon: '☔',
       prompt: '갑자기 내리는 비! 골목에 우산을 든 사람이 한쪽을 내밀어 보여요.',
@@ -218,9 +228,10 @@ export const V42_CHOICE_EVENTS = Object.freeze({
   train_groom: Object.freeze([
     Object.freeze({
       id: 'train_bowl_balance',
+      short: '머리 위 밥그릇 균형',
       artStem: 'train_01_bowl_balance',
       icon: '🥣',
-      prompt: '아지트 지붕에 밥그릇을 올려 두고 균형 감각을 익히는 연습이에요.',
+      prompt: '아지트 마루에 밥그릇을 올려 두고 균형 감각을 익히는 연습이에요.',
       hint: '어떻게 할까요?',
       bonusMult: 1.3,
       options: Object.freeze([
@@ -230,6 +241,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_brush_ritual',
+      short: '빗질 전 엉킨 털 풀기',
       artStem: 'train_02_brush_ritual',
       icon: '🪮',
       prompt: '빗질을 하기 전, 털이 엉킨 곳을 발견했어요.',
@@ -242,6 +254,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_call_name',
+      short: '방울 소리에 달려오기',
       artStem: 'train_03_call_name',
       icon: '🔔',
       prompt: '이름을 부르면 달려오는 연습 — 방울 소리가 골목에 울려 퍼져요.',
@@ -254,6 +267,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_high_jump',
+      short: '담장 너머 점프 연습',
       artStem: 'train_04_high_jump',
       icon: '🦘',
       prompt: '담장 너머 높은 지붕으로 폴짝 뛰어오르는 점프 연습이에요.',
@@ -266,6 +280,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_claw_control',
+      short: '발톱 긁개 예절',
       artStem: 'train_05_claw_control',
       icon: '🐾',
       prompt: '마당에 놓인 발톱 긁개 앞, 앞발을 어떻게 쓸지 고민돼요.',
@@ -278,6 +293,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_mirror_pose',
+      short: '물동이에 비친 당당 자세',
       artStem: 'train_06_mirror_pose',
       icon: '🪞',
       prompt: '물동이에 비친 내 모습을 보고 당당한 자세를 연습해요.',
@@ -290,6 +306,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_string_dodge',
+      short: '실타래 데굴 점프',
       artStem: 'train_07_string_dodge',
       icon: '🧶',
       prompt: '굴러오는 실타래가 발밑으로 슝— 피할지 놀지 고르는 순간이에요.',
@@ -302,6 +319,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_quiet_sit',
+      short: '밥그릇 앞 기다려',
       artStem: 'train_08_quiet_sit',
       icon: '🍽️',
       prompt: '밥그릇을 앞에 두고 “기다려” 연습을 하고 있어요.',
@@ -314,7 +332,9 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_morning_stretch',
+      short: '아침 마루 기지개',
       // v4.4.1 — 훈련 수채화 8장은 모두 다른 8상황과 1:1이라, 문구(마루·기지개)와 가장 일치하는 기존 수채화를 지정
+      // v4.5 — 그림의 원래 활동(휴식) 캡션이 아니라 이 상황의 문구·활동(훈련)으로 실행창 캡션·태그를 표시한다
       artStem: 'rest_08_belly_stretch',
       icon: '🌅',
       prompt: '아침 아지트 마루. 몸이 뻣뻣한데, 하루를 여는 준비 운동을 해 볼까요?',
@@ -327,7 +347,9 @@ export const V42_CHOICE_EVENTS = Object.freeze({
     }),
     Object.freeze({
       id: 'train_puddle_step',
+      short: '빗물 웅덩이 뛰어넘기',
       // v4.4.1 — '빗물 웅덩이를 뛰어넘어 젖은 골목' 수채화가 문구와 가장 일치(훈련 8장은 8상황에 각 1장씩 소진)
+      // v4.5 — 그림의 원래 활동(영역 순찰) 캡션이 아니라 이 상황의 문구·활동(훈련)으로 실행창 캡션·태그를 표시한다
       artStem: 'patrol_04_rainy_patrol',
       icon: '💧',
       prompt: '비 온 뒤 골목, 발밑에 작은 웅덩이들이 반짝여요. 웅덩이를 뛰어넘어 지나가 볼까요?',
@@ -341,9 +363,17 @@ export const V42_CHOICE_EVENTS = Object.freeze({
   ]),
 });
 
-/** v4.4 — 같은 상황 선택이 기계적으로 되풀이되지 않게: 최근 6주 + 활동별 최근 4회 쿨다운 */
+/**
+ * v4.4 — 같은 상황 선택이 기계적으로 되풀이되지 않게: 최근 6주 + 활동별 최근 4회 쿨다운 + 가중 랜덤.
+ *  v4.5 문구 정리(알밤2호 S-2) — 활동별 상황 풀은 10종:
+ *   · 표준 1칸/주 편성 → 최근 6주 회피가 실제로 지켜진다(실측 최단 재등장 7주).
+ *   · 같은 활동 주 2칸(주 2픽) 밀집 편성 → 6주(12픽) 쿨다운은 10종<12픽이라 불가. 대신 같은 주 중복 0을 지키고
+ *     가장 오래전에 쓴 상황부터 골라 최소 9픽 간격(≈4.5~5주)까지 벌린다.
+ */
 export const V42_CHOICE_COOLDOWN_WEEKS = 6;
 export const V42_CHOICE_COOLDOWN_USES = 4;
+/** v4.5 — 같은 주에 화면을 멈추는 2택 상황 선택은 최대 1번(나머지 칸은 이야기로 흐름) */
+export const V42_WEEKLY_INTERACTIVE_CHOICE_STOPS = 1;
 /** v4.3.2 (M-4) — 담요 꾹꾹이 골골송 츄르 보너스 상한 (blanket_knead_v42.js CHURU_CAP_V42 와 동일 값) */
 export const V42_BLANKET_CHURU_CAP = 2;
 
@@ -371,7 +401,9 @@ export function choiceEventFor(activityId, week = 1, slotIndex = 0, state = null
     if (ev) return ev;
   }
   // v4.4.1 — 같은 주라도 앞선 칸(slotIndex < slot)의 기록을 먼저 반영한다.
-  //          같은 활동을 한 주에 2칸 편성해도 두 칸이 같은 상황을 쓰지 않고 쿨다운(6주·최근 4회)도 지킨다.
+  //          같은 활동을 한 주에 2칸 편성해도 두 칸이 같은 상황을 쓰지 않는다(같은 주 중복 0).
+  //          표준 1칸/주 편성은 최근 6주·최근 4회 쿨다운이 지켜지고(최단 7주), 주 2칸 밀집 편성은 10종 풀이라
+  //          최근 6주 쿨다운이 비면 가장 오래전 사용 상황부터 골라 최소 9픽(≈4.5~5주) 간격을 유지한다.
   const prior = history
     .filter((h) => h && h.activityId === activityId
       && (Number(h.week) < w || (Number(h.week) === w && Number(h.slotIndex) < slot)))
@@ -384,8 +416,8 @@ export function choiceEventFor(activityId, week = 1, slotIndex = 0, state = null
   const seenAll = new Set(prior.map((h) => h.eventId));
   let pool = list.filter((e) => !recentUseIds.has(e.id) && !recentWeekIds.has(e.id));
   if (!pool.length) {
-    // v4.4.1 — 10종으로 6주 쿨다운을 전부 지킬 수 없는 밀집 편성(예: 같은 활동을 매주 2칸)에서는
-    //          이번 주에 이미 쓴 상황을 빼고 '가장 오래전에 쓴 상황'부터 골라 간격을 최대한 벌린다.
+    // v4.4.1/v4.5 — 10종 풀로 6주(12픽) 쿨다운을 전부 지킬 수 없는 밀집 편성(예: 같은 활동을 매주 2칸)에서는
+    //          이번 주에 이미 쓴 상황을 빼고 '가장 오래전에 쓴 상황'부터 골라 간격을 최대한 벌린다(최소 9픽≈4.5~5주).
     const sameWeekIds = new Set(prior.filter((h) => Number(h.week) === w).map((h) => h.eventId));
     const lastUseWeek = {};
     for (const h of prior) lastUseWeek[h.eventId] = Math.max(lastUseWeek[h.eventId] ?? -1, Number(h.week));
@@ -420,6 +452,31 @@ export function choiceEventFor(activityId, week = 1, slotIndex = 0, state = null
     if (roll < 0) return pool[i];
   }
   return pool[pool.length - 1];
+}
+
+/**
+ * v4.5 — 같은 주 3칸 중 화면을 멈추는 '대화형 2택 상황 선택'은 1칸만(가장 앞선 choice 칸).
+ *  · 나머지 choice 칸은 자동 100%로 흐르며 그 이야기는 정산 뒤 '접어 둔 이야기'에 모인다.
+ * @param {string[]} activityIds 이번 주 3칸 활동 id
+ * @returns {number} 대화형 선택 칸 index (없으면 -1)
+ */
+export function weeklyChoiceStopIndexV45(activityIds = []) {
+  const list = Array.isArray(activityIds) ? activityIds : [];
+  for (let i = 0; i < list.length; i += 1) {
+    const g = scheduleGameInfo(list[i]);
+    if (g && g.choice) return i;
+  }
+  return -1;
+}
+
+/**
+ * v4.5 — 시간 초과·자동 흐름 때 고양이가 대신 고르는 선택지(정답이 아닌 한 수 · 없으면 첫 선택지).
+ *  · 보상은 자동 100% 그대로. '시간 초과 → [선택지명] 자동 선택' 결과 한 줄에 쓴다.
+ */
+export function autoChoiceOption(event) {
+  const opts = event && Array.isArray(event.options) ? event.options : [];
+  if (!opts.length) return null;
+  return opts.find((o) => o && !o.correct) || opts[0];
 }
 
 /** 이번 주·이번 칸에서 실제로 쓰는 상황 이벤트를 쿨다운 기록에 남긴다 */
@@ -601,6 +658,8 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
             gradeTableParts: opts.gradeTableParts || null,
             planDirectText: opts.planDirectText || '',
             planAutoText: opts.planAutoText || '',
+            // v4.5 — 직접 플레이 시작 화면 한 줄 보상 비교: 자동 +X / 직접 성공 시 +Y (차이 +Z)
+            rewardCompare: opts.rewardCompare || '',
             muted,
             sfxVolume: sfxVol,
             onMuteChange: (m) => { lastMute = !!m; },
@@ -877,6 +936,8 @@ export default {
   BABY_STORY_MOMENTS,
   scheduleGameInfo,
   choiceEventFor,
+  weeklyChoiceStopIndexV45,
+  autoChoiceOption,
   launchIntegratedGame,
   openV42ScheduleGame,
   babyStoryMomentFor,

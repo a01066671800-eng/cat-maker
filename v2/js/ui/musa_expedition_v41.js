@@ -471,6 +471,9 @@ export function openMusaExpedition(shell, options = {}) {
       return;
     }
     s.coins = Math.max(0, Math.round((Number(s.coins) || 0) - price));
+    // v4.5 — 숨은 상인 구입도 직접 구매 지출 원장에 누적 ('무지출 52주' 우회 차단 · 알밤2호 S-1)
+    s.totalSpent = (Number(s.totalSpent) || 0) + price;
+    s.weekSpent = (Number(s.weekSpent) || 0) + price;
     e.save();
     session.merchantBought.add(offer.id);
     if (offer.item) {
