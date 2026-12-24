@@ -1601,16 +1601,20 @@ function drawOwnerPose(c, pose, tNow) {
       c.fillStyle = OWNER_COL.skinDark; rr(c, -5, -121, 14, 14, 4); c.fill();
       // 3/4 head: skin base
       c.fillStyle = OWNER_COL.skin; c.beginPath(); c.arc(0, hy, 25, 0, Math.PI * 2); c.fill();
-      // hair cap (left / top-back) — grey-flecked Korean uncle
+      // short grey-flecked hair along the back-left edge (thin crescent, 3/4 view)
       c.fillStyle = OWNER_COL.hair;
-      c.beginPath(); c.arc(0, hy, 25.5, Math.PI * 0.42, Math.PI * 1.62); c.quadraticCurveTo(-2, hy - 6, 8, hy - 21); c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(190,184,174,.45)'; c.lineWidth = 1.2;
-      c.beginPath(); c.moveTo(-19, hy - 2); c.quadraticCurveTo(-14, hy + 8, -16, hy + 17); c.stroke();
+      c.beginPath();
+      c.arc(0, hy, 25.3, Math.PI * 0.52, Math.PI * 1.50);
+      c.arc(3, hy, 23.4, Math.PI * 1.48, Math.PI * 0.54, true);
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(200,194,182,.55)'; c.lineWidth = 1.3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-21.5, hy + 4); c.quadraticCurveTo(-20.5, hy + 11, -21, hy + 17); c.stroke();
+      c.beginPath(); c.moveTo(-16, hy - 14); c.quadraticCurveTo(-19, hy - 8, -20.5, hy - 2); c.stroke();
       // ear
-      c.fillStyle = OWNER_COL.skin; ell(c, -4, hy + 3, 4.8, 7.5); c.fill();
+      c.fillStyle = OWNER_COL.skin; ell(c, -8.5, hy + 5, 4.0, 6.4); c.fill();
       c.strokeStyle = 'rgba(100,60,30,.55)'; c.lineWidth = 1.2; c.stroke();
       // cap (3/4): crown + brim peeking to the right
-      c.save(); c.translate(0, hy - 9); c.rotate(-0.14);
+      c.save(); c.translate(0, hy - 11); c.rotate(-0.14);
       c.fillStyle = OWNER_COL.cap;
       c.beginPath(); c.arc(0, 0, 25.4, Math.PI * 0.9, Math.PI * 2.04); c.closePath(); c.fill();
       c.fillStyle = OWNER_COL.capDark; rr(c, -25.2, -4.4, 48, 10.6, 4.6); c.fill();
@@ -1703,11 +1707,11 @@ function drawOwnerPose(c, pose, tNow) {
       c.beginPath(); c.arc(-16, -68, 58, Math.PI * 0.68, Math.PI * 0.94); c.stroke();
     }
   } else {
-    // leaning on the broom, tapping the ground
+    // leaning on the broom across the waist, tapping the ground
     const bob = Math.sin(tNow * 7) * 2;
-    ownerArm(c, -27, -103, -19, -71);
-    ownerArm(c, 27, -103, 21, -88 + bob * 0.4);
-    drawBroom(c, -42, -52, 46 + Math.sin(tNow * 7) * 2.5, -116 + bob);
+    ownerArm(c, -27, -103, -20, -60);
+    ownerArm(c, 27, -103, 22, -72 + bob * 0.3);
+    drawBroom(c, -50, -50, 48 + Math.sin(tNow * 7) * 2.5, -80 + bob);
   }
 
   // head (front)
