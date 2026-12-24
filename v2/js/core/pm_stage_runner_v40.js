@@ -27,6 +27,8 @@ import { boostRewardDelta } from './pm_balance_v31.js';
 // v4.6 — 상한(500) 초과분 앨범 조각 문구 · 상황 선택지 결정적 셔플
 import { formatAlbumShardCompareTextV46 } from './album_shards_v46.js';
 import { orderedChoiceOptionsV46, choiceOptionOrderV46 } from '../ui/schedule_minigames_v42.js';
+// v4.8 — 자동진행 2택 상황 선택 '살아있는 결과 컷' (도장·파티클·바운스/움찔·수치 뱃지·오디오 · 탭 스킵)
+import { mountEventResultCutV48, EVENT_RESULT_CUT_MS_V48 } from '../stage/event_result_fx_v48.js';
 
 /** v4.5 — 실행 전 한 줄 보상 비교 합계(성장 능력치 양수 + 엽전) — 자동 100% vs 직접 성공/알맞은 선택 %
  *  · 실제 applyScheduleSlot 과 같은 boostRewardDelta 규칙(양수만 ×배율 · 최소 +1 보정)을 그대로 쓴다.
@@ -1104,6 +1106,10 @@ export function openPmStageRunner(options = {}) {
   let choiceArmed = false;
   let choiceElapsedMs = 0;
   let choiceObserver = null;
+  // v4.8 — 선택 직후 1.5초 결과 컷(진행 중엔 칸 시간 정지 · 컷 종료/탭 스킵 시 바로 다음 칸)
+  let resultCutActive = false;
+  let resultCutHandle = null;
+  let choiceCommitted = false;
   const CHOICE_SHOW_RATIO = 0.1;
   const CHOICE_DEADLINE_RATIO = 0.86;
   const CHOICE_WINDOW_MS = (CHOICE_DEADLINE_RATIO - CHOICE_SHOW_RATIO) * SLOT_DURATION_MS; // 7600ms
@@ -1574,6 +1580,13 @@ export function openPmStageRunner(options = {}) {
     choiceResolved = null;
     choiceArmed = false;
     choiceElapsedMs = 0;
+    resultCutActive = false;
+    choiceCommitted = false;
+    if (resultCutHandle) {
+      try { resultCutHandle.destroy(); } catch (_) { /* 무시 */ }
+      resultCutHandle = null;
+    }
+    modal.classList.remove('v48-shaking');
     disconnectChoiceObserver();
     delete stage.dataset.choiceTimer;
     delete modal.dataset.choiceTimer;
@@ -1774,6 +1787,8 @@ export function openPmStageRunner(options = {}) {
     if (isCorrect) choiceReplyEl.textContent = `✨ 좋은 선택! (${pct}%) — ${choiceResolved.reply}`;
     else if (timedOut) choiceReplyEl.textContent = `⏳ 시간 초과 → ${choiceResolved.optionLabel || '기본 선택지'} 자동 선택 (보상 100%)`;
     else choiceReplyEl.textContent = `💬 ${choiceResolved.reply || '다음엔 더 알맞은 선택을 해 봐요!'} (보상 100%)`;
+    // v4.8 — 결과 텍스트 한 줄로 끝나던 흐름을 '살아있는 결과 컷'으로 전면 업그레이드
+    startResultCut(slot, choiceResolved, timedOut ? 'timeout' : isCorrect ? 'correct' : 'miss');
   };
 
   const commitSlotResult = (idx, mode, mult, extra = {}) => {
@@ -1842,6 +1857,57 @@ export function openPmStageRunner(options = {}) {
       lastCompareEl.textContent = '';
     }
     return res;
+  };
+
+  /* ---- v4.8 — 자동진행 2택 '살아있는 결과 컷' (선택 → 1.5초 연출 → 자동 다음 칸 · 탭하면 즉시 다음 칸) ---- */
+  const audioStateV48 = () => {
+    try {
+      if (typeof options.audioState === 'function') return options.audioState() || {};
+      const ca = window.CM && window.CM.audio;
+      return { muted: Boolean(ca && ca.muted), sfxVolume: 80 };
+    } catch (_) {
+      return { muted: false, sfxVolume: 80 };
+    }
+  };
+  const endResultCut = (skipped) => {
+    if (closed || !resultCutActive) return;
+    resultCutActive = false;
+    modal.dataset.resultCut = 'done';
+    modal.dataset.resultCutSkipped = skipped ? '1' : '0';
+    if (resultCutHandle) {
+      try { resultCutHandle.destroy(); } catch (_) { /* 무시 */ }
+      resultCutHandle = null;
+    }
+    modal.classList.remove('v48-shaking');
+    advanceSlot();
+  };
+  const startResultCut = (slot, outcome, via) => {
+    if (closed || resultCutActive || !slot || !outcome) return;
+    const idx = currentIdx;
+    let committed = null;
+    if (!choiceCommitted) {
+      // 실제 반영 결과를 먼저 확정(기존 단일 계산 경로 그대로) → 뱃지 숫자가 실제 지급과 100% 일치
+      committed = commitSlotResult(idx, 'choice', outcome.mult, { choiceOutcome: outcome });
+      choiceCommitted = true;
+      if (outcome.correct && committed.rewardMultiplier >= 1.2) showBonusBanner(committed);
+    }
+    resultCutActive = true;
+    modal.dataset.resultCut = 'active';
+    modal.dataset.resultCutVia = via || '';
+    delete modal.dataset.resultCutSkipped;
+    resultCutHandle = mountEventResultCutV48({
+      host: modal,
+      slot,
+      outcome,
+      entry: committed && (committed.actual || committed),
+      catImageUrl: slot.catImageUrl || options.catImageUrl || '',
+      getAudioState: audioStateV48,
+      durationMs: EVENT_RESULT_CUT_MS_V48,
+      onSkip: () => endResultCut(true),
+      onDone: () => endResultCut(false),
+    });
+    modal.dataset.resultCutTier = resultCutHandle.tier;
+    modal.dataset.resultCutStamp = resultCutHandle.stamp;
   };
 
   const finishAll = () => {
@@ -1927,7 +1993,7 @@ export function openPmStageRunner(options = {}) {
       const curCfg = slots[currentIdx];
       // v4.6 — 선택 카드가 아직 화면에 보이지 않아 타이머가 대기 중이면 칸 시간도 멈춘다 (스크롤 중 시간 초과 방지)
       const choiceWaiting = !!(choiceShown && !choiceResolved && !choiceArmed && curCfg && curCfg.choiceEvent && !curCfg.choiceFolded);
-      if (!paused && !choiceWaiting) {
+      if (!paused && !choiceWaiting && !resultCutActive) {
         const dt = rawDt * speedMult;
         const dtSec = dt / 1000;
         slotElapsedMs += dt;
@@ -2057,13 +2123,16 @@ export function openPmStageRunner(options = {}) {
             const committed = commitSlotResult(currentIdx, 'choice-fold', AUTO_REWARD_MULT, { choiceOutcome: foldedOutcome });
             if (committed.rewardMultiplier >= 1.2) showBonusBanner(committed);
           } else if (curSlot && curSlot.choiceEvent) {
-            if (!choiceResolved) resolveChoice(curSlot, null, true);
-            const committed = commitSlotResult(currentIdx, 'choice', choiceResolved.mult, { choiceOutcome: choiceResolved });
-            if (choiceResolved.correct && committed.rewardMultiplier >= 1.2) showBonusBanner(committed);
+            // v4.8 — 선택 결과 컷이 진행 중이면 컷이 끝날 때(자동 1.5초 · 탭 스킵) 다음 칸으로 넘긴다
+            if (!resultCutActive) {
+              if (!choiceResolved) resolveChoice(curSlot, null, true);
+              else startResultCut(curSlot, choiceResolved, 'timeout');
+            }
           } else {
             commitSlotResult(currentIdx, 'auto', AUTO_REWARD_MULT);
+            advanceSlot();
           }
-          advanceSlot();
+          if (curSlot && curSlot.choiceEvent && curSlot.choiceFolded) advanceSlot();
         }
       }
     }
@@ -2076,6 +2145,12 @@ export function openPmStageRunner(options = {}) {
     closed = true;
     if (rafId != null) cancelAnimationFrame(rafId);
     disconnectChoiceObserver();
+    if (resultCutHandle) {
+      try { resultCutHandle.destroy(); } catch (_) { /* 무시 */ }
+      resultCutHandle = null;
+    }
+    resultCutActive = false;
+    try { modal.classList.remove('v48-shaking'); } catch (_) { /* 무시 */ }
     pendingTimers.forEach((id) => window.clearTimeout(id));
     pendingTimers.clear();
     speedBtn.removeEventListener('click', onToggleSpeed);

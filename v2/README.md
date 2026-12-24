@@ -1189,3 +1189,35 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 아지트 교감 실측: 머리 쓰다듬기 → 감은 눈 원본(happy) + 골골송 purr 0.84 + 기분 80→93 · 궁디팡팡 ×5 · 배 터치 신뢰 34(<55) → 하악! · 신뢰 70(≥55) → 발라당 · 눈키스 홀드 → +신뢰 5 · 낚싯대 덮치기 → `play_toy` 1회(functional 0→1) · 츄르 재고 0 → 엽전 120→108 · totalSpent 0→12 · `churu` 1회 · 새로고침 후 신뢰·원장 유지.
 - 생선가게 몰래 서리 실측: 선택 시트 2종 → 갈색태비(brown) 스프라이트 진입 → 카운트다운 → 홀드 전진(27%) → 전조 "음?" → "!" 경보(front·고양이 얼음) → 들킴(기회 2·"야!! 이 도둑고양이야!"·배너 "들켰다!") → 체크포인트 복귀(30%) → 3마리 서리(등급 A) → 결과 대조 → 정산 130% → 야생 150→153 · 호기심 140→143 · 순응 160→159 · 엽전 120→124 · 미니게임 정산 1회 → 9주차 진행. 연습 모드: [한 판 더] 재시작 시 지급 0 · 확인 시 단일 정산 시뮬레이션과 성장·엽전 완전 일치 · F(빈손) → 성장·엽전 0.
 - v4.6 회귀: 셔플 48주 대화형 50.0% · 전체 51.0% · 단일 보상 계산 오차 0 · 상한 초과 조각(자동 9/직접 13) · 수첩 120편(접힌 54) · 타이머 대기("👀 카드를 보면 시작" → 보이자 시작 → 정답 130% → 정산 일치) · 수채화 294장(7×42) · 엔딩 84장(7×12).
+
+## v4.8 (2026-12-25) — 🎬 자동진행 2택 이벤트 결과 연출 리빌드 ('선택하면 그냥 텍스트로 끝나서 감흥이 없어')
+
+`APP_VERSION = 'v4.8'` · `index.html <title>` = **길냥이 메이커 v4.8** · 캐시 쿼리 **`?v=480`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=480`. 새 최상위 버튼·새 재화·새 화면 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 루트 `cat-maker/` v12.1·독립 프로토타입 폴더 무변경 · 피클 내장 `images` 미사용(새 이미지 0 · 기존 한지 수채화 294장·품종별 원본 스프라이트 6컷·`voices/` 음성만 재사용) · **덧그린 눈 금지**(결과 컷은 캔버스/눈 그리기 0 · 원본 스프라이트 컷만 교체).
+
+### 1) 신규 `js/stage/event_result_fx_v48.js` — 선택 직후 1.5초 '살아있는 결과 컷'
+자동진행 중 2택 상황 선택(동네 인사 · 훈련)의 선택지를 탭하면 결과 텍스트 한 줄만 찍고 지나가던 흐름을, **선택 직후 `EVENT_RESULT_CUT_MS_V48 = 1500ms`의 결과 컷**으로 전면 교체. `.pm40-modal` 안을 덮는 `.v48-cut-layer[data-result-fx-v48]` 레이어(같은 4:3 한지 수채화 카드 + 도장 + 고양이 + 한 줄 + 뱃지 + 스킵 힌트).
+- **결과 등급 3단 (`classifyChoiceResultV48`)**: `great`(정답·130%) / `good`(정답·120%) / `neutral`(시간 초과 자동 선택 · 100%) / `miss`(오답 · 100%).
+  - **✨ 대박/유리한 선택 (`great`/`good`)**: 카드 금빛 글로우(`v48ArtPulseGreat`) + 방사형 빛줄기(`v48RaysSpin`) + 반짝이·발바닥·하트 파티클 버스트(`v48ParticleBurst` 14/8개) + 흰빛 스윕(`v48ShineSweep`) · 현재 품종 원본 스프라이트 **`jump`/`happy`가 톡! 튀어 오르는 스쿼시·스트레치 바운스(`v48CatBounce`)** · Web Audio 팡파레(`CM.audio.great`)+스파클 / 성공 차임(`success`→`chime`)+`voices/meow.mp3`(높낮이↑) · **큼직한 수치 뱃지가 순차 팡! 팡! + 카운트업(0→실수치)**.
+  - **🍃 무난/안전 (`neutral` · 시간 초과 자동 선택)**: 따뜻한 한지 빛 번짐 + 나뭇잎/먼지 파티클 6개 · 기본 표정 원본(`hungry`)이 살짝 끄덕(`v48CatNod`) · 부드러운 우드블록/도리밍 2타 + 차임 + `voices/kitten_mew.mp3` · 간결한 변화 뱃지 + `자동 선택 · 100%` 칩.
+  - **💦 삐끗/아쉬움 (`miss`)**: 모달 **화면 짧은 흔들림(`.pm40-modal.v48-shaking` → `v48HostShake`)** + 어두운 붉은/남색 **비네트 플래시(`v48VignetteFlash`)** + **땀방울/먹구름**(`v48CloudIn`) · 원본 **`angry` 스프라이트가 뒤로 움찔/쭈그러듦(`v48CatCower`)** · 코믹 하강음+묵직한 착지(`fail`·`thud`)+낮은 야옹(`meow` 0.72배속)/하악(`hiss`) · **감소 뱃지가 살짝 떨어지는 연출(`v48BadgeDrop`)** + `보너스 없음 · 100%` 칩.
+- **선택지 수채화 시너지**: 선택 당시와 같은 4:3 한지 수채화 카드 위에 **상황 맞춤 짧은 도장이 "탁!" 찍힘**(`v48StampSlam` + 잉크 링 `v48InkRing`): `STAMP_OK_V48` 20종(예: `잘 피했다!`·`가뿐 점프!`·`문 활짝!`) / `STAMP_MISS_V48` 20종(예: `앗, 들켰다!`·`데구루루…`·`첨벙…`) / 시간 초과 `시간 초과`. 등급 리본 `👑 대성공!` · `✨ 성공!` · `⏳ 자동 선택` · `💧 삐끗!`.
+- **긴 결과 설명 압축**: 핵심 한 줄(`resultLineV48` — `알맞은 선택! 성장·엽전 130% (+30%)` 등) + 첫 문장 30자 인용(`shortQuoteV48`) + **실제 반영 수치 뱃지**(`buildResultBadgesV48` — `applyScheduleSlot` 반환 entry 그대로: `+3 순응`·`-1 야성`·`+2 호기심`·`기분 +4`·`배부름 -5`·`+4 엽전`·`앨범 조각 +N` … 뱃지 숫자 == 실제 지급 100% 일치).
+- **터치 스킵**: 결과 컷 연출 중 화면 아무 곳이나 한 번 더 탭(`pointerdown`/`click`) → 즉시 다음 칸(`resultCutSkipped=1`). 안 누르면 **1.5초 뒤 자동 진행**.
+- **시간 초과 자동 선택에도 동일 적용**: `⏳ 자동 선택` 리본 + `시간 초과` 도장 + `neutral` 연출(무감흥 방지). 같은 주 두 번째 선택 칸(`choiceFolded`, 이야기로 흐름)은 기존대로 카드·컷 없이 자동 100%.
+- **오디오 존중**: `CM.audio.muted` 또는 `state.settings.sfxVolume === 0`이면 완전 무음(`audioPlayed=0`). Web Audio는 본편 `CM.audio` 합성음, 음성은 `assets/voices/*.mp3`만 사용.
+- **`prefers-reduced-motion: reduce`**: `.v48-reduced` — 호스트 흔들림·파티클·빛줄기 회전·바운스/슬램 애니메이션을 정적으로 완화(`shake=0`, 파티클 0).
+
+### 2) 본편 연동 (`js/core/pm_stage_runner_v40.js` · `js/ui/schedule_ui.js`)
+- `resolveChoice()` 끝에 `startResultCut(slot, choiceResolved, 'correct'|'miss'|'timeout')` — 선택 즉시 **단일 계산 경로 `commitSlotResult()`로 실제 반영을 먼저 확정**(`entry = committed.actual`)해 뱃지가 실제 지급과 100% 일치(중복 지급 0), 정답 보너스 배너(`showBonusBanner`)·기존 결과 한 줄(`[data-choice-reply]` — v4.6 문구 그대로)도 유지.
+- 결과 컷 동안 칸 시간 정지(`resultCutActive`) → 컷 종료(자동 1.5초 · 탭 스킵 `endResultCut`) 시 `advanceSlot()`으로 다음 칸 전환. `applySlotTheme`·`cleanup`에서 컷 핸들·타이머·흔들림 클래스 정리.
+- `schedule_ui.js` → `openPmStageRunner({ ..., audioState })`로 본편 음소거/효과음 볼륨 전달.
+- QA 훅: `.pm40-modal[data-result-cut=active|done]` `[data-result-cut-tier]` `[data-result-cut-via]` `[data-result-cut-skipped]`, 레이어 `[data-tier]` `[data-stamp]` `[data-cat-cut]` `[data-particles]` `[data-badges]` `[data-badge-texts]` `[data-audio-played]` `[data-audio-cues]` `[data-reduced-motion]`, 요소 `[data-v48-art]` `[data-v48-stamp]` `[data-v48-ribbon]` `[data-v48-cat-img]` `[data-v48-line]` `[data-v48-quote]` `[data-v48-badge]` `[data-v48-particle]` `[data-v48-skip]`.
+
+### 3) 변경 파일
+- 신규: `js/stage/event_result_fx_v48.js` · `tools/qa_v2_v480.py`
+- 수정: `js/core/pm_stage_runner_v40.js` · `js/ui/schedule_ui.js` · `js/core/version.js` · `index.html`(`?v=480` · title) · `README.md`
+
+### 4) 검증 (`tools/qa_v2_v480.py` · 390×844 · has_touch · DPR2 · 빈 localStorage)
+- **로컬 87/87 PASS** (`deliverables/길냥이메이커_v4_8_검증_2026-12-25/local/qa_v480_result.json`) · console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 / 5주차+ 6.
+- v4.8 실측: 대기 화면 4:3 수채화 로드 · 타이머 running → 정답 탭 → `tier=great` `👑 대성공!` `가뿐 점프!` 도장 · 빛줄기·파티클 14개 · `brown_jump.webp` 바운스(`v48CatBounce`) · `great`+`voice:meow`+`sparkle` · 뱃지 7개 카운트업(초기 `+0` → `+3 순응` …)·**뱃지 == applyScheduleSlot 실제 반영** · 1.5초 뒤 자동 다음 칸(`pills done/done/active`) · good(120%) `✨ 성공!` `잘 피했다!` `brown_happy` · miss `💧 삐끗!` `앗, 들켰다!` `v48-shaking`·비네트·먹구름·`brown_angry` 움찔·`v48BadgeDrop`·`fail`+낮은 야옹/하악·보상 100% 실제 반영 · 시간 초과 `⏳ 자동 선택` `시간 초과` `brown_hungry` 끄덕·나뭇잎 6개·우드블록+차임+`kitten_mew` · 탭 스킵 22ms 즉시 전환 · `CM.audio.muted`/`sfxVolume 0` → `audioPlayed=0` · reduced-motion → `v48-reduced`·흔들림 0·파티클 0.
+- 회귀: v4.6(셔플 48주 35~65% · 단일 계산 오차 0 · 실패 0 · 앨범 조각 · 수첩 120편 · 타이머 대기 `👀 카드를 보면 시작` → 시작 → 정답 → 결과 컷 → 정산 일치) · v4.7(아지트 교감 도구 3종·컨트롤러·머리 쓰다듬기 반응 · 손맛 놀이 '생선가게 몰래 서리' 연습 마운트·품종 연동) · 수채화 294장(7×42) · 엔딩 84장(7×12).

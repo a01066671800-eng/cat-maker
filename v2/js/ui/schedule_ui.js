@@ -1017,6 +1017,11 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       catImageUrl: assetUrl(catSpriteSrc(e, 'happy')),
       week: st.week,
       season: seasonNow,
+      // v4.8 — 결과 컷 오디오도 본편 음소거/효과음 볼륨 설정을 그대로 존중
+      audioState: () => ({
+        muted: Boolean(window.CM && window.CM.audio && window.CM.audio.muted),
+        sfxVolume: Number((e.state.settings && e.state.settings.sfxVolume) ?? 80),
+      }),
       // v4.1 — 성장 배율 반영 (v4.2.4: 액세서리 오버레이 제거)
       growthScale: (e.stage && e.stage.scale) || 1,
       // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
