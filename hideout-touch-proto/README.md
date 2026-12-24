@@ -58,7 +58,9 @@
 - 스크린샷: `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/`
 - 디버그 훅 `window.__hideout` (읽기 전용 스냅샷 + `zoneCenter(name)`, `setTrust(v)`, `setTool(name)` 등 QA용).
 
-### 로컬 실행 결과
-- `qa_local.py local` **40/40 PASS** (2026-12-24)
-- `qa_viewports.py` **5/5 PASS**
-- 라이브 결과는 배포 후 아래에 기록.
+### 검증 결과 (2026-12-24)
+- `qa_local.py local` **40/40 PASS** — 390×844, 콘솔·페이지·HTTP 에러 0, 가로 오버플로 0, 이미지 15/15 로드
+  - 머리 골골송(purr 0.70·gain 0.208) / 등 만족(brush 포즈·purr 0.87) / 궁디 6연타(콤보 ×6, 스쿼시 sy 0.876·sx 1.077) / 배 낮은 신뢰(angry 즉시·shake 0.53·sulk 전환) / 눈키스(kissT 0.54→완료, blink 1.0, +친밀 5) / 낚싯대 덮치기(pounce·combo 1) / 츄르 핥기(licking·bites 2) / 배 높은 신뢰(발라당 love 1) / 부위 디버그('머리') / 음소거 / 졸기·잠깨기 / 오디오 running
+- `qa_viewports.py` **5/5 PASS** — 360×640 · 390×844 · 430×932 · 1280×900 데스크톱(460px 중앙) · 844×390 가로: 오버플로 0, 도구 클릭 가능, 고양이 화면 안
+- `qa_local.py live` **7/7 PASS** — https://a01066671800-eng.github.io/cat-maker/hideout-touch-proto/ (커밋 `f37e6bf`, 이미지 15/15, 콘솔/페이지/HTTP 에러 0, 라이브 쓰다듬기 purr 0.44)
+- 스크린샷 13장: `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/`

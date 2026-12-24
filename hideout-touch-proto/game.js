@@ -1513,8 +1513,8 @@ function drawCat(t) {
     ctx.scale(sx, sy);
     if (band > 0) {
       // 눈꺼풀 커튼: happy(감은 눈)의 눈 부위를 위에서 아래로 드러내 awake를 덮는다
-      const topY = -dh + dh * 0.155;
-      const bandH = dh * 0.105;
+      const topY = -dh + dh * 0.125;
+      const bandH = dh * 0.175;
       ctx.beginPath();
       ctx.rect(-dw / 2, topY, dw, bandH * clamp(band, 0, 1));
       ctx.clip();
