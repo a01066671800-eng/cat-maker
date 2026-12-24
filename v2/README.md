@@ -1121,3 +1121,41 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - **로컬 62/62 PASS** · 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 · 5주차+ 6.
 - 핵심 캡처(로컬): `deliverables/길냥이메이커_v4_5_검증_2026-12-24/local/` — `01_실행전_한줄보상비교_스케줄` · `02_시간초과_자동선택_결과한줄` · `03_잔여선택칸_이야기흐름` · `04_접힌이야기_정산모음` · `05_훈련_기지개_캡션수채화_일치` · `06_엔딩도감_25종_썸네일검증` (+ `_raw/` 선택 카드 비교·직접 플레이 시작 화면 비교·웅덩이 캡션·2단 폴백 · `qa_v450_result.json`).
 - **라이브 62/62 PASS** (`https://a01066671800-eng.github.io/cat-maker/v2/?v=450`, 커밋 `705b729`): console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 — 로컬과 동일 62항목 전부 통과. 라이브 캡처·결과: `deliverables/길냥이메이커_v4_5_검증_2026-12-24/live/` (동일 6장 + `_raw/` + `qa_v450_live_result.json`).
+
+## v4.6 (2026-12-24) — 재미·마감 집중 개선 (v4.5 삼중 검증 공통 + 뮤즈 v4.5 핵심 5건)
+
+`APP_VERSION = 'v4.6'` · `index.html <title>` = **길냥이 메이커 v4.6** · 캐시 쿼리 **`?v=460`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=460`. 새 화면·새 메뉴·새 재화·새 팝업 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 루트 `cat-maker/` v12.1·독립 프로토타입 무변경 · 피클 내장 `images` 미사용(새 이미지 0).
+
+### 1) 상황 선택지 정답 위치 셔플 (뮤즈 재미 ①)
+- `js/ui/schedule_minigames_v42.js` — `choiceOptionOrderV46(event, week, slotIndex)` · `orderedChoiceOptionsV46(...)`: 표시 순서를 **`week + slot + eventId` 결정적 시드 Fisher–Yates 셔플**. 정답·보상 매핑은 옵션 객체 그대로(클릭은 옵션 객체를 넘김) → 보상 규칙 불변. 시간 초과 자동 선택(`autoChoiceOption` = 정답 아닌 한 수)도 표시 위치와 무관하게 같은 옵션을 고른다.
+- 실행창(`pm_stage_runner_v40.js`) 선택 카드가 `orderedChoiceOptionsV46` 순서로 버튼을 만들고 `card.dataset.choiceOrder`(예: `1>0`)로 순서를 기록. 선택 칸에는 그 상황 전용 대사(`stageLines` 3줄 × 20상황)를 넘겨 빗질 문구 반복 제거.
+- **48주 실측(5~52주 · 균형형)**: 대화형 선택 48회 중 첫 번째가 유리 24회 = **50.0%**(v4.5 이전 20/20 = 100%) · 전체 96택 49/96 = 51.0% · `ab`/`ba` 순서 48/48 분포.
+
+### 2) 선택 카드 타이머 — 화면에 보인 뒤 시작 · 축제 다단계 이어짐 (뮤즈 재미 ③)
+- `pm_stage_runner_v40.js` — 카드가 **화면에 60% 이상 보이면**(`IntersectionObserver` threshold 0.6 + `getBoundingClientRect` 즉시 확인) 그때부터 7.6초 타이머 시작. 카드 표시 전/일부만 보일 때는 칸 시간까지 정지, 타이머 바 100% 유지, 카드 상단에 **`👀 카드를 보면 시작`** 알림(`data-choice-timer-state`). 이미 화면 안에 있는 상태로 열리면 즉시 시작. 모달이 화면보다 길어질 때를 대비해 `.pm40-backdrop` 스크롤 허용(`margin:auto`).
+- 시간 초과 → 기존 규칙대로 정답 아닌 선택지 자동 선택 · 보상 100% · 결과 한 줄 유지.
+- `js/ui/festival.js` — 2~3단계 계절 축제에서 `다음 장면 ▶` 버튼 클릭 제거: 고른 결과 한 줄(`data-festival-prev-reply`)을 다음 장면 선택지 위에 이어 표시(단계·보상·앨범·완료 판정 불변).
+
+### 3) 한 줄 보상 비교 100% 일치 · C등급 안내 · 정산 칸별 엽전 (알밤2호 S-1 · 자체 검증 사소-1)
+- `js/ui/schedule_ui.js` — **`scheduleSlotRngV46(state, slotIndex)`**(주차·칸 결정적 시드 난수)로 편성 시트·실행창 예고·`applyScheduleSlot` 실제 지급이 같은 엽전 굴림을 쓴다(기존 편성 시트 `rng 0.5` ↔ 실행창 `Math.random()` 원인 제거). **`buildSlotPreviewV46`** 가 rewards·비교 합계·상한 초과 조각·한 줄 문구를 한 번에 계산하고, 앞 칸 반영을 누적한 그림자 상태(`shadowAdvanceV46`)로 상한 근처에서도 `compareTotalsFromRawV46`(배율 먼저 → 상한 클램프, 실제와 같은 순서)가 오차 0.
+- 문구 `⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z · C등급은 자동보다 적을 수 있음)` · 선택 칸 `알맞은 선택 시` · 접힌 칸 `이야기로 흐름`. 실패·0점 보상 0 유지.
+- `js/ui/settle.js` — 칸별 엽전 수입을 `data-slot-coins`/`data-slot-minigame-coins`/`data-slot-total-coins`로 빠짐없이 표시(직접 미니게임 엽전 `manualCoins` 포함) + `칸별 합계 💰 엽전 +N🪙` 행. `applyScheduleSlot` 에 `manualSummary` 추가.
+
+### 4) 수첩 접힌 이야기 우선 보존 (자체 검증 사소-2)
+- `js/core/v35_narrative_cleanup.js` — `pushNarrativeArchiveV46` · `NARRATIVE_ARCHIVE_CAP_V46 = 120`(기존 60) · 접힌 이야기(`slot_choice:`) 우선 보존(상한 넘으면 일반 서사부터 정리). `engine.archiveDeferredChronicle`·`recordNarrativeShownV35` 공용. 52주 접힌 이야기 54편 + 연작 8편 = **62편 전부 보존**(5·6·8(2칸)·52주 포함).
+
+### 5) 상한(500) 초과분 → 앨범 조각 · 미해금 엔딩 이름 힌트 (뮤즈 재미 ② · -0.5 → -0.2)
+- `js/core/album_shards_v46.js` (신규 core 모듈, 새 화면·재화 아님) — `capOverflowShardsV46` · `slotAlbumShardPreviewV46` · `formatAlbumShardCompareTextV46` · `applyAlbumShardsV46` · `albumShardStatusV46`.
+- 상한을 넘겨 버려지던 성장분을 **앨범 조각**으로 누적(`state.albumShards`). 자동 100% / 직접 120~130% 투트랙 그대로(130%→조각도 130%) · 실패 0%.
+- 기존 한 줄 비교에 `🧩 상한 초과분 → 앨범 조각 자동 +A / 직접 +B` 이어 붙임 · 기존 앨범 화면 상단에 `🧩 상한 초과 앨범 조각 N개 · 미해금 엔딩 이름 힌트 K개 열림 — 30개마다 다음 힌트` 한 줄 + **30개마다 미해금 엔딩 이름 힌트**(도감 잠긴 카드 `???` → `🔮 {제목}` · `🧩 이름 힌트 열림`, `state.endingHintUnlocked`). 정산 칸별 `🧩 앨범 조각 +N` 표시.
+
+### 6) 뮤즈 v4.5 마감 잔여 2건
+- **훈련 캡션**: 20상황에 전용 고양이 대사(`stageLines`) — 실타래·방울·발톱 상황에서 빗질 문구 반복 0(실제로 빗질 상황 `train_brush_ritual`만 빗질 대사). 훈련 기본 대사 오타(`가뻐졌어요`→`가벼워졌어요`) 수정.
+- **계절 문구**: `ending_epilogues_data.js` 타이틀전 에필로그의 계절 고정 문구 제거(`벚꽃 무대 위의 애교 스타`→`골목 무대 위의 애교 스타` · `가을바람이 부는 무술제 무대`→`무술제의 한복판`).
+- **마지막 밤 문장 절단 점검**: 390×844에서 `CUTSCENE_06_FINAL_NIGHT` 3번째 컷 95자가 3줄·문서 높이 74=74·화면 안(하단 792≤844)으로 절단 없음 확인. `.cs-text` 줄바꿈 방어(`overflow-wrap:anywhere`)·`.cs-dialogue flex:0 0 auto` 추가.
+
+### 7) 검증 (`tools/qa_v2_v460.py` · 390×844 · has_touch · DPR2 · 빈 localStorage)
+- **로컬 64/64 PASS** (`deliverables/길냥이메이커_v4_6_검증_2026-12-24/local/qa_v460_result.json`, 100.1s) · console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 / 5주차+ 6.
+- **라이브 64/64 PASS** (`https://a01066671800-eng.github.io/cat-maker/v2/?v=460`, 커밋 `1dcb536`, 86.9s) — 로컬과 동일 64항목 전부 통과.
+- 핵심 캡처(라이브): `deliverables/길냥이메이커_v4_6_검증_2026-12-24/live/` — `01_선택지셔플_두번째유리_390x844.png` · `02_선택카드_타이머대기_390x844.png` · `03_보상비교줄_C등급안내_일치_390x844.png` · `04_수첩_접힌이야기_보존_390x844.png` · `05_상한초과분_앨범조각_힌트_390x844.png` (+ `_raw/` 실행창 비교줄 일치 · 타이머 시작 · 상한 한줄예고 · 정산 칸별 엽전 · 축제 이어짐 · 엔딩 마지막 밤 컷신).
+- 실측 핵심: 첫 선택지 유리 비율 대화형 24/48 = 50.0% · 전체 49/96 = 51.0% · 비교 줄↔실제 지급 오차 0(일반 8주 + 상한 30주, 자동·직접 두 트랙 모두) · 수첩 접힌 이야기 54/54 보존(총 62편) · 상한 초과 10조각 → 앨범 화면 반영(35조각에서 이름 힌트 1개) · 실패 0 보상 0.
