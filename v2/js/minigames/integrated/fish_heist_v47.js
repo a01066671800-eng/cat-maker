@@ -214,12 +214,14 @@ button{font-family:inherit;}
 
 /* ---------------- 시작 화면 ---------------- */
 .title-overlay{
-  position:absolute;inset:0;z-index:12;pointer-events:none;
+  position:absolute;inset:0;z-index:12;pointer-events:auto;
   display:flex;flex-direction:column;justify-content:space-between;
   background:linear-gradient(180deg, rgba(18,12,10,.66) 0%, rgba(18,12,10,.18) 22%, rgba(18,12,10,0) 38%, rgba(18,12,10,0) 58%, rgba(18,12,10,.78) 100%);
   transition:opacity .35s ease, visibility .35s;
 }
-.title-overlay.hidden{display:flex !important;opacity:0;visibility:hidden;}
+.title-overlay.hidden{display:flex !important;opacity:0;visibility:hidden;pointer-events:none;}
+/* v4.8.1 — 예전엔 .title-overlay 가 pointer-events:none 이라 안쪽 [서리 시작] 버튼이 터치를 못 받았다(실기기 '실행 안됨' 원인) */
+.title-overlay .title-cta, .title-overlay .start-btn, .title-overlay #startBtn, .title-overlay button{pointer-events:auto;}
 .title-top{padding:calc(54px + env(safe-area-inset-top,0px)) 14px 0;text-align:center;}
 .title-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#ffe2b0;text-shadow:0 1px 3px rgba(0,0,0,.8);}
 .title-main{
@@ -2762,7 +2764,7 @@ function backToTitle() {
 // ============================================================ input
 function onPointerDown(ev) {
   const tgt = ev.target;
-  if (tgt && tgt.closest && tgt.closest('button')) return;
+  if (tgt && tgt.closest && (tgt.closest('button') || tgt.closest('#titleOverlay'))) return;
   if (G.mode === 'result') return; // overlay buttons only
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
   ev.preventDefault();
@@ -2838,6 +2840,14 @@ elMute.addEventListener('click', (e) => {
   if (!muted) sndPress();
 });
 elStartBtn.addEventListener('click', (e) => { e.stopPropagation(); startCountdown(); });
+// v4.8.1 — 시작 화면 버튼 바깥(수채화·제목 영역)을 탭해도 자연스럽게 시작(프로토타입의 '아무 곳이나 탭' 복원)
+elTitle.addEventListener('pointerdown', (e) => {
+  if (G.mode !== 'title') return;
+  const tgt = e.target;
+  if (tgt && tgt.closest && tgt.closest('button')) return;
+  e.preventDefault();
+  startCountdown();
+});
 elAgainBtn.addEventListener('click', (e) => { e.stopPropagation(); restart(); });
 elTitleBtn.addEventListener('click', (e) => { e.stopPropagation(); backToTitle(); });
 elShareBtn.addEventListener('click', (e) => { e.stopPropagation(); shareCard(); });
@@ -3173,8 +3183,9 @@ const debugApi = {
       grabTagVisible: !elGrabTag.classList.contains('hidden'),
       resultVisible: elResult.classList.contains('show'),
       resultCompare: (elResultCompare && !elResultCompare.hidden) ? elResultCompare.textContent : '',
-      confirmVisible: !elConfirmBtn.hidden && elConfirmBtn.offsetParent !== null,
-      againVisible: !elAgainBtn.hidden && elAgainBtn.offsetParent !== null,
+      // v4.8.1 — result-overlay 가 visibility:hidden 인 상태에서도 offsetParent 가 살아 있어 오탐 → 실제 표시 상태까지 확인
+      confirmVisible: elResult.classList.contains('show') && getComputedStyle(elResult).visibility !== 'hidden' && !elConfirmBtn.hidden && elConfirmBtn.offsetParent !== null && getComputedStyle(elConfirmBtn).visibility !== 'hidden',
+      againVisible: elResult.classList.contains('show') && getComputedStyle(elResult).visibility !== 'hidden' && !elAgainBtn.hidden && elAgainBtn.offsetParent !== null && getComputedStyle(elAgainBtn).visibility !== 'hidden',
       gradeTable: (elGradeLine && !elGradeLine.hidden) ? elGradeLine.textContent : '',
       rewardCompare: container.dataset.rewardCompare || '',
       muted,

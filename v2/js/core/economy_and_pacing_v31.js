@@ -41,6 +41,7 @@ export const SCHEDULE_COIN_TABLE = Object.freeze({
   fish_market_help: { label: '생선가게 앞 반기기', min: 7, max: 8, category: 'income' },
   // 일반 육성 스케줄 (0~2)
   hunt_forage: { label: '사냥 / 먹이수급', min: 2, max: 2, category: 'normal' },
+  fish_heist: { label: '생선가게 서리', min: 2, max: 2, category: 'normal' }, // v4.8.1 — 독립 활동
   hunting: { label: '실전 먹이 사냥', min: 1, max: 2, category: 'normal' },
   patrol_clash: { label: '영역순찰 / 다툼', min: 2, max: 2, category: 'normal' },
   patrol: { label: '골목 순찰', min: 1, max: 2, category: 'normal' },

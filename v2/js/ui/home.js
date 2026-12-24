@@ -824,7 +824,7 @@ export function mountHome(shell, root) {
         text: st.scheduleExecuted
           ? '✅ 3칸 실행 완료 · 주간 결산'
           : schedInfo
-            ? `${schedInfo.stageLabel} · ${schedInfo.slots.map((id) => ({ hunt_forage: '사냥', patrol_clash: '순찰', social_parttime: '인사', train_groom: '훈련', rest_walk: '휴식' }[id] || '일정')).join('·')}`
+            ? `${schedInfo.stageLabel} · ${schedInfo.slots.map((id) => ({ hunt_forage: '사냥', fish_heist: '서리', patrol_clash: '순찰', social_parttime: '인사', train_groom: '훈련', rest_walk: '휴식' }[id] || '일정')).join('·')}`
             : '3칸 편성',
       })
     );

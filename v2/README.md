@@ -1221,3 +1221,37 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - **로컬 87/87 PASS** (`deliverables/길냥이메이커_v4_8_검증_2026-12-25/local/qa_v480_result.json`) · console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 / 5주차+ 6.
 - v4.8 실측: 대기 화면 4:3 수채화 로드 · 타이머 running → 정답 탭 → `tier=great` `👑 대성공!` `가뿐 점프!` 도장 · 빛줄기·파티클 14개 · `brown_jump.webp` 바운스(`v48CatBounce`) · `great`+`voice:meow`+`sparkle` · 뱃지 7개 카운트업(초기 `+0` → `+3 순응` …)·**뱃지 == applyScheduleSlot 실제 반영** · 1.5초 뒤 자동 다음 칸(`pills done/done/active`) · good(120%) `✨ 성공!` `잘 피했다!` `brown_happy` · miss `💧 삐끗!` `앗, 들켰다!` `v48-shaking`·비네트·먹구름·`brown_angry` 움찔·`v48BadgeDrop`·`fail`+낮은 야옹/하악·보상 100% 실제 반영 · 시간 초과 `⏳ 자동 선택` `시간 초과` `brown_hungry` 끄덕·나뭇잎 6개·우드블록+차임+`kitten_mew` · 탭 스킵 22ms 즉시 전환 · `CM.audio.muted`/`sfxVolume 0` → `audioPlayed=0` · reduced-motion → `v48-reduced`·흔들림 0·파티클 0.
 - 회귀: v4.6(셔플 48주 35~65% · 단일 계산 오차 0 · 실패 0 · 앨범 조각 · 수첩 120편 · 타이머 대기 `👀 카드를 보면 시작` → 시작 → 정답 → 결과 컷 → 정산 일치) · v4.7(아지트 교감 도구 3종·컨트롤러·머리 쓰다듬기 반응 · 손맛 놀이 '생선가게 몰래 서리' 연습 마운트·품종 연동) · 수채화 294장(7×42) · 엔딩 84장(7×12).
+
+## v4.8.1 (2026-12-25) — 🚑 [긴급수정] 생선가게 몰래 서리 '실행 안 됨' 원인 수정 + 먹이수급에서 완전 분리 + 아지트 쓰다듬기 실터치 수정
+
+대선님 실플레이 제보 **"서리게임 실행 안됨 그리고 먹이수급에 같이 묶여있어"** + 자체 검증팀 실기기 터치 재현 2건.
+`APP_VERSION = 'v4.8.1'` · `<title>길냥이 메이커 v4.8.1` · 캐시 쿼리 **`?v=481`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=481`.
+새 최상위 버튼·새 재화·새 화면 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 피클 내장 `images` 미사용 · 덧그린 눈 0.
+
+### 1) 근본 원인 — 타이틀 [서리 시작] 버튼이 터치를 못 받았다 (`js/minigames/integrated/fish_heist_v47.js`)
+- v4.7 이식 때 프로토타입의 "타이틀 아무 곳이나 탭 → 시작"을 **명시적 [서리 시작] 버튼**(`#startBtn` → `startCountdown()`)으로 바꾸면서, Shadow CSS `.title-overlay{ pointer-events:none; }`(216~217행)를 그대로 두었다. 버튼·`.title-cta` 어디에도 `pointer-events:auto`가 없어 **버튼이 터치를 하나도 못 받았고**(`shadowRoot.elementFromPoint(버튼 중심)` → `CANVAS#game`), 통과한 `pointerdown`은 `onPointerDown()` 이 `title` 모드라 `return` → 시작 불가("실행 안 됨").
+- 기존 v4.7/v4.8 QA는 `__fishHeistV47.qa.startNow()` / JS `.click()`으로 우회해 이 버그를 통과시켰다.
+- **수정**: `.title-overlay{pointer-events:auto}`(숨김 `.hidden`은 `none`) + `.title-overlay .title-cta, .title-overlay .start-btn, .title-overlay #startBtn, .title-overlay button{pointer-events:auto}` · `elTitle` `pointerdown`(버튼 바깥 제목·수채화 탭)으로도 시작 · stage `onPointerDown` 이 `#titleOverlay` 탭을 무시 · 결과 상태 훅 `confirmVisible/againVisible` 이 `visibility:hidden`에서도 true이던 오탐 수정(`.show` + `visibility` + `offsetParent` 확인).
+- **캐시 대응**: 통합 모듈 동적 import 에 `?v=481` 부착(`minigame.js`·`schedule_minigames_v42.js`) — 폰에 남은 구버전 `fish_heist_v47.js` 모듈 캐시를 피한다.
+
+### 2) 먹이수급에서 완전 분리 — 6번째 독립 스케줄 활동 `🐟 생선가게 서리`
+- `pm_balance_v31.js`: `BALANCE_ACTIVITIES_V31.fish_heist` 신규 — 라벨 **생선가게 서리** · 성장 `{ wild:2, curiosity:3, bond:2, obedience:-2 }` · 기분 +2 · 엽전 2(사냥/먹이수급과 동일) · 생활 델타 배부름 -4·청결 -5·체력 -4(`v33_life_stat_balance.js`) · 무대 프로필/FX/테마(`pm_stage_runner_v40.js` ✨ badges `🐟💦✨`) · 수채화는 기존 `hunt` 8장 재사용 · 결산 라벨(`v35_rewards_and_late_game.js`) · 홈 라벨 '서리'(`home.js`) · 배경 `ev_fish_market`.
+- **5주차 해금 가드**: `SCHEDULE_ACTIVITIES.fish_heist.unlockWeek = 5` · `setScheduleSlot` 5주차 미만 차단 · `ensureScheduleSlots` 미해금 칸은 사냥/먹이수급으로 복원 · 편성 시트 활동 선택에 `🔒 5주차 해금` 잠금 카드.
+- **사냥 칸은 🎯 사냥놀이 전용**: v4.7의 '사냥 칸 안에서 놀이 고르기(🎯 사냥놀이 / 🐟 생선가게)' 시트(`openV47HuntGameChooser`·`V47_HUNT_GAME_CHOICES`) 제거 → 사냥/먹이수급 칸 직접 하기 = 사냥놀이 바로 실행, 🐟 생선가게 서리 칸 직접 하기 = 생선가게 몰래 서리 바로 실행(선택 시트 0).
+- **☰ 메뉴 > 손맛 놀이 목록**: 맨 위 전용 카드(`.mg-card--featured[data-mg-kind="fish_heist"]` · "먹이수급과 별개 활동!" · "한 번 탭하면 바로 시작 ▶") — 스크롤 없이 화면 안에서 **1탭 즉시 실행**(5주차 전 잠금 표시). 격자 17종 + 전용 카드 = 기존 18종 유지(중복 0).
+
+### 3) 아지트 5주차+ 쓰다듬기(드래그) 실기기 터치 수정 (`js/stage/azit_stage.js`)
+- `#stageCanvas` 인라인 `touch-action: manipulation` 때문에 Android Chrome 이 쓰다듬기 드래그를 스크롤 제스처로 판정해 첫 `pointermove` 뒤 `pointercancel` 을 보내 반응이 끊기던 문제.
+- **교감 컨트롤러 활성(5주차+)일 때만 `touch-action: none`**(`_applyTouchAction()` — `setTouchController`·`setBabyPhase`·`init` 에서 적용). 1~4주 아기 시절·교감 없음은 기존 `manipulation` 유지.
+
+### 4) 변경 파일
+- 수정: `js/minigames/integrated/fish_heist_v47.js` · `js/ui/minigame.js` · `js/ui/schedule_minigames_v42.js` · `js/ui/schedule_ui.js` · `js/core/pm_balance_v31.js` · `js/core/pm_schedule_loop.js` · `js/core/pm_stage_runner_v40.js` · `js/core/v33_life_stat_balance.js` · `js/core/economy_and_pacing_v31.js` · `js/core/v35_rewards_and_late_game.js` · `js/data/stage_art_catalog_v44.js` · `js/ui/home.js` · `js/stage/azit_stage.js` · `js/core/version.js` · `css/style.css` · `index.html`(?v=481 · title) · `README.md`
+- 신규: `tools/qa_v2_v481.py`
+
+### 5) 검증 (`tools/qa_v2_v481.py` · 390×844 · has_touch · DPR2 · 빈 localStorage · **모든 핵심 조작 실제 `page.touchscreen.tap`/CDP touch — JS `.click()` 없음**)
+- **로컬 55/55 PASS** (`deliverables/길냥이메이커_v4_8_1_긴급수정_2026-12-25/local/qa_v481_result.json`) · console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0.
+- 메뉴 흐름: 전용 카드 1탭 → 연습 모드 마운트(`practice=true`·brown) → `elementFromPoint`=버튼 → [서리 시작] 실탭 → 카운트다운 → 플레이 → CDP 홀드 1.2s 전진 36%(hunt) → 손 떼기 정지 → 실탭 낚아채기 3회 → S등급·3마리 → [결과 확인] 실탭 → 결과 카드 → [아지트로] 실탭 → 홈.
+- 스케줄 흐름: 편성 6종에 🐟 생선가게 서리 별도 항목 → 슬롯1 편성 → 사냥 칸은 🎯 사냥놀이 전용 확인 → 실행 → [✋ 직접 해서 130% 받기] 실탭 → 선택 시트 없이 생선가게 마운트(`practice=false`) → 타이틀 제목(버튼 바깥) 실탭 시작 → 홀드 전진 33.5% → 3마리 S → [정산하고 돌아가기] 실탭 → 성장 실반영(야생 150→153·호기심 140→143·유대 150→153·순응 160→159·엽전 120→126) → 결산 1칸 `🐟 생선가게 서리` 130%.
+- 분리 회귀: 사냥/먹이수급 칸 직접 하기 → 선택 시트 0 · 🎯 사냥놀이 바로 마운트 → 그만두기 → 실행창 복귀.
+- v4.7 회귀: 1주차 버튼 4·도구 막대 숨김·touch-action manipulation / 주8 버튼 6·도구 3종·**CDP touch move 연속 쓰다듬기 → pointercancel 0 · stroke 1 · 머리 쓰다듬기 · 기분 80→86 · purr 0.406** / touch-action none.
+- v4.8 회귀: 2택 선택(실탭) → 결과 컷 `tier=great` · `👑 대성공!` · `가뿐 점프!` · 파티클 14 · `jump` → 1.5초 뒤 자동 종료 → 다음 칸 진행.

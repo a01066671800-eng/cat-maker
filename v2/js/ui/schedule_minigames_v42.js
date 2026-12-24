@@ -25,6 +25,19 @@ export const V42_SCHEDULE_GAMES = Object.freeze({
     legacyKind: 'hunt',
     choice: false,
   }),
+  // v4.8.1 — '생선가게 서리'가 사냥/먹이수급에서 분리된 6번째 독립 스케줄 활동 (5주차 해금)
+  fish_heist: Object.freeze({
+    id: 'fish_heist',
+    activityId: 'fish_heist',
+    emoji: '🐟',
+    title: '생선가게 몰래 서리',
+    short: '생선가게 서리',
+    desc: '꾹 눌러 살금살금 · 사장님이 돌아보기 전 손 떼기! 45초 안에 생선 3마리',
+    module: '../minigames/integrated/fish_heist_v47.js',
+    legacyKind: 'fish_heist',
+    choice: false,
+    unlockWeek: 5,
+  }),
   patrol_clash: Object.freeze({
     id: 'duel_v2',
     activityId: 'patrol_clash',
@@ -705,7 +718,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       resolve({ cancelled: true, kind: gameKey });
     }
 
-    import(meta.module)
+    import(`${meta.module}?v=481`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);
@@ -811,12 +824,12 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
   });
 }
 
-/** 스케줄 활동 → 통합 게임 실행 (schedule_ui 의 launchManualMinigame 에서 호출) */
+/** 스케줄 활동 → 통합 게임 실행 (schedule_ui 의 launchManualMinigame 에서 호출)
+ *  v4.8.1 — 사냥(hunt_forage)은 🎯 사냥놀이 전용 · 🐟 생선가게 서리는 자체 활동(fish_heist)에서 직접 실행 */
 export async function openV42ScheduleGame(shell, activityId, opts = {}) {
   const g = V42_SCHEDULE_GAMES[activityId];
   if (!g || !g.module) return { cancelled: true };
-  // v4.7 — 사냥 칸에서 고른 놀이(🎯 사냥놀이 / 🐟 생선가게 몰래 서리)로 실행
-  const fish = opts.gameKey === 'fish_heist';
+  const fish = activityId === 'fish_heist' || opts.gameKey === 'fish_heist';
   const res = await launchIntegratedGame(shell, fish ? 'fish_heist' : g.id, {
     ...opts,
     topTitle: fish ? '🐟 생선가게 서리' : `${g.emoji} ${g.title}`,
@@ -826,52 +839,10 @@ export async function openV42ScheduleGame(shell, activityId, opts = {}) {
 }
 
 /* =========================================================================
- * 3b) v4.7 — 사냥(hunt_forage) 칸 직접 하기: 🎯 사냥놀이 / 🐟 생선가게 몰래 서리 선택
- *     · 같은 사냥 활동 보상(직접 성공 130% · 실패 0)을 그대로 쓰고 놀이만 고른다
- *     · 생선가게 몰래 서리 연습/다시하기는 ☰ 메뉴 > 손맛 놀이 목록(fish_heist)에서
+ * 3b) v4.8.1 — 사냥(hunt_forage)은 🎯 사냥놀이 전용 (생선가게 서리는 독립 활동 'fish_heist' 로 완전 분리)
+ *     · 예전의 '사냥 칸 안에서 놀이 고르기(사냥놀이/생선가게)' 선택 시트는 제거
+ *     · 생선가게 몰래 서리 연습/다시하기는 ☰ 메뉴 > 손맛 놀이 목록(fish_heist) 맨 위에서
  * ========================================================================= */
-export const V47_HUNT_GAME_CHOICES = Object.freeze([
-  Object.freeze({ key: 'hunt_play', emoji: '🎯', title: '사냥놀이', desc: '수풀이 흔들리면 톡! 독두꺼비·가시벌레는 피하세요 (20초)' }),
-  Object.freeze({ key: 'fish_heist', emoji: '🐟', title: '생선가게 몰래 서리', desc: '꾹 눌러 살금살금 · 돌아보기 전 손 떼기! 45초 안에 생선 3마리' }),
-]);
-
-/** 사냥 칸 직접 하기 놀이 선택 시트 → 'hunt_play' | 'fish_heist' | null(그만두기) */
-export function openV47HuntGameChooser(shell, opts = {}) {
-  injectV42Styles();
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (v) => {
-      if (done) return;
-      done = true;
-      try { shell.close(); } catch (e) { /* 무시 */ }
-      resolve(v);
-    };
-    const card = (c) => el('button', {
-      type: 'button',
-      class: 'v47-hunt-choice',
-      'data-hunt-game': c.key,
-      onclick: () => finish(c.key),
-    }, [
-      el('span', { class: 'v47-hc-emoji', text: c.emoji }),
-      el('span', { class: 'v47-hc-body' }, [
-        el('span', { class: 'v47-hc-title', text: c.title }),
-        el('span', { class: 'v47-hc-desc', text: c.desc }),
-      ]),
-    ]);
-    const sheet = el('div', { class: 'sheet v47-hunt-sheet', 'data-v47-hunt-chooser': '1' }, [
-      el('div', { class: 'sheet-head' }, [el('h3', { text: '🌿 사냥 · 어떤 놀이로 나갈까요?' })]),
-      el('div', { class: 'sheet-body' }, [
-        el('p', { class: 'ev-desc', text: '이번 칸은 사냥/먹이수급 활동이에요. 어느 놀이로 나가도 같은 사냥 보상(직접 성공 130% · 실패 0)이 적용돼요.' }),
-        opts.compareText ? el('div', { class: 'v47-hc-compare', 'data-reward-compare': '1', text: opts.compareText }) : null,
-        el('div', { class: 'v47-hunt-list' }, V47_HUNT_GAME_CHOICES.map(card)),
-      ]),
-      el('div', { class: 'sheet-foot' }, [
-        el('button', { type: 'button', class: 'btn ghost grow v47-hc-cancel', text: '그만두기', onclick: () => finish(null) }),
-      ]),
-    ]);
-    shell.open(sheet, { onClose: () => { if (!done) { done = true; resolve(null); } } });
-  });
-}
 
 /* =========================================================================
  * 4. 1~4주 아기 시절 — 짧은 수채화 선택 순간 (쓰다듬기 · 그루밍 재우기 · 형제들이랑 놀기)
@@ -1064,8 +1035,6 @@ export default {
   autoChoiceOption,
   launchIntegratedGame,
   openV42ScheduleGame,
-  V47_HUNT_GAME_CHOICES,
-  openV47HuntGameChooser,
   babyStoryMomentFor,
   openBabyStoryChoice,
 };

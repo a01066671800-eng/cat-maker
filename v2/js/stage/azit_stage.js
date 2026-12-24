@@ -402,6 +402,16 @@ export class AzitStage {
   setTouchController(ctrl) {
     this.touch = ctrl || null;
     this._touchPointerId = null;
+    this._applyTouchAction();
+  }
+
+  /** v4.8.1 — 교감 컨트롤러가 활성(5주차+)일 때만 캔버스 touch-action:none.
+   *  manipulation 이면 Android Chrome 이 쓰다듬기 드래그를 스크롤 제스처로 판정해
+   *  첫 pointermove 뒤 pointercancel 을 보내 반응이 끊긴다. 아기 시절/컨트롤러 없음은 기존 manipulation 유지. */
+  _applyTouchAction() {
+    if (!this.canvas) return;
+    this.canvas.style.touchAction = (this.touch && !this.babyMode) ? 'none' : 'manipulation';
+    this.canvas.dataset.touchAction = (this.touch && !this.babyMode) ? 'none' : 'manipulation';
   }
 
   init(canvas) {
@@ -410,7 +420,7 @@ export class AzitStage {
 
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
-    this.canvas.style.touchAction = 'manipulation';
+    this._applyTouchAction();
 
     this._handleResize();
     this._warmSprites();
@@ -561,6 +571,7 @@ export class AzitStage {
   setBabyPhase({ babyMode = false, eyesClosed = false } = {}) {
     this.babyMode = !!babyMode;
     this.babyEyesClosed = !!babyMode && !!eyesClosed;
+    this._applyTouchAction();
     if (this.cat) {
       this.cat.x = CAT_HOME_X;
       this.cat.targetX = CAT_HOME_X;

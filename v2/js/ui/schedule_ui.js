@@ -35,7 +35,7 @@ import { seasonName } from '../core/store.js';
 import { getActivityLifeDelta } from '../core/v33_life_stat_balance.js';
 import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 // v4.2 — 4대 핵심 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) + 상황 선택 이벤트(동네 인사 · 훈련)
-import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame, weeklyChoiceStopIndexV45, openV47HuntGameChooser } from './schedule_minigames_v42.js';
+import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame, weeklyChoiceStopIndexV45 } from './schedule_minigames_v42.js';
 // v4.4 — 자동 실행 활동 수채화 294장(품종 7종 × 활동 42장): 품종·활동·계절·최근 이력으로 한 장 고르기
 import { pickStageArtV44, pushStageArtHistoryV44, stageActivityKeyV44 } from '../data/stage_art_catalog_v44.js';
 // v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
@@ -86,6 +86,9 @@ function injectScheduleStyles() {
     .v3-activity-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-radius: 14px; background: #faf4e8; border: 1px dashed #d9c3a0; }
     .v3-activity-opt { text-align: left; border: 1.5px solid #e6d8bf; border-radius: 12px; background: #fffdf8; padding: 7px 8px; font-family: inherit; cursor: pointer; color: #33281f; display: flex; flex-direction: column; gap: 1px; }
     .v3-activity-opt.on { border-color: #d98e55; background: #fff3e2; }
+    .v3-activity-opt.locked { opacity: 0.55; filter: grayscale(0.35); cursor: not-allowed; }
+    .v3-activity-opt.v481-fish { border-color: #7fb6c9; background: #eef8fb; }
+    .v3-activity-opt.v481-fish.on { border-color: #d98e55; background: #fff3e2; }
     .v3-activity-opt .lb { font-size: 12px; font-weight: 900; }
     .v3-activity-opt .sub { font-size: 9.5px; color: #7a6653; line-height: 1.3; }
     .v3-sched-supply { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #fff4e2; border: 1px solid #e8c38f; font-size: 11.5px; font-weight: 800; color: #7a4a1a; }
@@ -168,6 +171,8 @@ export function activityStageBgKey(activityId, minigameId, gameMeta, season = 's
     if (kind === 'roof_balance') return 'bg_rooftop_night';
     return STAGE_SEASON_ALLEY_BG[s];
   }
+  // v4.8.1 — 생선가게 서리 독립 활동은 시장 생선가게 수채화(기존 에셋)로
+  if (activityId === 'fish_heist') return 'ev_fish_market';
   if (activityId === 'social_parttime') {
     if (kind === 'fishing') return 'bg_seaside_afternoon';
     return STAGE_SEASON_ALLEY_BG[s];
@@ -465,7 +470,7 @@ export function openScheduleModal(shell) {
       el('div', {
         class: 'v3-next-unlock',
         'data-v42-lineup': '1',
-        text: '🎯 사냥놀이 · ⚔️ 영역 다툼 v2.1 · 🛏️ 담요 꾹꾹이 · 🤝 동네 인사 / 🪮 훈련 상황 선택(2택 보너스)',
+        text: '🎯 사냥놀이 · 🐟 생선가게 서리(5주+) · ⚔️ 영역 다툼 v2.1 · 🛏️ 담요 꾹꾹이 · 🤝 동네 인사 / 🪮 훈련 상황 선택(2택 보너스)',
       })
     );
     // v4.1.1 — 실행 전 보상 차이를 숫자로 안내 (자동 100% vs 직접 130%, 실패·0점은 0)
@@ -660,15 +665,24 @@ export function openScheduleModal(shell) {
         ACTIVITY_IDS.forEach((id) => {
           const act = SCHEDULE_ACTIVITIES[id];
           const mgId = id === a.id ? p.minigameId : undefined;
+          // v4.8.1 — 5주차 해금 활동(생선가게 서리)은 그 전에는 잠금 표시
+          const lockedWeek = Number(act.unlockWeek) || 1;
+          const locked = lockedWeek > (Number(s.week) || 1);
           picker.appendChild(
             el(
               'button',
               {
                 type: 'button',
-                class: `v3-activity-opt${id === a.id ? ' on' : ''}`,
+                class: `v3-activity-opt${id === a.id ? ' on' : ''}${locked ? ' locked' : ''}${id === 'fish_heist' ? ' v481-fish' : ''}`,
                 'data-activity-id': id,
+                'data-locked': locked ? '1' : '0',
                 'data-slot-picker-for': String(p.slotIndex),
+                disabled: locked ? true : undefined,
                 onclick: () => {
+                  if (locked) {
+                    shell.toast(`🔒 ${lockedWeek}주차에 해금되는 활동이에요.`, 1600);
+                    return;
+                  }
                   e.setScheduleSlot(p.slotIndex, id);
                   editingSlot = null;
                   shell.refresh();
@@ -676,7 +690,7 @@ export function openScheduleModal(shell) {
                 },
               },
               [
-                el('span', { class: 'lb', text: `${act.icon} ${act.label}` }),
+                el('span', { class: 'lb', text: `${act.icon} ${act.label}${locked ? ` 🔒 ${lockedWeek}주차 해금` : ''}` }),
                 el('span', { class: 'sub', text: act.desc }),
               ]
             )
@@ -1032,17 +1046,11 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         if (!vg || !vg.module) {
           return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
         }
-        // v4.7 — 사냥 칸 직접 하기: 🎯 사냥놀이 / 🐟 생선가게 몰래 서리 중 고른 놀이로
-        let gameKey = null;
-        if (plan.activityId === 'hunt_forage') {
-          gameKey = await openV47HuntGameChooser(shell, { compareText: slot.compareText || '' });
-          if (!gameKey) return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
-        }
+        // v4.8.1 — 생선가게 서리는 사냥/먹이수급에서 분리된 독립 활동으로 바로 진입(예전 선택 시트 제거)
         const payload = await openV42ScheduleGame(shell, plan.activityId, {
           difficulty: slot._stage.difficulty,
           week: st.week,
           scaleWrap: true,
-          gameKey,
           gradeTable: slot.gradeTable || '',
           gradeTableParts: slot.gradeTableParts || null,
           planDirectText: slot.directText || '',

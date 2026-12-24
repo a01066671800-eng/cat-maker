@@ -29,6 +29,7 @@ export const STAGE_BREED_FOLDER_V44 = Object.freeze({
 /** 스케줄 활동 id → 수채화 활동 키 */
 export const STAGE_ACTIVITY_KEY_V44 = Object.freeze({
   hunt_forage: 'hunt',
+  fish_heist: 'hunt', // v4.8.1 — 생선가게 서리 독립 활동도 기존 사냥 수채화 재사용(새 그림 0)
   patrol_clash: 'patrol',
   social_parttime: 'social',
   train_groom: 'train',

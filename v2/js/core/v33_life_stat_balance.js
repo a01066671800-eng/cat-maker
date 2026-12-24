@@ -77,6 +77,7 @@ export const WEEKLY_HOME_SLEEP_STAMINA = 15;
 // v4.1.1 — 휴식 칸 없이 3칸을 채워도 체력이 급락하지 않도록 비(非)휴식 활동 체력 소모 완화 (7/6 → 4/3)
 export const ACTIVITY_LIFE_DELTAS = Object.freeze({
   hunt: Object.freeze({ fullness: -5, cleanliness: -6, stamina: -4 }),
+  fish_heist: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -4 }), // v4.8.1 — 생선가게 서리 독립 활동
   patrol: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -3 }),
   train: Object.freeze({ fullness: -5, cleanliness: -4, stamina: -4 }),
   part_time: Object.freeze({ fullness: -4, cleanliness: -5, stamina: -3 }),
@@ -88,6 +89,7 @@ export const ACTIVITY_LIFE_DELTAS = Object.freeze({
 /** v2_rebuild 스케줄 활동 키 → 원문 모듈 생활 델타 키 */
 export const LIFE_ACTIVITY_ALIAS = Object.freeze({
   hunt_forage: 'hunt',
+  fish_heist: 'fish_heist', // v4.8.1 — 생선가게 서리 독립 활동
   patrol_clash: 'patrol',
   train_groom: 'train',
   social_parttime: 'part_time',

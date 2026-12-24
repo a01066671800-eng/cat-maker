@@ -1207,6 +1207,14 @@ body { display: flex; justify-content: center; }
 .mg-unlock-line { font-size: 11px; font-weight: 700; color: #6f5a44; }
 .mg-grid .care-btn { position: relative; min-height: 86px; }
 .mg-card.locked { opacity: 0.62; filter: grayscale(0.35); cursor: not-allowed; }
+/* v4.8.1 — 손맛 놀이 목록 맨 위 생선가게 몰래 서리 전용 카드(1탭 즉시 실행) */
+.mg-card--featured { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; width: 100%; text-align: left; margin-top: 10px; padding: 11px 12px; border-radius: 16px; border: 1.5px solid #7fb6c9; background: linear-gradient(180deg, #eff9fc 0%, #d9eef5 100%); box-shadow: 0 3px 0 rgba(60, 130, 155, 0.18); color: #23414e; font-family: inherit; cursor: pointer; }
+.mg-card--featured:active { transform: translateY(1px); }
+.mg-card--featured .ico { font-size: 30px; flex: 0 0 auto; }
+.mg-feat-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: flex-start; }
+.mg-card--featured .lb { font-size: 15px; font-weight: 900; }
+.mg-card--featured .sub { font-size: 10.5px; font-weight: 700; color: #4e6b78; line-height: 1.3; }
+.mg-feat-go { align-self: flex-start; margin-top: 2px; font-size: 11px; font-weight: 900; color: #0f5f7a; background: #ffffff; border: 1px solid #8ec3d4; border-radius: 999px; padding: 2px 9px; }
 .mg-lock-badge { display: inline-block; margin-top: 2px; font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: #f1e4cd; color: #7c5b32; border: 1px solid #e0cca9; }
 .mg-card .mg-cat { font-size: 9px; opacity: 0.8; }
 /* 온보딩 — 다회차 챌린지 모드 선택 */

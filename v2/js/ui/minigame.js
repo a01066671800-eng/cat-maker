@@ -247,7 +247,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   const sfxVol = (e.state.settings && e.state.settings.sfxVolume) || 80;
   // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
   Promise.all([
-    import(modulePath),
+    import(`${modulePath}?v=481`),
     playCountdown(layer, { stepMs: 450, goMs: 300 }),
   ])
     .then(([mod]) => {
@@ -421,16 +421,48 @@ export function openMinigamePicker(shell) {
   const next = schedule.find((x) => !x.unlocked);
   const diff = e.difficulty;
   const prof = e.difficultyProfile;
+  const fishGame = MINIGAMES.find((g) => g.kind === 'fish_heist');
+  const gridGames = MINIGAMES.filter((g) => g.kind !== 'fish_heist');
+  const fishInfo = byId['fish_heist'] || { unlockWeek: 5, unlocked: true, title: fishGame.label, emoji: fishGame.icon, category: '' };
+  const fishLocked = !fishInfo.unlocked;
+  const featuredFish = el(
+    'button',
+    {
+      type: 'button',
+      class: `care-btn mg-card mg-card--featured${fishLocked ? ' locked' : ''}`,
+      'data-mg-kind': 'fish_heist',
+      'data-featured': '1',
+      'data-unlocked': fishLocked ? '0' : '1',
+      disabled: fishLocked ? true : undefined,
+      onclick: () => {
+        if (fishLocked) return;
+        shell.close();
+        openMinigame(shell, fishGame);
+      },
+    },
+    [
+      el('span', { class: 'ico', text: '🐟' }),
+      el('span', { class: 'mg-feat-body' }, [
+        el('span', { class: 'lb', text: '생선가게 몰래 서리' }),
+        el('span', { class: 'sub', text: '먹이수급과 별개 활동! 꾹 눌러 살금살금 · 돌아보기 전 손 떼기! 45초' }),
+        fishLocked
+          ? el('span', { class: 'mg-lock-badge', text: `🔒 ${fishInfo.unlockWeek}주차 해금` })
+          : el('span', { class: 'mg-feat-go', text: '한 번 탭하면 바로 시작 ▶' }),
+      ]),
+    ]
+  );
   const body = el('div', { class: 'sheet-body mg-picker-body' }, [
     el('div', { class: 'mg-picker-head' }, [
       el('div', { class: 'mg-diff-line', 'data-difficulty': String(diff), text: `성장 단계 ${e.stage && e.stage.label ? e.stage.label : '꼬마냥'}` }),
       el('div', { class: 'mg-unlock-line', text: '🎮 자유 연습 놀이터 — 스케줄의 핵심 놀이 3종은 이번 주 스케줄에서!' }),
     ]),
     el('p', { class: 'ev-desc', text: '4주 간격으로 하나씩 열리는 손맛 미니게임이에요. 주차와 성장 단계가 오를수록 더 화려한 도전이 열립니다.' }),
+    // v4.8.1 — 생선가게 몰래 서리: 맨 위 전용 카드에서 한 번 탭 → 즉시 실행
+    featuredFish,
     el(
       'div',
       { class: 'care-grid mg-grid', style: { marginTop: '12px' } },
-      MINIGAMES.map((g) => {
+      gridGames.map((g) => {
         const info = byId[g.kind] || { unlockWeek: 1, unlocked: true, title: g.label, emoji: g.icon, category: '' };
         const locked = !info.unlocked;
         const subNode = locked

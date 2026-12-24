@@ -61,7 +61,17 @@
 //          · 긴 결과 설명은 핵심 한 줄 + 짧은 인용 + 실제 반영 수치 뱃지(applyScheduleSlot 결과 그대로)로 압축 · 시간 초과 자동 선택에도 동일 도장·연출
 //          · 오디오는 기존 CM.audio.muted · sfxVolume 0이면 무음, prefers-reduced-motion: reduce 면 흔들림·회전·파티클 완화 · 덧그린 눈 금지(원본 스프라이트만)
 //          · 캐시 버스팅 ?v=480 · 타이틀 길냥이 메이커 v4.8
+// v4.8.1 — [긴급수정] 생선가게 몰래 서리 '실행 안 됨' 원인 수정 + 먹이수급에서 완전 분리·배포
+//          · 원인: 통합 이식 때 타이틀에 [서리 시작] 버튼을 넣으면서 .title-overlay{pointer-events:none} 를 그대로 둠
+//            → Shadow DOM 안 버튼이 터치를 하나도 못 받아 타이틀 화면에서 진행 불가(프로토타입은 '아무 곳이나 탭' 시작이었음)
+//          · 수정: .title-overlay→pointer-events:auto(숨김 상태는 none) · .title-cta/.start-btn/#startBtn/.title-overlay button pointer-events:auto
+//            · 타이틀 버튼 바깥(제목·수채화)을 탭해도 시작(프로토타입의 탭 시작 복원) · stage onPointerDown 은 #titleOverlay 탭 무시
+//          · 분리: 🐟 생선가게 서리 = 사냥/먹이수급(hunt_forage)에서 완전히 분리된 6번째 독립 스케줄 활동(5주차 해금 · 편성 시트 별도 항목)
+//            · 사냥 칸의 '사냥놀이/생선가게 고르기' 시트 제거 — 사냥 칸은 🎯 사냥놀이 전용, 생선가게 서리 칸은 🐟 생선가게 몰래 서리 전용
+//            · ☰ 메뉴 > 손맛 놀이 목록 맨 위 전용 카드(1탭 즉시 실행 · 5주차 전 잠금 표시) · stats·코인·생활 델타·테마·FX·무대 프로필·수채화(사냥 재사용)·결산 라벨 연결
+//          · QA: 결과 오버레이 visibility:hidden 상태 confirmVisible/againVisible 오탐 수정 · 실제 page.touchscreen.tap 으로 전 과정 검증
+//          · 캐시 버스팅 ?v=481 · 타이틀 길냥이 메이커 v4.8.1
 // 출시 빌드 표기 — 화면 곳곳에 이 버전을 보여 준다.
-export const APP_VERSION = 'v4.8';
+export const APP_VERSION = 'v4.8.1';
 export const APP_VERSION_LABEL = `길냥이 메이커 ${APP_VERSION}`;
 export default APP_VERSION;

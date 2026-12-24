@@ -129,6 +129,16 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     fx: 'rest',
     zzz: true,
     lines: ['처마 그늘은 포근해… 조금만 쉴게…', '쿨쿨… 꿈에서도 생선 냄새~', '스르르… 꿈나라로 출발~']
+  },
+  // v4.8.1 — 생선가게 서리 독립 활동 프로필
+  fish_heist: {
+    pose: 'hunt',
+    poses: ['hunt', 'jump', 'happy'],
+    motion: 'prowl',
+    motions: ['prowl', 'pounce', 'hop'],
+    fx: 'hunt',
+    zzz: false,
+    lines: ['생선 냄새 솔솔… 살금살금 다가가 볼까?', '슥— 사장님 몰래 생선 서리 성공!', '냠냠… 오늘 저녁은 생선 잔치다!']
   }
 });
 
@@ -139,6 +149,7 @@ export const ACTIVITY_STAGE_FX = Object.freeze({
   social_parttime: Object.freeze({ type: 'social', badges: ['💛', '✨', '🎵'] }),
   train_groom: Object.freeze({ type: 'train', badges: ['✨', '⭐', '🫧'] }),
   rest_walk: Object.freeze({ type: 'rest', badges: ['💤', '🌟', '🌙'] }),
+  fish_heist: Object.freeze({ type: 'hunt', badges: ['🐟', '💦', '✨'] }), // v4.8.1 — 생선가게 서리 독립 활동
   default: Object.freeze({ type: 'default', badges: ['✨'] })
 });
 
@@ -149,6 +160,7 @@ export const DEFAULT_ACTIVITY_THEMES = {
   train_groom: { label: '훈련 / 그루밍', bgGradient: 'linear-gradient(180deg,#efe9fb 0%,#d8cff0 100%)', motion: 'hop', accent: '#8a7ab8' },
   social_parttime: { label: '동네 인사', bgGradient: 'linear-gradient(180deg,#fff3d6 0%,#f2d79c 100%)', motion: 'hop', accent: '#c99a3e' },
   rest_walk: { label: '휴식 / 산책', bgGradient: 'linear-gradient(180deg,#dce3f5 0%,#b8c5e3 100%)', motion: 'rest', accent: '#5f86ad' },
+  fish_heist: { label: '생선가게 서리', bgGradient: 'linear-gradient(180deg,#e1f1f6 0%,#bedde8 100%)', motion: 'prowl', accent: '#3c859e' }, // v4.8.1 — 독립 활동 테마
   // 기존 키 호환
   sunbeam: { label: '햇볕 쬐기', bgGradient: 'linear-gradient(180deg,#fff3d6 0%,#f7d9a8 100%)', motion: 'walk', accent: '#e88b3a' },
   yarn: { label: '실타래 놀이', bgGradient: 'linear-gradient(180deg,#fde8ec 0%,#f7cbd4 100%)', motion: 'hop', accent: '#d95b76' },

@@ -131,6 +131,15 @@ const ACTIVITY_META = Object.freeze({
     desc: '풀숲과 골목을 뒤져 먹이를 잡고 야생 감각을 키워요 (야생↑ · 순응↓)',
     minigamePool: ['hunt', 'real_hunt', 'mouse_combo', 'fishing'],
   },
+  // v4.8.1 — 생선가게 서리 독립 활동 (5주차 해금 · 사냥/먹이수급과 별도 슬롯)
+  fish_heist: {
+    icon: '🐟',
+    category: 'hunt',
+    color: '#3c859e',
+    desc: '시장 생선가게에 살금살금 잠입해 생선을 서리하는 대담한 한 수 (호기심↑ · 야생↑ · 유대↑ · 순응↓)',
+    minigamePool: ['fish_heist'],
+    unlockWeek: 5,
+  },
   patrol_clash: {
     icon: '⚔️',
     category: 'patrol',
@@ -181,6 +190,7 @@ export const SCHEDULE_ACTIVITIES = Object.freeze(
           moodDelta: bal.moodDelta,
           foodGain: bal.foodGain,
           minigamePool: meta.minigamePool || ['pet'],
+          unlockWeek: meta.unlockWeek || 1,
         },
       ];
     })
@@ -245,13 +255,23 @@ export function ensureScheduleSlots(state) {
   ) {
     state.scheduleSlots = DEFAULT_SCHEDULE_SLOTS.slice();
   }
+  // v4.8.1 — 아직 해금 전(5주차 미만) 생선가게 서리 칸이 들어 있으면 사냥/먹이수급으로 되돌린다
+  const wk = Number(state.week) || 1;
+  state.scheduleSlots = state.scheduleSlots.map((id) => {
+    const a = SCHEDULE_ACTIVITIES[id];
+    if (a && (Number(a.unlockWeek) || 1) > wk) return 'hunt_forage';
+    return id;
+  });
   return state.scheduleSlots;
 }
 
 export function setScheduleSlot(state, slotIndex, activityId) {
   if (!state) return false;
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= SCHEDULE_SLOT_COUNT) return false;
-  if (!SCHEDULE_ACTIVITIES[activityId]) return false;
+  const act = SCHEDULE_ACTIVITIES[activityId];
+  if (!act) return false;
+  // v4.8.1 — 생선가게 서리 활동은 5주차 해금(미니게임 해금 주차와 동일)
+  if ((Number(act.unlockWeek) || 1) > (Number(state.week) || 1)) return false;
   ensureScheduleSlots(state);
   state.scheduleSlots[slotIndex] = activityId;
   state.activePreset = matchPresetOf(state.scheduleSlots);

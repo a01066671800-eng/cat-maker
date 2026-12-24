@@ -66,6 +66,15 @@ export const BALANCE_ACTIVITIES_V31 = Object.freeze({
     moodDelta: 0,
     foodGain: 1,
   },
+  // v4.8.1 — '생선가게 서리'를 사냥/먹이수급에서 완전히 분리한 6번째 독립 스케줄 활동 (5주차 해금)
+  fish_heist: {
+    id: 'fish_heist',
+    label: '생선가게 서리',
+    statDeltas: { wild: 2, curiosity: 3, bond: 2, obedience: -2 }, // 호기심↑ · 야생↑ · 유대↑ · 순응↓
+    needsDelta: { full: 6 },
+    moodDelta: 2,
+    foodGain: 0,
+  },
   patrol_clash: {
     id: 'patrol_clash',
     label: '영역순찰 / 다툼',

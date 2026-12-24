@@ -184,6 +184,7 @@ export const STAT_ALIAS = Object.freeze({
 export const ACTIVITY_SLOT_ALIAS = Object.freeze({
   hunt: 'hunt_forage',
   hunt_forage: 'hunt_forage',
+  fish_heist: 'fish_heist', // v4.8.1 — 생선가게 서리 독립 활동
   patrol: 'patrol_clash',
   patrol_clash: 'patrol_clash',
   part_time: 'social_parttime',
@@ -199,6 +200,7 @@ export const ACTIVITY_SLOT_ALIAS = Object.freeze({
 
 export const ACTIVITY_SLOT_LABEL = Object.freeze({
   hunt_forage: '사냥 / 먹이수급',
+  fish_heist: '생선가게 서리', // v4.8.1 — 독립 활동
   patrol_clash: '영역순찰 / 다툼',
   social_parttime: '동네 인사',
   train_groom: '훈련 / 그루밍',
