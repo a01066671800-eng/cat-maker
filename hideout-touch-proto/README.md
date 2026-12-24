@@ -59,9 +59,11 @@
 - 스크린샷: `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/` (눈 수정: `01_기본대기_눈수정_390x844.png`, `03_궁디팡팡_눈수정_390x844.png`, `05b_눈깜빡임_크로스페이드_중간_390x844.png`)
 - 디버그 훅 `window.__hideout` (읽기 전용 스냅샷 + `zoneCenter(name)`, `setTrust(v)`, `setMood(v)`, `setBlink(v)`, `setTool(name)` 등 QA용).
 
-### 검증 결과 (2026-12-24)
-- `qa_local.py local` **40/40 PASS** — 390×844, 콘솔·페이지·HTTP 에러 0, 가로 오버플로 0, 이미지 15/15 로드
-  - 머리 골골송(purr 0.70·gain 0.208) / 등 만족(brush 포즈·purr 0.87) / 궁디 6연타(콤보 ×6, 스쿼시 sy 0.876·sx 1.077) / 배 낮은 신뢰(angry 즉시·shake 0.53·sulk 전환) / 눈키스(kissT 0.54→완료, blink 1.0, +친밀 5) / 낚싯대 덮치기(pounce·combo 1) / 츄르 핥기(licking·bites 2) / 배 높은 신뢰(발라당 love 1) / 부위 디버그('머리') / 음소거 / 졸기·잠깨기 / 오디오 running
+### 검증 결과 (2026-12-24, 기본 대기 눈 수정 후)
+- `qa_local.py local` **42/42 PASS** — 390×844, 콘솔·페이지·HTTP 에러 0, 가로 오버플로 0, 이미지 14/14 로드
+  - 기본 대기 = 원본 수채화 `calico_idle`(가짜 눈 `awake` 제거·`curious` 키 없음) / 머리 골골송(purr 0.72·gain 0.211) / 등 만족(brush 포즈·purr 0.88) / 궁디 6연타(콤보 ×6, 스쿼시 sy 0.876·sx 1.077) / 배 낮은 신뢰(angry 즉시·shake 0.49·sulk 전환) / 눈키스(kissT 1.36·blink 0.92→완료, +친밀 5) / 크로스페이드 중간(blink 0.70) / 낚싯대 덮치기(pounce·combo 1) / 츄르 핥기(licking·bites 2) / 배 높은 신뢰(발라당 love 1) / 부위 디버그('머리') / 음소거 / 졸기·잠깨기 / 오디오 running
 - `qa_viewports.py` **5/5 PASS** — 360×640 · 390×844 · 430×932 · 1280×900 데스크톱(460px 중앙) · 844×390 가로: 오버플로 0, 도구 클릭 가능, 고양이 화면 안
-- `qa_local.py live` **7/7 PASS** — https://a01066671800-eng.github.io/cat-maker/hideout-touch-proto/ (커밋 `f37e6bf`, 이미지 15/15, 콘솔/페이지/HTTP 에러 0, 라이브 쓰다듬기 purr 0.44)
-- 스크린샷 13장: `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/`
+- `qa_local.py live` **9/9 PASS** — https://a01066671800-eng.github.io/cat-maker/hideout-touch-proto/ (커밋 `4178f2e`, 이미지 14/14, 콘솔/페이지/HTTP 에러 0, 라이브 기본 대기 `calico_idle`, 궁디팡팡 ×6, 쓰다듬기 purr 0.56)
+- 라이브 에셋 확인: `assets/cat/calico_awake.webp` **404**, `calico_curious.webp` 404(중복 삭제), `calico_idle.webp` 200 (`cat_emo_curious@2x.webp` md5 5594eed2…)
+- 라이브 스크린샷: `01_기본대기_눈수정_390x844.png`, `03_궁디팡팡_눈수정_390x844.png` (+ 로컬 `05b_눈깜빡임_크로스페이드_중간_390x844.png`) — `/workspace/deliverables/아지트_교감_프로토타입_2026-12-24/live/
+
