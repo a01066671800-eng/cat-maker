@@ -1120,3 +1120,4 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 ### 5) 검증 (`tools/qa_v2_v450.py` · 390×844 · has_touch · DPR2 · 빈 localStorage)
 - **로컬 62/62 PASS** · 콘솔 error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 · 5주차+ 6.
 - 핵심 캡처(로컬): `deliverables/길냥이메이커_v4_5_검증_2026-12-24/local/` — `01_실행전_한줄보상비교_스케줄` · `02_시간초과_자동선택_결과한줄` · `03_잔여선택칸_이야기흐름` · `04_접힌이야기_정산모음` · `05_훈련_기지개_캡션수채화_일치` · `06_엔딩도감_25종_썸네일검증` (+ `_raw/` 선택 카드 비교·직접 플레이 시작 화면 비교·웅덩이 캡션·2단 폴백 · `qa_v450_result.json`).
+- **라이브 62/62 PASS** (`https://a01066671800-eng.github.io/cat-maker/v2/?v=450`, 커밋 `705b729`): console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 — 로컬과 동일 62항목 전부 통과. 라이브 캡처·결과: `deliverables/길냥이메이커_v4_5_검증_2026-12-24/live/` (동일 6장 + `_raw/` + `qa_v450_live_result.json`).
