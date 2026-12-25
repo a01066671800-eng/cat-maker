@@ -923,8 +923,10 @@ export function createAzitTouch(stage, deps = {}) {
     churu.x = clamp(p.x, 22, 390 - 22);
     churu.y = clamp(p.y, 110, catY() - 40);
     churu.fade = 1; churu.t = 0;
+    // v4.8.2 (S-1) — 새 터치는 새 시도: 이전 실패로 blocked 가 남아 재시도가 조용히 막히지 않게 되돌린다
+    churu.blocked = false;
     if (churu.empty) {
-      churu.bites = 0; churu.satisfied = false; churu.empty = false; churu.blocked = false; churu.lickT = 0;
+      churu.bites = 0; churu.satisfied = false; churu.empty = false; churu.lickT = 0; churu.feedRequested = false;
     }
     churu.licking = false;
   }
@@ -971,12 +973,14 @@ export function createAzitTouch(stage, deps = {}) {
         try { res = deps.requestChuruFeed ? deps.requestChuruFeed() : null; } catch (e) { res = null; }
         if (res && res.ok) {
           churu.feedRequested = true;
+          churu.blocked = false;
           if (res.bought) {
             say(`🍥 츄르 1개 샀어요 (−${res.price}🪙) — 달콤한 냄새!`);
-            try { deps.onStockChange && deps.onStockChange(); } catch (e) { /* 무시 */ }
           } else if (res.message) {
             say(res.message);
           }
+          // v4.8.2 (S-1) — 먹인 뒤 재고가 1개 줄므로 구매 여부와 무관하게 도구 라벨(🍥 츄르 ×N)을 동기화
+          try { deps.onStockChange && deps.onStockChange(); } catch (e) { /* 무시 */ }
         } else {
           churu.blocked = true;
           churu.licking = false;

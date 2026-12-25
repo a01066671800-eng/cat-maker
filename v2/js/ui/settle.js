@@ -189,6 +189,11 @@ export function openSettle(shell) {
         ? el('div', {
             class: 'town-tip v3-settle-upkeep',
             'data-settle-upkeep': String(upkeepDetail.totalCost),
+            'data-settle-upkeep-base': String(upkeepDetail.basicNetCost != null ? upkeepDetail.basicNetCost : ''),
+            'data-settle-upkeep-surplus': String(upkeepDetail.surplusCareCost != null ? upkeepDetail.surplusCareCost : ''),
+            'data-settle-upkeep-surplus-net': String(upkeepDetail.surplusNetCost != null ? upkeepDetail.surplusNetCost : ''),
+            'data-settle-upkeep-consumable': String(upkeepDetail.consumableCost != null ? upkeepDetail.consumableCost : ''),
+            'data-settle-upkeep-food-stock': String(upkeepDetail.foodStockDiscount != null ? upkeepDetail.foodStockDiscount : ''),
             text: `🏠 ${upkeepDetail.breakdownText}${ledger.feedRecover ? ` — 주간 사료 급여로 배부름 +${ledger.feedRecover}` : ''}${ledger.cleanRecover ? ` · 청결 +${ledger.cleanRecover}` : ''}`,
           })
         : null,

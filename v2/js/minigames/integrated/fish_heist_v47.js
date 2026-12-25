@@ -2161,6 +2161,8 @@ let countT = 0, countIdx = -1;
 
 function startCountdown() {
   if (G.mode !== 'title' && G.mode !== 'result') return;
+  // v4.8.2 — 키보드 Enter/Space 로 시작한 뒤 포커스가 숨은 버튼에 남아 게임 키 입력이 막히지 않게 포커스를 풀어 둔다
+  try { const ae = root.activeElement; if (ae && typeof ae.blur === 'function') ae.blur(); } catch (err) { /* 무시 */ }
   unlockAudio(); sndPress();
   input.down = false; input.id = null;
   elTitle.classList.add('hidden');
@@ -2814,17 +2816,28 @@ stage.addEventListener('contextmenu', (e) => e.preventDefault());
 docOn('gesturestart', (e) => e.preventDefault());
 
 // keyboard fallback (desktop)
+// v4.8.2 — Shadow DOM 안 버튼은 window 리스너에서 e.target 이 host 로 리타게팅된다(host 는 DIV).
+//          composedPath()[0](실제 포커스 원소) 기준으로 판별해야 포커스된 버튼의 Enter/Space 가 정상 동작(click)한다.
+function isKeyOnUiControl(e) {
+  const origin = (typeof e.composedPath === 'function' && e.composedPath()[0]) || e.target;
+  if (!origin) return false;
+  const el = origin.nodeType === 1 ? origin : origin.parentElement || null;
+  if (!el) return false;
+  if (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(String(el.tagName || '').toUpperCase())) return true;
+  if (typeof el.closest === 'function' && el.closest('button, input, select, textarea, a[href], [contenteditable="true"]')) return true;
+  return false;
+}
 winOn('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') {
-    if (e.target && e.target.tagName === 'BUTTON') return;
+    if (isKeyOnUiControl(e)) return;
     e.preventDefault();
     onPointerDown({ target: stage, pointerType: 'key', button: 0, pointerId: 99, clientX: cssW / 2, clientY: cssH * 0.62, preventDefault() {} });
   }
 });
 winOn('keyup', (e) => {
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') {
-    if (e.target && e.target.tagName === 'BUTTON') return;
+    if (isKeyOnUiControl(e)) return;
     onPointerUp({ pointerId: 99 });
   }
 });

@@ -1255,3 +1255,43 @@ v3.0 스케줄 육성의 밸런스 긴장감을 되살렸습니다. `APP_VERSION
 - 분리 회귀: 사냥/먹이수급 칸 직접 하기 → 선택 시트 0 · 🎯 사냥놀이 바로 마운트 → 그만두기 → 실행창 복귀.
 - v4.7 회귀: 1주차 버튼 4·도구 막대 숨김·touch-action manipulation / 주8 버튼 6·도구 3종·**CDP touch move 연속 쓰다듬기 → pointercancel 0 · stroke 1 · 머리 쓰다듬기 · 기분 80→86 · purr 0.406** / touch-action none.
 - v4.8 회귀: 2택 선택(실탭) → 결과 컷 `tier=great` · `👑 대성공!` · `가뿐 점프!` · 파티클 14 · `jump` → 1.5초 뒤 자동 종료 → 다음 칸 진행.
+
+## v4.8.2 (2026-12-25) — 🛠️ 알밤2호 마감 5건 (소규모 버그·문구) · 새 기능·화면·이미지 0
+
+알밤2호 비서가 올려 준 소규모 버그·문구 마감 5건(S-키보드 · S-1 · S-2 · S-3 · S-4)을 수정·검증·배포.
+`APP_VERSION = 'v4.8.2'` · `<title>길냥이 메이커 v4.8.2` · 캐시 쿼리 **`?v=482`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=482`.
+새 최상위 버튼·새 재화·새 화면 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 피클 내장 `images` 미사용 · 루트 `v12.1`·독립 프로토타입 무변경.
+
+### 1) 키보드 Enter — Shadow DOM 리타게팅 (`js/minigames/integrated/fish_heist_v47.js`)
+- window `keydown`/`keyup` 리스너에서 Shadow DOM 안 버튼의 `e.target` 은 host(DIV)로 리타게팅돼 `e.target.tagName === 'BUTTON'` 예외를 못 타고 `preventDefault()` → 포커스된 [서리 시작] 버튼의 Enter/Space 가 먹히지 않았다.
+- `isKeyOnUiControl(e)` 신설 — `(typeof e.composedPath === 'function' && e.composedPath()[0]) || e.target` 기준으로 `BUTTON/INPUT/SELECT/TEXTAREA`·`closest('button, input, select, textarea, a[href], [contenteditable]')` 판별 → UI 컨트롤 포커스 시 네이티브 클릭(Enter/Space) 허용.
+- `startCountdown()` 진입 시 `root.activeElement.blur()` — 키보드로 시작한 뒤 숨은 버튼에 포커스가 남아 게임 키 입력(Space/↑ 홀드)이 막히지 않게.
+
+### 2) S-1 돌봄 한도 소진 후 츄르 구매 선행 버그 (`js/ui/home.js` · `js/stage/azit_touch_v47.js`)
+- `azitRequestChuruFeed()`: 재고 0일 때 `e.buy('churu')`(12엽전 차감·재고 +1)를 먼저 실행 후 `e.care('churu')`가 `WEEKLY_CARE_LIMIT` 로 실패하던 순서 버그 → `evaluateCareAction('churu', ensureWeeklyCare(e.state))` 사전 검사로 **구매 전에 차단**(엽전 차감 0 · 재고 변화 0 · 한도 안내만). 예상 밖 실패 시 방금 산 츄르는 재고·엽전·지출 원장 환불 롤백.
+- `azit_touch_v47.js`: `churuStart()` 에서 새 터치마다 `churu.blocked = false`(같은 도구 재시도가 조용히 막히던 오작동 수정) · 먹인 뒤 구매 여부와 무관하게 `onStockChange()` 호출로 도구 라벨(`🍥 츄르 ×N`) 동기화.
+
+### 3) S-2 주간 결산 breakdown 분리 표기 (`js/core/economy_and_pacing_v31.js` · `js/ui/settle.js`)
+- `calcWeeklyUpkeep()` 의 `surplusCareCost`(보유 엽전 연동 자동 특식·장난감·소모품 지출)가 기본 식비와 한 줄에 합산돼 설명 없이 빠지던 문제 — **경제 공식·실제 차감 금액은 그대로**, `breakdownText` 만 분리:
+  `기본 주간 사료·돌봄비 -N엽전 · 사료 1개를 급여로 써서 식비 N엽전 절감 · 여유분 특식·장난감 자동지출(보유 엽전 비례) -N엽전 · 소모품 순환 -N엽전 · 합계 -N엽전`.
+- 분리 필드 `basicNetCost`/`surplusNetCost` 추가(합 invariant: basicNet + surplusNet + consumable === totalCost) · settle `.v3-settle-upkeep[data-settle-upkeep-base|surplus|surplus-net|consumable|food-stock]`.
+
+### 4) S-3 오타 `야성` → 표준 용어 `야생` (`js/stage/event_result_fx_v48.js` 외)
+- `STAT_KO_V48.wild: '야성'` → `'야생'`(결과 컷 뱃지 `-1 야생` 등).
+- 플레이어 능력치 문구 통일: `endings_rule.js` · `album_catalog.js` · `endings_data.js` · `tools/gen_data.py` 힌트의 `야성 275` → `야생 275`.
+- 스토리 문맥 유지(건드리지 않음): `legendary_encounter_data.js` 제목 `야성의 비기 전수받기`(같은 파일 보상 문구는 이미 `야생 +`) · `snack_recipes_data.js` 간식 이름 `야성 충전 닭가슴살 캣닢 져키`.
+
+### 5) S-4 그만두기 안내 문구 오류 (`js/core/pm_stage_runner_v40.js`)
+- `formatResultCompare()` — 미니게임 취소(`outcome.cancelled`)는 실제 자동 100% 지급인데 `등급: 아쉬움 → 실패(성장·엽전 0%)`로 표기되던 문제 → `outcome.cancelled` 분기로 `→ 그만둠 → 자동 진행(성장·엽전 100%) 실제: …` + 안내(그만둠은 실패가 아니라 자동 100% 결과) · `isFail=false` · `[data-result-cancelled]="1"` `[data-result-compare-grade]="그만둠"`.
+
+### 6) 변경 파일
+- 수정: `js/minigames/integrated/fish_heist_v47.js` · `js/ui/home.js` · `js/stage/azit_touch_v47.js` · `js/core/economy_and_pacing_v31.js` · `js/ui/settle.js` · `js/stage/event_result_fx_v48.js` · `js/core/pm_stage_runner_v40.js` · `js/core/endings_rule.js` · `js/data/album_catalog.js` · `js/data/endings_data.js` · `js/ui/minigame.js`(?v=482) · `js/ui/schedule_minigames_v42.js`(?v=482) · `js/core/version.js` · `index.html`(?v=482 · title) · `README.md` · `tools/gen_data.py`
+- 신규: `tools/qa_v2_v482.py`
+
+### 7) 검증 (`tools/qa_v2_v482.py` · 390×844 · has_touch · DPR2 · 빈 localStorage · 핵심 조작 전부 실제 `page.touchscreen.tap`/CDP touch/실제 keyboard)
+- **로컬 57/57 PASS** (`deliverables/길냥이메이커_v4_8_2_마감_2026-12-25/local/qa_v482_result.json`) · console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0 · 메인 버튼 1주차 4 / 5주차+ 6.
+- ① 생선가게 [서리 시작] 실탭 → 카운트다운 · 타이틀 버튼 포커스(host DIV 리타게팅 재현) + 실제 Enter → 카운트다운 진입 · Space 홀드 전진 회귀.
+- ② 아지트 돌봄 3/3 소진 + 츄르 재고 0 → 츄르 터치: 엽전 120 그대로 · 재고 0 · totalSpent 0 · `이번 주 돌봄을 마쳤어요. 다음 주에 또 만나요` 안내 · 같은 도구 재시도 안내 재표시 · 재고 1개 정상 먹이 라벨 `츄르 ×1`→`츄르` 동기화 · CDP touch 드래그 `pointercancel 0` 회귀.
+- ③ 주간 결산 `기본 주간 사료·돌봄비 0엽전 · … · 여유분 특식·장난감 자동지출(보유 엽전 비례) -16엽전 · 소모품 순환 -6엽전 · 합계 -22엽전` == 원장 `주간 사료·돌봄비 -22` (ledgerOk=1 diff=0) · 52주×엽전 1,476케이스 합 invariant.
+- ④ 결과 컷 뱃지 `-1 야생` · `야성` 0 · buildResultBadgesV48 단위 `-1 야생`.
+- ⑤ 그만두기 → `그만둠 → 자동 진행(성장·엽전 100%) 실제: 야생 +1 · 순응 -1 · 호기심 +1 · 엽전 +2 · 사료 +1` · 엔진 실반영 야생 150→151 · 엽전 120→122 · 결산 칸도 100% 성공.

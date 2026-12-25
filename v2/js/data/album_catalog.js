@@ -507,7 +507,7 @@ export const ALBUM_CATALOG = [
     "kind": "엔딩",
     "title": "아빠냥이의 비밀",
     "diary": "노을 진 옥상에서, 멀리서 지켜보던 아빠냥이가 마침내 다가와 코를 맞댔다.",
-    "hint": "20·38주차 복선 + 높은 야성과 호기심",
+    "hint": "20·38주차 복선 + 높은 야생과 호기심",
     "cond": {
       "ending": "hidden_dad"
     }

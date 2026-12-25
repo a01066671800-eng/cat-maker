@@ -91,9 +91,10 @@ const CAT_CUT_V48 = Object.freeze({
   miss: 'angry',
 });
 
+// v4.8.2 (S-3) — 능력치 표준 용어 '야생'(STAT_LABEL.wild)으로 통일(결과 컷 뱃지 '−1 야생')
 const STAT_KO_V48 = Object.freeze({
   obedience: '순응',
-  wild: '야성',
+  wild: '야생',
   curiosity: '호기심',
   bond: '유대',
   stamina: '체력',
@@ -153,7 +154,7 @@ export function shortQuoteV48(text, max = 30) {
 
 /**
  * 실제 반영된 결과(entry)에서 뱃지 목록을 만든다.
- *  · appliedStats(+6 야성 등) · 엽전(+4 엽전) · 사료 · 기분 · 배부름/청결/건강 · 체력 · 앨범 조각
+ *  · appliedStats(+6 야생 등) · 엽전(+4 엽전) · 사료 · 기분 · 배부름/청결/건강 · 체력 · 앨범 조각
  *  · entry 가 없으면 slot.rewards × outcome.mult 로 폴백
  */
 export function buildResultBadgesV48(entry, outcome, slot) {

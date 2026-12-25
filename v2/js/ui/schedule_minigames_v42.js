@@ -718,7 +718,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       resolve({ cancelled: true, kind: gameKey });
     }
 
-    import(`${meta.module}?v=481`)
+    import(`${meta.module}?v=482`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);

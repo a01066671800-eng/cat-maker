@@ -668,11 +668,18 @@ function formatResultCompare(res) {
   const plan = slot.directText || slot.planText || '';
   const rawMult = res.rewardMultiplier == null ? 1 : Number(res.rewardMultiplier);
   const mult = Number.isFinite(rawMult) ? rawMult : 1;
-  const isFail = mult <= 0 || ['아쉬움', '실패'].includes(String(gradeNorm));
+  // v4.8.2 (S-4) — 미니게임을 '그만두기'로 닫은 경우(cancelled)는 실패가 아니라 자동 진행과 같은 100% 지급이다.
+  //   outcome.grade 가 '아쉬움'으로 넘어와 '등급: 아쉬움 → 실패(성장·엽전 0%)'로 잘못 표기되던 문제 수정.
+  const cancelled = !!outcome.cancelled;
+  const isFail = !cancelled && (mult <= 0 || ['아쉬움', '실패'].includes(String(gradeNorm)));
   const summary = formatActualSummary(res);
   const expectLabel = slot.v42Choice ? '알맞은 선택 보너스 기준' : '직접 130% 성공 기준';
-  const text = `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 등급: ${gradeLabel} → ${isFail ? '실패(성장·엽전 0%) 실제:' : '실제:'} ${summary || '변경 없음'}`;
+  const pct = Math.round(mult * 100);
+  const text = cancelled
+    ? `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 그만둠 → 자동 진행(성장·엽전 ${pct}%) 실제: ${summary || '변경 없음'}`
+    : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 등급: ${gradeLabel} → ${isFail ? '실패(성장·엽전 0%) 실제:' : '실제:'} ${summary || '변경 없음'}`;
   const notes = [];
+  if (cancelled) notes.push(`그만둠은 실패가 아니라 자동 진행과 같은 ${pct}% 결과(직접 130% 보너스 없음)`);
   if (extra.length) notes.push(`예고에 없던 항목 ${extra.join(' · ')}은(는) 미니게임 자체 보상`);
   if (tradeoff.length) notes.push(`${tradeoff.join(' · ')}은(는) 사냥·순찰 활동 고유의 트레이드오프(등급과 무관하게 유지)`);
   return { text, note: notes.length ? `※ ${notes.join(' / ')}` : '' };
@@ -1854,7 +1861,9 @@ export function openPmStageRunner(options = {}) {
     const cmp = formatResultCompare(res);
     if (cmp) {
       lastCompareEl.hidden = false;
-      lastCompareEl.dataset.resultCompareGrade = String((res.manualOutcome && res.manualOutcome.grade) || '');
+      const cmpCancelled = !!(res.manualOutcome && res.manualOutcome.cancelled);
+      lastCompareEl.dataset.resultCompareGrade = cmpCancelled ? '그만둠' : String((res.manualOutcome && res.manualOutcome.grade) || '');
+      lastCompareEl.dataset.resultCancelled = cmpCancelled ? '1' : '0';
       lastCompareEl.textContent = '';
       const main = document.createElement('div');
       main.textContent = cmp.text;

@@ -71,7 +71,17 @@
 //            · ☰ 메뉴 > 손맛 놀이 목록 맨 위 전용 카드(1탭 즉시 실행 · 5주차 전 잠금 표시) · stats·코인·생활 델타·테마·FX·무대 프로필·수채화(사냥 재사용)·결산 라벨 연결
 //          · QA: 결과 오버레이 visibility:hidden 상태 confirmVisible/againVisible 오탐 수정 · 실제 page.touchscreen.tap 으로 전 과정 검증
 //          · 캐시 버스팅 ?v=481 · 타이틀 길냥이 메이커 v4.8.1
+// v4.8.2 — 알밤2호 마감 5건(소규모 버그·문구) · 새 기능/화면/이미지 0
+//          · S-키보드: 생선가게 window keydown/keyup 이 Shadow DOM 리타게팅된 e.target(host DIV) 때문에 포커스된 버튼의 Enter/Space 를 가로채던 문제
+//            → composedPath()[0] 기준 isKeyOnUiControl() 판별로 버튼·입력 포커스 시 네이티브 클릭(시작 버튼 Enter) 허용
+//          · S-1: 아지트 츄르 돌봄 한도 소진 후 재고 0이면 e.buy('churu')를 먼저 실행해 12엽전 차감·재고 +1 후 care('churu')가 실패하던 순서 버그
+//            → evaluateCareAction 사전 검사 후 구매 · 예외 실패 시 환불 롤백 · churu.blocked 재시도 차단 해제 · 먹인 뒤 라벨(🍥 츄르 ×N) 항상 동기화
+//          · S-2: 주간 결산 breakdown 에서 기본 주간 사료·돌봄비와 '여유분 특식·장난감 자동지출(보유 엽전 비례)'을 분리 표기 + 합계 = 원장 차감액
+//            (calcWeeklyUpkeep 공식·실제 차감액 불변 · 문구만 분리 · settle data-settle-upkeep-* 속성)
+//          · S-3: 결과 컷 뱃지 '야성' → 표준 용어 '야생'(STAT_KO_V48) + 엔딩·앨범 힌트의 능력치 표기 '야생' 통일(스토리 제목/간식 이름은 유지)
+//          · S-4: 미니게임 그만두기(outcome.cancelled) 안내가 '등급: 아쉬움 → 실패(성장·엽전 0%)'로 잘못 표기 → '그만둠 → 자동 진행(성장·엽전 100%)'
+//          · 캐시 버스팅 ?v=482 · 타이틀 길냥이 메이커 v4.8.2
 // 출시 빌드 표기 — 화면 곳곳에 이 버전을 보여 준다.
-export const APP_VERSION = 'v4.8.1';
+export const APP_VERSION = 'v4.8.2';
 export const APP_VERSION_LABEL = `길냥이 메이커 ${APP_VERSION}`;
 export default APP_VERSION;

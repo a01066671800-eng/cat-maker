@@ -9,7 +9,7 @@ import { openMinigamePicker } from './minigame.js';
 import { openScheduleModal } from './schedule_ui.js';
 import { openCareSheet } from './care_sheet_ui.js';
 import { openMenuDrawer } from './menu_drawer_ui.js';
-import { CARE_ACTIONS, getCareSheetState } from '../core/care_rules.js';
+import { CARE_ACTIONS, getCareSheetState, ensureWeeklyCare, evaluateCareAction } from '../core/care_rules.js';
 import { PACING_RULES } from '../core/pacing_and_gates.js';
 import { getShopDisplayList, getItemPrice } from '../core/shop_single_source.js';
 import { openShop } from './shop.js';
@@ -306,6 +306,17 @@ export function mountHome(shell, root) {
   /** 츄르 1통 먹이기 — 기존 돌봄 churu 경로(주간 한도·재고 소진·부족 시 엽전 직접 구매 → totalSpent 원장) */
   function azitRequestChuruFeed() {
     ensureAzitTouchState();
+    // v4.8.2 (S-1) — 돌봄 한도(주 3회)·가능 여부를 **구매보다 먼저** 검사한다.
+    //   예전에는 재고 0일 때 e.buy('churu')를 먼저 실행해 12엽전 차감·재고 +1 후 e.care('churu')가 WEEKLY_CARE_LIMIT 로 실패했다.
+    let verdict = null;
+    try { verdict = evaluateCareAction('churu', ensureWeeklyCare(e.state)); } catch (err) { verdict = null; }
+    if (verdict && verdict.allowed === false) {
+      return {
+        ok: false,
+        reason: verdict.reason || 'WEEKLY_CARE_LIMIT',
+        message: verdict.message || '이번 주 돌봄을 마쳤어요 — 다음 주에 또 줘요',
+      };
+    }
     const stock = Number(e.state.inventory.churu || 0);
     let bought = false;
     let price = 0;
@@ -325,6 +336,16 @@ export function mountHome(shell, root) {
     try { careRes = e.care('churu'); } catch (err) { careRes = null; }
     if (!careRes || !careRes.ok) {
       const r = careRes && careRes.reason;
+      // 사전 검사 뒤라도 예상 밖 실패가 나면 방금 산 츄르는 되돌려 엽전·재고가 어긋나지 않게 한다
+      if (bought) {
+        try {
+          e.state.inventory.churu = Math.max(0, Number(e.state.inventory.churu || 0) - 1);
+          e.state.coins = (Number(e.state.coins) || 0) + price;
+          e.state.totalSpent = Math.max(0, (Number(e.state.totalSpent) || 0) - price);
+          e.state.weekSpent = Math.max(0, (Number(e.state.weekSpent) || 0) - price);
+          if (typeof e.save === 'function') e.save();
+        } catch (err) { /* 무시 */ }
+      }
       const msg = r === 'WEEKLY_CARE_LIMIT'
         ? (careRes.message || '이번 주 돌봄을 다 마쳤어요 — 다음 주에 또 줘요')
         : r === 'NO_CHURU' ? '간식이 없어요' : '지금은 먹일 수 없어요';

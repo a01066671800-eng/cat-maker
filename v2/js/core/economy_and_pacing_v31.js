@@ -96,6 +96,14 @@ export function calcWeeklyUpkeep(state = {}) {
   const foodStockDiscount = dryFoodStock > 0 ? Math.min(ECONOMY_CONFIG.foodStockDiscount, feedBaseCost) : 0;
   const totalCost = Math.max(0, feedBaseCost - foodStockDiscount + consumableCost);
 
+  // v4.8.2 (S-2) — 문구 분리용: 기본 사료·돌봄비와 보유 엽전 연동 자동지출(surplusCareCost)의 실제 부담액.
+  //   계산 공식·차감액은 그대로 두고 breakdownText 에서만 나누어 보여 준다(사료 1개 할인은 기본 식비부터 상계).
+  const basicGrossCost = baseFeedCost + seasonalCareCost - territoryDiscount;
+  let discountLeft = foodStockDiscount;
+  const basicNetCost = Math.max(0, basicGrossCost - discountLeft);
+  discountLeft = Math.max(0, discountLeft - basicGrossCost);
+  const surplusNetCost = Math.max(0, surplusCareCost - discountLeft);
+
   return {
     week,
     season,
@@ -105,14 +113,18 @@ export function calcWeeklyUpkeep(state = {}) {
     territoryDiscount,
     foodStockDiscount,
     consumableCost,
+    basicNetCost,
+    surplusNetCost,
     totalCost,
     breakdownText: (() => {
       // v4.3.2 — "-0엽전 (사료 1개 급여로 -4)" 처럼 어색하게 보이지 않게 자연스러운 문구로
-      const feedNet = Math.max(0, feedBaseCost - foodStockDiscount);
+      // v4.8.2 (S-2) — 기본 주간 사료·돌봄비와 여유분 특식·장난감 자동지출(보유 엽전 비례)을 분리 표기 · 합계 = 원장 차감액
       const segs = [];
-      segs.push(feedNet > 0 ? `주간 사료·돌봄비 -${feedNet}엽전` : '주간 사료·돌봄비 0엽전');
+      segs.push(basicNetCost > 0 ? `기본 주간 사료·돌봄비 -${basicNetCost}엽전` : '기본 주간 사료·돌봄비 0엽전');
       if (foodStockDiscount) segs.push(`사료 1개를 급여로 써서 식비 ${foodStockDiscount}엽전 절감`);
+      if (surplusNetCost > 0) segs.push(`여유분 특식·장난감 자동지출(보유 엽전 비례) -${surplusNetCost}엽전`);
       if (consumableCost) segs.push(`소모품 순환 -${consumableCost}엽전`);
+      segs.push(`합계 -${totalCost}엽전`);
       return segs.join(' · ');
     })(),
   };
