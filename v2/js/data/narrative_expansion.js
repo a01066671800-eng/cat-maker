@@ -80,7 +80,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
             label: "구석 처마 아래로 옮겨 담요 조각을 깔아 둔다",
             setFlag: "SHELTER_BUILT_EARLY",
             reply:
-              "작은 입구만 남기고 아늑하게 정리했다. 당장 제가 쉬기에도, 다른 작은 녀석들이 몸을 녹이기에도 충분하다.",
+              "작은 입구만 남기고 아늑하게 정리했다. 당장 자기가 쉬기에도, 다른 작은 녀석들이 몸을 녹이기에도 충분하다.",
             emotion: "proud",
             statDelta: { curiosity: 5, bond: 4, stamina: 4 }
           },
