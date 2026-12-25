@@ -247,7 +247,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   const sfxVol = (e.state.settings && e.state.settings.sfxVolume) || 80;
   // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
   Promise.all([
-    import(`${modulePath}?v=482`),
+    import(`${modulePath}?v=483`),
     playCountdown(layer, { stepMs: 450, goMs: 300 }),
   ])
     .then(([mod]) => {

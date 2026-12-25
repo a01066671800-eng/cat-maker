@@ -362,7 +362,7 @@ export function mountHome(shell, root) {
     try { res = e.care('play_toy'); } catch (err) { res = null; }
     if (!res || !res.ok) {
       const msg = res && res.reason === 'WEEKLY_CARE_LIMIT'
-        ? (res.message || '이번 주 놀이는 다 했어요 — 다음 주에 또 놀자!')
+        ? (res.message || '이번 주 놀이는 다 했어요 — 다음 주에 또 놀아 주세요!')
         : '지금은 놀아줄 수 없어요';
       return { ok: false, reason: (res && res.reason) || 'CARE_FAIL', message: msg };
     }

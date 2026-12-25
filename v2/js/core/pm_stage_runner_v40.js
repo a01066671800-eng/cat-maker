@@ -92,7 +92,7 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     motions: ['run', 'pounce', 'hop'],
     fx: 'hunt',
     zzz: false,
-    lines: ['냄새가 나… 풀숲에 맛있는 먹이가 있어!', '슥— 덮쳤다! 오늘 사냥 성공!', '냠냠… 오늘 몫은 내 거야!']
+    lines: ['냄새가 난다… 풀숲에 맛있는 먹이가 있는 모양이다.', '슥— 덮쳤다! 오늘 사냥에 성공한 것 같다.', '냠냠… 오늘 몫을 차지한 모양이다.']
   },
   patrol_clash: {
     pose: 'angry',
@@ -101,7 +101,7 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     motions: ['prowl', 'pounce', 'prowl'],
     fx: 'patrol',
     zzz: false,
-    lines: ['이 골목은 내 영역이야. 긴장해!', '하악! 영역 사수 완료!', '어슬렁… 내 냄새로 표시 완료!']
+    lines: ['이 골목은 제 영역이라는 눈치다. 잔뜩 긴장하고 있다.', '하악! 영역을 지켜 낸 모양이다.', '어슬렁… 자기 냄새로 표시를 마친 모양이다.']
   },
   train_groom: {
     pose: 'jump',
@@ -110,7 +110,7 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     motions: ['hop', 'hop', 'hop'],
     fx: 'train',
     zzz: false,
-    lines: ['빗질 좋아! 폴짝폴짝 기분 좋아~', '반짝반짝 단정한 고양이 완성!', '한 번 더 폴짝! 오늘도 뽀송뽀송~']
+    lines: ['빗질이 좋은 모양이다. 폴짝폴짝 기분이 좋아 보인다.', '반짝반짝 단정한 고양이가 됐다.', '한 번 더 폴짝! 오늘도 뽀송뽀송한 모양이다.']
   },
   social_parttime: {
     pose: 'happy',
@@ -119,7 +119,7 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     motions: ['hop', 'hop', 'hop'],
     fx: 'social',
     zzz: false,
-    lines: ['안녕하세요! 오늘도 심부름 도와드릴게요~', '칭찬 받았다! 엽전도 챙겼어!', '또 만나요! 내일도 놀러올게요~']
+    lines: ['사람들에게 고개를 숙이며 인사하는 모양이다. 오늘도 심부름을 도와드린다.', '칭찬을 받고 엽전도 챙긴 모양이다.', '또 만나자는 듯 꼬리를 흔들며 다음 만남을 기약한다.']
   },
   rest_walk: {
     pose: 'sleepy',
@@ -128,7 +128,7 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     motions: ['rest', 'rest', 'hop'],
     fx: 'rest',
     zzz: true,
-    lines: ['처마 그늘은 포근해… 조금만 쉴게…', '쿨쿨… 꿈에서도 생선 냄새~', '스르르… 꿈나라로 출발~']
+    lines: ['처마 그늘이 포근한 모양이다. 배를 깔고 느긋하게 쉰다.', '쿨쿨… 꿈에서도 생선 냄새가 나는 모양이다.', '스르르… 꿈나라로 떠나는 눈치다.']
   },
   // v4.8.1 — 생선가게 서리 독립 활동 프로필
   fish_heist: {
@@ -138,7 +138,7 @@ export const ACTIVITY_STAGE_PROFILES = Object.freeze({
     motions: ['prowl', 'pounce', 'hop'],
     fx: 'hunt',
     zzz: false,
-    lines: ['생선 냄새 솔솔… 살금살금 다가가 볼까?', '슥— 사장님 몰래 생선 서리 성공!', '냠냠… 오늘 저녁은 생선 잔치다!']
+    lines: ['생선 냄새가 솔솔… 살금살금 다가가는 눈치다.', '슥— 사장님 몰래 생선 서리에 성공한 모양이다.', '냠냠… 오늘 저녁은 생선 잔치인 모양이다.']
   }
 });
 

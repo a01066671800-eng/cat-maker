@@ -136,7 +136,7 @@ export function mount(container, ctx) {
       rippleRadius = 8;
     } else if (state === 'biting' && stateTimer <= 0) {
       streak = 0;
-      statusText = '놓쳤다냥… 다음 입질을 기다리자!';
+      statusText = '놓친 모양이다… 다음 입질을 기다리자!';
       feedbackColor = '#7d6c5d';
       state = 'waiting';
       stateTimer = 800 + Math.random() * 900;

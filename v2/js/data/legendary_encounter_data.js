@@ -15,9 +15,9 @@ export const LEGENDARY_ENCOUNTERS = {
     intro:
       '담장 위 그림자가 스르륵 움직이더니, 흉터가 훈장처럼 남은 은빛 털의 노장 고양이가 내려다본다. 골목의 전설이라 불리는 [은빛 갈기]다.',
     greeting:
-      '흠… 아직 솜털도 덜 마른 녀석이 꽤 눈빛이 살아 있군. 네 각오나 정성을 보여준다면, 내가 평생 길 위에서 익힌 비기를 하나 내어 주지.',
+      '흠… 아직 솜털도 덜 마른 녀석이 꽤 눈빛이 살아 있는 모양이다. 각오나 정성을 보여준다면, 평생 길 위에서 익힌 비기를 하나 내어 주겠다는 눈치다.',
     leaveLine:
-      '아직은 때가 아닌가 보군. 살아남아라, 꼬마야. 언젠가 이 골목 끝에서 다시 보자.',
+      '아직은 때가 아닌 모양이다. 살아남으라고 이르는 듯, 언젠가 이 골목 끝에서 다시 보자는 눈치다.',
     choices: [
       {
         id: 'wild_secret',
@@ -31,7 +31,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '야생 +50, 순응 -20',
         desc: '은빛 갈기에게 사냥감의 맛을 대접하고, 거친 골목에서 살아남는 야생의 비기를 전수받습니다.',
         reply:
-          '크르릉… 제법이군. 발톱을 세우는 법과 바람을 읽는 법을 잊지 마라. 이제 누구도 널 얕보지 못할 거다.',
+          '크르릉… 제법이라는 눈치다. 발톱을 세우는 법과 바람을 읽는 법을 잊지 말라고 이르는 듯하다. 이제 누구도 얕보지 못할 것이다.',
         apply(state) {
           const d = LEGENDARY_ENCOUNTER_DELTAS.silver_mane;
           state.stats.wild = clampStat((state.stats.wild ?? 0) + d.wild);
@@ -51,7 +51,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '체력 가득 회복 & 순응·호기심 +15 (체력 상한은 100 고정)',
         desc: '물러서지 않고 당당히 맞선 뒤, 은빛 갈기의 가혹하지만 따뜻한 특별 훈련을 따라 합니다.',
         reply:
-          '하하, 겁먹지 않고 버텨 냈구나! 그 튼튼한 심장과 다리라면 어떤 계절이 와도 쓰러지지 않을 게다.',
+          '하하, 겁먹지 않고 버텨 냈다고 흐뭇해하는 모양이다! 그 튼튼한 심장과 다리라면 어떤 계절이 와도 쓰러지지 않을 것이다.',
         apply(state) {
           // v2.3 — 체력은 0~100 을 벗어나지 않는다(101~120 표시 방지). 대신 체력을 가득 채우고 순응·호기심을 올려 준다
           state.maxStamina = 100;
@@ -73,7 +73,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '순응 ↔ 야생 수치 맞바꾸기',
         desc: '은빛 갈기의 깊은 호박색 눈동자를 오래 들여다보며 내면의 성향을 정반대로 뒤집습니다.',
         reply:
-          '너 안에 잠들어 있던 다른 얼굴이 깨어났군. 어떤 길을 걷든 스스로 고른 운명이라면 후회는 없을 테지.',
+          '안에 잠들어 있던 다른 얼굴이 깨어난 모양이다. 어떤 길을 걷든 스스로 고른 운명이라면 후회는 없을 것이다.',
         apply(state) {
           const prevO = state.stats.obedience ?? 0;
           const prevW = state.stats.wild ?? 0;
@@ -96,9 +96,9 @@ export const LEGENDARY_ENCOUNTERS = {
     intro:
       '부드러운 실크 스카프와 금빛 하네스를 차려입은 하얀 장모종 고양이 [벨라]가 우아하게 걸어와 고개를 갸웃한다.',
     greeting:
-      '어머, 참 반짝이는 눈을 가진 아이네. 오늘 산책 기분이 아주 좋으니, 정중히 인사해 준다면 특별한 비법이나 선물을 나누어 줄게.',
+      '어머, 참 반짝이는 눈을 가진 아이인 모양이다. 오늘 산책 기분이 아주 좋으니, 정중히 인사해 준다면 특별한 비법이나 선물을 나누어 주겠다는 눈치다.',
     leaveLine:
-      '그래, 바쁜 걸음이구나. 다음에 또 햇살 좋은 오후에 만나자꾸나.',
+      '그래, 바쁜 걸음인 모양이다. 다음에 또 햇살 좋은 오후에 만나자는 눈치다.',
     choices: [
       {
         id: 'noble_etiquette',
@@ -112,7 +112,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '순응 +50, 야생 -20',
         desc: '꼬리를 가지런히 말고 앞발을 모으는 귀족 집냥이만의 사랑받는 비법을 전수받습니다.',
         reply:
-          '호호, 참 총명하구나! 그 미소와 인사법이면 어느 골목 단골이라도 마음을 열 수밖에 없을 거야.',
+          '호호, 참 총명하다고 칭찬하는 모양이다! 그 미소와 인사법이면 어느 골목 단골이라도 마음을 열 수밖에 없을 것이다.',
         apply(state) {
           const d = LEGENDARY_ENCOUNTER_DELTAS.bella;
           state.stats.obedience = clampStat((state.stats.obedience ?? 0) + d.obedience);
@@ -132,7 +132,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '유대 +50, 기분 +30',
         desc: '소박한 정성을 건네자 벨라가 실크 스카프에 배어 있던 은은한 향기와 온기를 나누어 줍니다.',
         reply:
-          '마음이 참 따뜻한 아이네. 이 포근한 기운이 네 곁의 단골들에게도 고스란히 전해질 거야.',
+          '마음이 참 따뜻한 아이인 모양이다. 이 포근한 기운이 곁의 단골들에게도 고스란히 전해질 것이다.',
         apply(state) {
           state.stats.bond = clampStat((state.stats.bond ?? 0) + 50);
           state.mood = clampStat((state.mood ?? 50) + 30, 100);
@@ -151,7 +151,7 @@ export const LEGENDARY_ENCOUNTERS = {
         effectSummary: '배부름 100 & 4주간 사료비 0엽전',
         desc: '벨라가 자신의 비밀 창고에 보관해 둔 최고급 수입 사료 꾸러미를 통 크게 나누어 줍니다.',
         reply:
-          '잘 먹는 모습이 보기 좋구나. 한 달쯤은 배고플 일 없이 든든하게 지내렴!',
+          '잘 먹는 모습이 보기 좋다는 눈치다. 한 달쯤은 배고플 일 없이 든든하게 지내라는 모양이다!',
         apply(state) {
           // v2 상태 — 배부름 게이지(needs.full) 100 + 4주간 사료비 0엽전(freeFoodWeeks)
           if (state.needs) state.needs.full = 100;

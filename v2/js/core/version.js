@@ -81,7 +81,15 @@
 //          · S-3: 결과 컷 뱃지 '야성' → 표준 용어 '야생'(STAT_KO_V48) + 엔딩·앨범 힌트의 능력치 표기 '야생' 통일(스토리 제목/간식 이름은 유지)
 //          · S-4: 미니게임 그만두기(outcome.cancelled) 안내가 '등급: 아쉬움 → 실패(성장·엽전 0%)'로 잘못 표기 → '그만둠 → 자동 진행(성장·엽전 100%)'
 //          · 캐시 버스팅 ?v=482 · 타이틀 길냥이 메이커 v4.8.2
+// v4.8.3 — 고양이 1인칭 한국어 대사 전면 제거 → 3인칭 관찰자 묘사 개편 (대선님 실플레이 피드백: "고양이가 말은 안했으면 좋겠어")
+//          · 아지트 교감(azit_touch_v47 LINES·쳐다보기·츄르 등) · 활동 진행 한 줄(pm_stage_runner_v40 6종) · 자동진행 2택 상황 대사·결과 인용(schedule_minigames_v42 stageLines/reply) ·
+//            결과 컷 도장(event_result_fx_v48 2건) · 아지트 반응 대사 70종(azit_lines 30 + narrative_expansion 40) · 소품 반응 18종·수첩 일기 36종(prop_reactions_diary_data)
+//          · 엔딩 에필로그 고양이 한마디 26종(ending_epilogues_data catComment) · 날씨 특별 대사 6종(weather_events_data specialLine) · 에필로그 대화 8종(post_ending_data)
+//          · 컷신 고양이 대사 2줄(cutscene_data) · 전설 조우(은빛 갈기·벨라) · 라이벌 고양이·타이틀전 라이벌 멘트 · 졸업 선배 고양이 한마디 · 아기 1주차 대사 · 숨은 상인 멘트 · 수채화 캡션
+//          · 모든 고양이 대사를 '~모양이다/~눈치다/~것 같다/~보인다/~한다'의 담백한 3인칭 관찰자 묘사로 교체. 비언어 울음·효과음(야옹~·골골골·하악!·챱챱 등)은 유지
+//          · 사람 NPC 대사(생선가게 사장님·할머니·아이·빵집 주인·단골 이웃 등)·시스템 안내·UI·보상 문구는 그대로 유지. 새 기능/화면/메뉴/이미지 0
+//          · 캐시 버스팅 ?v=483 · 타이틀 길냥이 메이커 v4.8.3
 // 출시 빌드 표기 — 화면 곳곳에 이 버전을 보여 준다.
-export const APP_VERSION = 'v4.8.2';
+export const APP_VERSION = 'v4.8.3';
 export const APP_VERSION_LABEL = `길냥이 메이커 ${APP_VERSION}`;
 export default APP_VERSION;

@@ -129,9 +129,9 @@ export const HARVEST_SEASONS_V41 = Object.freeze({
     title: '봄 길냥이 타이틀전 · 벚꽃 무대',
     intro: '벚꽃 잎이 흩날리는 골목 광장에 동네 고양이들이 모여 타이틀을 노립니다.',
     rivals: Object.freeze([
-      Object.freeze({ id: 'spr_r1', name: '꽃님', sprite: 'calico', pose: 'happy', power: 44, line: '봄바람처럼 가볍게 이겨 볼까?' }),
-      Object.freeze({ id: 'spr_r2', name: '개나리', sprite: 'cheese', pose: 'jump', power: 40, line: '노란 꽃처럼 활짝 웃어 줄게!' }),
-      Object.freeze({ id: 'spr_r3', name: '진달래', sprite: 'white', pose: 'happy', power: 36, line: '차분하게 실력을 보여 줄게요.' }),
+      Object.freeze({ id: 'spr_r1', name: '꽃님', sprite: 'calico', pose: 'happy', power: 44, line: '봄바람처럼 가볍게 이겨 보겠다는 눈치다.' }),
+      Object.freeze({ id: 'spr_r2', name: '개나리', sprite: 'cheese', pose: 'jump', power: 40, line: '노란 꽃처럼 활짝 웃어 주겠다는 모양이다!' }),
+      Object.freeze({ id: 'spr_r3', name: '진달래', sprite: 'white', pose: 'happy', power: 36, line: '차분하게 실력을 보여 주겠다는 눈치다.' }),
     ]),
   }),
   summer: Object.freeze({
@@ -141,9 +141,9 @@ export const HARVEST_SEASONS_V41 = Object.freeze({
     title: '여름 길냥이 타이틀전 · 불꽃 무대',
     intro: '바닷바람이 부는 여름 밤, 불꽃 아래에서 타이틀전이 열립니다.',
     rivals: Object.freeze([
-      Object.freeze({ id: 'sum_r1', name: '태풍', sprite: 'tabby', pose: 'hunt', power: 55, line: '이 더위를 버텨 낼 수 있겠어?' }),
-      Object.freeze({ id: 'sum_r2', name: '파도', sprite: 'tuxedo', pose: 'jump', power: 51, line: '파도처럼 밀려오는 기세를 보여 주지!' }),
-      Object.freeze({ id: 'sum_r3', name: '해바라기', sprite: 'cheese', pose: 'happy', power: 47, line: '햇살처럼 환하게 웃어 볼게!' }),
+      Object.freeze({ id: 'sum_r1', name: '태풍', sprite: 'tabby', pose: 'hunt', power: 55, line: '이 더위를 버텨 낼 수 있겠느냐고 묻는 듯하다.' }),
+      Object.freeze({ id: 'sum_r2', name: '파도', sprite: 'tuxedo', pose: 'jump', power: 51, line: '파도처럼 밀려오는 기세를 보여 주겠다는 모양이다!' }),
+      Object.freeze({ id: 'sum_r3', name: '해바라기', sprite: 'cheese', pose: 'happy', power: 47, line: '햇살처럼 환하게 웃어 보겠다는 눈치다!' }),
     ]),
   }),
   autumn: Object.freeze({
@@ -153,9 +153,9 @@ export const HARVEST_SEASONS_V41 = Object.freeze({
     title: '가을 길냥이 타이틀전 · 달맞이 무대',
     intro: '한옥 기와 위로 보름달이 떠오르고, 낙엽이 타이틀전 무대를 물들입니다.',
     rivals: Object.freeze([
-      Object.freeze({ id: 'aut_r1', name: '단풍 신사', sprite: 'tuxedo', pose: 'angry', power: 64, line: '가을은 예절과 실력의 계절이지.' }),
-      Object.freeze({ id: 'aut_r2', name: '갈대', sprite: 'brown', pose: 'hunt', power: 60, line: '바람을 가르는 발놀림을 보여 주마!' }),
-      Object.freeze({ id: 'aut_r3', name: '밤송이', sprite: 'black', pose: 'happy', power: 56, line: '조용히 실력으로 증명하지.' }),
+      Object.freeze({ id: 'aut_r1', name: '단풍 신사', sprite: 'tuxedo', pose: 'angry', power: 64, line: '가을은 예절과 실력의 계절이라고 이르는 모양이다.' }),
+      Object.freeze({ id: 'aut_r2', name: '갈대', sprite: 'brown', pose: 'hunt', power: 60, line: '바람을 가르는 발놀림을 보여 주겠다는 눈치다!' }),
+      Object.freeze({ id: 'aut_r3', name: '밤송이', sprite: 'black', pose: 'happy', power: 56, line: '조용히 실력으로 증명하겠다는 모양이다.' }),
     ]),
   }),
   winter: Object.freeze({
@@ -165,9 +165,9 @@ export const HARVEST_SEASONS_V41 = Object.freeze({
     title: '겨울 길냥이 타이틀전 · 첫눈 무대',
     intro: '첫눈이 소복이 쌓인 광장에서 한 해의 마지막 타이틀전이 열립니다.',
     rivals: Object.freeze([
-      Object.freeze({ id: 'win_r1', name: '백설 대장', sprite: 'white', pose: 'angry', power: 72, line: '눈보라도 이겨 낸 실력을 보여 주마!' }),
-      Object.freeze({ id: 'win_r2', name: '눈꽃', sprite: 'calico', pose: 'sleepy', power: 68, line: '포근한 실력으로 승부할게요.' }),
-      Object.freeze({ id: 'win_r3', name: '동글', sprite: 'brown', pose: 'happy', power: 64, line: '겨울엔 역시 든든한 체력이지!' }),
+      Object.freeze({ id: 'win_r1', name: '백설 대장', sprite: 'white', pose: 'angry', power: 72, line: '눈보라도 이겨 낸 실력을 보여 주겠다는 눈치다!' }),
+      Object.freeze({ id: 'win_r2', name: '눈꽃', sprite: 'calico', pose: 'sleepy', power: 68, line: '포근한 실력으로 승부하겠다는 모양이다.' }),
+      Object.freeze({ id: 'win_r3', name: '동글', sprite: 'brown', pose: 'happy', power: 64, line: '겨울엔 역시 든든한 체력이라는 눈치다!' }),
     ]),
   }),
 });

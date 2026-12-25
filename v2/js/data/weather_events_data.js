@@ -47,7 +47,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['pine_leaf'],
       note: '사람이 적은 골목에서 떨어진 솔잎이나 따뜻한 구석 자리를 찾기 쉽습니다.',
     },
-    specialLine: '으슬으슬 춥네… 오늘은 아지트 담요 방석이 제일 좋겠어.',
+    specialLine: '으슬으슬 춥다… 오늘은 아지트 담요 방석이 제일 좋겠다는 눈치다.',
   },
   {
     id: 'after_spring_rain',
@@ -67,7 +67,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['catnip_leaf', 'clover'],
       note: '비 온 뒤 돋아난 새순과 행운의 네 잎 클로버 발견 확률이 올라갑니다.',
     },
-    specialLine: '공기가 달콤해! 웅덩이에 비친 구름 보면서 산책하러 나가자!',
+    specialLine: '공기가 달콤하다! 웅덩이에 비친 구름을 보며 산책하러 나가고 싶은 모양이다!',
   },
   {
     id: 'summer_tropical_night',
@@ -87,7 +87,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['sea_glass', 'mint_ice'],
       note: '시원한 밤바다 방파제나 편의점 앞 야간 산책 보상이 늘어납니다.',
     },
-    specialLine: '헥… 바닥이 너무 뜨거워. 시원한 물이랑 그늘 자리 좀 챙겨 줄래?',
+    specialLine: '헥… 바닥이 너무 뜨거운 모양이다. 시원한 물이랑 그늘 자리를 챙겨 주기를 바라는 눈치다.',
   },
   {
     id: 'rainbow_afternoon',
@@ -108,7 +108,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['blue_marble', 'pink_shell'],
       note: '모든 탐험 보상 코인이 크게 증가하고 희귀 스냅·선물 등장 확률이 높아집니다.',
     },
-    specialLine: '저기 하늘 좀 봐! 무지개 끝까지 같이 달려가면 좋은 일이 생길 것 같아!',
+    specialLine: '저기 하늘에 무지개가 떴다! 무지개 끝까지 같이 달려가면 좋은 일이 생길 것 같다!',
   },
   {
     id: 'autumn_typhoon_eve',
@@ -129,7 +129,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['red_maple', 'dried_anchovy'],
       note: '바람에 날려 온 희귀 낙엽과 단골 NPC의 비상 간식 선물을 얻기 쉽습니다.',
     },
-    specialLine: '바람 소리가 심상치 않아… 처마 밑 자리 잘 잡고 오늘 밤은 꼭 붙어 있자.',
+    specialLine: '바람 소리가 심상치 않은 모양이다… 처마 밑 자리를 잘 잡고 오늘 밤은 꼭 붙어 있자는 눈치다.',
   },
   {
     id: 'winter_heavy_snow',
@@ -150,7 +150,7 @@ export const SPECIAL_WEATHERS = [
       bonusIngredients: ['warm_sweet_potato', 'pine_leaf'],
       note: '눈 위 첫 발자국 이벤트와 따뜻한 겨울 간식 재료 획득 확률이 상승합니다.',
     },
-    specialLine: '눈송이가 코끝에 닿았어! 발자국 도장 찍으러 잠깐만 나갔다 올까?',
+    specialLine: '눈송이가 코끝에 닿은 모양이다! 발자국 도장을 찍으러 잠깐 나갔다 올 생각인 눈치다.',
   },
 ];
 

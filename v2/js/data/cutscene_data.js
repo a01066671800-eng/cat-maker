@@ -172,7 +172,7 @@ export const CUTSCENE_DATA = {
         bg: "cs05_cut1",
         art: "father_secret",
         speaker: "어른 고양이(아빠냥이)",
-        text: "……잘 자랐구나. (큰 흉터가 남은 얼굴로 조용히 고개를 끄덕이며, 네 목덜미를 한 번 핥아 준다.) 그가 남기고 갔던 청동 방울은 버림의 흔적이 아니었다. 어린 네가 더 좋은 세상을 만나길 바랐던 마지막 선물이었던 것이다.",
+        text: "……잘 자랐다는 눈빛이다. (큰 흉터가 남은 얼굴로 조용히 고개를 끄덕이며, 네 목덜미를 한 번 핥아 준다.) 그가 남기고 갔던 청동 방울은 버림의 흔적이 아니었다. 어린 네가 더 좋은 세상을 만나길 바랐던 마지막 선물이었던 것이다.",
         expression: "hidden",
         effects: { fade: "white_flash", shake: "none", bgm: "bgm_emotional_peak", sfx: "sfx_soft_chime" }
       },
@@ -215,7 +215,7 @@ export const CUTSCENE_DATA = {
         cut: 3,
         bg: "cs06_cut3",
         speaker: "{CAT_NAME}",
-        text: "냐아~ (맑고 깊은 눈망울로 너를 바라보며, 꼬리를 부드럽게 감아 올린다.) 우리가 함께 걸어온 1년의 기록. 이제, 너와 나의 이야기가 마지막 페이지에 새겨질 시간이다.",
+        text: "냐아~ (맑고 깊은 눈망울로 너를 바라보며, 꼬리를 부드럽게 감아 올린다.) 함께 걸어온 1년의 기록. 이제, 너와 나의 이야기가 마지막 페이지에 새겨질 시간인 모양이다.",
         expression: "emotional",
         effects: { fade: "out_slow", shake: "none", bgm: "bgm_finale_orchestra", sfx: "sfx_ending_chime" }
       }

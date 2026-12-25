@@ -69,13 +69,13 @@ export const STAGE_ART_ENTRIES_V44 = Object.freeze([
   /* ---- 영역 순찰 patrol (8) ---- */
   entry('patrol', 'patrol_01_wall_watch', [], '기와 담장 위에 올라 골목 구석구석을 살핀다'),
   entry('patrol', 'patrol_02_newcomer_standoff', ['autumn'], '새로 온 고양이와 담장 앞에서 팽팽한 기 싸움'),
-  entry('patrol', 'patrol_03_roof_sunset', ['autumn'], '노을진 지붕 위, 내 영역을 한눈에 내려다본다'),
+  entry('patrol', 'patrol_03_roof_sunset', ['autumn'], '노을진 지붕 위, 제 영역을 한눈에 내려다본다'),
   // v4.5 — train_puddle_step(빗물 웅덩이 뛰어넘기) 고정 그림과도 어울리게 활동 중립 문구로 정리
   entry('patrol', 'patrol_04_rainy_patrol', ['summer'], '빗물 웅덩이를 가볍게 뛰어넘어 젖은 골목을 지난다'),
   entry('patrol', 'patrol_05_lantern_night', ['winter'], '홍등이 켜진 야시장 골목, 밤 순찰은 지금부터'),
-  entry('patrol', 'patrol_06_scent_mark', ['autumn'], '돌기둥에 냄새를 남기며 내 영역을 표시한다'),
+  entry('patrol', 'patrol_06_scent_mark', ['autumn'], '돌기둥에 냄새를 남기며 제 영역을 표시한다'),
   entry('patrol', 'patrol_07_dog_alert', ['spring'], '멀리서 들린 개소리에 담장 위로 몸을 낮춰 경계'),
-  entry('patrol', 'patrol_08_boss_pride', ['summer'], '내 영역 최고 자리에서 여유롭게 영역을 과시한다'),
+  entry('patrol', 'patrol_08_boss_pride', ['summer'], '제 영역 최고 자리에서 여유롭게 영역을 과시한다'),
 
   /* ---- 동네 인사 social (10) — 2택 상황 선택 social_01~10 과 1:1 (v4.5: 그림에 맞춰 캡션·문구 정합) ---- */
   entry('social', 'social_01_fish_box', ['spring'], '생선가게 할머니가 무거운 생선 상자를 들고 계세요.'),
@@ -95,7 +95,7 @@ export const STAGE_ART_ENTRIES_V44 = Object.freeze([
   entry('train', 'train_03_call_name', ['summer'], '방울 소리를 듣고 이름을 부르면 폴짝 달려오기!'),
   entry('train', 'train_04_high_jump', ['autumn'], '담장을 훌쩍 뛰어넘는 점프 연습에 한창이다'),
   entry('train', 'train_05_claw_control', ['summer'], '마루 발톱 긁개 앞에서 앞발 쓰는 법을 익힌다'),
-  entry('train', 'train_06_mirror_pose', ['summer'], '물동이에 비친 내 모습을 보며 당당한 자세 연습'),
+  entry('train', 'train_06_mirror_pose', ['summer'], '물동이에 비친 제 모습을 보며 당당한 자세 연습'),
   entry('train', 'train_07_string_dodge', ['spring'], '굴러오는 실타래를 가볍게 뛰어 넘어 본다'),
   entry('train', 'train_08_quiet_sit', ['winter'], '밥그릇 앞에서도 얌전히 기다리는 예절 연습 중'),
 

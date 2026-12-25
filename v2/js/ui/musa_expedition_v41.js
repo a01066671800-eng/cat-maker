@@ -446,7 +446,7 @@ export function openMusaExpedition(shell, options = {}) {
     }
     return el('div', { class: 'musa-panel', 'data-musa-merchant-panel': '1' }, [
       el('h4', { class: 'mp-title', text: '🛒 숨은 상인' }),
-      el('p', { class: 'mp-text', text: `“골목에서만 만나는 특별 할인이다옹. 지갑에 ${wallet}🪙 있군요.”` }),
+      el('p', { class: 'mp-text', text: `“골목에서만 만나는 특별 할인이란다. 지갑에 ${wallet}🪙 있군요.”` }),
       list,
       el('button', {
         type: 'button',

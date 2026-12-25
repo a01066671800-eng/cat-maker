@@ -29,14 +29,14 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "all",
     trigger: "recall",
     mood: "nostalgic",
-    line: "처음 골목길 박스에서 덜덜 떨던 날이 엊그제 같은데, 어느새 이 아지트가 세상에서 제일 안전한 집이 되었네."
+    line: "처음 골목길 박스에서 덜덜 떨던 날이 엊그제 같은데, 어느새 이 아지트가 세상에서 제일 안전한 집이 된 모양이다."
   },
   {
     id: "EPI_03",
     endingCategory: "all",
     trigger: "idle",
     mood: "calm",
-    line: "이제는 달력을 넘기지 않아도 괜찮아. 처마 끝에 들어온 오후 햇살만큼이나 느긋하게 쉬어도 되는 시간이다."
+    line: "이제는 달력을 넘기지 않아도 괜찮은 모양이다. 처마 끝에 들어온 오후 햇살만큼이나 느긋하게 쉬어도 되는 시간이다."
   },
   {
     id: "EPI_04",
@@ -50,7 +50,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "bond",
     trigger: "recall",
     mood: "warm",
-    line: "비 오던 날 편의점 파라솔 밑에서 같이 떨던 기억, 아직도 선명해. 그때부터 내 세상은 이 골목의 단골들 중심으로 돌기 시작했거든."
+    line: "비 오던 날 편의점 파라솔 밑에서 같이 떨던 기억이 아직도 선명한 모양이다. 그때부터 제 세상은 이 골목의 단골들 중심으로 돌기 시작했다."
   },
   {
     id: "EPI_06",
@@ -64,7 +64,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "wild",
     trigger: "recall",
     mood: "proud",
-    line: "기와지붕 끝에서 동네 전체를 내려다보던 바람의 맛! 비록 아지트로 돌아와도 그 당당한 기백은 여전히 눈빛에 살아 있다."
+    line: "기와지붕 끝에서 동네 전체를 내려다보던 바람의 맛을 기억하는 눈치다! 아지트로 돌아와도 그 당당한 기백은 여전히 눈빛에 살아 있다."
   },
   {
     id: "EPI_08",
@@ -78,7 +78,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "curiosity",
     trigger: "recall",
     mood: "curious",
-    line: "한옥 찻집 장독대 뒤, 바닷가 방파제 끝, 뒷산 정자까지… 우리가 함께 밟았던 동네의 모든 비밀이 아직도 반짝인다."
+    line: "한옥 찻집 장독대 뒤, 바닷가 방파제 끝, 뒷산 정자까지… 함께 밟아 온 동네의 모든 비밀이 아직도 반짝인다."
   },
   {
     id: "EPI_10",
@@ -106,14 +106,14 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "all",
     trigger: "recall",
     mood: "warm",
-    line: "동네 게시판에 올라오던 소문들 기억나? 다들 우리를 '동네 최고의 콤비'라고 불렀던 게 괜히 뿌듯하다."
+    line: "동네 게시판에 올라오던 소문들이 기억나는 모양이다. 다들 둘을 '동네 최고의 콤비'라고 불렀던 게 괜히 뿌듯하다."
   },
   {
     id: "EPI_14",
     endingCategory: "all",
     trigger: "idle",
     mood: "dreamy",
-    line: "가끔은 또 다른 계절, 또 다른 골목에서 처음 만나는 꿈을 꾸기도 해. 하지만 어떤 시작이든 결국 너를 만나겠지."
+    line: "가끔은 또 다른 계절, 또 다른 골목에서 처음 만나는 꿈을 꾸기도 하는 모양이다. 하지만 어떤 시작이든 결국 곁으로 돌아올 거라 여긴다."
   },
   {
     id: "EPI_15",
@@ -127,7 +127,7 @@ export const EPILOGUE_DIALOGUES = [
     endingCategory: "all",
     trigger: "recall",
     mood: "hopeful",
-    line: "우리의 1년은 멋진 마침표를 찍었지만, 원한다면 언제든 첫 만남의 봄날로 다시 여행을 떠날 수 있어!"
+    line: "1년의 시간은 멋진 마침표를 찍었지만, 원한다면 언제든 첫 만남의 봄날로 다시 여행을 떠날 수 있는 모양이다!"
   }
 ];
 
