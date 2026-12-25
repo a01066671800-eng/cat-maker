@@ -200,7 +200,7 @@ export const STORY_EVENT_CHAINS = [
             label: "당당히 담장 꼭대기에 올라 골목의 새 대장이 되었음을 알린다",
             setFlag: "ALLEY_KING_CROWNED",
             reply:
-              "우렁찬 야옹 소리가 골목 끝까지 울려 퍼졌다. 이제 이 동네의 바람과 지붕은 모두 내 것이다.",
+              "우렁찬 야옹 소리가 골목 끝까지 울려 퍼졌다. 이제 이 동네의 바람과 지붕은 모두 제 것이라는 눈치다.",
             emotion: "majestic",
             statDelta: { wild: 15, curiosity: 5 }
           }

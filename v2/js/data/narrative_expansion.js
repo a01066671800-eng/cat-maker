@@ -80,7 +80,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
             label: "구석 처마 아래로 옮겨 담요 조각을 깔아 둔다",
             setFlag: "SHELTER_BUILT_EARLY",
             reply:
-              "작은 입구만 남기고 아늑하게 정리했다. 당장 내가 쉬기에도, 다른 작은 녀석들이 몸을 녹이기에도 충분하다.",
+              "작은 입구만 남기고 아늑하게 정리했다. 당장 제가 쉬기에도, 다른 작은 녀석들이 몸을 녹이기에도 충분하다.",
             emotion: "proud",
             statDelta: { curiosity: 5, bond: 4, stamina: 4 }
           },
@@ -247,7 +247,7 @@ export const STORY_EVENT_CHAINS_EXTRA = [
             label: "지붕 위에서 조용히 귀를 기울이다 밤길 순찰을 이어간다",
             setFlag: "MUSICIAN_ROOF_LISTENER",
             reply:
-              "가까이 가지 않아도 그 노래가 잘 자랐다는 건 알겠다. 나도 나만의 속도로 1년을 잘 걸어왔으니까.",
+              "가까이 가지 않아도 그 노래가 잘 자랐다는 건 알겠다. 자신도 자신만의 속도로 1년을 잘 걸어왔으니까.",
             emotion: "serene",
             statDelta: { wild: 6, curiosity: 5 }
           }
