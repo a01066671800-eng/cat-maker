@@ -10,32 +10,63 @@
   'use strict';
 
   /* ======================= 데이터 ======================= */
+  /* v2: 패 종류 24종 — 고양이 7품종 얼굴 + 기존 수채화 소품·먹이·사냥감·장난감·생활 소품 17종.
+     모두 v2_rebuild/assets(또는 기존 assets_v2)의 실제 수채화 원본만 크롭·리사이즈 (덧그림 0). */
   const TYPES = [
-    { id: 'cheese',  name: '치즈',   tint: '#E8912A', bg: '#FFE2B3', img: 'assets/tiles/cheese.webp' },
-    { id: 'black',   name: '까망이', tint: '#6E5BA8', bg: '#D8D0F2', img: 'assets/tiles/black.webp' },
-    { id: 'calico',  name: '삼색이', tint: '#DD6A4E', bg: '#FFD6C6', img: 'assets/tiles/calico.webp' },
-    { id: 'tuxedo',  name: '턱시도', tint: '#2D8C86', bg: '#C2E8E3', img: 'assets/tiles/tuxedo.webp' },
-    { id: 'white',   name: '흰둥이', tint: '#3E82C9', bg: '#D3E7FB', img: 'assets/tiles/white.webp' },
-    { id: 'tabby',   name: '태비',   tint: '#6A8C35', bg: '#DCE9B9', img: 'assets/tiles/tabby.webp' },
-    { id: 'brown',   name: '갈색',   tint: '#8A5426', bg: '#EAD0AE', img: 'assets/tiles/brown.webp' },
-    { id: 'churu',   name: '츄르',   tint: '#D4447A', bg: '#FFDCE9', img: 'assets/tiles/churu.webp' },
-    { id: 'lamp',    name: '한지등', tint: '#B88714', bg: '#FFF0BF', img: 'assets/tiles/lamp.webp' },
-    { id: 'crucian', name: '붕어',   tint: '#3B7FA0', bg: '#D6EDF5', img: 'assets/tiles/crucian.webp' },
-    { id: 'carp',    name: '황금잉어', tint: '#C97A12', bg: '#FFE6B8', img: 'assets/tiles/carp.webp' },
+    // ① 길냥이 7품종 (v1 그대로 — v2_rebuild sprites happy 머리 크롭)
+    { id: 'cheese',    name: '치즈',    tint: '#E8912A', bg: '#FFE2B3', img: 'assets/tiles/cheese.webp' },
+    { id: 'black',     name: '까망이',  tint: '#6E5BA8', bg: '#D8D0F2', img: 'assets/tiles/black.webp' },
+    { id: 'calico',    name: '삼색이',  tint: '#DD6A4E', bg: '#FFD6C6', img: 'assets/tiles/calico.webp' },
+    { id: 'tuxedo',    name: '턱시도',  tint: '#2D8C86', bg: '#C2E8E3', img: 'assets/tiles/tuxedo.webp' },
+    { id: 'white',     name: '흰둥이',  tint: '#3E82C9', bg: '#D3E7FB', img: 'assets/tiles/white.webp' },
+    { id: 'tabby',     name: '태비',    tint: '#6A8C35', bg: '#DCE9B9', img: 'assets/tiles/tabby.webp' },
+    { id: 'brown',     name: '갈색',    tint: '#8A5426', bg: '#EAD0AE', img: 'assets/tiles/brown.webp' },
+    // ② v1부터 있던 소품 4종
+    { id: 'churu',     name: '츄르',    tint: '#D4447A', bg: '#FFDCE9', img: 'assets/tiles/churu.webp' },
+    { id: 'lamp',      name: '한지등',  tint: '#B88714', bg: '#FFF0BF', img: 'assets/tiles/lamp.webp' },
+    { id: 'crucian',   name: '붕어',    tint: '#3B7FA0', bg: '#D6EDF5', img: 'assets/tiles/crucian.webp' },
+    { id: 'carp',      name: '황금잉어', tint: '#C97A12', bg: '#FFE6B8', img: 'assets/tiles/carp.webp' },
+    // ③ v2 신규 — 사냥감·벌레·들짐승 (v2_rebuild minigames/hunt + azit_props)
+    { id: 'sparrow',   name: '참새',    tint: '#8F7048', bg: '#F1E4D0', img: 'assets/tiles/sparrow.webp' },
+    { id: 'mouse',     name: '쥐',      tint: '#8E6F78', bg: '#EFE1E4', img: 'assets/tiles/mouse.webp' },
+    { id: 'grasshopper', name: '메뚜기', tint: '#4E8E2A', bg: '#E1F1C6', img: 'assets/tiles/grasshopper.webp' },
+    { id: 'bug',       name: '풍뎅이',  tint: '#A62B2B', bg: '#F9D5D0', img: 'assets/tiles/bug.webp' },
+    { id: 'toad',      name: '두꺼비',  tint: '#673A9E', bg: '#E5D3F6', img: 'assets/tiles/toad.webp' },
+    { id: 'catgrass',  name: '캣그라스', tint: '#2F7D52', bg: '#D0EEDB', img: 'assets/tiles/catgrass.webp' },
+    { id: 'cloudbed',  name: '구름방석', tint: '#C08B72', bg: '#FDEBDF', img: 'assets/tiles/cloudbed.webp' },
+    // ④ v2 신규 — 장난감·생활 소품 (기존 assets_v2 아이템 수채화)
+    { id: 'yarn',      name: '털실',    tint: '#B23A9A', bg: '#F6D6F0', img: 'assets/tiles/yarn.webp' },
+    { id: 'umbrella',  name: '우산',    tint: '#3D66BC', bg: '#D7E1FA', img: 'assets/tiles/umbrella.webp' },
+    { id: 'collar',    name: '목걸이',  tint: '#B53028', bg: '#FAD2CA', img: 'assets/tiles/collar.webp' },
+    { id: 'box',       name: '종이박스', tint: '#9A6C37', bg: '#F2E1C5', img: 'assets/tiles/box.webp' },
+    { id: 'blanket',   name: '담요',    tint: '#D2A51E', bg: '#FFF1C2', img: 'assets/tiles/blanket.webp' },
+    { id: 'stove',     name: '난로',    tint: '#463D36', bg: '#E3D9CE', img: 'assets/tiles/stove.webp' },
   ];
   const TYPE_IX = {};
   TYPES.forEach((t, i) => { TYPE_IX[t.id] = i; });
 
+  /* v2 난이도 곡선 — 같은 패는 최대 4장(2쌍). 신규 패는 대부분 딱 2장(1쌍)뿐! 같은 패 6장은 완전 제거.
+     double: 4장(2쌍) / single: 2장(1쌍) — 단계마다 4장 패가 줄고 2장 패·종류 수가 늘어난다.
+     초기 배치 조건: 인접(바로 붙은) 같은 패 ≤ maxAdjacent, 처음 이을 수 있는 쌍 minAvail~maxAvail, 100% 풀이보장. */
   const STAGES = [
-    { no: 1, name: '입문', cols: 6, rows: 8,  time: 150, shuffleMax: 3,
-      types: ['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown', 'churu'] },
-    { no: 2, name: '산책', cols: 6, rows: 10, time: 200, shuffleMax: 3,
-      types: ['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown', 'churu', 'lamp', 'crucian'] },
-    { no: 3, name: '도전', cols: 8, rows: 10, time: 240, shuffleMax: 3,
-      types: ['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown', 'churu', 'lamp', 'carp'] },
+    { no: 1, name: '입문', cols: 6, rows: 8,  time: 180, shuffleMax: 3, minAvail: 2, maxAvail: 5, maxAdjacent: 1,
+      double: ['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown', 'churu'],
+      single: ['lamp', 'crucian', 'carp', 'sparrow', 'mouse', 'grasshopper', 'bug', 'toad'] },
+    { no: 2, name: '산책', cols: 6, rows: 10, time: 240, shuffleMax: 3, minAvail: 2, maxAvail: 6, maxAdjacent: 1,
+      double: ['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown', 'churu', 'lamp', 'crucian'],
+      single: ['carp', 'sparrow', 'mouse', 'grasshopper', 'bug', 'toad', 'catgrass', 'cloudbed', 'yarn', 'umbrella'] },
+    { no: 3, name: '도전', cols: 8, rows: 10, time: 300, shuffleMax: 3, minAvail: 2, maxAvail: 7, maxAdjacent: 2,
+      double: ['cheese', 'black', 'calico', 'tuxedo', 'white', 'tabby', 'brown', 'churu', 'lamp', 'crucian', 'carp', 'sparrow', 'mouse', 'grasshopper', 'bug', 'toad'],
+      single: ['catgrass', 'cloudbed', 'yarn', 'umbrella', 'collar', 'box', 'blanket', 'stove'] },
   ];
+  STAGES.forEach((st) => {
+    st.types = st.double.concat(st.single);
+    st.pairs = st.double.length * 2 + st.single.length;
+    st.tiles = st.pairs * 2;
+  });
 
-  const COMBO_WINDOW = 4.5;   // 초 — 이 안에 다음 매칭을 하면 콤보 유지
+  const COMBO_WINDOW = 5.0;   // 초 — v2: 패가 많아진 만큼 여유 있게 (v1 4.5 → 5.0) 이 안에 다음 매칭을 하면 콤보 유지
+  const LS_PREFIX = 'catSichuan.v2.';   // v2 최고 기록·단계 선택은 v1 키(catSichuan.best / catSichuan.stage)와 분리
   const M = 10;               // boardWrap 여백(px) — 경로선이 보드 바깥을 지날 공간
   const LANE = 5.5;           // 외곽 통로 선의 보드 가장자리 밖 거리(px)
   const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -181,35 +212,103 @@
     return null;
   }
 
-  /** 그리디로 실제 한 쌍씩 지워 끝까지 비워지는지 — 성공하면 그 자체가 풀이 증명 */
-  function verifySolvable(grid, R, C, rng) {
+  const SOLUTIONS = new WeakMap();   // 검증된 제거 순서(풀이 증명) — 보드 배열 객체 → [{a,b}, ...]
+
+  /** 그리디로 실제 한 쌍씩 지워 끝까지 비워 보며, 성공하면 제거 순서(풀이 증명)를 반환 · 실패 시 null */
+  function greedySolve(grid, R, C, rng) {
     const g = grid.map((row) => row.slice());
+    const seq = [];
     let n = 0;
     for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) if (g[r][c] !== -1) n++;
     let guard = 0;
     while (n > 0) {
-      if (++guard > 5000) return false;
+      if (++guard > 5000) return null;
       const pr = findAnyPair(g, R, C, rng);
-      if (!pr) return false;
+      if (!pr) return null;
       g[pr.a.r][pr.a.c] = -1; g[pr.b.r][pr.b.c] = -1;
+      seq.push({ a: { r: pr.a.r, c: pr.a.c }, b: { r: pr.b.r, c: pr.b.c } });
       n -= 2;
     }
-    return true;
+    return seq;
   }
 
+  /** v2: 한 번의 무작위 그리디 순서에 기대지 않고 tries번 다른 순서로 완주를 시도한다
+   *  (패가 24종으로 늘어나 한 순서로는 막힐 수 있어서 — 한 번이라도 끝까지 비우면 그 순서가 풀이 증명). */
+  function findSolution(grid, R, C, rng, tries) {
+    const k = tries || 1;
+    for (let i = 0; i < k; i++) { const seq = greedySolve(grid, R, C, rng); if (seq) return seq; }
+    return null;
+  }
+  function verifySolvable(grid, R, C, rng, tries) { return !!findSolution(grid, R, C, rng, tries); }
+
+  /** selfTest 전용 — 제거 순서를 한 수씩 되짚어 '같은 종류 · findPath 경로 존재(≤2꺾임)'를 확인하고 전부 비워지는지 검증 */
+  function validateSolution(grid, R, C, seq) {
+    if (!seq) return false;
+    const g = grid.map((row) => row.slice());
+    let n = 0;
+    for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) if (g[r][c] !== -1) n++;
+    for (const st of seq) {
+      if (!st || !st.a || !st.b) return false;
+      const v = g[st.a.r] && g[st.a.r][st.a.c];
+      if (v == null || v === -1 || v !== g[st.b.r][st.b.c]) return false;
+      if (!findPath(g, R, C, st.a, st.b)) return false;
+      g[st.a.r][st.a.c] = -1; g[st.b.r][st.b.c] = -1;
+      n -= 2;
+    }
+    return n === 0;
+  }
+
+  /** v2: 단계 로스터대로 타일 목록 생성 — double(4장=2쌍) + single(2장=1쌍). 같은 패 6장 이상 없음 */
+  function buildTileBag(stage) {
+    const list = [];
+    for (const id of stage.double) { const t = TYPE_IX[id]; list.push(t, t, t, t); }
+    for (const id of stage.single) { const t = TYPE_IX[id]; list.push(t, t); }
+    return list;
+  }
+
+  /** 바로 옆(상하좌우 인접)에 같은 패가 붙은 쌍의 수 — v2 난이도 검증용 */
+  function countAdjacentPairs(grid, R, C) {
+    let n = 0;
+    for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) {
+      const t = grid[r][c]; if (t === -1) continue;
+      if (c < C && grid[r][c + 1] === t) n++;
+      if (r < R && grid[r + 1][c] === t) n++;
+    }
+    return n;
+  }
+
+  /**
+   * v2 보드 생성: 무작위 배치 중 아래 3조건을 모두 만족하는 첫 판을 채택.
+   *  1) 바로 붙은 같은 패(인접 쌍) ≤ stage.maxAdjacent  (0~2쌍 이하)
+   *  2) 처음 이을 수 있는 쌍 stage.minAvail ~ stage.maxAvail  (0쌍 교착 금지 · 너무 쉽지도 않게)
+   *  3) 그리디 완주 검증(verifySolvable) 통과 — 100% 풀이 보장
+   * 조건을 만족하는 판은 수백 번 중 몇 %라 넉넉히 시도하고, 그래도 없으면 풀이보장만으로 안전망 반환.
+   */
   function generateGrid(stage, rng) {
     const R = stage.rows, C = stage.cols;
-    const types = stage.types.map((id) => TYPE_IX[id]);
-    const total = R * C, pairs = total / 2;
-    const list = [];
-    const base = Math.floor(pairs / types.length), rem = pairs % types.length;
-    types.forEach((t, i) => { const p = base + (i < rem ? 1 : 0); for (let k = 0; k < p; k++) list.push(t, t); });
-    for (let attempt = 0; attempt < 800; attempt++) {
+    const list = buildTileBag(stage);
+    const ma = stage.maxAdjacent != null ? stage.maxAdjacent : 2;
+    const lo = stage.minAvail != null ? stage.minAvail : 1;
+    const hi = stage.maxAvail != null ? stage.maxAvail : 999;
+    for (let attempt = 0; attempt < 1800; attempt++) {
       shuffleArr(list, rng);
       const g = emptyGrid(R, C);
       let k = 0;
       for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) g[r][c] = list[k++];
-      if (verifySolvable(g, R, C, rng)) return g;
+      if (countAdjacentPairs(g, R, C) > ma) continue;
+      const avail = countAvailablePairs(g, R, C);
+      if (avail < lo || avail > hi) continue;
+      const sol = findSolution(g, R, C, rng, 4);
+      if (sol) { SOLUTIONS.set(g, sol); return g; }
+    }
+    // 안전망: 엄격 조건을 못 찾는 드문 경우에도 풀이보장 + 최소 1쌍은 반드시 지킨다
+    for (let attempt = 0; attempt < 600; attempt++) {
+      shuffleArr(list, rng);
+      const g = emptyGrid(R, C);
+      let k = 0;
+      for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) g[r][c] = list[k++];
+      const sol = findSolution(g, R, C, rng, 4);
+      if (sol && countAvailablePairs(g, R, C) >= 1) { SOLUTIONS.set(g, sol); return g; }
     }
     return null;
   }
@@ -227,7 +326,9 @@
       if (!changed) continue;
       const g = grid.map((row) => row.slice());
       pos.forEach((p, i) => { g[p.r][p.c] = types[i]; });
-      if (!verifySolvable(g, R, C, rng)) continue;
+      const sol = findSolution(g, R, C, rng, 3);
+      if (!sol) continue;
+      SOLUTIONS.set(g, sol);
       const changes = pos.map((p, i) => ({ r: p.r, c: p.c, type: types[i] }));
       return { grid: g, changes };
     }
@@ -447,9 +548,9 @@
   let tileEls = [];          // [rows+2][cols+2]
   let toastTimer = null, hintTimer = null, clearTimer = null, stuckTimer = null;
   let lastSecText = -1;
-  let best = LS.get('catSichuan.best', {}) || {};
+  let best = LS.get(LS_PREFIX + 'best', {}) || {};
   let muted = LS.get('catSichuan.muted', false) === true;
-  let selectedStage = clamp(LS.get('catSichuan.stage', 0) | 0, 0, STAGES.length - 1);
+  let selectedStage = clamp(LS.get(LS_PREFIX + 'stage', 0) | 0, 0, STAGES.length - 1);
   S.stageIndex = selectedStage;
 
   /* ======================= 프리로드 ======================= */
@@ -985,7 +1086,7 @@
   function startStage(idx) {
     S.stageIndex = clamp(idx | 0, 0, STAGES.length - 1);
     selectedStage = S.stageIndex;
-    LS.set('catSichuan.stage', S.stageIndex);
+    LS.set(LS_PREFIX + 'stage', S.stageIndex);
     const st = STAGES[S.stageIndex];
     S.cols = st.cols; S.rows = st.rows;
     S.runCount++;
@@ -1014,7 +1115,7 @@
     layoutBoard();
     buildDOM();
     updateHud(true);
-    toast('같은 패 두 장을 2번 이하로 꺾여 이어 보세요!', true);
+    toast(st.types.length + '종 패 중 같은 두 장을 2번 이하로 꺾어 이어 보세요!', true);
     Sound.start();
     Sound.voice('kitten', 0.32);
   }
@@ -1045,7 +1146,7 @@
     const isBest = cleared && (!prevBest || final > prevBest.score);
     if (isBest) {
       best[key] = { score: final, rank, timeLeft: Math.round(Math.max(0, S.timeLeft)), date: new Date().toISOString().slice(0, 10) };
-      LS.set('catSichuan.best', best);
+      LS.set(LS_PREFIX + 'best', best);
     }
     const nextIdx = cleared && S.stageIndex + 1 < STAGES.length ? S.stageIndex + 1 : -1;
     S.result = {
@@ -1126,7 +1227,7 @@
       else { el.textContent = '미도전'; el.classList.add('none'); }
     }
     const b = best[String(STAGES[S.stageIndex].no)];
-    titleFoot.textContent = b ? ('선택한 단계 최고 기록 · ' + b.rank + '등급 · ' + b.score.toLocaleString('ko-KR') + '점') : '고양이 7품종 + 소품 패 · 한 손 터치용 세로 화면';
+    titleFoot.textContent = b ? ('선택한 단계 최고 기록 · ' + b.rank + '등급 · ' + b.score.toLocaleString('ko-KR') + '점') : '고양이 7품종 + 소품 17종 = 24종 패 · 한 손 터치용 세로 화면';
   }
 
   /* ======================= 이벤트 바인딩 ======================= */
@@ -1135,7 +1236,7 @@
     if (card) {
       S.stageIndex = clamp(+card.dataset.stage | 0, 0, STAGES.length - 1);
       selectedStage = S.stageIndex;
-      LS.set('catSichuan.stage', S.stageIndex);
+      LS.set(LS_PREFIX + 'stage', S.stageIndex);
       Sound.unlock(); Sound.tap();
       renderTitle();
       return;
@@ -1230,6 +1331,9 @@
       W: window.innerWidth, H: window.innerHeight,
       frameCount: S.frameCount, clock: S.clock, toast: toastEl.textContent,
       best: best,
+      adjacentPairs: S.grid ? countAdjacentPairs(S.grid, S.rows, S.cols) : 0,
+      typeCount: S.grid ? (() => { const m = {}; for (let r = 1; r <= S.rows; r++) for (let c = 1; c <= S.cols; c++) { const t = S.grid[r][c]; if (t !== -1) m[TYPES[t].id] = (m[TYPES[t].id] || 0) + 1; } return m; })() : null,
+      stageTypeCount: STAGES[S.stageIndex].types.length,
     };
   }
 
@@ -1309,34 +1413,40 @@
       T('랜덤 보드 40개 규칙 대조 (findPath ↔ 독립 기준탐색)', total > 1000 && mismatch === 0, 'pairs=' + total + ' reachable=' + reachable + ' mismatch=' + mismatch);
       T('반환 경로 유효성 (≤2꺾임·타일 통과 0·격자 안)', invalid === 0, 'invalid=' + invalid);
     }
-    // 9) 스테이지별 보드 생성 6판: 풀이 보장 + 균형 + 초기 가능 쌍
+    // 8.5) v2 패 로스터: 24종(고양이 7 + 소품 17) · 단계별 16/20/24종 · 모든 패 2장 또는 4장
+    {
+      const all = new Set();
+      STAGES.forEach((st) => st.types.forEach((id) => all.add(id)));
+      const rosterOk = TYPES.length === 24 && all.size === 24 && STAGES[0].types.length === 16 && STAGES[1].types.length === 20 && STAGES[2].types.length === 24;
+      T('패 종류 24종 (고양이 7 + 소품 17) · 단계별 16/20/24종', rosterOk, `total=${TYPES.length} used=${all.size} stages=${STAGES.map((s) => s.types.length).join('/')}`);
+      const bagOk = STAGES.every((st) => st.double.every((id) => TYPE_IX[id] != null) && st.single.every((id) => TYPE_IX[id] != null)
+        && st.double.length * 4 + st.single.length * 2 === st.rows * st.cols && st.pairs * 2 === st.rows * st.cols
+        && st.double.every((id) => !st.single.includes(id)));
+      T('모든 패는 2장 또는 4장 (6장 이상 없음) · 타일 수 = 격자', bagOk, STAGES.map((s) => `${s.no}단계 ${s.double.length}×4+${s.single.length}×2=${s.tiles}`).join(' | '));
+      T('24종 전부 서로 다른 수채화 이미지·이름·색 정의', TYPES.every((t) => t.img && t.name && t.tint && t.bg) && new Set(TYPES.map((t) => t.img)).size === 24 && new Set(TYPES.map((t) => t.name)).size === 24,
+        `imgs=${new Set(TYPES.map((t) => t.img)).size} names=${new Set(TYPES.map((t) => t.name)).size}`);
+    }
+    // 9) 스테이지별 보드 생성 6판: 풀이 보장 + 2/4장 구성 + 초기 가능 쌍/인접 쌍 제한
     for (let si = 0; si < STAGES.length; si++) {
       const st = STAGES[si];
-      let ok = 0, bad = '';
+      let ok = 0, bad = '', availList = [], adjList = [];
       for (let k = 0; k < 6; k++) {
         const g = generateGrid(st, makeRng(1000 + si * 100 + k));
         if (!g) { bad = 'generate null'; continue; }
         const counts = new Map(); let n = 0;
         for (let r = 1; r <= st.rows; r++) for (let c = 1; c <= st.cols; c++) { const t = g[r][c]; if (t !== -1) { n++; counts.set(t, (counts.get(t) || 0) + 1); } }
         const vals = [...counts.values()];
-        const even = vals.every((v) => v % 2 === 0);
-        const balanced = vals.every((v) => v === vals[0]);
-        const seqOk = (function () {
-          // 스스로 풀이 증명: 별도 rng로 한 쌍씩 지워 끝까지 비우기
-          const g2 = g.map((row) => row.slice()); let left = n, ok2 = true;
-          while (left > 0) {
-            const pr = findAnyPair(g2, st.rows, st.cols, makeRng(left * 31 + k + 1));
-            if (!pr) { ok2 = false; break; }
-            g2[pr.a.r][pr.a.c] = -1; g2[pr.b.r][pr.b.c] = -1; left -= 2;
-          }
-          return ok2;
-        })();
-        const solvable = seqOk;
+        const only24 = vals.every((v) => v === 2 || v === 4);
+        const expOk = st.double.every((id) => counts.get(TYPE_IX[id]) === 4) && st.single.every((id) => counts.get(TYPE_IX[id]) === 2) && counts.size === st.types.length;
+        const seqOk = validateSolution(g, st.rows, st.cols, SOLUTIONS.get(g));
         const avail = countAvailablePairs(g, st.rows, st.cols);
-        if (n === st.rows * st.cols && even && balanced && solvable && seqOk && avail > 0) ok++;
-        else bad = `n=${n} even=${even} bal=${balanced} solv=${solvable} seq=${seqOk} avail=${avail}`;
+        const adj = countAdjacentPairs(g, st.rows, st.cols);
+        availList.push(avail); adjList.push(adj);
+        if (n === st.rows * st.cols && only24 && expOk && seqOk && avail >= st.minAvail && avail <= st.maxAvail && adj <= st.maxAdjacent) ok++;
+        else bad = `n=${n} only24=${only24} exp=${expOk} seq=${seqOk} avail=${avail}(${st.minAvail}~${st.maxAvail}) adj=${adj}(<=${st.maxAdjacent})`;
       }
-      T(st.no + '단계 보드 생성 6판 (풀이보장·균형·초기가능)', ok === 6, ok === 6 ? `cols=${st.cols} rows=${st.rows} types=${st.types.length}` : bad);
+      T(st.no + '단계 보드 6판 (풀이보장 · 2/4장만 · 초기 가능쌍 ' + st.minAvail + '~' + st.maxAvail + ' · 인접 ≤' + st.maxAdjacent + ')',
+        ok === 6, ok === 6 ? `cols=${st.cols} rows=${st.rows} types=${st.types.length} avail=[${availList.join(',')}] adj=[${adjList.join(',')}]` : bad);
     }
     // 10) 남은 패 재섞기: 풀이 보장 + 쌍 존재 + 타일 수 유지
     {
@@ -1353,7 +1463,7 @@
         }
         const res = reshuffleRemaining(g, st.rows, st.cols, rng);
         n++;
-        if (res && verifySolvable(res.grid, st.rows, st.cols, makeRng(k + 99)) && countAvailablePairs(res.grid, st.rows, st.cols) > 0
+        if (res && validateSolution(res.grid, st.rows, st.cols, SOLUTIONS.get(res.grid)) && countAvailablePairs(res.grid, st.rows, st.cols) > 0
           && res.changes.length === left && res.changes.every((ch) => res.grid[ch.r][ch.c] === ch.type)) ok++;
         else bad = 'left=' + left + ' res=' + !!res;
       }
@@ -1426,6 +1536,10 @@
       },
       hintClassCount() { return document.querySelectorAll('.tile.hint').length; },
       stageCards() { return Array.from(stageSelect.children).map((c) => ({ sel: c.classList.contains('sel'), best: c.querySelector('.sc-best').textContent })); },
+      adjacentPairs() { return S.grid ? countAdjacentPairs(S.grid, S.rows, S.cols) : 0; },
+      typeCounts() { const m = {}; if (S.grid) for (let r = 1; r <= S.rows; r++) for (let c = 1; c <= S.cols; c++) { const t = S.grid[r][c]; if (t !== -1) { const id = TYPES[t].id; m[id] = (m[id] || 0) + 1; } } return m; },
+      stages() { return STAGES.map((st) => ({ no: st.no, name: st.name, cols: st.cols, rows: st.rows, time: st.time, pairs: st.pairs, tiles: st.tiles, types: st.types.slice(), double: st.double.slice(), single: st.single.slice(), minAvail: st.minAvail, maxAvail: st.maxAvail, maxAdjacent: st.maxAdjacent })); },
+      tiles() { return TYPES.map((t) => ({ id: t.id, name: t.name, img: t.img })); },
     },
   };
 

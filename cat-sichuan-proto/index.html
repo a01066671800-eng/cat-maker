@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#f0dfc0">
-<title>고양이 사천성 · 길냥이 메이커 수채화 퍼즐</title>
-<link rel="stylesheet" href="style.css?v=1">
+<title>고양이 사천성 v2 · 길냥이 메이커 수채화 퍼즐</title>
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -19,6 +19,7 @@
       <div class="stage-pill">
         <span class="stage-num" id="stageNo">1단계</span>
         <span class="stage-name" id="stageName">입문</span>
+        <span class="ver-tag" aria-label="버전 2">v2</span>
       </div>
       <div class="score-pill">
         <span class="score-cap">점수</span>
@@ -71,41 +72,42 @@
   <section id="titleOverlay" class="overlay title-overlay" aria-label="시작 화면">
     <div class="title-inner">
       <div class="brand-chip">🐾 길냥이 메이커 · 수채화 퍼즐 미니게임</div>
+      <div class="ver-chip"><b>v2</b> 패 종류 확대 · 수채화 24종</div>
       <div class="title-faces" aria-hidden="true">
         <img src="assets/tiles/cheese.webp" alt=""><img src="assets/tiles/black.webp" alt=""><img src="assets/tiles/calico.webp" alt=""><img src="assets/tiles/tuxedo.webp" alt=""><img src="assets/tiles/white.webp" alt=""><img src="assets/tiles/tabby.webp" alt=""><img src="assets/tiles/brown.webp" alt="">
       </div>
       <h1 class="title-main">고양이 사천성</h1>
-      <p class="title-sub">수채화 길냥이 마작패를 잇는<br>한지 탁자 위 사천성 퍼즐</p>
+      <p class="title-sub">수채화 길냥이·소품 24종 패를 잇는<br>한지 탁자 위 사천성 퍼즐</p>
 
       <div class="stage-select" id="stageSelect" role="radiogroup" aria-label="단계 선택">
         <button class="stage-card sel" type="button" data-stage="0" role="radio" aria-checked="true">
           <span class="sc-no">1단계</span><span class="sc-name">입문</span>
-          <span class="sc-meta">6×8 · 48장 · 2:30</span>
+          <span class="sc-meta">6×8 · 48장<br>16종 · 3:00</span>
           <span class="sc-best none" data-best="1">미도전</span>
         </button>
         <button class="stage-card" type="button" data-stage="1" role="radio" aria-checked="false">
           <span class="sc-no">2단계</span><span class="sc-name">산책</span>
-          <span class="sc-meta">6×10 · 60장 · 3:20</span>
+          <span class="sc-meta">6×10 · 60장<br>20종 · 4:00</span>
           <span class="sc-best none" data-best="2">미도전</span>
         </button>
         <button class="stage-card" type="button" data-stage="2" role="radio" aria-checked="false">
           <span class="sc-no">3단계</span><span class="sc-name">도전</span>
-          <span class="sc-meta">8×10 · 80장 · 4:00</span>
+          <span class="sc-meta">8×10 · 80장<br>24종 · 5:00</span>
           <span class="sc-best none" data-best="3">미도전</span>
         </button>
       </div>
 
       <ul class="guide">
         <li><span class="g-ic">①</span><span>같은 패 두 장을 <b>선이 2번 이하로 꺾이는 길</b>로 이어 주세요 (바깥 테두리 통로도 OK)</span></li>
-        <li><span class="g-ic">②</span><span>빠르게 이으면 <b>콤보</b>·점수 쑥쑥! 막히면 <b>자동으로 섞여요</b></span></li>
-        <li><span class="g-ic">③</span><span>시간 안에 다 지우면 <b>S~D 등급</b> 판정 · 힌트도 부탁해요</span></li>
+        <li><span class="g-ic">②</span><span>패는 <b>24종</b> — 대부분 <b>딱 2장뿐</b>! 빠르게 이으면 <b>콤보</b>·점수 쑥쑥</span></li>
+        <li><span class="g-ic">③</span><span>막히면 <b>자동으로 섞여요</b> · 시간 안에 다 지우면 <b>S~D 등급</b> 판정</span></li>
       </ul>
 
       <button id="startBtn" class="start-btn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4l12-7.2-12-7.2z"/></svg>
         게임 시작
       </button>
-      <p class="title-foot" id="titleFoot">고양이 7품종 + 소품 패 · 한 손 터치용 세로 화면</p>
+      <p class="title-foot" id="titleFoot">고양이 7품종 + 소품 17종 = 24종 패 · 한 손 터치용 세로 화면</p>
     </div>
   </section>
 
@@ -157,6 +159,6 @@
   </section>
 
 </div>
-<script src="game.js?v=1"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>
