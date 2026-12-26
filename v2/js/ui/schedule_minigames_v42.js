@@ -244,7 +244,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       stageLines: Object.freeze(['갑자기 비가 내린다! 우산이 한쪽 내밀어져 있다!', '슬쩍 들어가 나란히 걷는 눈치다.', '우산이 이쪽으로 더 기울었다! 따뜻하다!']),
       bonusMult: 1.2,
       options: Object.freeze([
-        Object.freeze({ key: 'a', label: '🐾 우산 아래로 슬쩍 들어가 나란히 걷는다', correct: true, reply: '사람이 픽 웃으며 우산을 내 쪽으로 더 기울여 줬어요.' }),
+        Object.freeze({ key: 'a', label: '🐾 우산 아래로 슬쩍 들어가 나란히 걷는다', correct: true, reply: '사람이 픽 웃으며 우산을 이쪽으로 더 기울여 줬어요.' }),
         Object.freeze({ key: 'b', label: '💦 빗속을 그냥 가로질러 튀어 간다', correct: false, reply: '흠뻑 젖었지만 골목 길 자체가 재밌었어요.' }),
       ]),
     }),
@@ -718,7 +718,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       resolve({ cancelled: true, kind: gameKey });
     }
 
-    import(`${meta.module}?v=483`)
+    import(`${meta.module}?v=484`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);

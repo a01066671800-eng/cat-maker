@@ -21,7 +21,7 @@ export const LEGENDARY_ENCOUNTERS = {
     choices: [
       {
         id: 'wild_secret',
-        title: '야성의 비기 전수받기',
+        title: '야생의 비기 전수받기',
         icon: '🔥',
         costCoins: 40,
         costLabel: '엽전 40 (간식 값)',
@@ -36,7 +36,7 @@ export const LEGENDARY_ENCOUNTERS = {
           const d = LEGENDARY_ENCOUNTER_DELTAS.silver_mane;
           state.stats.wild = clampStat((state.stats.wild ?? 0) + d.wild);
           state.stats.obedience = clampStat((state.stats.obedience ?? 0) + d.obedience);
-          return `은빛 갈기의 야성 비기를 전수받았다! (야생 +${d.wild}, 순응 ${d.obedience})`;
+          return `은빛 갈기의 야생 비기를 전수받았다! (야생 +${d.wild}, 순응 ${d.obedience})`;
         },
       },
       {

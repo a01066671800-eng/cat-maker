@@ -124,7 +124,8 @@ export function calcWeeklyUpkeep(state = {}) {
       if (foodStockDiscount) segs.push(`사료 1개를 급여로 써서 식비 ${foodStockDiscount}엽전 절감`);
       if (surplusNetCost > 0) segs.push(`여유분 특식·장난감 자동지출(보유 엽전 비례) -${surplusNetCost}엽전`);
       if (consumableCost) segs.push(`소모품 순환 -${consumableCost}엽전`);
-      segs.push(`합계 -${totalCost}엽전`);
+      // v4.8.4 (S-4) — 유지비 0인 주에 '합계 -0엽전'으로 보이던 부호 제거
+      segs.push(totalCost > 0 ? `합계 -${totalCost}엽전` : '합계 0엽전');
       return segs.join(' · ');
     })(),
   };

@@ -2,18 +2,20 @@
 // post_ending_ui.js
 // 52주 엔딩 후 자유 아지트 모드 상단 칭호 배너 + '추억 회상 대화' 모달 + '새 회차(NG+) 시작' 버튼
 
+// v4.8.4 (M-1) — 엔딩 후 자유 아지트 「추억 회상 대화」 3줄이 고양이 1인칭 말하기로 남아 있던 것을 3인칭 관찰자 묘사로 정리
+//              (v4.8.3 고양이 말하기 제거 개편에서 이 파일이 빠져 DEFAULT_REMINISCE_LINES 가 그대로 노출됨)
 export const DEFAULT_REMINISCE_LINES = [
   {
     speaker: '고양이',
-    text: '처음 비 오던 골목에서 만났던 날 기억나? 그땐 네 손길도 낯설어서 한참을 망설였는데 말이야.',
+    text: '처음 비 오던 골목에서 만난 날이 떠오르는 모양이다. 그땐 손길도 낯설어 한참을 망설였다.',
   },
   {
     speaker: '고양이',
-    text: '함께 사계절을 보내면서 시장 생선가게도, 방파제 등대도 전부 내 소중한 동네가 되었어.',
+    text: '사계절을 함께 보내며 시장 생선가게도, 방파제 등대도 이제는 제 소중한 동네가 된 눈치다.',
   },
   {
     speaker: '고양이',
-    text: '52주가 지났어도 내 아지트는 언제나 여기야. 오늘도 나랑 같이 햇볕 쬐면서 쉴래?',
+    text: '52주가 지났어도 아지트는 늘 이 자리인 모양이다. 오늘도 같이 햇볕을 쬐며 쉬고 싶은 눈치다.',
   },
 ];
 
@@ -112,7 +114,8 @@ export function mountPostEndingBanner(container, options = {}) {
 
     function renderLine() {
       const line = reminisceLines[idx] || reminisceLines[0];
-      speechBox.innerHTML = `<div style="font-size:11px;font-weight:800;color:#8a653c;margin-bottom:4px;">${catName}</div><div>"${line.text}"</div>`;
+      // v4.8.4 (M-1) — 3인칭 관찰자 묘사는 말풍선 대사가 아니라 서술이므로 따옴표 없이 보여 준다
+      speechBox.innerHTML = `<div style="font-size:11px;font-weight:800;color:#8a653c;margin-bottom:4px;">${catName}의 기억</div><div>${line.text}</div>`;
       nextBtn.textContent =
         idx < reminisceLines.length - 1
           ? `다음 이야기 (${idx + 1}/${reminisceLines.length})`

@@ -95,7 +95,7 @@ export const SNACK_RECIPES = [
   },
   {
     id: 'recipe_chicken_jerky',
-    name: '야성 충전 닭가슴살 캣닢 져키',
+    name: '야생 충전 닭가슴살 캣닢 져키',
     emoji: '🥓',
     ingredients: ['ing_chicken', 'ing_catnip'],
     description: '쫀득하게 말린 닭가슴살에 캣닢 향을 입혀 씹는 맛을 살린 수제 져키.',

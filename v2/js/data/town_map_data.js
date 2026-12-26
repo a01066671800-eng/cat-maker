@@ -265,7 +265,7 @@ export const TOWN_EVENTS = [
     type: "npc_quest",
     title: "골목 대장 얼룩이의 지붕 순찰 동행",
     conditions: { timeOfDay: ["night"], seasons: ["all"], weathers: ["sunny", "cloudy"], minBond: 150 },
-    description: "얼룩이가 지붕 위에서 턱짓으로 부른다. '오늘 밤 동네 경계 순찰, 너도 같이 돌겠냐?'",
+    description: "얼룩이가 지붕 위에서 턱짓으로 부른다. 오늘 밤 동네 경계 순찰을 같이 돌겠느냐고 묻는 눈치다.",
     choices: [
       { label: "얼룩이와 나란히 지붕을 넘으며 동네 질서를 지킨다", statDelta: { wild: 8, bond: 8, stamina: -6 }, setFlag: "ROOF_PATROL_ALLY", reply: "얼룩이와 나란히 기와를 넘으며 골목 구석까지 살폈다. 이상 없음을 확인하자 얼룩이가 턱으로 고개를 끄덕였다." },
 

@@ -71,7 +71,7 @@ export const CAT_DIARY_TEMPLATES = [
   { id: 'diary_22', tag: 'health', text: '{week}주차: 이번 주는 체력 관리가 잘 돼서 하루 종일 눈이 반짝반짝하다. 튼튼한 게 최고라는 모양이다!' },
   { id: 'diary_23', tag: 'tired', text: '{week}주차: 조금 무리했는지 하품이 자꾸 나온다. 다음 주에는 무리하지 말고 푹 쉬어야겠다는 눈치다.' },
   { id: 'diary_24', tag: 'growth', text: '{week}주차: 돌확 물에 비친 제 모습을 보니 처음 골목에 왔을 때보다 털에 윤기가 도는 것 같다.' },
-  { id: 'diary_25', tag: 'night', text: '{week}주차: 모두가 잠든 밤, 조용히 아지트를 순찰했다. 오늘도 우리 구역은 평화로운 모양이다.' },
+  { id: 'diary_25', tag: 'night', text: '{week}주차: 모두가 잠든 밤, 조용히 아지트를 순찰했다. 오늘도 이 구역은 평화로운 모양이다.' },
   { id: 'diary_26', tag: 'event', text: '{week}주차: 예상치 못한 사건이 있었지만 골목 친구와 함께라서 무사히 넘겼다. 역시 둘이면 든든한 모양이다.' },
   { id: 'diary_27', tag: 'quest', text: '{week}주차: 이번 주 목표를 멋지게 해냈다! 정산 때 받을 보상이 벌써부터 기대되는 눈치다.' },
   { id: 'diary_28', tag: 'memory', text: '{week}주차: 처음 만났을 때의 어색함은 이제 온데간데없다. 함께 보낸 계절이 벌써 이만큼이나 쌓인 모양이다.' },

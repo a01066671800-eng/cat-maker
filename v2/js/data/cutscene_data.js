@@ -215,7 +215,7 @@ export const CUTSCENE_DATA = {
         cut: 3,
         bg: "cs06_cut3",
         speaker: "{CAT_NAME}",
-        text: "냐아~ (맑고 깊은 눈망울로 너를 바라보며, 꼬리를 부드럽게 감아 올린다.) 함께 걸어온 1년의 기록. 이제, 너와 나의 이야기가 마지막 페이지에 새겨질 시간인 모양이다.",
+        text: "냐아~ (맑고 깊은 눈망울로 너를 바라보며, 꼬리를 부드럽게 감아 올린다.) 함께 걸어온 1년의 기록. 이제, 너와 이 아이의 이야기가 마지막 페이지에 새겨질 시간인 모양이다.",
         expression: "emotional",
         effects: { fade: "out_slow", shake: "none", bgm: "bgm_finale_orchestra", sfx: "sfx_ending_chime" }
       }
