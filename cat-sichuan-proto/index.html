@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f0dfc0">
+<title>고양이 사천성 · 길냥이 메이커 수채화 퍼즐</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== HUD ===== -->
+  <header id="hud" class="hud hidden" aria-label="게임 정보">
+    <div class="hud-top">
+      <button id="pauseBtn" class="round-btn" type="button" aria-label="일시정지">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.4" height="14" rx="1.4"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.4"/></svg>
+      </button>
+      <div class="stage-pill">
+        <span class="stage-num" id="stageNo">1단계</span>
+        <span class="stage-name" id="stageName">입문</span>
+      </div>
+      <div class="score-pill">
+        <span class="score-cap">점수</span>
+        <strong id="scoreVal">0</strong>
+      </div>
+      <button id="muteBtn" class="round-btn" type="button" aria-label="소리 끄기" aria-pressed="false">
+        <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.7 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="hud-bottom">
+      <div class="time-box">
+        <div class="time-track" aria-hidden="true"><div class="time-fill" id="timeFill"></div></div>
+        <span class="time-val" id="timeVal">2:30</span>
+      </div>
+      <div class="left-pill" aria-label="남은 짝"><strong id="leftVal">24</strong><span>쌍</span></div>
+      <div class="combo-pill" id="comboPill" aria-label="콤보">
+        <span class="combo-x" id="comboVal">×1</span>
+        <div class="combo-track" aria-hidden="true"><div class="combo-fill" id="comboFill"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== BOARD ===== -->
+  <main id="boardArea" class="board-area">
+    <div id="boardWrap" class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="사천성 패판"></div>
+      <canvas id="fx" aria-hidden="true"></canvas>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <!-- ===== CONTROLS ===== -->
+  <footer id="controls" class="controls hidden">
+    <button id="hintBtn" class="ctrl-btn" type="button" aria-label="힌트">
+      <svg class="ctrl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a6.9 6.9 0 0 0-4.1 12.5c.6.5 1 1.2 1.1 2h6c.1-.8.5-1.5 1.1-2A6.9 6.9 0 0 0 12 2.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.6 20h4.8M10.4 22h3.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <span>힌트</span>
+    </button>
+    <button id="shuffleBtn" class="ctrl-btn" type="button" aria-label="섞기">
+      <svg class="ctrl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h3.2c4.6 0 6 9 10.6 9h3.2M17.3 13.3l3.4 3.2-3.4 3.2M3.5 16.5h3.2c1.9 0 3.2-1.4 4.4-3.2M13.3 9.9c1-1.3 2.3-2.4 4-2.4h3.2M17.3 4.3l3.4 3.2-3.4 3.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>섞기 <em id="shuffleLeft">3</em></span>
+    </button>
+    <button id="restartBtn" class="ctrl-btn" type="button" aria-label="다시 하기">
+      <svg class="ctrl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 4.4v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>다시</span>
+    </button>
+  </footer>
+
+  <!-- ===== TITLE OVERLAY ===== -->
+  <section id="titleOverlay" class="overlay title-overlay" aria-label="시작 화면">
+    <div class="title-inner">
+      <div class="brand-chip">🐾 길냥이 메이커 · 수채화 퍼즐 미니게임</div>
+      <div class="title-faces" aria-hidden="true">
+        <img src="assets/tiles/cheese.webp" alt=""><img src="assets/tiles/black.webp" alt=""><img src="assets/tiles/calico.webp" alt=""><img src="assets/tiles/tuxedo.webp" alt=""><img src="assets/tiles/white.webp" alt=""><img src="assets/tiles/tabby.webp" alt=""><img src="assets/tiles/brown.webp" alt="">
+      </div>
+      <h1 class="title-main">고양이 사천성</h1>
+      <p class="title-sub">수채화 길냥이 마작패를 잇는<br>한지 탁자 위 사천성 퍼즐</p>
+
+      <div class="stage-select" id="stageSelect" role="radiogroup" aria-label="단계 선택">
+        <button class="stage-card sel" type="button" data-stage="0" role="radio" aria-checked="true">
+          <span class="sc-no">1단계</span><span class="sc-name">입문</span>
+          <span class="sc-meta">6×8 · 48장 · 2:30</span>
+          <span class="sc-best none" data-best="1">미도전</span>
+        </button>
+        <button class="stage-card" type="button" data-stage="1" role="radio" aria-checked="false">
+          <span class="sc-no">2단계</span><span class="sc-name">산책</span>
+          <span class="sc-meta">6×10 · 60장 · 3:20</span>
+          <span class="sc-best none" data-best="2">미도전</span>
+        </button>
+        <button class="stage-card" type="button" data-stage="2" role="radio" aria-checked="false">
+          <span class="sc-no">3단계</span><span class="sc-name">도전</span>
+          <span class="sc-meta">8×10 · 80장 · 4:00</span>
+          <span class="sc-best none" data-best="3">미도전</span>
+        </button>
+      </div>
+
+      <ul class="guide">
+        <li><span class="g-ic">①</span><span>같은 패 두 장을 <b>선이 2번 이하로 꺾이는 길</b>로 이어 주세요 (바깥 테두리 통로도 OK)</span></li>
+        <li><span class="g-ic">②</span><span>빠르게 이으면 <b>콤보</b>·점수 쑥쑥! 막히면 <b>자동으로 섞여요</b></span></li>
+        <li><span class="g-ic">③</span><span>시간 안에 다 지우면 <b>S~D 등급</b> 판정 · 힌트도 부탁해요</span></li>
+      </ul>
+
+      <button id="startBtn" class="start-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4l12-7.2-12-7.2z"/></svg>
+        게임 시작
+      </button>
+      <p class="title-foot" id="titleFoot">고양이 7품종 + 소품 패 · 한 손 터치용 세로 화면</p>
+    </div>
+  </section>
+
+  <!-- ===== PAUSE OVERLAY ===== -->
+  <section id="pauseOverlay" class="overlay pause-overlay hidden" aria-label="일시정지">
+    <div class="pause-card">
+      <div class="pause-ico" aria-hidden="true">⏸</div>
+      <h2>잠시 멈춤</h2>
+      <p>시간이 멈춰 있어요. 천천히 쉬어 가세요 🐾</p>
+      <button id="resumeBtn" class="btn primary" type="button">▶ 계속하기</button>
+      <div class="ra-row">
+        <button id="pauseRestartBtn" class="btn" type="button">↻ 다시 하기</button>
+        <button id="pauseTitleBtn" class="btn ghost" type="button">단계 선택</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RESULT OVERLAY ===== -->
+  <section id="resultOverlay" class="overlay result-overlay hidden" aria-label="결과">
+    <div class="result-card">
+      <div class="result-head">
+        <div class="stamp rank-s" id="rankStamp">S</div>
+        <div class="result-titles">
+          <span class="result-kicker" id="resultKicker">1단계 클리어!</span>
+          <h2 id="rankTitle">전설의 사천성 고양이!</h2>
+          <div class="rank-cond" id="rankCond">남은 시간 40% 이상 · 힌트 1회 이하</div>
+        </div>
+      </div>
+      <div class="result-score">
+        <span class="rs-cap">총점</span><strong id="finalScore">0</strong>
+        <span class="best-badge hidden" id="newBest">최고 기록 갱신!</span>
+      </div>
+      <dl class="result-stats">
+        <div><dt>남은 시간</dt><dd id="rsTime">0:00</dd></div>
+        <div><dt>최대 콤보</dt><dd id="rsCombo">×1</dd></div>
+        <div><dt>힌트</dt><dd id="rsHint">0회</dd></div>
+        <div><dt>섞기</dt><dd id="rsShuffle">0회</dd></div>
+      </dl>
+      <div class="result-breakdown" id="resultBreakdown">매칭 점수 0 + 시간 보너스 0</div>
+      <p class="result-best" id="resultBest"></p>
+      <div class="result-actions">
+        <button id="nextStageBtn" class="btn primary" type="button">다음 단계 ▶</button>
+        <div class="ra-row">
+          <button id="retryBtn" class="btn" type="button">↻ 다시 하기</button>
+          <button id="toTitleBtn" class="btn ghost" type="button">단계 선택</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script src="game.js?v=1"></script>
+</body>
+</html>
