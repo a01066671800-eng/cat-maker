@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f0dfc0">
+<title>고양이 애니팡 · 길냥이 메이커 매치3 퍼즐</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== HUD ===== -->
+  <header id="hud" class="hud hidden" aria-label="게임 정보">
+    <div class="hud-row">
+      <button id="pauseBtn" class="round-btn" type="button" aria-label="일시정지">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.4" height="14" rx="1.4"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.4"/></svg>
+      </button>
+      <div class="score-box">
+        <div class="score-line"><span class="cap">점수</span><strong id="scoreVal">0</strong></div>
+        <div class="best-line">최고 <span id="bestVal">0</span>점</div>
+      </div>
+      <button id="muteBtn" class="round-btn" type="button" aria-label="소리 끄기" aria-pressed="false">
+        <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.7 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="hud-row2">
+      <div class="timer" id="timer">
+        <div class="timer-track" aria-hidden="true"><div class="timer-fill" id="timeFill"></div></div>
+        <div class="timer-num"><span id="timeVal">60</span><small>초</small></div>
+      </div>
+      <div class="fever-badge" id="feverBadge">
+        <span class="fb-label">FEVER <b>×2</b></span>
+        <span class="fb-track"><i id="feverFill"></i></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== STAGE ===== -->
+  <main id="stage" class="stage">
+    <div id="boardWrap" class="board-wrap">
+      <canvas id="boardCanvas" aria-label="고양이 애니팡 7×7 보드"></canvas>
+    </div>
+    <div id="comboRow" class="combo-row">
+      <div class="combo-pill" id="comboPill"><span id="comboText">콤보 ×2</span></div>
+    </div>
+    <div id="controls" class="controls hidden">
+      <button id="hintBtn" class="ctrl-btn primary" type="button" aria-label="힌트 보기">
+        <svg class="ctrl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a6.9 6.9 0 0 0-4.1 12.5c.6.5 1 1.2 1.1 2h6c.1-.8.5-1.5 1.1-2A6.9 6.9 0 0 0 12 2.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.6 20h4.8M10.4 22h3.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span>힌트</span>
+      </button>
+      <button id="restartBtn" class="ctrl-btn" type="button" aria-label="다시 하기">
+        <svg class="ctrl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 4.4v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>다시 하기</span>
+      </button>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <div class="lg"><span class="lg-badge b-line">4줄</span><span class="lg-txt">줄폭탄 <i>한 줄 싹!</i></span></div>
+      <div class="lg"><span class="lg-badge b-paw">L·T</span><span class="lg-txt">냥폭탄 <i>3×3 팡!</i></span></div>
+      <div class="lg"><span class="lg-badge b-rain">5줄</span><span class="lg-txt">무지개 츄르 <i>같은 품종 싹!</i></span></div>
+      <div class="lg"><span class="lg-badge b-fever">5콤보</span><span class="lg-txt">피버 <i>점수 ×2</i></span></div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ===== TITLE ===== -->
+  <section id="titleOverlay" class="overlay title-overlay">
+    <button id="titleMuteBtn" class="round-btn title-mute" type="button" aria-label="소리 끄기" aria-pressed="false">
+      <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.7 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+    <div class="title-inner">
+      <div class="title-tag">🐾 길냥이 메이커 · 미니게임</div>
+      <h1 class="title-logo">고양이<br><em>애니팡</em></h1>
+      <p class="title-sub">60초 · 수채화 고양이 매치3 퍼즐</p>
+      <div class="title-cats" aria-hidden="true">
+        <span class="tc"><img src="assets/tiles/cheese.webp" alt=""></span>
+        <span class="tc"><img src="assets/tiles/black.webp" alt=""></span>
+        <span class="tc"><img src="assets/tiles/white.webp" alt=""></span>
+        <span class="tc"><img src="assets/tiles/tabby.webp" alt=""></span>
+        <span class="tc"><img src="assets/tiles/brown.webp" alt=""></span>
+        <span class="tc"><img src="assets/tiles/calico.webp" alt=""></span>
+      </div>
+      <ul class="guide">
+        <li><span class="num">1</span><span>이웃한 고양이를 <b>밀거나 두 번 탭</b>해서 바꿔요</span></li>
+        <li><span class="num">2</span><span>3마리 이상 모으면 팡! <b>4·5마리면 특수 블록</b></span></li>
+        <li><span class="num">3</span><span>60초 안에 최고 점수에 도전! <b>5콤보 피버 ×2</b></span></li>
+      </ul>
+      <div class="title-best">최고 기록 <strong id="titleBest">0</strong>점</div>
+      <button id="startBtn" class="start-btn" type="button">게임 시작</button>
+      <div class="title-foot">v1 프로토타입 · 수채화 고양이 6품종 · 기존 자산만 사용</div>
+    </div>
+  </section>
+
+  <!-- ===== PAUSE ===== -->
+  <section id="pauseOverlay" class="overlay hidden">
+    <div class="card">
+      <h2 class="card-title">일시정지</h2>
+      <p class="card-sub">잠깐 숨 고르는 중 🐾</p>
+      <div class="pause-score">지금 점수 <strong id="pauseScore">0</strong></div>
+      <div class="card-btns">
+        <button id="resumeBtn" class="btn btn-primary" type="button">계속하기</button>
+        <button id="pauseRestartBtn" class="btn btn-soft" type="button">다시 시작</button>
+        <button id="pauseTitleBtn" class="btn btn-ghost" type="button">타이틀로</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RESULT ===== -->
+  <section id="resultOverlay" class="overlay hidden">
+    <div class="card result-card">
+      <div class="card-title small">결과</div>
+      <div class="stamp-wrap">
+        <div id="gradeStamp" class="grade-stamp" data-grade="C">C</div>
+      </div>
+      <p id="resultComment" class="result-comment">잘했어요!</p>
+      <div class="result-score-line">
+        <span class="rs-cap">점수</span>
+        <strong id="resultScore">0</strong>
+        <span id="newBestBadge" class="new-best hidden">NEW BEST!</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">최대 콤보</div><div class="v" id="statMaxCombo">×0</div></div>
+        <div class="stat"><div class="k">특수 블록</div><div class="v" id="statSpecials">0회</div></div>
+        <div class="stat"><div class="k">지운 고양이</div><div class="v" id="statClears">0마리</div></div>
+        <div class="stat"><div class="k">최고 기록</div><div class="v" id="statBest">0점</div></div>
+      </div>
+      <div class="card-btns">
+        <button id="retryBtn" class="btn btn-primary" type="button">다시 하기</button>
+        <button id="resultTitleBtn" class="btn btn-ghost" type="button">타이틀로</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script src="game.js?v=1"></script>
+</body>
+</html>
