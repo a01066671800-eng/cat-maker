@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f0dfc0">
 <title>고양이 애니팡 · 길냥이 메이커 매치3 퍼즐</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -19,7 +19,7 @@
       </button>
       <div class="score-box">
         <div class="score-line"><span class="cap">점수</span><strong id="scoreVal">0</strong></div>
-        <div class="best-line">최고 <span id="bestVal">0</span>점</div>
+        <div class="best-line">최고 <span id="bestVal">0</span>점 <span class="v2-chip">v2</span></div>
       </div>
       <button id="muteBtn" class="round-btn" type="button" aria-label="소리 끄기" aria-pressed="false">
         <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.7 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -57,10 +57,11 @@
       </button>
     </div>
     <div class="legend" aria-hidden="true">
-      <div class="lg"><span class="lg-badge b-line">4줄</span><span class="lg-txt">줄폭탄 <i>한 줄 싹!</i></span></div>
-      <div class="lg"><span class="lg-badge b-paw">L·T</span><span class="lg-txt">냥폭탄 <i>3×3 팡!</i></span></div>
+      <div class="lg"><span class="lg-badge b-row">◄►</span><span class="lg-txt">가로 줄폭탄 <i>주황 · 한 줄 싹!</i></span></div>
+      <div class="lg"><span class="lg-badge b-col">▲▼</span><span class="lg-txt">세로 줄폭탄 <i>시안 · 한 줄 싹!</i></span></div>
+      <div class="lg"><span class="lg-badge b-paw">3×3</span><span class="lg-txt">냥폭탄 <i>L·T 5칸 → 3×3 팡!</i></span></div>
       <div class="lg"><span class="lg-badge b-rain">5줄</span><span class="lg-txt">무지개 츄르 <i>같은 품종 싹!</i></span></div>
-      <div class="lg"><span class="lg-badge b-fever">5콤보</span><span class="lg-txt">피버 <i>점수 ×2</i></span></div>
+      <div class="lg"><span class="lg-badge b-fever">×2</span><span class="lg-txt">피버 <i>5콤보 점수 ×2</i></span></div>
     </div>
   </main>
 
@@ -73,7 +74,7 @@
       <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
     </button>
     <div class="title-inner">
-      <div class="title-tag">🐾 길냥이 메이커 · 미니게임</div>
+      <div class="title-tag">🐾 길냥이 메이커 · 미니게임 <b class="v2-chip">v2</b></div>
       <h1 class="title-logo">고양이<br><em>애니팡</em></h1>
       <p class="title-sub">60초 · 수채화 고양이 매치3 퍼즐</p>
       <div class="title-cats" aria-hidden="true">
@@ -91,7 +92,7 @@
       </ul>
       <div class="title-best">최고 기록 <strong id="titleBest">0</strong>점</div>
       <button id="startBtn" class="start-btn" type="button">게임 시작</button>
-      <div class="title-foot">v1 프로토타입 · 수채화 고양이 6품종 · 기존 자산만 사용</div>
+      <div class="title-foot">v2 · 박진감 사운드 · 특수 블록 시인성 · 손맛 개편</div>
     </div>
   </section>
 
@@ -136,6 +137,6 @@
   </section>
 
 </div>
-<script src="game.js?v=1"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>

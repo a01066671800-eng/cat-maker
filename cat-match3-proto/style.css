@@ -626,3 +626,33 @@ body.fever::after{
   .lg-badge{ min-width:36px; height:24px; }
   .ctrl-btn{ height:44px; }
 }
+
+/* ===== v2: 특수 블록 시인성(주황 가로 / 시안 세로 / 붉은-황금 3×3 / 무지개) · v2 칩 ===== */
+.v2-chip{
+  display:inline-block;
+  margin-left:3px;
+  padding:1px 6px 2px;
+  border-radius:999px;
+  background:linear-gradient(#ff9a3d, #e85d00);
+  color:#fff;
+  font-size:10px;
+  font-weight:900;
+  letter-spacing:.4px;
+  line-height:1.15;
+  vertical-align:middle;
+  box-shadow:0 1px 0 #9c4400, inset 0 1px 0 rgba(255,255,255,.4);
+  text-shadow:0 1px 0 rgba(120,50,0,.4);
+}
+.title-tag .v2-chip{ font-size:11px; margin-left:1px; }
+.legend .lg-badge{ min-width:44px; font-size:11px; }
+.lg-badge.b-row{ background:linear-gradient(180deg,#FFF07A,#FFB300 55%,#FF7A00); color:#5A2400; border:1.5px solid #fff; text-shadow:0 1px 0 rgba(255,255,255,.55); }
+.lg-badge.b-col{ background:linear-gradient(180deg,#B9F4FF,#19B4F5 55%,#0870D6); color:#fff; border:1.5px solid #fff; text-shadow:0 1px 0 rgba(6,50,90,.55); }
+.lg-badge.b-paw{ background:linear-gradient(180deg,#FF8A4A,#E0300F 60%,#A81000); color:#FFF3C4; border:1.5px solid #FFE9A8; text-shadow:0 1px 0 rgba(80,10,0,.6); font-size:10.5px; }
+.lg-badge.b-rain{ background:linear-gradient(90deg,#FF8FB8,#FFC46B 22%,#FFE96B 42%,#8FE08F 62%,#8FCBFF 82%,#B79CFF); color:#5A1A44; border:1.5px solid #fff; }
+.lg-badge.b-fever{ background:linear-gradient(#FFE27A, #FF8A1E); color:#fff; border:1.5px solid #fff3c4; text-shadow:0 1px 0 rgba(120,50,0,.55); }
+body.hitstop #boardWrap{ filter:brightness(1.12) saturate(1.12); }
+@media (max-height:700px){
+  .legend .lg:nth-child(5){ display:none; }
+  .legend .lg{ padding:4px 7px; font-size:11px; }
+  .lg-badge{ min-width:38px; height:24px; font-size:10px; }
+}
