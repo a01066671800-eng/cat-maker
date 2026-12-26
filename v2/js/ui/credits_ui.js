@@ -1,4 +1,5 @@
 // credits_ui.js — 엔딩 추억 크레딧 오버레이 (알밤2호(@albam2ho9)님 비서 모듈 원문)
+import { pickParticleKo } from '../core/particles_v49.js';
 /**
  * 〈길냥이 메이커 2.0〉 엔딩 감동 스태프롤 / 추억 크레딧 UI (credits_ui.js)
  * - 바닐라 JS ES Module (외부 라이브러리 없음)
@@ -156,7 +157,7 @@ export function openCreditsOverlay(options = {}) {
     <div class="crd-finale">
       작은 골목에서 시작된 인연이<br />
       세상에서 가장 포근한 아지트가 되었습니다.<br /><br />
-      <strong>${escapeHtml(catName)}와(과) 함께해 주셔서 감사합니다.</strong>
+      <strong>${escapeHtml(catName)}${pickParticleKo(catName, '와(과)')} 함께해 주셔서 감사합니다.</strong>
     </div>
   `;
 

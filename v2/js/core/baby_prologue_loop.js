@@ -41,7 +41,7 @@ export const TEMPERAMENTS = {
     label: '애교쟁이',
     dominantCare: 'touch',
     highlight: '손가락 쭙쭙이와 쓰다듬기를 제일 많이 해줬어요',
-    description: '손길을 많이 받고 자라 순응과 유대가 높은 포근한 성격',
+    description: '손길을 많이 받고 자라 순응과 유대감가 높은 포근한 성격',
   },
   sturdy: {
     id: 'sturdy',

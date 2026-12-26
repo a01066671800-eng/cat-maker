@@ -102,7 +102,7 @@ export function purchaseLongTermGoal(state = {}, itemId) {
     remainingCoins: state.coins,
     totalSpent: state.totalSpent,
     weekSpent: state.weekSpent,
-    message: `「${item.name}」을(를) 아지트에 들였습니다!`,
+    message: `「${item.name}」${pickParticleKo(item.name, '을(를)')} 아지트에 들였습니다!`,
   };
 }
 
@@ -149,7 +149,7 @@ export const STAT_LABELS_KO = Object.freeze({
   obedience: '순응',
   wild: '야생',
   curiosity: '호기심',
-  bond: '유대',
+  bond: '유대감',
   stamina: '체력',
 });
 
@@ -613,7 +613,7 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         ep: 4,
         unlockRep: 66,
         title: '4화. 달빛 골목 공동 수호자',
-        body: '대장이 담벼락 가장 높은 자리를 내어주며, 이제 이 구역 반쪽은 파트너 몫이라는 눈치입니다.',
+        body: '대장이 담벼락 가장 높은 자리를 내어주며, 이제 이 구역의 절반은 파트너에게 양보하는 눈치입니다.',
         choices: [
           { label: '달빛 아래 힘차게 야옹 포효하기', reward: { coins: 60, rep: 18, wild: 8, bond: 6 } },
           { label: '앞으로의 동네 평화를 조용히 다짐하기', reward: { coins: 60, rep: 18, bond: 8, curiosity: 6 } },

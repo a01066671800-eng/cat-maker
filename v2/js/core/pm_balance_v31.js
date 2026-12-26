@@ -1,8 +1,8 @@
 // 〈길냥이 메이커 2.0〉 v3.1 — 육성 밸런스 & 스케줄 편의 모듈
 // (알밤2호(@albam2ho9) 님 비서 모듈 pm_balance_v31.js 원문을 v2_rebuild 실제 스탯 키·스케줄 키에 맞춰 적용)
 //
-//  1. v3.5 보상 배율 — ⚡ 번개 건너뛰기 70% · 실패 80% · 성공 100% · 대성공 120%
-//     - LIGHTNING_SKIP_RATIO = 0.70 (v35_rewards_and_late_game.BABY_SKIP_WEIGHT)
+//  1. v4.9 보상 배율 — S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 자동/그만두기 70%
+//     - 단일 원본 reward_grades_v49.js · LIGHTNING_SKIP_RATIO = 0.70 (자동 70%와 같은 값)
 //     - resolvePlayRewardRatio({ skippedWithLightning, grade, performance })
 //     - 음수 트레이드오프(시소 감소)는 배율을 곱하지 않아 100% 유지
 //  2. 순응 ↔ 야생 시소 트레이드오프 & 52주 성장 페이스
@@ -15,7 +15,7 @@
 //     - rememberLastWeekSchedule / restoreLastWeekSchedule / applySchedulePreset / mountPresetAndMemoryBar
 
 import { rollScheduleCoins } from './economy_and_pacing_v31.js';
-// v3.5 — 보상 배율 70/80/100/120 (알밤2호(@albam2ho9) 비서 모듈 원문 통합)
+// v4.9 — 보상 배율 단일 테이블/함수 (S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · auto 70)
 import {
   BABY_SKIP_WEIGHT,
   REWARD_MULTIPLIERS,
@@ -23,22 +23,30 @@ import {
   getRewardMultiplier,
   calculateScaledOutcome,
 } from './v35_rewards_and_late_game.js';
+import { scaleRewardDeltaV49 } from './reward_grades_v49.js';
 
 export const STAT_CAP = 500;
 export const TOTAL_WEEKS = 52;
 export const SCHEDULE_SLOT_COUNT = 3;
 
-/** v3.5 보상 배율 상수 — ⚡ 건너뛰기 70% · 실패 80% · 성공 100% · 대성공 120% */
-export const LIGHTNING_SKIP_RATIO = BABY_SKIP_WEIGHT; // 0.70
-export const DIRECT_PLAY_MIN_RATIO = REWARD_MULTIPLIERS.miss; // 0.80
-export const DIRECT_PLAY_MAX_RATIO = REWARD_MULTIPLIERS.great; // 1.20
+/** v4.9 보상 배율 상수 — 자동 70% · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% */
+export const LIGHTNING_SKIP_RATIO = BABY_SKIP_WEIGHT; // 0.70 = 자동 70%
+export const DIRECT_PLAY_MIN_RATIO = REWARD_MULTIPLIERS.D; // 0.80
+export const DIRECT_PLAY_MAX_RATIO = REWARD_MULTIPLIERS.S; // 1.20
 
-/** 등급별 보상 배율 (v3.5 확정 수치) */
+/** 등급별 보상 배율 (v4.9 확정 수치 — reward_grades_v49 단일 테이블) */
 export const GRADE_REWARD_RATIO = Object.freeze({
-  대성공: REWARD_MULTIPLIERS.great, // 1.20
-  성공: REWARD_MULTIPLIERS.good, // 1.00
-  아쉬움: REWARD_MULTIPLIERS.miss, // 0.80
-  실패: REWARD_MULTIPLIERS.miss, // 0.80
+  S: REWARD_MULTIPLIERS.S, // 1.20
+  A: REWARD_MULTIPLIERS.A, // 1.10
+  B: REWARD_MULTIPLIERS.B, // 1.00
+  C: REWARD_MULTIPLIERS.C, // 0.90
+  D: REWARD_MULTIPLIERS.D, // 0.80
+  F: REWARD_MULTIPLIERS.F, // 0.60
+  auto: REWARD_MULTIPLIERS.auto, // 0.70
+  대성공: REWARD_MULTIPLIERS.S,
+  성공: REWARD_MULTIPLIERS.B,
+  아쉬움: REWARD_MULTIPLIERS.D,
+  실패: REWARD_MULTIPLIERS.F,
 });
 
 /**
@@ -70,7 +78,7 @@ export const BALANCE_ACTIVITIES_V31 = Object.freeze({
   fish_heist: {
     id: 'fish_heist',
     label: '생선가게 서리',
-    statDeltas: { wild: 2, curiosity: 3, bond: 2, obedience: -2 }, // 호기심↑ · 야생↑ · 유대↑ · 순응↓
+    statDeltas: { wild: 2, curiosity: 3, bond: 2 }, // v4.9 — 순응 -2(마이너스 벌점) 제거 · 호기심↑ · 야생↑ · 유대감↑
     needsDelta: { full: 6 },
     moodDelta: 2,
     foodGain: 0,
@@ -95,7 +103,7 @@ export const BALANCE_ACTIVITIES_V31 = Object.freeze({
   social_parttime: {
     id: 'social_parttime',
     label: '동네 인사',
-    statDeltas: { obedience: 3, bond: 4, curiosity: 1 }, // 순응↑ · 유대↑ · 엽전↑
+    statDeltas: { obedience: 3, bond: 4, curiosity: 1 }, // 순응↑ · 유대감↑ · 엽전↑
     needsDelta: {},
     moodDelta: 2,
     foodGain: 0,
@@ -103,7 +111,7 @@ export const BALANCE_ACTIVITIES_V31 = Object.freeze({
   rest_walk: {
     id: 'rest_walk',
     label: '휴식 / 산책',
-    statDeltas: { bond: 2, stamina: 12 }, // 체력·기분 회복 · 유대 소폭
+    statDeltas: { bond: 2, stamina: 12 }, // 체력·기분 회복 · 유대감 소폭
     needsDelta: { full: -4, clean: -2 },
     moodDelta: 14,
     foodGain: 0,
@@ -123,14 +131,14 @@ export const SCHEDULE_PRESETS_V31 = Object.freeze({
     id: 'obedient_housecat',
     label: '순응 집냥이형',
     icon: '🪮',
-    description: '순응·유대 특화 (훈련 → 동네 인사 → 휴식)',
+    description: '순응·유대감 특화 (훈련 → 동네 인사 → 휴식)',
     slots: ['train_groom', 'social_parttime', 'rest_walk'],
   },
   balanced: {
     id: 'balanced',
     label: '균형형',
     icon: '⚖️',
-    description: '야생·순응·유대 균형 (사냥 → 훈련 → 동네 인사)',
+    description: '야생·순응·유대감 균형 (사냥 → 훈련 → 동네 인사)',
     slots: ['hunt_forage', 'train_groom', 'social_parttime'],
   },
 });
@@ -144,13 +152,13 @@ export function clampStat(value, min = 0, max = STAT_CAP) {
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-/** v4.2.1 — 직접 플레이·상황 선택 보너스 배율 적용(양수 성장·엽전만).
- *  반올림 때문에 증가가 사라지는 경우(+2 × 1.2 → 2) 최소 +1 보정을 넣어 130%/120% 체감이 생기게 한다. */
+/** v4.9 — 배율 적용 보상 수치 (단일 규칙: scaleRewardDeltaV49)
+ *  · boost 는 배율(예 1.2 = 120% · 0.7 = 자동 70%) — 예고·실제 지급이 같은 함수를 쓴다 */
 export function boostRewardDelta(base, boost) {
   const b = Number(base) || 0;
-  const m = Number(boost) || 1;
-  if (!(m > 1) || b <= 0) return b;
-  return Math.max(b + 1, Math.round(b * m));
+  const m = Number(boost);
+  if (!Number.isFinite(m) || m <= 0) return b;
+  return scaleRewardDeltaV49(b, Math.round(m * 100));
 }
 
 export function getStagePaceScale(week = 1) {
@@ -161,22 +169,22 @@ export function getStagePaceScale(week = 1) {
 }
 
 /**
- * 직접 플레이 vs ⚡ 번개 건너뛰기 보상 배율 산출 (v3.5)
- *  · ⚡ 번너뛰기(skip): 0.70 · 실패(miss): 0.80 · 성공(good): 1.00 · 대성공(great): 1.20
+ * 보상 배율 산출 (v4.9) — 자동 0.70 · S 1.20 · A 1.10 · B 1.00 · C 0.90 · D 0.80 · F 0.60
  */
 export function resolvePlayRewardRatio({ skippedWithLightning = false, performance = null, grade = null } = {}) {
-  if (skippedWithLightning) return getRewardMultiplier('skip', true);
+  if (skippedWithLightning) return getRewardMultiplier('auto', true);
 
   if (grade != null && String(grade).trim() !== '') return getRewardMultiplier(grade);
 
   if (typeof performance === 'number' && Number.isFinite(performance)) {
+    // 성과 비율(0~1) → B 100% 기준선에서 S 120%까지
     const p = Math.max(0, Math.min(1, performance));
-    return Number((DIRECT_PLAY_MIN_RATIO + (DIRECT_PLAY_MAX_RATIO - DIRECT_PLAY_MIN_RATIO) * p).toFixed(2));
+    return Number((REWARD_MULTIPLIERS.B + (REWARD_MULTIPLIERS.S - REWARD_MULTIPLIERS.B) * p).toFixed(2));
   }
-  return REWARD_MULTIPLIERS.good;
+  return REWARD_MULTIPLIERS.B;
 }
 
-/** ⚡ 번개 건너뛰기 결과 생성기 (70% 보상) */
+/** 건너뛰기 결과 생성기 (자동 70% 보상) */
 export function skipMinigameWithLightningV31({ activityId, minigameId, slotIndex = 0 } = {}) {
   return {
     minigameId,
@@ -234,7 +242,7 @@ export function computeBalancedGrowthV31(state = {}, activityId = 'rest_walk', p
     }
   }
 
-  // 엽전 — 활동별 수익 테이블(동네 인사 6~8 · 일반 0~2)에 v3.5 배율 적용 (건너뛰기 70%)
+  // 엽전 — 활동별 수익 테이블(동네 인사 6~8 · 일반 0~2)에 v4.9 배율 적용
   const coinGain = Math.max(0, scaled.coins);
   const foodGain = skipped ? 0 : Math.max(0, activity.foodGain || 0);
   const territoryWeeks = skipped ? 0 : Math.max(0, activity.territoryWeeks || 0);

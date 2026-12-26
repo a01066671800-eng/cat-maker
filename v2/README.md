@@ -1371,3 +1371,27 @@ v4.8.3(커밋 `371122f` · `?v=483`) 삼중 재검증(뮤즈 8.95 · 알밤2호 
 - 단위: `DEFAULT_REMINISCE_LINES` 3줄 · `catComment` 26 · `diary_25` · 우산 reply · 전설 보상·제목 · 컷신 `{CAT_NAME}` · 뒷골목 대장·얼룩이 문구 전수 1인칭 0.
 - 실행: 엔딩 주입 → 자유 아지트 배너 → `💬 추억 회상 대화` 실터치 → 3줄 다음 넘김 실터치 → 모달 3줄 1인칭 0(스크린샷) · 전설 조우 `은빛 갈기` 실터치 → 보상 줄 `야생` 표기(스크린샷) · 유지비 0 결산 실터치 → `합계 0엽전`(스크린샷) · 아지트 CDP 쓰다듬기 `pointercancel 0` · 생선가게 서리 시작·키보드 Enter·Space 홀드 · 츄르 한도 선검사 · 그만두기 100% · 결산 분리 표기 · 결과 컷 `-1 야생` 뱃지.
 - console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0.
+
+## v4.9 (2026-12-26) — ⚖️ 보상 배율 단일 곡선(S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · 자동/그만두기 70%) · 생선가게 서리 C/D/F 문구 일치 · 후반 경제 소폭 조정 · 문구 마감
+
+대선님 확정 배율 곡선으로 전 미니게임·전 화면의 보상 계산을 **단일 함수/테이블**로 교체하고, 잔여 문구·표기를 마감한 빌드.
+`APP_VERSION = 'v4.9'` · `<title>길냥이 메이커 v4.9` · 캐시 쿼리 **`?v=490`** · 라이브 `https://a01066671800-eng.github.io/cat-maker/v2/?v=490`.
+새 메뉴·새 화면·새 재화 0 · 메인 버튼 수 그대로(1주차 4 · 5주차+ 6) · 루트 `v12.1`·독립 프로토타입 무변경 · 피클 내장 `images` 미사용.
+
+### 1) 수정 내역
+- **보상 배율 단일 테이블 — 신규 `js/core/reward_grades_v49.js`**
+  - `REWARD_PCT_V49 = { S:120, A:110, B:100, C:90, D:80, F:60, auto:70 }` · `DIRECT_SUCCESS_GRADES_V49 = ['S','A','B']`
+  - `gradeKeyV49()` (S~F · auto · 대성공→S·성공→B·아쉬움→D·실패→F 별칭) · `rewardPctV49()` · `scaleRewardDeltaV49(base, pct)` — **반올림 단일 규칙**: 100%는 그대로, 100% 초과는 `Math.max(base+1, Math.round(base*pct/100))`, 100% 미만은 `Math.max(0, Math.round(...))`, 음수(활동 트레이드오프)는 불변. `scaleRewardMapV49()` · `choiceGradeV49()` (상황 선택 알맞은 선택 = S 120% 또는 A 110%) · `gradeTableLineV49()` = `등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% (그만두기=자동 70%)`.
+  - 기존 `자동 100% / 직접 성공 130% / 실패 0` 체계 전면 교체 — `js/core/v35_rewards_and_late_game.js`(REWARD_MULTIPLIERS·calculateScaledOutcome: F 도 60% 지급·zeroedForFail 제거) · `js/core/pm_balance_v31.js`(GRADE_REWARD_RATIO·boostRewardDelta) · `js/core/engine.js`(applyScheduleSlot 은 B 100% 기준 성장에 퍼센트 배율만 적용, finishMinigame 등급 키) · `js/core/album_shards_v46.js`.
+- **표시·예고 전수 동기화** — `js/ui/schedule_ui.js`(편성 안내 줄 `🤖 자동 진행 = 보상 70% · ✋ 직접 플레이 = S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기 = 자동 70%` · 칸별 `🤖 자동 70%:` / `👑 직접 S 120%:` / `💬 알맞은 선택 {S|A} {pct}%:` · 비교 줄 `⚖️ 자동 +X (70%) / 직접 B +Y (100%) ~ S +Z (120%)` · 등급표 parts 6단) · `js/core/pm_stage_runner_v40.js`(실행창 예고·비교·[B 100%~S 120%] 버튼·등급 힌트·결과 배너·대조 줄·그만두기=자동 70% 안내) · `js/ui/schedule_minigames_v42.js`(상황 선택 이벤트 20종 `bonusGrade` S/A) · `js/stage/event_result_fx_v48.js`(결과 컷 뱃지 70%·S 120/A 110 판정) · `js/ui/minigame.js`(직접 플레이 결과 카드) · `js/ui/settle.js`(정산 배지·보너스 박스·`칸별 합계`).
+- **생선가게 서리 (`js/minigames/integrated/fish_heist_v47.js`)** — S `전설의 골목 도둑냥! (120%)` · A `날쌘 생선 도둑! (110%)` · B `배부른 서리 성공 (100%)` · C `아슬아슬 도망! (90%)` · **D 신설** `아슬아슬 도망! (80%)`(한 마리) · F `들켜서 서둘러 도망… (60%)`(0마리, 0%·빈손 문구 없음) · 훔친 생선만큼 포만감 · 결과 대조 줄 `이 등급 지급 {pct}%` · **`순응 -2` 활동 벌점 제거**(`pm_balance_v31.js` fish_heist statDeltas).
+- **다른 통합 미니게임 D 등급 추가** — `hunt_play_v42.js`(D 0점 미만 구간) · `duel_v2_v42.js`(패배 시 아슬아슬 C / 밀림 D) · `blanket_knead_v42.js` · `knead_baby_v42.js` RANKS D + 등급표 기본 문구 6단 교체.
+- **후반 경제 소폭 조정 (`js/core/economy_and_pacing_v31.js`)** — 큰 잔고 자동지출 상향(250:24 · 320:28 · 400:34 · 500:46 · 650:60 · 800:78 · 1000+:96, 기존 250:21·320:24·400:28·500:40·650:54·800:70) + 41주+ 기본 돌봄비 7(기존 6). 60~200 구간·초중반 불변, 52주 완주 실측 가능. 전/후 비교: `deliverables/길냥이메이커_v4_9_밸런스마감_2026-12-26/economy_compare_v49.json`.
+- **문구·표기 마감** — 정산 `'이번 주에 접어 둔 이야기'` `{WEEK}` 미치환 수정(아카이브 저장 시 `fillWeekTokenV49` · 정산/수첩 렌더 `fillWeekTokens`) · `을(를)` 조사 자동 선택 신규 `js/core/particles_v49.js`(`pickParticleKo`/`withParticleKo`, diary_35 는 자연어로 수정, 토스트·마을·상점·전설/타이틀전 잔여 `을(를)/은(는)/이(가)/와(과)` 정리) · `js/ui/post_ending_ui.js` `DEFAULT_REMINISCE_LINES` 2번째 줄 `제` 제거·미사용 `speaker` 제거·3줄 `~모양이다` 어미 통일 · 뒷골목 대장 4화 `파트너에게 양보하는 눈치입니다` · 타이틀전 라이벌 고양이 한 줄 따옴표 제거(3인칭 묘사) · 용어 통일 `순종도`→`순응` · `유대`→`유대감`.
+- 버전·캐시: `js/core/version.js`(`v4.9`·주석) · `index.html`(타이틀 · `?v=490` 11곳) · 동적 import `js/ui/minigame.js` · `js/ui/schedule_minigames_v42.js` `?v=490`.
+
+### 2) 검증 (`tools/qa_v2_v490.py` · 390×844 · has_touch · DPR2 · 실제 `page.touchscreen.tap` / CDP touch / 실제 keyboard — JS `.click()` 우회 0)
+- 정적: `?v=490` 통일 · 배율 테이블 · 주석 제외 보상 파일 15개 옛 문구(`130%`·`자동 100%`·`성장·엽전 0`·`빈손`·`보상 0%`·`(0%)`) 잔여 0 · D 등급 지원 · 서리 문구 · 추억 회상 · `{WEEK}` · 조사 · 용어 통일.
+- 단위: `REWARD_PCT_V49` · `gradeKeyV49` 별칭 · `scaleRewardDeltaV49` 반올림 단일 규칙(불일치 0) · `rewardCompareTotals` · `calculateScaledOutcome` 전 등급(S~F·auto) 표대로 지급 · `buildGradeTableParts` · `calcWeeklyUpkeep`(유지비 0/후반) · `simulateEconomyCheck` · 2택 이벤트 20종 `bonusGrade` · 조사 선택 · diary_35 · `fillWeekTokens`.
+- 실행(실터치): 편성 시트 새 배율 예고 · 자동 3칸 실행 → 칸별 예고(70%) == 실제 지급(오차 0) · 정산 70% 배지·`칸별 합계`·`{WEEK}` 치환 · 생선가게 서리 직접 플레이 S/D/C/F 각 1주(문구·배율·순응 벌점 없음·정산 보너스 박스) · 그만두기 자동 70% 안내·적용 · 유지비 0 주 `합계 0엽전` · 츄르 한도/재고 0 선검사 · 아지트 쓰다듬기 CDP 드래그 `pointercancel 0` · 추억 회상 3줄 `~모양이다` 통일.
+- console.error 0 · pageerror 0 · HTTP 4xx/5xx 0 · 가로 오버플로 0.

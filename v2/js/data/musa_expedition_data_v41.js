@@ -6,6 +6,8 @@
 //    적 성향(야생형·순응형·호기심형) 상성에 따라 피해 배율이 달라진다(강함 ×1.5 · 약함 ×0.7).
 //  · 모든 적·보스·라이벌은 수채화 스프라이트(assets/sprites/{sprite}_{pose}.webp)만 쓴다.
 //  · UI 와 분리된 순수 함수라 QA 에서 모듈로 직접 검증할 수 있다.
+import { withParticleKo } from '../core/particles_v49.js';
+
 
 export const MUSA_TILE_KINDS_V41 = Object.freeze({
   start: Object.freeze({ id: 'start', icon: '🚩', label: '시작' }),
@@ -276,7 +278,7 @@ export function resolveMusaTurn(battle, skillId) {
     battle.over = true;
     battle.winner = 'player';
     battle.lastHit = { player: dmg, enemy: 0, advantage: advLabel };
-    lines.push(`✨ ${enemy.name}을(를) 물리쳤다!`);
+    lines.push(`✨ ${withParticleKo(enemy.name, '을(를)')} 물리쳤다!`);
     battle.log.push(...lines);
     battle.turn += 1;
     return { ok: true, playerDamage: dmg, enemyDamage: 0, counter: 0, advantage: advLabel, intent, enemyDefeated: true, playerDefeated: false, lines };
@@ -313,7 +315,7 @@ export function resolveMusaTurn(battle, skillId) {
   if (enemy.hp <= 0) {
     battle.over = true;
     battle.winner = 'player';
-    lines.push(`✨ ${enemy.name}을(를) 물리쳤다!`);
+    lines.push(`✨ ${withParticleKo(enemy.name, '을(를)')} 물리쳤다!`);
   } else if (player.hp <= 0) {
     battle.over = true;
     battle.winner = 'enemy';

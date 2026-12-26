@@ -5,6 +5,7 @@
 //  · HP · 획득 엽전 · 전리품 실시간 HUD · 보물상자(엽전/간식) · 숨은 상인(할인 간식/부적)
 //  · 턴제 미니 배틀: 할퀴기 · 회피반격 · 위협포효 3스킬 / 적 성향(야생·순응·호기심) 상성
 //  · 구역 대장냥을 꺾고 내 구역 확보 → 특별 엽전 + 명성 / 완주 보너스 · 모달 종료 시 engine.finishMusaExpedition 으로 안전 반영
+import { pickParticleKo } from '../core/particles_v49.js';
 import { el, clear, assetUrl } from './dom.js';
 import { decorateSheet } from './sheet_kit.js';
 import {
@@ -210,7 +211,7 @@ export function openMusaExpedition(shell, options = {}) {
   }
 
   /** 상한(능력치 500 · 체력 100)에 닿은 능력치는 증가 표시를 숨긴다 (남은 만큼만 표시) */
-  const STAT_KO = { wild: '야생', obedience: '순응', curiosity: '호기심', bond: '유대', stamina: '체력' };
+  const STAT_KO = { wild: '야생', obedience: '순응', curiosity: '호기심', bond: '유대감', stamina: '체력' };
   function statGainCapped(statsDelta) {
     const out = {};
     for (const [k, v] of Object.entries(statsDelta || {})) {
@@ -338,7 +339,7 @@ export function openMusaExpedition(shell, options = {}) {
         }
         session.battle = createMusaBattle({ enemy, stats: s.stats, hp: session.hp, maxHp: session.maxHp, amulets: session.amuletsUsed });
         session.battleLog = [];
-        addLog(`⚔️ 텃세 대결! ${enemy.name}(${MUSA_ENEMY_TYPES_V41[enemy.type]?.label || '야생형'})이(가) 길을 막았다!`);
+        addLog(`⚔️ 텃세 대결! ${enemy.name}(${MUSA_ENEMY_TYPES_V41[enemy.type]?.label || '야생형'})${pickParticleKo(enemy.name, '이(가)')} 길을 막았다!`);
         break;
       }
       case 'boss': {

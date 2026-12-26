@@ -136,7 +136,7 @@ const ACTIVITY_META = Object.freeze({
     icon: '🐟',
     category: 'hunt',
     color: '#3c859e',
-    desc: '시장 생선가게에 살금살금 잠입해 생선을 서리하는 대담한 한 수 (호기심↑ · 야생↑ · 유대↑ · 순응↓)',
+    desc: '시장 생선가게에 살금살금 잠입해 생선을 서리하는 대담한 한 수 (호기심↑ · 야생↑ · 유대감↑)',
     minigamePool: ['fish_heist'],
     unlockWeek: 5,
   },
@@ -151,7 +151,7 @@ const ACTIVITY_META = Object.freeze({
     icon: '🤝',
     category: 'social',
     color: '#c99a3e',
-    desc: '이웃에게 인사하고 심부름을 도우며 인연과 엽전을 쌓아요 (순응↑ · 유대↑ · 엽전+6~8)',
+    desc: '이웃에게 인사하고 심부름을 도우며 인연과 엽전을 쌓아요 (순응↑ · 유대감↑ · 엽전+6~8)',
     minigamePool: ['pet', 'feed', 'memory_snack', 'fishing'],
   },
   train_groom: {
@@ -165,7 +165,7 @@ const ACTIVITY_META = Object.freeze({
     icon: '🌙',
     category: 'rest',
     color: '#5f86ad',
-    desc: '처마 그늘에서 낮잠을 자고 밤 골목을 산책하며 쉬어요 (체력·기분 회복 · 유대 소폭)',
+    desc: '처마 그늘에서 낮잠을 자고 밤 골목을 산책하며 쉬어요 (체력·기분 회복 · 유대감 소폭)',
     minigamePool: ['rest', 'star_walk', 'sunbeam_spot', 'roof_balance'],
   },
 });
@@ -296,12 +296,12 @@ export function pickMinigameForActivity(activity, week = 1, slotIndex = 0, exclu
   return 'pet';
 }
 
-/** 등급/점수 비율 → 활동 성장 계수 (v3.1: 직접 플레이 100%~130%, ⚡ 건너뛰기 35%) */
+/** 등급/점수 비율 → 활동 성장 계수 (v4.9: S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 자동 70%) */
 export function scoreRatioOfGrade(grade) {
   return resolvePlayRewardRatio({ grade });
 }
 
-/** ⚡ 번개 건너뛰기 — 미니게임을 플레이하지 않고 보상 35%로 치환 */
+/** 건너뛰기 — 미니게임을 플레이하지 않고 자동 70% 보상으로 치환 */
 export function skipMinigameWithLightning({ state, activityId, minigameId, slotIndex = 0 }) {
   const { difficulty, rewardMultiplier, stageLabel, stageId, paceScale } = getStageDifficultyAndReward(state, slotIndex);
   const skip = skipMinigameWithLightningV31({ activityId, minigameId, slotIndex });

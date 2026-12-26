@@ -72,7 +72,8 @@ export function calcWeeklyUpkeep(state = {}) {
   const season = String(state.season || state.seasonId || seasonKey).toLowerCase();
 
   // 1) 성장 단계별 기본 사료·모래비 (v4.1.1 — 5/6/7 → 4/5/6: 주간 수입과 균형)
-  const baseFeedCost = week <= 12 ? 4 : week <= 30 ? 5 : 6;
+  //    v4.9 — 후반(41주+) 마지막 12주는 기본 돌봄비 +1 (긴장감 소폭 상승 · 초·중반 불변)
+  const baseFeedCost = week <= 12 ? 4 : week <= 30 ? 5 : week <= 40 ? 6 : 7;
 
   // 2) 계절 추가 돌봄비 (겨울 보온·간식)
   const seasonalCareCost = season === 'winter' || season === '겨울' ? 1 : 0;
@@ -83,9 +84,9 @@ export function calcWeeklyUpkeep(state = {}) {
 
   // 4) 보유 엽전이 목표 상단(60~100)을 넘지 않도록 특식·장난감·소모품 자동 보충 지출 (보유량 연동)
   //    v4.4 — 후반 엽전 남음(인플레이션) 완화: 60~130 구간은 기존 그대로 두고, 큰 잔고 구간(170+)만 한 단계씩 더 쓴다
-  //           (200:19 · 250:21 · 320:24 · 400:28 · 500:40 · 650:54 · 800:70). 아지트 3단계 업그레이드 정가/할인 구조는 그대로.
-  //           52주 시뮬: 균형 289~336(중앙 318) · 균형 직접 389~412(398) · 타이틀전 4금상(상금 +480 포함) 515~556(532), 파산 0
-  const surplusCareCost = coins >= 800 ? 70 : coins >= 650 ? 54 : coins >= 500 ? 40 : coins >= 400 ? 28 : coins >= 320 ? 24 : coins >= 250 ? 21 : coins >= 200 ? 19 : coins >= 170 ? 18 : coins >= 140 ? 18 : coins >= 130 ? 16 : coins >= 120 ? 14 : coins >= 110 ? 12 : coins >= 100 ? 10 : coins >= 90 ? 6 : coins >= 80 ? 4 : coins >= 70 ? 2 : coins >= 60 ? 1 : 0;
+  //    v4.9 — 52주 완주 시 엽전이 쌓여 너무 풍족하다는 피드백 반영: 큰 잔고 구간(250+) 자동지출을 소폭 올리고 1000+ 구간 추가
+  //           (140~200 구간 불변 · 60~130 구간 불변 — 초·중반 체감 밸런스 그대로, 무과금·초보 52주 완주 가능)
+  const surplusCareCost = coins >= 1000 ? 96 : coins >= 800 ? 78 : coins >= 650 ? 60 : coins >= 500 ? 46 : coins >= 400 ? 34 : coins >= 320 ? 28 : coins >= 250 ? 24 : coins >= 200 ? 19 : coins >= 170 ? 18 : coins >= 140 ? 18 : coins >= 130 ? 16 : coins >= 120 ? 14 : coins >= 110 ? 12 : coins >= 100 ? 10 : coins >= 90 ? 6 : coins >= 80 ? 4 : coins >= 70 ? 2 : coins >= 60 ? 1 : 0;
 
   // 5) 4주마다 소모품 순환(간식·장난감·위생용품) 지출
   const consumableCost = week % ECONOMY_CONFIG.periodicConsumableEveryWeeks === 0 ? ECONOMY_CONFIG.periodicConsumableCost : 0;
@@ -263,7 +264,7 @@ export const MEANINGFUL_FORCED_STORIES = Object.freeze([
         id: 'shelter_human',
         label: '처마 밑 사람 곁으로 다가간다',
         reply: '빗줄기를 피해 처마 밑으로 뛰어들자, 상가 주인이 따뜻한 수건으로 등을 감싸 주었어요. 사람의 온기가 오래 남았습니다.',
-        summary: '순응 +7 · 유대 +6 · 엽전 +3 · 야생 -3',
+        summary: '순응 +7 · 유대감 +6 · 엽전 +3 · 야생 -3',
         effects: { obedience: 14, bond: 12, coins: 6, wild: -6, mood: 8 },
         flag: 'leaned_domestic',
       },
@@ -296,7 +297,7 @@ export const MEANINGFUL_FORCED_STORIES = Object.freeze([
         id: 'share_with_kitten',
         label: '아기 고양이에게 먼저 양보한다',
         reply: '북어포를 새끼 고양이 앞에 밀어 주자 할머니가 흐뭇하게 웃었어요. 마음이 한 뼘 자랐습니다.',
-        summary: '유대 +9 · 기분 +6 · 엽전 -4',
+        summary: '유대감 +9 · 기분 +6 · 엽전 -4',
         effects: { bond: 18, mood: 12, coins: -4 },
         flag: 'kind_guardian',
       },
@@ -321,7 +322,7 @@ export const MEANINGFUL_FORCED_STORIES = Object.freeze([
         id: 'take_full_checkup',
         label: '엽전을 써서 꼼꼼히 진료를 받는다',
         reply: '진료를 받고 영양제를 맞았어요. 몸이 한결 가뿐해졌습니다.',
-        summary: '체력 +12 · 기분 +6 · 유대 +5 · 엽전 -6',
+        summary: '체력 +12 · 기분 +6 · 유대감 +5 · 엽전 -6',
         effects: { stamina: 24, mood: 12, bond: 10, coins: -12 },
         flag: 'vet_checked',
       },
@@ -354,7 +355,7 @@ export const MEANINGFUL_FORCED_STORIES = Object.freeze([
         id: 'stay_free_alley',
         label: '내 아지트와 친구들 곁에 남는다',
         reply: '아지트와 친구들 곁에 남기로 했어요. 마음이 든든하고 호기심이 샘솟습니다.',
-        summary: '유대 +8 · 기분 +7 · 호기심 +3',
+        summary: '유대감 +8 · 기분 +7 · 호기심 +3',
         effects: { bond: 15, mood: 14, curiosity: 6 },
         flag: 'loyal_to_azit',
       },

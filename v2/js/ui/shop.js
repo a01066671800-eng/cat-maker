@@ -1,5 +1,6 @@
 // 아지트 상점 — v2.4 P0-3·P1-1: 표시 가격과 실제 차감액이 모두 상점 단일 가격 소스(shop_single_source)에서만 나온다.
 //   탭: 🛋️ 소품(6) · 🍥 간식(3) · 🧶 장난감(3) · 🍚 기본(2) · 🍲 상비 · 🖼️ 앨범 프레임(2) · 🏡 아지트 목표 (v4.2.4: 🎀 꾸미기(액세서리) 탭 제거)
+import { withParticleKo, pickParticleKo } from '../core/particles_v49.js';
 import { el, clear, assetUrl } from './dom.js';
 import { propArt } from '../data/art_map.js';
 import { STAT_LABEL } from '../core/store.js';
@@ -125,7 +126,7 @@ export function openShop(shell) {
       }
       shell.announceAlbum(res.newAlbum || []);
       // 앨범 알림 뒤에 배치 안내를 마지막으로 띄운다(사용자가 놓임 안내를 바로 본다)
-      shell.toast(res.toastMessage || `🏡 ${def.name}이(가) 아지트에 놓였어요!`, 2200);
+      shell.toast(res.toastMessage || `🏡 ${def.name}${pickParticleKo(def.name, '이(가)')} 아지트에 놓였어요!`, 2200);
     } else if (def.source === 'frame') {
       shell.toast(`🖼️ ${def.name} 구입! 추억 앨범에 적용됩니다.`);
     } else if (isGoods) {
@@ -580,7 +581,7 @@ export function openShop(shell) {
               if (window.__V2__ && window.__V2__.shell && window.__V2__.shell.lastStage) {
                 window.__V2__.shell.lastStage.setPlacedProps(s.placedProps);
               }
-              shell.toast(res.toastMessage || `${g.name}을(를) 아지트에 들였어요!`, 2400);
+              shell.toast(res.toastMessage || `${withParticleKo(g.name, '을(를)')} 아지트에 들였어요!`, 2400);
               refreshAll();
             },
           })

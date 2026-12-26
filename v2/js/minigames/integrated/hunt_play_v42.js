@@ -278,6 +278,7 @@ body{
 .rank-badge.rank-A{background:radial-gradient(circle at 35% 30%,#ffc48a,#ef7d2a 75%,#c2510a);box-shadow:0 0 0 4px #ef7d2a;}
 .rank-badge.rank-B{background:radial-gradient(circle at 35% 30%,#c8e6a0,#6fa43d 75%,#457221);box-shadow:0 0 0 4px #6fa43d;}
 .rank-badge.rank-C{background:radial-gradient(circle at 35% 30%,#cfd6dd,#8b98a5 75%,#5e6b78);box-shadow:0 0 0 4px #8b98a5;}
+.rank-badge.rank-D{background:radial-gradient(circle at 35% 30%,#d8c7ad,#9a8568 75%,#6f5e48);box-shadow:0 0 0 4px #9a8568;}
 .rank-text{display:flex;flex-direction:column;gap:1px;}
 .rank-cap{font-size:11px;font-weight:800;color:#9a7448;letter-spacing:1px;}
 .rank-title{font-size:22px;font-weight:900;color:var(--ink);line-height:1.15;}
@@ -496,7 +497,8 @@ const RANKS = [
   { min: 3200, key: 'S', title: '전설의 사냥꾼' },
   { min: 1900, key: 'A', title: '노련한 사냥꾼' },
   { min: 900,  key: 'B', title: '어엿한 냥이' },
-  { min: 0,    key: 'C', title: '견습 냥이' },
+  { min: 400,  key: 'C', title: '견습 냥이' },
+  { min: 0,    key: 'D', title: '풀숲 산책 냥이' },
 ];
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32];
 
@@ -855,18 +857,19 @@ function renderResultCompare(gradeKey, gradeTitle) {
   const el = elResultCompare;
   if (!el) return;
   const parts = mctx.gradeTableParts || null;
-  const ok = ['S', 'A', 'B'].includes(String(gradeKey || '').toUpperCase());
-  const paid = parts ? (ok ? parts.okText : parts.failText) : (ok ? '성장·엽전 130%' : '성장·엽전 0');
+  const key = String(gradeKey || 'D').toUpperCase();
+  const pct = { S: 120, A: 110, B: 100, C: 90, D: 80, F: 60 }[key] || 80;
+  const paid = parts && parts.byPct ? parts.byPct[key] : `성장·엽전 ${pct}%`;
   const plan = String(mctx.planDirectText || mctx.planAutoText || '');
   el.textContent = '';
   const main = document.createElement('div');
-  main.textContent = `🔎 예고${plan ? `(직접 130%): ${plan}` : ''} → 획득 등급 ${gradeKey}(${gradeTitle}) → 이 등급 지급: ${paid}`;
+  main.textContent = `🔎 예고${plan ? `(직접 B 100%~S 120%): ${plan}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
   const note = document.createElement('small');
   note.textContent = '※ 지급에는 사냥놀이 자체 보상(야생·호기심 등)이 더해지고, 사냥 활동 고유의 순응 -1 같은 트레이드오프는 등급과 무관하게 유지돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
   el.append(main, note);
   el.hidden = false;
-  el.dataset.resultCompareGrade = String(gradeKey || '');
-  container.dataset.resultCompare = `예고 → ${gradeKey} → ${paid}`;
+  el.dataset.resultCompareGrade = key;
+  container.dataset.resultCompare = `예고 → ${key} → ${paid}`;
 }
 
 function endRound() {
@@ -1759,7 +1762,7 @@ function bindUI() {
   // v4.2 — 결과 화면의 '한 판 더/고양이 바꾸기' 대신 [결과 확인 · 돌아가기] → mctx.done
   elConfirmBtn.addEventListener('click', () => {
     if (state !== 'result') return;
-    const rank = lastRank || { key: 'C', title: '견습 냥이' };
+    const rank = lastRank || { key: 'D', title: '풀숲 산책 냥이' };
     const caughtTotal = Object.values(caughtCounts).reduce((a, b) => a + b, 0);
     finishGame({
       score: Math.max(0, Math.round(score)),
@@ -1779,7 +1782,7 @@ function onAssetsReady() {
   {
     const gt = root.getElementById('gradeTableLine');
     if (gt) {
-      const txt = mctx.gradeTable || '등급 지급표 · S·A·B(성공 130%) → 성장·엽전 130% ／ C(실패) → 성장·엽전 0';
+      const txt = mctx.gradeTable || '등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% (그만두기=자동 70%)';
       gt.textContent = '';
       // v4.5 — 시작 화면(실행 전)에 한 줄 보상 비교: ⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)
       const cmpTxt = String(mctx.rewardCompare || '');

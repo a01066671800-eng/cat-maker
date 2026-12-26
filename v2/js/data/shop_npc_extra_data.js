@@ -56,7 +56,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 3,
     statDelta: { bond: 10, stamina: 12 },
     moodDelta: 20,
-    description: "포근한 크림·살구빛 둥근 극세사 이불 쿠션. 잠자리 Lv.3 — 기분·체력·유대가 푸근하게 올라간다."
+    description: "포근한 크림·살구빛 둥근 극세사 이불 쿠션. 잠자리 Lv.3 — 기분·체력·유대감가 푸근하게 올라간다."
   },
   {
     id: "decor_hammock_tower",
@@ -111,7 +111,7 @@ export const SHOP_ITEMS_EXTRA = [
     fullDelta: 24,
     neglectRecover: 1,
     specialMeal: true,
-    description: "고단백 프리미엄 특식 — 기분·유대·배부름↑ · 방치 -1주 회복."
+    description: "고단백 프리미엄 특식 — 기분·유대감·배부름↑ · 방치 -1주 회복."
   },
   {
     id: "item_goat_milk",
@@ -124,7 +124,7 @@ export const SHOP_ITEMS_EXTRA = [
     fullDelta: 20,
     neglectRecover: 1,
     specialMeal: true,
-    description: "속을 편하게 채우는 영양 특식 — 기분·유대·배부름↑ · 방치 -1주 회복."
+    description: "속을 편하게 채우는 영양 특식 — 기분·유대감·배부름↑ · 방치 -1주 회복."
   },
   {
     id: "item_catnip_ball",

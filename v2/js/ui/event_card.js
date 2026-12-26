@@ -1,4 +1,5 @@
 // 동네 탐험 이벤트 · 연속 서사 시트
+import { pickParticleKo } from '../core/particles_v49.js';
 import { el } from './dom.js';
 import { sceneBg, bgUrl, sceneBgFit, townBgFit, eventSpecialArt, eventBgFit, rareArt, rareArtInfo, rareArtOwnBreed, bgHasCat } from '../data/art_map.js';
 import { catSpriteEl, catCutForResult, catCutForEvent } from './cat_sprite.js';
@@ -153,7 +154,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
           class: 'ev-gift ev-friend',
           text: friend.met
             ? `🐾 길냥이 친구 「${friend.friend.name}」 첫 만남! — ${friend.episode?.title || ''} ${friend.episode?.summary || ''}`
-            : `🐾 ${friend.friend.name}와(과) 한층 더 가까워졌어요! (친밀도 Lv.${friend.level}/3)`,
+            : `🐾 ${friend.friend.name}${pickParticleKo(friend.friend.name, '와(과)')} 한층 더 가까워졌어요! (친밀도 Lv.${friend.level}/3)`,
         })
       );
     }
@@ -166,7 +167,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     for (const m of rareMoments || []) {
       // v4.1.1 — 유대가 상한(500)이면 증가 표시를 숨긴다
       const bondGain = Number(filterCappedGainsV411(eState, { bond: m.bonusBond || 0 }).bond || 0);
-      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption}${bondGain > 0 ? ` (유대 +${bondGain})` : ''}` }));
+      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption}${bondGain > 0 ? ` (유대감 +${bondGain})` : ''}` }));
       const artCard = rareArtCard(m, shell.engine);
       if (artCard) body.appendChild(artCard);
     }
@@ -203,7 +204,7 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     for (const m of rareMoments || []) {
       // v4.1.1 — 유대가 상한(500)이면 증가 표시를 숨긴다
       const bondGain = Number(filterCappedGainsV411(eState, { bond: m.bonusBond || 0 }).bond || 0);
-      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption}${bondGain > 0 ? ` (유대 +${bondGain})` : ''}` }));
+      body.appendChild(el('div', { class: 'ev-rare', text: `📸 희귀 순간 해금! 「${m.title}」 — ${m.caption}${bondGain > 0 ? ` (유대감 +${bondGain})` : ''}` }));
       const artCard = rareArtCard(m, shell.engine);
       if (artCard) body.appendChild(artCard);
     }

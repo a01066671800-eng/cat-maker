@@ -782,7 +782,8 @@ const RANKS = [
   { min: 7000, key: 'S', title: '행복한 아기냥' },
   { min: 4600, key: 'A', title: '든든한 아기냥' },
   { min: 2300, key: 'B', title: '배부른 아기냥' },
-  { min: 0,    key: 'C', title: '칭얼대는 아기냥' },
+  { min: 1000, key: 'C', title: '칭얼대는 아기냥' },
+  { min: 0,    key: 'D', title: '졸린 아기냥' },
 ];
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32];
 const GULP_LINES = ['꿀꺽! +120', '쪽쪽! +120', '냠냠! +120', '맛있어! +120', '행복! +120'];
@@ -2255,7 +2256,7 @@ function bindUI() {
   // v4.2 — 결과 확인 → mctx.done (스케줄/아기 돌봄 흐름으로 복귀)
   elConfirmBtn.addEventListener('click', () => {
     if (state !== 'result') return;
-    const rank = lastRank || { key: 'C', title: '칭얼대는 아기냥' };
+    const rank = lastRank || { key: 'D', title: '졸린 아기냥' };
     finishGame({
       score: Math.max(0, Math.round(score)),
       grade: rank.key,

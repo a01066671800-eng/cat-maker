@@ -82,8 +82,10 @@ const V2_MINIGAME_TIPS = {
 
 const CUT_OF = { pet: 'happy', hunt: 'hunt', feed: 'hungry', groom: 'happy', wall: 'jump', rest: 'sleepy' };
 
-/** 확장 미니게임의 S/A/B/C 등급을 v2 등급 이름으로 */
-const V2_GRADE = { S: '대성공', A: '성공', B: '아쉬움', C: '아쉬움' };
+// v4.9 — 확장 미니게임 등급은 S 120% · A 110% · B 100% · C 90% · D 80% · F 60% 키를 그대로 쓴다
+const V2_GRADE = { S: 'S', A: 'A', B: 'B', C: 'C', D: 'D', F: 'F' };
+const GRADE_KO_V49 = { S: '대성공', A: '성공', B: '성공', C: '아쉬움', D: '아쉬움', F: '실패', 대성공: '대성공', 성공: '성공', 아쉬움: '아쉬움', 실패: '실패' };
+const GRADE_PCT_V49 = { S: 120, A: 110, B: 100, C: 90, D: 80, F: 60, 대성공: 120, 성공: 100, 아쉬움: 80, 실패: 60 };
 
 export function openMinigame(shell, game, opts = {}) {
   return new Promise((resolve) => {
@@ -247,7 +249,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   const sfxVol = (e.state.settings && e.state.settings.sfxVolume) || 80;
   // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
   Promise.all([
-    import(`${modulePath}?v=484`),
+    import(`${modulePath}?v=490`),
     playCountdown(layer, { stepMs: 450, goMs: 300 }),
   ])
     .then(([mod]) => {
@@ -278,10 +280,8 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
           if (finished) return;
           finished = true;
           const raw = res.grade || 'C';
-          // v4.7 — 생선가게 몰래 서리 등급: S 대성공 · A/B 성공 · C/F 아쉬움(0)
-          const grade = game.kind === 'fish_heist'
-            ? (({ S: '대성공', A: '성공', B: '성공', C: '아쉬움', F: '아쉬움' })[String(raw).toUpperCase()] || '아쉬움')
-            : (V2_GRADE[raw] || '아쉬움');
+          // v4.9 — 등급 키 그대로(S 120 · A 110 · B 100 · C 90 · D 80 · F 60)
+          const grade = V2_GRADE[String(raw).toUpperCase()] || 'C';
           const out = e.finishMinigame(game.kind, grade, { score: res.score, bonus: res.bonus, rawGrade: raw, difficulty });
           try {
             if (typeof unmount === 'function') unmount();
@@ -302,7 +302,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
             const names = { ing_anchovy: '멸치', ing_salmon: '연어', ing_chicken: '닭가슴살', ing_catnip: '캣닢', ing_sweet_potato: '고구마', ing_pumpkin: '단호박', ing_goat_milk: '산양유', ing_egg_yolk: '노른자' };
             parts.push(`재료 ${ing.map(([k, n]) => `${names[k] || k} ${n}`).join(' · ')}`);
           }
-          renderResult(shell, layer, game, `${grade} (${raw})`, out, cleanup, parts.join(' · '), opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: false, difficulty, rawGrade: raw, gradeNorm: grade });
+          renderResult(shell, layer, game, grade, out, cleanup, parts.join(' · '), opts, (payload) => finishPayload(shell, opts, resolve, payload), { skipped: false, difficulty, rawGrade: raw, gradeNorm: grade });
         },
       });
     })
@@ -336,20 +336,22 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {},
     }
   }
   // 결과 카드에도 내 고양이(품종·성장단계) 스프라이트 — 잘했으면 happy·야생 컷, 아쉬우면 sleepy/angry
-  const resultCut = grade.startsWith('실패') ? 'angry' : grade.startsWith('대성공') ? (game.cut || 'happy') : (game.cut === 'hunt' || game.cut === 'jump' ? game.cut : 'happy');
-  // v4.0.5 — 직접 플레이(성공·대성공)로 끝났을 때만 130% 보너스 배지 표시 (건너뛰기·실패는 미적용)
   const gradeStr = String(grade || '');
-  const isMissGrade = gradeStr.startsWith('아쉬움') || gradeStr.startsWith('실패');
-  const directBonusApplied = !!opts.directPlayBonus && !meta.skipped && !isMissGrade;
+  const gradeKey = V2_GRADE[gradeStr.toUpperCase()] || gradeStr;
+  const gradeKo = GRADE_KO_V49[gradeStr] || GRADE_KO_V49[gradeKey] || gradeStr;
+  const gradePct = GRADE_PCT_V49[gradeStr] || GRADE_PCT_V49[gradeKey] || (out && out.rewardMultiplier ? Math.round(out.rewardMultiplier * 100) : 100);
+  const resultCut = gradeKo === '실패' ? 'angry' : gradeKo === '대성공' ? (game.cut || 'happy') : (game.cut === 'hunt' || game.cut === 'jump' ? game.cut : 'happy');
+  // v4.9 — 직접 플레이 등급 보상 배지 (S 120% · A 110% · B 100% · C 90% · D 80% · F 60%)
+  const directBonusApplied = !!opts.directPlayBonus && !meta.skipped && gradePct > 100;
   const directBonusBox = directBonusApplied
     ? el('div', {
         class: 'mg-direct-bonus-box',
-        'data-direct-bonus': '130',
-        'data-bonus-percent': '130',
+        'data-direct-bonus': String(gradePct),
+        'data-bonus-percent': String(gradePct),
         role: 'status',
       }, [
-        el('div', { class: 'mg-direct-bonus-main', text: '🔥 직접 플레이 130% 보너스 적용! (+30% 추가)' }),
-        el('div', { class: 'mg-direct-bonus-sub', text: '기본 100% 대비 +30% — 이번 일정의 성장 스탯과 엽전에 130%가 적용돼요!' }),
+        el('div', { class: 'mg-direct-bonus-main', text: `👑 직접 플레이 ${gradeKey} 등급! ${gradePct}% 보너스 (+${gradePct - 100}%)` }),
+        el('div', { class: 'mg-direct-bonus-sub', text: `B 100% 기준 대비 +${gradePct - 100}% — 이번 일정의 성장 스탯과 엽전에 ${gradePct}%가 적용돼요!` }),
       ])
     : null;
   const catArt = el('div', { class: 'mg-result-cat', 'data-cat-sprite': 'shown' }, [
@@ -357,12 +359,12 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {},
     catSpriteEl(shell.engine, { cut: resultCut, className: 'mg-result-cat-sprite', role: 'minigame-result-cat' }),
   ]);
   const panel = el('div', { class: 'sheet mg-result-sheet', style: { margin: 'auto 10px', borderRadius: '18px' } }, [
-    el('div', { class: 'sheet-head' }, [el('h3', { text: `${game.label} 결과` }), el('span', { class: 'badge-type', text: grade })]),
+    el('div', { class: 'sheet-head' }, [el('h3', { text: `${game.label} 결과` }), el('span', { class: 'badge-type', text: `${gradeKo} ${gradePct}%` })]),
     el('div', { class: 'sheet-body' }, [
       // v4.0.5 — 스케줄 [✋ 직접 해서 130% 받기] 로 성공 완료한 결과 카드 상단에 130% 보너스 하이라이트 박스
       directBonusBox,
       catArt,
-      el('p', { class: 'ev-desc', text: grade.startsWith('대성공') ? '완벽한 손맛! 고양이가 만족스러워합니다.' : grade.startsWith('실패') ? '조금 아쉬웠지만 다음에 더 잘할 수 있어요.' : '좋은 교감이었어요.' }),
+      el('p', { class: 'ev-desc', text: gradeKo === '대성공' ? '완벽한 손맛! 고양이가 만족스러워합니다.' : gradeKo === '실패' ? '조금 아쉬웠지만 다음에 더 잘할 수 있어요.' : '좋은 교감이었어요.' }),
       extra ? el('div', { class: 'result-box', text: extra }) : null,
       el('div', { class: 'reward-chips' }, chips),
       (out.newAlbum || []).length ? el('div', { class: 'town-tip', text: `📷 새 앨범: ${out.newAlbum.map((c) => c.title).join(', ')}` }) : null,
@@ -375,7 +377,7 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {},
         onclick: () => {
           const payload = {
             kind: game.kind,
-            grade: meta.skipped ? '아쉬움' : grade,
+            grade: meta.skipped ? 'auto' : gradeKey,
             skipped: !!meta.skipped,
             difficulty: meta.difficulty || out.difficulty,
             rawGrade: meta.rawGrade || null,

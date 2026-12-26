@@ -40,7 +40,7 @@ function injectDreamStyleOnce() {
 }
 
 const STAT_LABELS = {
-  obedience: "순종도",
+  obedience: "순응",
   wild: "야생성",
   curiosity: "호기심",
   bond: "유대감",

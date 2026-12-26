@@ -14,6 +14,7 @@ import {
   loadState,
   clearState,
   clampStaminaState,
+  fillWeekTokens,
 } from './store.js';
 import { syncCollection, applyArchiveToState } from './collection.js';
 import { buildWeeklySettleMessage } from '../data/settle_messages.js';
@@ -129,6 +130,9 @@ import {
   rememberLastWeekSchedule,
 } from './pm_schedule_loop.js';
 import { clearLastWeekScheduleMemory, boostRewardDelta } from './pm_balance_v31.js';
+// v4.9 — 보상 배율 단일 테이블/함수 (S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · 자동 70)
+import { REWARD_PCT_V49, AUTO_PCT_V49, gradeKeyV49, rewardPctV49, clampPctV49, scaleRewardDeltaV49 } from './reward_grades_v49.js';
+import { pickParticleKo } from './particles_v49.js';
 import { evaluateContest, contestForWeek } from './v3_bridge_and_polish.js';
 // v3.1 — 엽전 폭증 억제(주간 유지비·소모품 순환) · 강제 서사 3주 간격 가드
 import {
@@ -314,8 +318,8 @@ const MODULE_REWARD_MULT = {
   territory_fight: [1, 1, 1, 1],
 };
 
-/** 기존 v12 미니게임 등급별 기본 엽전 */
-const LEGACY_MINIGAME_COINS = { 대성공: 8, 성공: 5, 아쉬움: 2, 실패: 1 };
+/** 기존 v12 미니게임 등급별 기본 엽전 (v4.9 — S/A/B/C/D/F + 옛 한글 등급 호환) */
+const LEGACY_MINIGAME_COINS = { S: 8, A: 6, B: 5, C: 3, D: 2, F: 1, 대성공: 8, 성공: 5, 아쉬움: 2, 실패: 1, auto: 1 };
 /** v2.5 — 미니게임 엽전 보상에 곱하는 최종 배율 (coin_economy_rebalance 단일 원본) */
 const MINIGAME_COIN_SCALE = COIN_INCOME_TABLE.minigameCoinScale;
 
@@ -889,8 +893,8 @@ export class Engine extends GameLoopStateMachine {
       pushNarrativeArchiveV46(ns, {
         id,
         week,
-        title: replaceDevKeywords(entry.title || '동네 이야기'),
-        body: replaceDevKeywords(entry.body || ''),
+        title: fillWeekTokens(replaceDevKeywords(entry.title || '동네 이야기'), week),
+        body: fillWeekTokens(replaceDevKeywords(entry.body || ''), week),
         isMilestone: false,
         deferred: true,
       });
@@ -2001,7 +2005,7 @@ export class Engine extends GameLoopStateMachine {
       placed: (s.placedProps || []).includes(itemId),
       ownedProps: s.ownedProps.slice(),
       placedProps: s.placedProps.slice(),
-      toastMessage: `🏡 「${res.item.name}」을(를) 아지트에 들이고 놓았어요!`,
+      toastMessage: `🏡 「${res.item.name}」${pickParticleKo(res.item.name, '을(를)')} 아지트에 들이고 놓았어요!`,
     };
   }
 
@@ -2033,7 +2037,7 @@ export class Engine extends GameLoopStateMachine {
    * 스케줄 1칸 실행 결과 반영 — 활동 성장(상한 500) · 엽전 · 사료 · 기분/생활 수치
    *  · 미니게임 자체 보상은 finishMinigame 이 따로 반영하고, 이 함수는 활동(스케줄) 보상만 반영한다
    */
-  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1, rng = null, manualSummary = null } = {}) {
+  applyScheduleSlot({ activityId, minigameId = null, slotIndex = 0, scoreRatio = null, grade = null, skippedWithLightning = false, directPlayBoost = 1, rewardPct = null, rewardMode = null, rng = null, manualSummary = null } = {}) {
     const s = this.state;
     const slots = ensurePmScheduleSlots(s);
     const actId = SCHEDULE_ACTIVITIES[activityId] ? activityId : slots[slotIndex] || 'rest_walk';
@@ -2041,18 +2045,24 @@ export class Engine extends GameLoopStateMachine {
       return { alreadyExecuted: true, slotIndex, activityId: actId };
     }
     ensureTensionState(s);
-    // v4.0.5 — 프메 실행창 예고·팝업과 실제 결과를 같게: 편성 시 미리 뽑은 rng(엽전 굴림)를 그대로 전달
-    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, scoreRatio, grade, skippedWithLightning, rng: typeof rng === 'function' ? rng : undefined });
-    // v4.0 — 프메 실행창 [✋ 직접 해서 130% 받기]: 직접 클리어 보상 1.3배(양수 성장·엽전에만, 음수 트레이드오프·생활 수치는 유지)
-    const boost = Math.min(2, Math.max(1, Number(directPlayBoost) || 1));
-    if (boost > 1) {
-      // v4.2.1 — 반올림으로 증가가 사라지는 경우(+2 × 1.2 등) 최소 +1 보정 — 예고·실제가 같은 boostRewardDelta 를 쓴다
-      for (const k of Object.keys(g.statDelta || {})) {
-        if (Number(g.statDelta[k]) > 0) g.statDelta[k] = boostRewardDelta(g.statDelta[k], boost);
-      }
-      if (Number(g.coinGain) > 0) g.coinGain = boostRewardDelta(g.coinGain, boost);
-      g.rewardRatio = Number(((Number(g.rewardRatio) || 1) * boost).toFixed(2));
+    // v4.9 — 보상 배율 단일 계산: B 100% 성장(원시 델타)을 먼저 구하고, 확정된 퍼센트(S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · 자동 70)를
+    //        양수 성장·엽전에만 곱한다. 예고 줄·비교 줄과 같은 scaleRewardDeltaV49 를 써서 오차 0.
+    const g = computePmActivityGrowth({ state: s, activityId: actId, slotIndex, grade: 'B', skippedWithLightning: false, rng: typeof rng === 'function' ? rng : undefined });
+    let pct;
+    if (skippedWithLightning) pct = AUTO_PCT_V49;
+    else if (rewardPct != null && Number.isFinite(Number(rewardPct))) pct = clampPctV49(rewardPct);
+    else if (grade != null && String(grade).trim() !== '') pct = rewardPctV49(grade);
+    else {
+      const b = Number(directPlayBoost);
+      pct = Number.isFinite(b) && b > 0 ? clampPctV49(Math.round(b * 100)) : REWARD_PCT_V49.B;
     }
+    // v4.9 — 양수 성장·엽전에만 배율(음수 트레이드오프는 100% 유지) · 100% 초과는 최소 +1 보정
+    for (const k of Object.keys(g.statDelta || {})) {
+      if (Number(g.statDelta[k]) > 0) g.statDelta[k] = scaleRewardDeltaV49(g.statDelta[k], pct);
+    }
+    if (Number(g.coinGain) > 0) g.coinGain = scaleRewardDeltaV49(g.coinGain, pct);
+    g.rewardRatio = Number((pct / 100).toFixed(2));
+    const gradeKeyOut = gradeKeyV49(grade) || (pct === AUTO_PCT_V49 ? 'auto' : null);
     this._capNotes = [];
     // v3.3 P0-1 — 체력 변화는 생활 밸런스(v33_life_stat_balance)가 단일 경로로 관리(기존 rest_walk statDelta.stamina 중복 제거)
     const growthDelta = { ...(g.statDelta || {}) };
@@ -2107,17 +2117,19 @@ export class Engine extends GameLoopStateMachine {
       minigameId: mgId,
       difficulty: g.difficulty,
       rewardMultiplier: g.rewardRatio,
+      rewardPct: pct,
+      rewardMode: rewardMode || (pct === AUTO_PCT_V49 ? 'auto' : 'manual'),
       difficultyRewardMultiplier: g.rewardMultiplier,
-      rewardGrade: g.gradeKey || normalizeOutcomeGrade(grade, skippedWithLightning),
+      rewardGrade: gradeKeyOut || g.gradeKey || normalizeOutcomeGrade(grade, skippedWithLightning),
       isDirectPlaySuccess: !!g.isDirectPlaySuccess,
       directCoinBonus: Number(g.directCoinBonus || 0),
       milestoneDelta: Number(g.milestoneDelta || 0),
       stageLabel: g.stageLabel,
       skippedWithLightning: !!skippedWithLightning || !!g.skippedWithLightning,
-      grade: grade || (skippedWithLightning ? '성공' : null),
+      grade: gradeKeyOut || grade || null,
       rewardRatio: g.rewardRatio,
       paceScale: g.paceScale,
-      scoreRatio: Math.round((Number(g.rewardRatio) || 1) * 100) / 100,
+      scoreRatio: pct / 100,
       appliedStats,
       coinGain: g.coinGain,
       foodGain,
@@ -2126,8 +2138,8 @@ export class Engine extends GameLoopStateMachine {
       needsDelta: { full: lifeDelta.full, clean: lifeDelta.clean, health: lifeDelta.health },
       staminaDelta: lifeDelta.stamina,
       lifeDelta: { ...lifeDelta, raw: lifeRes.delta },
-      // v4.0 — 컨디션 위기감 · 직접 130% 배율 · 아지트 목표 휴식 보너스
-      directPlayBoost: boost,
+      // v4.0 — 컨디션 위기감 · v4.9 보상 퍼센트(단일 테이블) · 아지트 목표 휴식 보너스
+      directPlayBoost: Number((pct / 100).toFixed(2)),
       restGoalBonus: restGoalBonus || null,
       tension: tensionResult ? tensionResult.tension : evaluateConditionTension(s),
       troubleOccurred: !!(tensionResult && tensionResult.troubleOccurred),
@@ -2171,9 +2183,9 @@ export class Engine extends GameLoopStateMachine {
     const tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS[1];
     const diffMult = tier.rewardMultiplier;
     const pace = getStagePaceScale(s.week);
-    // v3.5 — 보상 배율: ⚡건너뛰기 0.70 · 실패 0.80 · 성공 1.00 · 대성공 1.20 (원문 모듈 calculateScaledOutcome 단일 경로)
+    // v4.9 — 보상 배율: S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 자동 70% (원문 모듈 calculateScaledOutcome 단일 경로)
     //  · 음수 소모(체력·배부름·청결 등)는 100% 그대로 유지
-    //  · 직접 플레이(good/great) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
+    //  · 직접 플레이 성공(S·A·B) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
     const skippedWithLightning = Boolean(extra.skippedWithLightning);
     const gradeKey = normalizeOutcomeGrade(grade, skippedWithLightning);
     const rawStats = {};
@@ -2191,7 +2203,7 @@ export class Engine extends GameLoopStateMachine {
     }
     const baseCoinRaw = coinBase * diffMult * MINIGAME_COIN_SCALE;
     // 직접 플레이(good/great)만 스냅 해금 — 호출부가 snapId 를 주지 않으면 미니게임 종류별 기본 스냅 id 사용
-    const directSnapId = extra.snapId ?? (gradeKey === 'good' || gradeKey === 'great' ? `snap_${kind}` : null);
+    const directSnapId = extra.snapId ?? (['S', 'A', 'B'].includes(gradeKey) ? `snap_${kind}` : null);
     const scaled = calculateScaledOutcome(
       { stats: rawStats, coins: baseCoinRaw, snapId: directSnapId, directCoinBonus: extra.directCoinBonus },
       gradeKey,
@@ -2202,7 +2214,7 @@ export class Engine extends GameLoopStateMachine {
     for (const [k, rawBase] of Object.entries(rawStats)) {
       const val = Number(scaled.stats[k] ?? 0);
       if (rawBase > 0) {
-        // 직접 플레이(good/great)는 최소 +1 보장, miss/skip 반올림 0이면 미지급
+        // 직접 플레이 성공(S·A·B)은 최소 +1 보장, 그 외(C·D·F·auto)는 반올림 0이면 미지급
         delta[k] = scaled.isDirectPlaySuccess ? Math.max(1, val) : Math.max(0, val);
       } else {
         // 음수 소모는 보상 배율 미적용(100% 유지)
@@ -2216,11 +2228,11 @@ export class Engine extends GameLoopStateMachine {
     s.grades[kind] = grade;
     // v4.3.1 — 엔딩 추적 카운터: 사냥놀이 S(대성공) 횟수 · 휴식/담요 꾹꾹이 실행 횟수
     // v4.3.2 (C-1) — restCount 는 수동 휴식 미니게임(담요 꾹꾹이 등)을 '성공(대성공·성공)'으로 끝냈을 때만 +1
-    if (grade === '대성공' && (kind === 'hunt' || kind === 'real_hunt')) s.huntSCount = (Number(s.huntSCount) || 0) + 1;
-    if (kind === 'rest' && (gradeKey === 'great' || gradeKey === 'good')) s.restCount = (Number(s.restCount) || 0) + 1;
+    if (gradeKey === 'S' && (kind === 'hunt' || kind === 'real_hunt')) s.huntSCount = (Number(s.huntSCount) || 0) + 1;
+    if (kind === 'rest' && (gradeKey === 'S' || gradeKey === 'A' || gradeKey === 'B')) s.restCount = (Number(s.restCount) || 0) + 1;
     s.minigamePlays = (s.minigamePlays || 0) + 1;
     s.weekMinigameCount = (s.weekMinigameCount || 0) + 1;
-    if (grade === '대성공') s.manualGreat = (s.manualGreat || 0) + 1;
+    if (gradeKey === 'S') s.manualGreat = (s.manualGreat || 0) + 1;
 
     // 확장 미니게임: 점수·보너스 엽전 반영 (모듈의 bonus.coins 를 난이도 배수로 정규화)
     const score = Math.max(0, Math.round(extra.score || 0));

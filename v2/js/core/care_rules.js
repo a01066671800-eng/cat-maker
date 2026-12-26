@@ -32,7 +32,7 @@ export const CARE_ACTIONS = Object.freeze([
   { id: 'play_toy', label: '장난감', icon: '🎣', type: 'functional', sub: '호기심', effectText: '호기심 · 야생 · 기분' },
   { id: 'groom', label: '빗질', icon: '🪮', type: 'functional', sub: '청결', effectText: '청결 +14' },
   { id: 'nap', label: '낮잠 (행동력 1 소모)', icon: '😴', type: 'functional', sub: '체력 · 행동력 1', effectText: '체력 +35' },
-  { id: 'pet', label: '쓰다듬기', icon: '🖐️', type: 'pet', sub: '유대 · 순응', effectText: '유대 · 순응' },
+  { id: 'pet', label: '쓰다듬기', icon: '🖐️', type: 'pet', sub: '유대감 · 순응', effectText: '유대감 · 순응' },
 ]);
 
 export function createWeeklyCareState() {

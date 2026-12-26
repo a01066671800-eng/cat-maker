@@ -66,7 +66,7 @@ export const V42_SCHEDULE_GAMES = Object.freeze({
     emoji: '🤝',
     title: '동네 인사 · 상황 선택',
     short: '동네 인사',
-    desc: '수채화 상황에서 알맞은 한 수를 고르면 120~130% 보너스! (그냥 두면 자동 100%)',
+    desc: '수채화 상황에서 알맞은 한 수를 고르면 S 120%·A 110% 보너스! (그냥 두면 자동 70%)',
     module: null,
     legacyKind: 'pet',
     choice: true,
@@ -77,7 +77,7 @@ export const V42_SCHEDULE_GAMES = Object.freeze({
     emoji: '🪮',
     title: '훈련 · 상황 선택',
     short: '훈련',
-    desc: '수채화 상황에서 알맞은 한 수를 고르면 120~130% 보너스! (그냥 두면 자동 100%)',
+    desc: '수채화 상황에서 알맞은 한 수를 고르면 S 120%·A 110% 보너스! (그냥 두면 자동 70%)',
     module: null,
     legacyKind: 'groom',
     choice: true,
@@ -91,18 +91,19 @@ export function scheduleGameInfo(activityId) {
 /** 스케줄 v4.2 — 직접 플레이 가능한 핵심 미니게임 3종(나머지 2종은 상황 선택 이벤트) */
 export const V42_CORE_MINIGAME_IDS = Object.freeze(['hunt_play', 'duel_v2', 'blanket_knead']);
 
-/** 원등급(S/A/B/C) → v2 등급명. S=대성공 · A/B=성공 · C(최하위·패배)=아쉬움(보상 0) */
+/** v4.9 — 원등급(S/A/B/C/D/F) 그대로 보상 등급 키로 쓴다 (S 120% · A 110% · B 100% · C 90% · D 80% · F 60%) */
 export const V42_RAW_TO_V2_GRADE = Object.freeze({
-  S: '대성공',
-  A: '성공',
-  B: '성공',
-  C: '아쉬움',
-  F: '아쉬움', // v4.7 — 생선가게 몰래 서리 빈손(F)도 실패(보상 0)
+  S: 'S',
+  A: 'A',
+  B: 'B',
+  C: 'C',
+  D: 'D',
+  F: 'F',
 });
 
 /* =========================================================================
  * 2. 스케줄 2택 상황 선택 보너스 이벤트 (동네 인사 · 훈련)
- *    · 알맞은 선택 = bonusMult(1.3 또는 1.2) 배 보상 · 다른 선택/무시/시간초과 = 100%
+ *    · 알맞은 선택 = bonusGrade(S 120% 또는 A 110%) · 다른 선택/무시/시간초과 = 자동 70%
  * ========================================================================= */
 
 export const V42_CHOICE_EVENTS = Object.freeze({
@@ -116,7 +117,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '생선가게 할머니가 무거운 생선 상자를 들고 계세요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['생선 상자가 무거워 보인다… 앞발로 문을 열어 드리는 눈치다!', '앞발로 밀었더니 문이 활짝—!', '할머니가 생선 한 토막을 건네셨다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 달려가 앞발로 문을 활짝 열어 드린다', correct: true, reply: '할머니가 “이 녀석 참 다정하네!” 하며 생선 한 토막을 건네셨어요.' }),
         Object.freeze({ key: 'b', label: '👀 멀리서 구경만 한다', correct: false, reply: '할머니가 혼자 힘으로 상자를 옮기셨어요. 다음엔 먼저 도와드려요!' }),
@@ -130,7 +131,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '골목 어귀에서 새로 온 아기 고양이가 쭈뼛거리며 울고 있어요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['새 아기 고양이가… 쭈뼛쭈뼛 울고 있다.', '냄새를 살살 맡혀 주며 인사하는 눈치다.', '꼬리가 살랑! 이제 골목 친구가 된 모양이다!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 냄새를 천천히 맡혀 주며 자리를 알려 준다', correct: true, reply: '아기 고양이의 꼬리가 살랑 올라갔어요. 골목 친구가 늘었어요!' }),
         Object.freeze({ key: 'b', label: '😾 하악 하고 자기 영역을 지킨다', correct: false, reply: '아기 고양이가 놀라서 담장 너머로 숨어 버렸어요.' }),
@@ -144,7 +145,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '동물병원 선생님이 창문 너머로 우리 고양이를 보고 손을 흔들어요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['동물병원 선생님이 손을 흔들어 주신다!', '머리를 비비며 다가가 인사하는 눈치다!', '선생님이 맛있는 간식을 주셨다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 다가가 머리를 비비며 인사한다', correct: true, reply: '선생님이 “오늘도 씩씩하구나!” 하며 간식을 주셨어요.' }),
         Object.freeze({ key: 'b', label: '🙈 담벼락 뒤로 숨는다', correct: false, reply: '선생님이 어리둥절한 채 지나가셨어요.' }),
@@ -158,7 +159,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '빵집 창가에서 갓 구운 빵 냄새가 솔솔 풍겨 와요. 앞발을 올리고 냄새를 맡는 중이에요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['갓 구운 빵 냄새가 솔솔~', '뒤꿈치를 세우고 냠냠 인사를 올리는 눈치다!', '작은 빵 조각을 받았다! 냠냠!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 뒤꿈치를 세우고 냠냠 인사를 올린다', correct: true, reply: '아주머니가 “냄새 맡은 고양이!” 하며 작은 빵 조각을 건넸어요.' }),
         Object.freeze({ key: 'b', label: '🙈 창문이 닫힐 때까지 가만히 기다린다', correct: false, reply: '빵 냄새만 맴돌다가 발길을 돌렸어요.' }),
@@ -172,7 +173,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '동네 가게 아저씨가 문가에 서서 따뜻한 간식을 내밀어 보여요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['가게 아저씨가 따뜻한 간식을 내미신다!', '머리를 비비며 반갑게 받아 가는 모양이다!', '“오늘도 출근이네!” 하며 웃어 주셨다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 다가가 머리를 비비며 반갑게 받아 간다', correct: true, reply: '아저씨가 “오늘도 출근이네!” 하며 간식을 챙겨 줬어요.' }),
         Object.freeze({ key: 'b', label: '😼 모른 척 고개를 돌린다', correct: false, reply: '간식 냄새가 멀어져 가요. 다음엔 반가움을 표현해 봐요.' }),
@@ -186,7 +187,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '집배원 아저씨가 자전거를 타고 지나가며 담장 위의 우리 고양이에게 손을 흔들어요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['집배원 아저씨가 자전거를 타고 지나간다!', '고개를 끄덕이며 앞발로 답례하는 눈치다!', '“수고 많지!” 하고 웃어 넘겼다!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 고개를 끄덕이며 앞발을 들어 답례한다', correct: true, reply: '아저씨가 “오늘도 수고 많지!” 하며 웃어 넘겼어요.' }),
         Object.freeze({ key: 'b', label: '💨 깜짝 놀라 담장 아래로 숨는다', correct: false, reply: '아저씨가 어리둥절한 채 페달을 밟았어요.' }),
@@ -200,7 +201,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '골목에서 꼬마 친구들이 풀잎을 흔들며 “고양이야!” 하고 불러요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['“고양이야!” 꼬마 친구들이 풀잎을 흔든다!', '천천히 다가가 풀잎을 콕 건드려 보는 눈치다!', '까르르 웃으며 같이 놀았다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 천천히 다가가 풀잎을 콕 건드려 본다', correct: true, reply: '친구들이 까르르 웃으며 “우리랑 놀자!” 하고 뛰어놀았어요.' }),
         Object.freeze({ key: 'b', label: '😾 너무 시끄러워 귀를 접고 돌아선다', correct: false, reply: '친구들이 시무룩해졌지만 금세 다른 놀이를 시작했어요.' }),
@@ -214,7 +215,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '골목 어귀 평상에 할머니가 앉아 계세요. 옆자리가 비어 보여요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['평상에 할머니가 앉아 계신다. 옆자리가 비었다!', '살며시 올라가 나란히 앉는 눈치다.', '“내 옆자리는 네 자리지.” 하며 등을 쓸어 주셨다!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 평상에 올라가 옆에 나란히 앉는다', correct: true, reply: '할머니가 “내 옆자리는 네 자리지.” 하며 등을 쓸어 주셨어요.' }),
         Object.freeze({ key: 'b', label: '🏃 멀리서 살짝 지나쳐 간다', correct: false, reply: '할머니가 한참 동안 골목을 바라보셨어요.' }),
@@ -228,7 +229,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '꽃집 앞에 향기로운 꽃들이 가득! 주인이 꽃에 물을 주고 있어요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['꽃집 앞이 향기로 가득하다!', '화분 옆에 앉아 냄새를 맡으며 인사하는 눈치다!', '작은 꽃 한 송이를 꽂아 주셨다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 꽃 화분 옆에 앉아 냄새를 맡으며 인사한다', correct: true, reply: '꽃집 주인이 “향기에 취했어?” 하며 작은 꽃 한 송이를 꽂아 줬어요.' }),
         Object.freeze({ key: 'b', label: '🌼 꽃밭에 얼굴을 묻고 한참 꼼짝 못 한다', correct: false, reply: '꽃향기에 취해 한참 서 있다가 눈을 떴어요. 다음엔 먼저 인사해 봐요.' }),
@@ -242,7 +243,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '갑자기 내리는 비! 골목에 우산을 든 사람이 한쪽을 내밀어 보여요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['갑자기 비가 내린다! 우산이 한쪽 내밀어져 있다!', '슬쩍 들어가 나란히 걷는 눈치다.', '우산이 이쪽으로 더 기울었다! 따뜻하다!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 우산 아래로 슬쩍 들어가 나란히 걷는다', correct: true, reply: '사람이 픽 웃으며 우산을 이쪽으로 더 기울여 줬어요.' }),
         Object.freeze({ key: 'b', label: '💦 빗속을 그냥 가로질러 튀어 간다', correct: false, reply: '흠뻑 젖었지만 골목 길 자체가 재밌었어요.' }),
@@ -258,7 +259,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '아지트 마루에 밥그릇을 올려 두고 균형 감각을 익히는 연습이에요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['머리 위 밥그릇, 중심을 잡으려는 눈치다!', '한 발씩 천천히— 살짝 흔들려도 괜찮은 모양이다!', '멋지게 중심을 잡는 데 성공했다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 천천히 한 발씩 내딛으며 중심을 잡는다', correct: true, reply: '밥그릇이 살짝 흔들렸지만 멋지게 중심을 잡았어요!' }),
         Object.freeze({ key: 'b', label: '💨 한 번에 폴짝 뛰어넘어 버린다', correct: false, reply: '밥그릇이 데구루루… 다시 차분히 연습해 봐요.' }),
@@ -272,7 +273,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '빗질을 하기 전, 털이 엉킨 곳을 발견했어요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['빗질 전, 엉킨 털을 발견한 모양이다!', '끝부터 조심조심 풀어 보는 눈치다!', '뽀송뽀송 반짝반짝!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 끝부터 조심조심 풀어 준다', correct: true, reply: '뽀송뽀송한 털결이 반짝반짝 빛났어요!' }),
         Object.freeze({ key: 'b', label: '😹 눈감고 막 문질러 버린다', correct: false, reply: '털이 더 부스스해졌어요… 차분히 해요!' }),
@@ -286,7 +287,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '이름을 부르면 달려오는 연습 — 방울 소리가 골목에 울려 퍼져요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['딸랑— 방울 소리가 울려 퍼진다!', '소리를 듣고 바로 달려가는 눈치다!', '“착하지!” 간식도 받았다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 방울 소리를 듣고 바로 달려간다', correct: true, reply: '“착하지!” 칭찬과 함께 맛있는 간식을 받았어요!' }),
         Object.freeze({ key: 'b', label: '😼 꼬리만 살랑 흔들고 무시한다', correct: false, reply: '한참 뒤에야 천천히 걸어갔어요.' }),
@@ -300,7 +301,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '담장 너머 높은 지붕으로 폴짝 뛰어오르는 점프 연습이에요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['높은 담장 너머로 폴짝!', '몸을 낮게 웅크렸다가— 도약!', '가뿐히 착지! 점점 높아지는 모양이다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 몸을 낮게 웅크렸다가 부드럽게 도약한다', correct: true, reply: '담장 위에 가뿐히 착지! 체공 시간이 점점 길어져요.' }),
         Object.freeze({ key: 'b', label: '💢 힘껏 달려와 담장을 세게 박고 오른다', correct: false, reply: '앞발이 미끄러졌어요. 힘을 빼고 부드럽게!' }),
@@ -314,7 +315,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '마당에 놓인 발톱 긁개 앞, 앞발을 어떻게 쓸지 고민돼요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['발톱 긁개 앞, 앞발을 어떻게 쓸지 고민하는 눈치다.', '조심조심 세워 긁고 스트레칭까지 한다!', '발톱이 깔끔, 몸도 시원하다!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 조심조심 세워 긁고 스트레칭까지 한다', correct: true, reply: '발톱이 깔끔하게 정돈되고 몸까지 시원해졌어요!' }),
         Object.freeze({ key: 'b', label: '💥 힘껏 마구 할퀴어 본다', correct: false, reply: '발톱이 부스럭거려요. 천천히 정교하게!' }),
@@ -328,7 +329,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '물동이에 비친 제 모습을 보고 당당한 자세를 연습해요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['물동이에 비친 제 모습을 살피는 눈치다.', '턱을 들고 등을 곧게— 멋지게 앉는다!', '의젓한 모습! 자신감이 한 스푼 더해진 듯하다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 턱을 들고 등을 곧게 펴서 멋지게 앉는다', correct: true, reply: '물동이에 비친 모습이 의젓해졌어요! 자신감 한 스푼!' }),
         Object.freeze({ key: 'b', label: '🙈 물동이를 톡 쳐서 거울을 깨 버린다', correct: false, reply: '물이 튀어 얼굴이 젖었어요. 차분히 다시 해 봐요.' }),
@@ -342,7 +343,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '굴러오는 실타래가 발밑으로 슝— 피할지 놀지 고르는 순간이에요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['실타래가 발밑으로 슝—!', '타이밍을 맞춰 가볍게 데굴 점프한다!', '멋지게 뛰어넘어 반사 신경이 쑥 늘었다!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 타이밍을 맞춰 가볍게 데굴 점프한다', correct: true, reply: '실타래를 멋지게 뛰어넘어 반사 신경이 좋아졌어요!' }),
         Object.freeze({ key: 'b', label: '❌ 실타래를 정면으로 밟아 버린다', correct: false, reply: '한 발이 실에 감켰어요. 타이밍을 세어 보자!' }),
@@ -356,7 +357,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '밥그릇을 앞에 두고 “기다려” 연습을 하고 있어요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['밥그릇 앞에서 “기다려” 연습 중이다!', '꼬리를 감고 얌전히… 참는 모양이다!', '“착해!” 칭찬과 간식이 들어왔다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 꼬리를 감고 얌전히 기다린다', correct: true, reply: '“착해!” 칭찬과 함께 맛있는 간식이 들어왔어요.' }),
         Object.freeze({ key: 'b', label: '🐾 바로 달려들어 냠냠 먹는다', correct: false, reply: '아직 “기다려”였다는 걸요! 다음엔 참아 봐요.' }),
@@ -372,7 +373,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '아침 아지트 마루. 몸이 뻣뻣한데, 하루를 여는 준비 운동을 하는 중이에요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['아침 마루, 몸이 뻣뻣한 모양이다.', '기지개를 길게 쭉— 등과 꼬리까지!', '몸이 한결 가벼워진 눈치다! 하루 시작!']),
-      bonusMult: 1.2,
+      bonusGrade: 'A', // v4.9 — 알맞은 선택 A 110%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 기지개를 길게 쭉 — 등과 꼬리까지 늘린다', correct: true, reply: '몸이 한결 가벼워졌어요! 오늘 하루도 파이팅!' }),
         Object.freeze({ key: 'b', label: '🛏️ 이불 속으로 다시 파고든다', correct: false, reply: '결국 늦잠을 잤어요. 다음엔 기지개부터!' }),
@@ -388,7 +389,7 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       prompt: '비 온 뒤 골목, 발밑에 작은 웅덩이들이 반짝여요. 웅덩이를 뛰어넘어 지나가는 중이에요.',
       hint: '어떻게 할까요?',
       stageLines: Object.freeze(['비 온 뒤 골목, 웅덩이들이 반짝인다!', '가볍게 뛰어올라 웅덩이를 넘어간다!', '한 방울도 안 튀긴 채 가뿐히 뛰어넘은 것 같다. 발놀림이 날래다!']),
-      bonusMult: 1.3,
+      bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 가볍게 뛰어올라 웅덩이를 넘어간다', correct: true, reply: '한 방울도 안 튀긴 채 가뿐히 뛰어넘은 것 같다. 발놀림이 점점 날랜해진다.' }),
         Object.freeze({ key: 'b', label: '💦 일부러 첨벙첨벙 물장구를 친다', correct: false, reply: '흠뻑 젖었지만 기분은 나쁘지 않아요. 다음엔 살살!' }),
@@ -642,7 +643,7 @@ function injectV42Styles() {
 
 function rawToV2Grade(raw) {
   const k = String(raw || 'C').trim().toUpperCase().slice(0, 1);
-  return V42_RAW_TO_V2_GRADE[k] || '아쉬움';
+  return V42_RAW_TO_V2_GRADE[k] || 'C';
 }
 
 /**
@@ -684,7 +685,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
     const layer = el('div', { class: 'game-layer v42-game-layer', 'data-v42-game': gameKey }, [
       el('div', { class: 'v42-game-top' }, [
         el('span', { class: 'v42-g-name', text: opts.topTitle || meta.title }),
-        el('span', { class: 'v42-g-step', text: opts.topStep || `${week}주 · 직접 플레이 130%` }),
+        el('span', { class: 'v42-g-step', text: opts.topStep || `${week}주 · 직접 플레이 B 100%~S 120%` }),
         el('button', {
           type: 'button',
           class: 'v42-g-quit',
@@ -714,11 +715,11 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       if (settled) return;
       settled = true;
       cleanup();
-      shell.toast('놀이를 그만두었어요.');
+      shell.toast('놀이를 그만두었어요 — 자동 진행과 같은 보상 70%로 정산돼요.', 2200);
       resolve({ cancelled: true, kind: gameKey });
     }
 
-    import(`${meta.module}?v=484`)
+    import(`${meta.module}?v=490`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);
@@ -759,7 +760,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
               let out = null;
               if (meta.legacyKind) {
                 try {
-                  // v4.7 — 생선가게 몰래 서리: 성공 시 훔친 생선만큼 포만감(+bonus.foodGain) 반영 · 실패 등급은 모듈이 0으로 넘김
+                  // v4.9 — 생선가게 몰래 서리: 훔친 생선만큼 포만감(+bonus.foodGain) 반영 (등급 배율은 엔진 단일 계산)
                   out = e.finishMinigame(meta.legacyKind, v2Grade, {
                     score: res && res.score,
                     difficulty,
@@ -833,7 +834,7 @@ export async function openV42ScheduleGame(shell, activityId, opts = {}) {
   const res = await launchIntegratedGame(shell, fish ? 'fish_heist' : g.id, {
     ...opts,
     topTitle: fish ? '🐟 생선가게 서리' : `${g.emoji} ${g.title}`,
-    topStep: opts.topStep || `${opts.week || shell.engine.state.week}주 · ${fish ? '잠입' : g.short} 직접 플레이 130%`,
+    topStep: opts.topStep || `${opts.week || shell.engine.state.week}주 · ${fish ? '잠입' : g.short} 직접 플레이 B 100%~S 120%`,
   });
   return res;
 }

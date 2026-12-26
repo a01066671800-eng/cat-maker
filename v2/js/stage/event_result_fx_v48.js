@@ -16,6 +16,8 @@
 //   · CM.audio.muted / sfxVolume 0 이면 무음 · prefers-reduced-motion: reduce 면 과한 흔들림·파티클 완화
 //   · 스프라이트는 assets/sprites/{품종}_{happy,hungry,jump,angry}.webp 원본만 사용(덧그린 눈 금지)
 
+import { scaleRewardDeltaV49 } from '../core/reward_grades_v49.js';
+
 export const EVENT_RESULT_CUT_MS_V48 = 1500;
 
 export const EVENT_RESULT_TIERS_V48 = Object.freeze(['great', 'good', 'neutral', 'miss']);
@@ -96,7 +98,7 @@ const STAT_KO_V48 = Object.freeze({
   obedience: '순응',
   wild: '야생',
   curiosity: '호기심',
-  bond: '유대',
+  bond: '유대감',
   stamina: '체력',
 });
 
@@ -109,10 +111,13 @@ const rand = (a, b) => a + Math.random() * (b - a);
  * 순수 판정/문구 함수 (QA·단위 검증용 export)
  * ========================================================================= */
 
-/** 결과 등급 3단(세부 4종) 판정 — correct·mult 로 great/good, 시간초과·접힘은 neutral, 오답은 miss */
+/** 결과 등급 3단(세부 4종) 판정 — v4.9: S(120%) = great · A(110%) = good · 시간초과·접힘 = neutral · 오답(자동 70%) = miss */
 export function classifyChoiceResultV48(outcome) {
   if (!outcome || typeof outcome !== 'object') return 'neutral';
-  if (outcome.correct) return (Number(outcome.mult) || 1.3) >= 1.25 ? 'great' : 'good';
+  if (outcome.correct) {
+    const pct = outcome.pct != null ? Number(outcome.pct) : Math.round((Number(outcome.mult) || 1.2) * 100);
+    return pct >= 120 ? 'great' : 'good';
+  }
   if (outcome.timedOut || outcome.folded) return 'neutral';
   return 'miss';
 }
@@ -133,13 +138,13 @@ export function gradeRibbonV48(tier) {
   return GRADE_RIBBON_V48[tier] || GRADE_RIBBON_V48.neutral;
 }
 
-/** 감성 한 줄 대사 (긴 결과 설명은 짧은 인용으로 압축) */
+/** 감성 한 줄 대사 (긴 결과 설명은 짧은 인용으로 압축) — v4.9 자동 70% · S 120% · A 110% */
 export function resultLineV48(tier, outcome) {
-  const pct = Math.round((Number(outcome && outcome.mult) || 1) * 100);
-  if (tier === 'great') return `알맞은 선택! 성장·엽전 ${pct}% (+${pct - 100}%)`;
-  if (tier === 'good') return `알맞은 선택! 성장·엽전 ${pct}% (+${pct - 100}%)`;
+  const pct = outcome && outcome.pct != null ? Number(outcome.pct) : Math.round((Number(outcome && outcome.mult) || 0.7) * 100);
+  if (tier === 'great') return `알맞은 선택! S ${pct}% (+${pct - 100}%)`;
+  if (tier === 'good') return `알맞은 선택! A ${pct}% (+${pct - 100}%)`;
   if (tier === 'neutral') return `시간 초과 → 자동 선택 · 보상 ${pct}%`;
-  return `아쉬운 선택… 보상 ${pct}%`;
+  return `아쉬운 선택… 자동 진행 ${pct}%`;
 }
 
 /** 결과 설명을 첫 문장 위주 짧은 인용으로 압축 */
@@ -188,21 +193,21 @@ export function buildResultBadgesV48(entry, outcome, slot) {
   if (Number(e.albumShardsGained)) {
     push('shards', `🧩 앨범 조각 +${Math.round(Number(e.albumShardsGained))}`, 'up', 'shard', Number(e.albumShardsGained));
   }
-  // 폴백: 반영 entry 가 없을 때(단위 테스트·비정상 경로) 편성 보상 × 배율
+  // 폴백: 반영 entry 가 없을 때(단위 테스트·비정상 경로) 편성 보상 × v4.9 퍼센트(scaleRewardDeltaV49 단일 규칙)
   if (!badges.length && slot && slot.rewards && typeof slot.rewards === 'object') {
-    const mult = Number(outcome && outcome.mult) || 1;
+    const pct = outcome && outcome.pct != null ? Number(outcome.pct) : Math.round((Number(outcome && outcome.mult) || 0.7) * 100);
     for (const [k, v] of Object.entries(slot.rewards)) {
       if (k === 'coins') continue;
-      const n = Math.round((Number(v) || 0) * mult);
+      const n = scaleRewardDeltaV49(Number(v) || 0, pct);
       if (!n) continue;
       push(k, `${n > 0 ? '+' : ''}${n} ${STAT_KO_V48[k] || (NEED_KO_V48[k] || k)}`, n > 0 ? 'up' : 'down', 'stat', n);
     }
-    if (Number(slot.rewards.coins)) push('coins', `+${Math.round(Number(slot.rewards.coins) * mult)} 엽전`, 'up', 'coin', 0);
+    if (Number(slot.rewards.coins)) push('coins', `+${scaleRewardDeltaV49(Number(slot.rewards.coins), pct)} 엽전`, 'up', 'coin', 0);
   }
-  // 아쉬움/자동선택에는 '보너스 없음' 한 줄 칩을 더해 결과가 분명하게 보이게
+  // v4.9 — 오답/시간 초과는 자동 진행 70%. 결과가 분명하게 보이도록 한 줄 칩
   const tier = classifyChoiceResultV48(outcome || {});
-  if (tier === 'miss') push('note', '보너스 없음 · 100%', 'down', 'note', 0);
-  else if (tier === 'neutral') push('note', '자동 선택 · 100%', 'up', 'note', 0);
+  if (tier === 'miss') push('note', '자동 진행 · 70%', 'down', 'note', 0);
+  else if (tier === 'neutral') push('note', '자동 선택 · 70%', 'up', 'note', 0);
   return badges;
 }
 

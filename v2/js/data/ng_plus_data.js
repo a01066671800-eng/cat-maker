@@ -39,7 +39,7 @@ export const NG_PLUS_PERKS = [
   {
     id: 'ngp_bond_boost',
     title: '익숙한 손길의 기억',
-    description: '새 회차 시작 시 초기 유대감(bond) +50, 순종도(obedience) +25 보너스로 시작합니다.',
+    description: '새 회차 시작 시 초기 유대감(bond) +50, 순응(obedience) +25 보너스로 시작합니다.',
     conditionText: '업적 5개 이상 달성',
     isUnlocked: (meta = {}) => (meta.unlockedAchievements?.length ?? 0) >= 5,
     apply: (initialState) => {

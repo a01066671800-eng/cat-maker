@@ -2,6 +2,8 @@
 import { el } from './dom.js';
 // v4.1.1 — 길냥이 타이틀전 트로피 진열(타이틀전 창과 같은 목록 조각)
 import { buildTrophyList } from './harvest_contest_v41.js';
+// v4.9 — 수첩 이야기·꿈 아카이브의 `{WEEK}` 미치환 방지
+import { fillWeekTokens } from '../core/store.js';
 
 const STYLE_ID = 'v35-journal-style';
 
@@ -104,10 +106,10 @@ export function openV35JournalSheet(shell) {
         list.appendChild(
           el('div', { class: 'v35-narrative-item', 'data-narrative-id': n.id, 'data-week': String(n.week || '') }, [
             el('div', { class: 'v35-journal-item-head' }, [
-              el('span', { class: 'v35-journal-item-title', text: `${n.deferred ? '⏳ ' : ''}${n.title || '동네 이야기'}` }),
+              el('span', { class: 'v35-journal-item-title', text: `${n.deferred ? '⏳ ' : ''}${fillWeekTokens(n.title || '동네 이야기', n.week || s.week)}` }),
               el('span', { class: 'v35-journal-item-meta', text: n.week ? `${n.week}주차` : '이야기' }),
             ]),
-            n.body ? el('p', { class: 'v35-journal-item-body', text: n.body }) : null,
+            n.body ? el('p', { class: 'v35-journal-item-body', text: fillWeekTokens(n.body, n.week || s.week) }) : null,
           ])
         );
       }

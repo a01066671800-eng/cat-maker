@@ -3,13 +3,10 @@
 // (알밤2호(@albam2ho9) 님 비서 모듈 원문 v35_rewards_and_late_game.js 를
 //  v2_rebuild 상태 구조(stats obedience/wild/curiosity/bond/stamina · needs · scheduleLog · titles)에 맞춰 적용)
 //
-// 1) 보상 배율 (대선님 확정 수치):
-//    - skip(⚡ 번개 건너뛰기 / BABY_SKIP_WEIGHT): 0.70
-//    - miss(실패/아쉬움/C등급/0점): v4.1.1 — 성장·엽전 0 (직접 플레이 실패가 수치로 체감되게)
-//    - good(성공): 1.00
-//    - great(대성공): 1.20
+// 1) 보상 배율 (v4.9 대선님 확정 곡선 — reward_grades_v49.js 단일 테이블):
+//    - S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 자동/그만두기(auto) 70%
 //    - 음수 소모(체력·배부름·청결·건강 등)는 100% 그대로 유지
-//    - 직접 플레이(good/great) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
+//    - 직접 플레이 성공(S·A·B) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
 //
 // 2) 후반(17~52주) 반복감 해소:
 //    - 5~16주(꼬마냥) / 17~34주(청소년냥) / 35~52주(어른냥)
@@ -21,70 +18,51 @@
  * 1. 미니게임 / 스케줄 보상 배율 조정
  * ========================================================================= */
 
+import { pickParticleKo } from './particles_v49.js';
+import { REWARD_PCT_V49, AUTO_PCT_V49, DIRECT_SUCCESS_GRADES_V49, gradeKeyV49, rewardPctV49, scaleRewardDeltaV49 } from './reward_grades_v49.js';
+
 export const BABY_SKIP_WEIGHT = 0.70;
 
+/** v4.9 보상 배율표 (단일 원본: reward_grades_v49.REWARD_PCT_V49) */
 export const REWARD_MULTIPLIERS = Object.freeze({
-  skip: 0.70,
-  miss: 0.80,
-  good: 1.00,
-  great: 1.20,
+  S: 1.20,
+  A: 1.10,
+  B: 1.00,
+  C: 0.90,
+  D: 0.80,
+  F: 0.60,
+  auto: 0.70,
 });
 
-export const DIRECT_PLAY_GRADES = new Set(['good', 'great']);
+export const DIRECT_PLAY_GRADES = new Set(DIRECT_SUCCESS_GRADES_V49);
 
-/** 직접 플레이 엽전 보너스 — v2_rebuild 엽전 경제 규모(동네인사 6~8 · 미니게임 1~2)에 맞춘 값 */
-export const DIRECT_COIN_BONUS = Object.freeze({ good: 1, great: 2 });
+/** 직접 플레이 성공 등급 엽전 보너스 — S 2 · A/B 1 (C·D·F 0) */
+export const DIRECT_COIN_BONUS = Object.freeze({ S: 2, A: 1, B: 1, C: 0, D: 0, F: 0 });
 
-const GRADE_ALIAS = Object.freeze({
-  skip: 'skip',
-  skipped: 'skip',
-  건너뛰기: 'skip',
-  miss: 'miss',
-  fail: 'miss',
-  failure: 'miss',
-  아쉬움: 'miss',
-  실패: 'miss',
-  B: 'miss',
-  C: 'miss',
-  good: 'good',
-  success: 'good',
-  성공: 'good',
-  A: 'good',
-  great: 'great',
-  perfect: 'great',
-  대성공: 'great',
-  S: 'great',
-});
-
+/** 등급 표기 → S/A/B/C/D/F/auto 정규화 (v4.9 — reward_grades_v49 단일 규칙) */
 export function normalizeOutcomeGrade(grade, skipped = false) {
-  if (skipped) return 'skip';
-  if (grade == null) return 'miss';
-  const key = String(grade).trim();
-  if (GRADE_ALIAS[key]) return GRADE_ALIAS[key];
-  const low = key.toLowerCase();
-  if (GRADE_ALIAS[low]) return GRADE_ALIAS[low];
-  if (low === 'perfect') return 'great';
-  if (low === 'success') return 'good';
-  return 'miss';
+  if (skipped) return 'auto';
+  const key = gradeKeyV49(grade);
+  return key || 'B';
 }
 
 export function getRewardMultiplier(grade, skipped = false) {
   const key = normalizeOutcomeGrade(grade, skipped);
-  return REWARD_MULTIPLIERS[key] ?? REWARD_MULTIPLIERS.miss;
+  return REWARD_MULTIPLIERS[key] ?? REWARD_MULTIPLIERS.auto;
 }
 
 /**
  * 스탯 변화량·엽전·직접 플레이 전용 보상(엽전 보너스, 스냅, 칭호 마일스톤) 계산
- * - 양수 스탯/기본 엽전 보상은 REWARD_MULTIPLIERS 적용
+ * - 양수 스탯/기본 엽전 보상은 v4.9 배율표(S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · auto 70%) 적용
  * - 음수 소모(체력·배부름·청결·건강 등)는 100% 그대로 유지
- * - 직접 플레이(good/great) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
+ * - 직접 플레이 성공(S·A·B) 시에만 엽전 보너스·스냅·칭호 마일스톤 진행도 누적
  */
-export function calculateScaledOutcome(baseOutcome = {}, grade = 'good', skipped = false) {
+export function calculateScaledOutcome(baseOutcome = {}, grade = 'B', skipped = false) {
   const normalizedGrade = normalizeOutcomeGrade(grade, skipped);
-  // v4.1.1 — 미니게임 실패·0점·최하위(아쉬움/실패/C): 성장·엽전 보상 0 (음수 소모는 그대로 100% 유지)
-  const zeroedForFail = normalizedGrade === 'miss';
-  const multiplier = zeroedForFail ? 0 : getRewardMultiplier(normalizedGrade, skipped);
-  const isDirectPlaySuccess = !skipped && normalizedGrade !== 'skip' && DIRECT_PLAY_GRADES.has(normalizedGrade);
+  const pct = rewardPctV49(normalizedGrade);
+  const multiplier = pct / 100;
+  const zeroedForFail = false; // v4.9 — F 등급도 60% 지급(벌점·0% 보상 제거)
+  const isDirectPlaySuccess = !skipped && normalizedGrade !== 'auto' && DIRECT_PLAY_GRADES.has(normalizedGrade);
 
   const scaledStats = {};
   const rawStats = baseOutcome.stats ?? {};
@@ -95,26 +73,26 @@ export function calculateScaledOutcome(baseOutcome = {}, grade = 'good', skipped
     } else if (num < 0) {
       // 체력·배부름·청결 등 음수 소모는 100% 유지 (배율 미적용)
       scaledStats[key] = Math.round(num);
-    } else if (zeroedForFail) {
-      scaledStats[key] = 0;
     } else {
-      scaledStats[key] = Math.round(num * multiplier);
+      // v4.9 — 단일 반올림 규칙(scaleRewardDeltaV49)으로 예고·실제 지급 일치
+      scaledStats[key] = scaleRewardDeltaV49(num, pct);
     }
   }
 
   const baseCoins = Number(baseOutcome.coins ?? 0);
-  const scaledCoins = baseCoins > 0 && !zeroedForFail ? Math.round(baseCoins * multiplier) : 0;
+  const scaledCoins = baseCoins > 0 ? scaleRewardDeltaV49(baseCoins, pct) : 0;
 
   const directCoinBonus = isDirectPlaySuccess
-    ? Number(baseOutcome.directCoinBonus ?? (normalizedGrade === 'great' ? DIRECT_COIN_BONUS.great : DIRECT_COIN_BONUS.good))
+    ? Number(baseOutcome.directCoinBonus ?? (DIRECT_COIN_BONUS[normalizedGrade] ?? 0))
     : 0;
 
   const snapUnlocked = isDirectPlaySuccess && Boolean(baseOutcome.snapId);
-  const milestoneDelta = isDirectPlaySuccess ? (normalizedGrade === 'great' ? 2 : 1) : 0;
+  const milestoneDelta = isDirectPlaySuccess ? (normalizedGrade === 'S' ? 2 : 1) : 0;
 
   return {
     grade: normalizedGrade,
-    skipped: normalizedGrade === 'skip',
+    pct,
+    skipped: normalizedGrade === 'auto',
     zeroedForFail,
     multiplier,
     isDirectPlaySuccess,
@@ -580,7 +558,7 @@ export function resolveRivalTrial(state, trialId) {
     titleAwarded,
     coins: Number(reward.coins ?? 0),
     message: won
-      ? `${trial.rivalName}와(과)의 평가전에서 승리했어요! (+${reward.coins}엽전)`
+      ? `${trial.rivalName}${pickParticleKo(trial.rivalName, '와(과)')}의 평가전에서 승리했어요! (+${reward.coins}엽전)`
       : `${trial.rivalName}에게 아쉽게 패배했지만 좋은 경험이 되었어요. (+${reward.coins}엽전)`,
   };
 }

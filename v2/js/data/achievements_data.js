@@ -43,7 +43,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_obedience_master',
     title: '매너의 정석',
-    description: '순종도(obedience) 스탯을 450 이상 달성했습니다.',
+    description: '순응 스탯을 450 이상 달성했습니다.',
     rewardTitle: '품격 있는 동거인',
     rewardHint: '골목 돌발 사고 발생 시 긍정 선택지 효율 상승',
     condition: (s) => (s.stats?.obedience ?? 0) >= 450,
@@ -67,7 +67,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_balanced_cat',
     title: '완벽한 균형',
-    description: '순종도·야생성·호기심·유대감이 모두 325 이상입니다.',
+    description: '순응·야생·호기심·유대감이 모두 325 이상입니다.',
     rewardTitle: '팔방미인 길냥이',
     rewardHint: '육각형 고양이 엔딩 루트 해금 힌트',
     condition: (s) => {
@@ -128,7 +128,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_healing_touch',
     title: '말 없는 위로',
-    description: '아픈 날의 수호자 이벤트를 통해 깊은 유대를 나눴습니다.',
+    description: '아픈 날의 수호자 이벤트를 통해 깊은 유대감를 나눴습니다.',
     rewardTitle: '마음을 잇는 사람',
     rewardHint: '아지트 특별 애교 대사 해금',
     condition: (s) => hasFlag(s, 'evt_healing_purr'),

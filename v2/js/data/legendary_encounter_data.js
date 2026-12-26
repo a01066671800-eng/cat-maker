@@ -126,17 +126,17 @@ export const LEGENDARY_ENCOUNTERS = {
         icon: '🌸',
         costCoins: 30,
         costLabel: '엽전 30 (작은 답례)',
-        badge: '유대 대폭 상승',
+        badge: '유대감 대폭 상승',
         highRisk: false,
         riskText: '따뜻한 교감으로 유대감과 기분이 크게 오릅니다.',
-        effectSummary: '유대 +50, 기분 +30',
+        effectSummary: '유대감 +50, 기분 +30',
         desc: '소박한 정성을 건네자 벨라가 실크 스카프에 배어 있던 은은한 향기와 온기를 나누어 줍니다.',
         reply:
           '마음이 참 따뜻한 아이인 모양이다. 이 포근한 기운이 곁의 단골들에게도 고스란히 전해질 것이다.',
         apply(state) {
           state.stats.bond = clampStat((state.stats.bond ?? 0) + 50);
           state.mood = clampStat((state.mood ?? 50) + 30, 100);
-          return '벨라와 다정한 시간을 보냈다! (유대 +50, 기분 +30)';
+          return '벨라와 다정한 시간을 보냈다! (유대감 +50, 기분 +30)';
         },
       },
       {

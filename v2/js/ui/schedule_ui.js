@@ -9,7 +9,7 @@ import { MINIGAMES, openMinigame, minigameBgKey } from './minigame.js';
 import { catSpriteEl, catSpriteSrc } from './cat_sprite.js';
 import { assetUrl } from './dom.js';
 import { seasonBadge } from '../core/display.js';
-// v4.0 → v4.0.5 → v4.0.6 — 프메식 3칸 스케줄 미니 실행창(각 10초 · 일시정지 · 자동 100% · [✋ 직접 해서 130% 받기] · 1x/2x 배속 · 활동별 포즈/배경/대사/이펙트)
+// v4.0 → v4.9 — 프메식 3칸 스케줄 미니 실행창(각 10초 · 일시정지 · 자동 70% · [✋ 직접 플레이 (B 100%~S 120%)] · 1x/2x 배속 · 활동별 포즈/배경/대사/이펙트)
 import { openPmStageRunner, ACTIVITY_STAGE_PROFILES, rewardCompareTotals, formatRewardCompareText } from '../core/pm_stage_runner_v40.js';
 import { evaluateConditionTension } from '../core/meta_town_and_tension_v40.js';
 import {
@@ -38,8 +38,18 @@ import { capOfStatV411, currentOfStatV411 } from '../core/stat_display_v411.js';
 import { scheduleGameInfo, choiceEventFor, recordChoiceEventUse, openV42ScheduleGame, weeklyChoiceStopIndexV45 } from './schedule_minigames_v42.js';
 // v4.4 — 자동 실행 활동 수채화 294장(품종 7종 × 활동 42장): 품종·활동·계절·최근 이력으로 한 장 고르기
 import { pickStageArtV44, pushStageArtHistoryV44, stageActivityKeyV44 } from '../data/stage_art_catalog_v44.js';
-// v4.2.1 — 130%/120% 보너스 최소 +1 보정(예고·실제 동일 함수)
-import { boostRewardDelta } from '../core/pm_balance_v31.js';
+// v4.9 — 보상 배율 단일 테이블/함수 (S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · 자동/그만두기 70)
+import {
+  REWARD_PCT_V49,
+  AUTO_PCT_V49,
+  gradeKeyV49,
+  rewardPctV49,
+  clampPctV49,
+  scaleRewardDeltaV49,
+  scaleRewardMapV49,
+  choiceGradeV49,
+  choicePctV49,
+} from '../core/reward_grades_v49.js';
 // v4.6 — 상한(500) 초과분 → 앨범 조각 (편성 시트·실행창·실제 지급 단일 계산)
 import { capOverflowShardsV46, slotAlbumShardPreviewV46 } from '../core/album_shards_v46.js';
 
@@ -189,7 +199,7 @@ function fmtMult(v) {
 /**
  * v4.1.1 — 보상 미리보기 (배율별 수치)
  *  · boost=1   → 🤖 자동 진행 100% (성공 기준)
- *  · boost=1.3 → ✋ 직접 플레이 130% — 실제 applyScheduleSlot 의 directPlayBoost 와 같은 규칙(양수 성장·엽전만 ×1.3 반올림)
+ *  · v4.9 pct(70~120) → 실제 applyScheduleSlot 의 rewardPct 와 같은 규칙(scaleRewardDeltaV49 — 양수 성장·엽전만)
  */
 /** v4.6 — 앞 칸의 실제 반영(성장·트레이드오프·엽전)을 예고용 그림자 상태에 그대로 적용 → 다음 칸 예고가 상한 근처에서도 실제와 일치 */
 function shadowAdvanceV46(shadow, growth) {
@@ -234,14 +244,14 @@ function _previewGrowth(activity, slotIndex, state) {
   return computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공', rng: scheduleSlotRngV46(state, slotIndex) });
 }
 
-function statPreviewParts(activity, slotIndex, state, boost = 1) {
+function statPreviewParts(activity, slotIndex, state, pct = REWARD_PCT_V49.B) {
   const g = _previewGrowth(activity, slotIndex, state);
   const parts = [];
   for (const [k, v] of Object.entries(g.statDelta)) {
     if (!v) continue;
     if (k === 'stamina') continue; // v3.3 — 체력은 ACTIVITY_LIFE_DELTAS 로 표시
     let n = Math.round(Number(v) || 0);
-    if (boost > 1 && n > 0) n = boostRewardDelta(n, boost);
+    if (pct !== 100 && n > 0) n = scaleRewardDeltaV49(n, pct);
     if (n > 0) {
       // v4.1.1 — 상한(500·체력 100)에 닿은 능력치는 증가 예고를 숨긴다 (남은 만큼만)
       const cap = capOfStatV411(k);
@@ -273,7 +283,7 @@ function statPreviewParts(activity, slotIndex, state, boost = 1) {
   if (lifeHealth) parts.push(`건강 ${lifeHealth > 0 ? '+' : ''}${lifeHealth}`);
   if (lifeStamina) parts.push(`체력 ${lifeStamina > 0 ? '+' : ''}${lifeStamina}`);
   let coins = Math.round(Number(g.coinGain) || 0);
-  if (boost > 1 && coins > 0) coins = boostRewardDelta(coins, boost);
+  if (pct !== 100 && coins > 0) coins = scaleRewardDeltaV49(coins, pct);
   if (coins) parts.push(`엽전 +${coins}`);
   if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
   const moodShown = lifeCap('mood', g.moodDelta || 0);
@@ -282,11 +292,15 @@ function statPreviewParts(activity, slotIndex, state, boost = 1) {
 }
 
 function statPreviewLine(activity, slotIndex, state) {
-  return statPreviewParts(activity, slotIndex, state, 1);
+  return statPreviewParts(activity, slotIndex, state, REWARD_PCT_V49.B);
 }
 
-function statPreviewLineDirect(activity, slotIndex, state, boost = 1.3) {
-  return statPreviewParts(activity, slotIndex, state, boost);
+function statPreviewLineDirect(activity, slotIndex, state, pct = REWARD_PCT_V49.S) {
+  return statPreviewParts(activity, slotIndex, state, clampPctV49(pct));
+}
+
+function statPreviewLinePct(activity, slotIndex, state, pct = REWARD_PCT_V49.B) {
+  return statPreviewParts(activity, slotIndex, state, clampPctV49(pct));
 }
 
 /** v4.5 — 실행 전 한 줄 보상 비교(자동 vs 직접·알맞은 선택)용 값 맵 — 예고 두 줄과 같은 계산(_previewGrowth rng 0.5 · 상한 clamp) */
@@ -311,52 +325,66 @@ function previewRewardMap(activity, slotIndex, state) {
   return rewards;
 }
 
-/** v4.2.1 — 상황 선택 이벤트의 실제 보너스 배율(1.2~1.3)을 주차·칸으로 결정 (v4.3.2: 상태의 쿨다운 기록을 받는다) */
-function choiceBonusMultAt(activityId, week, slotIndex, state = null) {
-  const ev = choiceEventFor(activityId, week, slotIndex, state);
-  return Math.max(1.2, Math.min(1.3, Number(ev && ev.bonusMult) || 1.3));
+function shadowAdvanceForPctV49(shadow, growth, pct = AUTO_PCT_V49) {
+  if (!shadow || !growth) return;
+  shadowAdvanceV46(shadow, {
+    statDelta: scaleRewardMapV49(growth.statDelta || {}, clampPctV49(pct)),
+    coinGain: scaleRewardDeltaV49(growth.coinGain || 0, clampPctV49(pct)),
+  });
 }
 
-/** v4.3.2 — 등급별 지급표를 S·A·B(성공 130%)와 C(실패) 두 조각으로 돌려준다 (시작 화면 한 줄 + 결과 화면 대조 공용) */
+/** v4.9 — 상황 선택 이벤트의 '알맞은 선택' 등급(S 120% 또는 A 110%)을 주차·칸으로 결정 */
+function choiceGradeAt(activityId, week, slotIndex, state = null) {
+  const ev = choiceEventFor(activityId, week, slotIndex, state);
+  return choiceGradeV49(ev);
+}
+function choicePctAt(activityId, week, slotIndex, state = null) {
+  return rewardPctV49(choiceGradeAt(activityId, week, slotIndex, state));
+}
+
+/** v4.9 — 등급별 지급표를 S 120% · A 110% · B 100% · C 90% · D 80% · F 60% 6개 조각으로 돌려준다 (시작 화면 한 줄 + 결과 화면 대조 공용) */
 export function buildGradeTableParts(activity, slotIndex, state, rng = null) {
   const rngUse = typeof rng === 'function' ? rng : scheduleSlotRngV46(state, slotIndex);
-  const fmt = (g, boost) => {
+  const fmt = (g, pct) => {
     const parts = [];
     for (const [k, v] of Object.entries(g.statDelta || {})) {
       if (k === 'stamina' || !v) continue;
       let n = Math.round(Number(v) || 0);
-      if (boost > 1 && n > 0) n = boostRewardDelta(n, boost);
+      if (pct !== 100 && n > 0) n = scaleRewardDeltaV49(n, pct);
       if (n) parts.push(`${STAT_LABEL[k] || k} ${n > 0 ? '+' : ''}${n}`);
     }
     let coins = Math.round(Number(g.coinGain) || 0);
-    if (boost > 1 && coins > 0) coins = boostRewardDelta(coins, boost);
+    if (pct !== 100 && coins > 0) coins = scaleRewardDeltaV49(coins, pct);
     if (coins) parts.push(`엽전 +${coins}`);
     if (g.foodGain) parts.push(`사료 +${g.foodGain}`);
     return parts.join(' · ') || '변화 없음';
   };
-  const ok = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '성공', rng: rngUse });
-  const fail = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: '아쉬움', rng: rngUse });
-  const okText = fmt(ok, 1.3);
-  const failText = fmt(fail, 1);
+  // v4.9 — B 100% 기준 성장(base)을 먼저 구하고 각 등급 퍼센트로 스케일 (실제 지급과 같은 함수·같은 rng)
+  const base = computeActivityGrowth({ state, activityId: activity.id, slotIndex, grade: 'B', rng: rngUse });
+  const byPct = {};
+  for (const key of ['S', 'A', 'B', 'C', 'D', 'F']) byPct[key] = fmt(base, REWARD_PCT_V49[key]);
   return {
-    okText,
-    failText,
-    okLabel: 'S·A·B(성공 130%)',
-    failLabel: 'C(실패)',
-    line: `등급 지급표 · S·A·B(성공 130%) → ${okText} ／ C(실패) → ${failText}`,
+    okText: byPct.S,
+    failText: byPct.F,
+    byPct,
+    okLabel: 'S(120%)',
+    failLabel: 'F(60%)',
+    line: '등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% (그만두기=자동 70%)',
   };
 }
 
-/** v4.2.1 — 통합 미니게임 시작 화면에 넣을 '등급별 지급표 한 줄' 문구 (실제 지급과 같은 계산) */
+/** v4.9 — 통합 미니게임 시작 화면에 넣을 '등급별 지급표 한 줄' 문구 */
 export function buildGradeTableLine(activity, slotIndex, state, rng = null) {
   return buildGradeTableParts(activity, slotIndex, state, rng).line;
 }
 
-/** v4.6 — 상한 클램프 전 원시 성장(preview.statDelta)으로 자동 100% / 직접 pct% 합계를 계산
- *  · 실제 applyScheduleSlot 과 같은 순서(배율 먼저 적용 → 상한 클램프)라 상한 근처에서도 오차 0. */
-function compareTotalsFromRawV46(rawGrowth, state, pct = 130) {
-  const mult = Math.max(1, Math.min(2, (Number(pct) || 100) / 100));
+/** v4.9 — 상한 클램프 전 원시 성장(preview.statDelta)으로 자동 70% / B 100% / S 120% / 직접 pct% 합계를 계산
+ *  · 실제 applyScheduleSlot 과 같은 순서(scaleRewardDeltaV49 → 상한 클램프)라 상한 근처에서도 오차 0. */
+function compareTotalsFromRawV46(rawGrowth, state, pct = REWARD_PCT_V49.S) {
+  const p = clampPctV49(pct);
   let auto = 0;
+  let b = 0;
+  let s = 0;
   let direct = 0;
   for (const [k, v] of Object.entries((rawGrowth && rawGrowth.statDelta) || {})) {
     if (k === 'stamina') continue;
@@ -366,25 +394,27 @@ function compareTotalsFromRawV46(rawGrowth, state, pct = 130) {
     const finite = Number.isFinite(cap);
     const cur = finite ? currentOfStatV411(state, k) : 0;
     const remaining = finite ? Math.max(0, cap - cur) : Infinity;
-    const a = finite ? Math.min(n, remaining) : n;
-    const boosted = mult > 1 ? boostRewardDelta(n, mult) : n;
-    const d = finite ? Math.min(boosted, remaining) : boosted;
-    auto += a;
-    direct += d;
+    const clamp = (x) => (finite ? Math.min(x, remaining) : x);
+    auto += clamp(scaleRewardDeltaV49(n, AUTO_PCT_V49));
+    b += clamp(scaleRewardDeltaV49(n, REWARD_PCT_V49.B));
+    s += clamp(scaleRewardDeltaV49(n, REWARD_PCT_V49.S));
+    direct += clamp(scaleRewardDeltaV49(n, p));
   }
   const coins = Math.round(Number(rawGrowth && rawGrowth.coinGain) || 0);
   if (coins > 0) {
-    auto += coins;
-    direct += mult > 1 ? boostRewardDelta(coins, mult) : coins;
+    auto += scaleRewardDeltaV49(coins, AUTO_PCT_V49);
+    b += scaleRewardDeltaV49(coins, REWARD_PCT_V49.B);
+    s += scaleRewardDeltaV49(coins, REWARD_PCT_V49.S);
+    direct += scaleRewardDeltaV49(coins, p);
   }
-  return { auto, direct, diff: direct - auto, pct: Math.round(mult * 100) };
+  return { auto, b, s, direct, diff: direct - auto, pct: p, autoPct: AUTO_PCT_V49 };
 }
 
 /**
- * v4.6 — 한 칸 보상 예고 단일 번들 (편성 시트·실행창 예고·비교 줄 공용)
- *  · 자동 100% 기준 rewards(상한 클램프 반영) · 비교 합계 · 상한 초과분 앨범 조각 · 한 줄 문구를 한 번에 계산한다.
+ * v4.9 — 한 칸 보상 예고 단일 번들 (편성 시트·실행창 예고·비교 줄 공용)
+ *  · B 100% 기준 rewards(상한 클램프 반영) · 비교 합계(자동 70% / B 100% / S 120%) · 상한 초과분 앨범 조각 · 한 줄 문구를 한 번에 계산한다.
  */
-export function buildSlotPreviewV46(activity, slotIndex, state, { directPct = 130, choice = false, folded = false, stopSlot = 1 } = {}) {
+export function buildSlotPreviewV46(activity, slotIndex, state, { directPct = REWARD_PCT_V49.S, choice = false, folded = false, stopSlot = 1, choiceGrade = null } = {}) {
   const rawGrowth = _previewGrowth(activity, slotIndex, state);
   const rawStats = rawGrowth.statDelta || {};
   const rewards = {};
@@ -404,10 +434,10 @@ export function buildSlotPreviewV46(activity, slotIndex, state, { directPct = 13
   }
   const coins = Math.round(Number(rawGrowth.coinGain) || 0);
   if (coins) rewards.coins = coins;
-  const pct = folded ? 100 : Math.max(120, Math.min(130, Math.round((Number(directPct) || 130))));
+  const pct = folded ? AUTO_PCT_V49 : clampPctV49(directPct);
   const totals = compareTotalsFromRawV46(rawGrowth, state, pct);
   const overflow = slotAlbumShardPreviewV46(rawStats, state, pct);
-  const text = formatRewardCompareText(totals, { choice, folded, stopSlot, shards: overflow });
+  const text = formatRewardCompareText(totals, { choice, folded, stopSlot, shards: overflow, choiceGrade });
   return { rawGrowth, rewards, totals, overflow, text, pct };
 }
 
@@ -473,12 +503,12 @@ export function openScheduleModal(shell) {
         text: '🎯 사냥놀이 · 🐟 생선가게 서리(5주+) · ⚔️ 영역 다툼 v2.1 · 🛏️ 담요 꾹꾹이 · 🤝 동네 인사 / 🪮 훈련 상황 선택(2택 보너스)',
       })
     );
-    // v4.1.1 — 실행 전 보상 차이를 숫자로 안내 (자동 100% vs 직접 130%, 실패·0점은 0)
+    // v4.9 — 실행 전 보상 차이를 숫자로 안내 (자동 70% vs 직접 B 100% ~ S 120%)
     body.appendChild(
       el('div', {
         class: 'v3-slot-dual-guide',
         'data-dual-reward-guide': '1',
-        text: '🤖 자동 진행 = 보상 100% · ✋ 직접 플레이 성공 = 성장·엽전 130% (+30%) · 직접 실패·0점 = 보상 0',
+        text: '🤖 자동 진행 = 보상 70% · ✋ 직접 플레이 = S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기 = 자동 70%',
       })
     );
     // v4.5 — 같은 주 대화형 2택 선택은 1번만: 나머지 선택 칸은 이야기로 흐른다
@@ -611,7 +641,7 @@ export function openScheduleModal(shell) {
             el('span', { class: 'v3-slot-game', 'data-minigame-id': slotGameId }, [
               `${vg.emoji} ${vg.title}${vg.choice ? ' · 2택 보너스' : ''}`,
             ]),
-            el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLine(a, p.slotIndex, previewShadow), text: `🤖 자동 100%: ${statPreviewLine(a, p.slotIndex, previewShadow)}` }),
+            el('span', { class: 'v3-slot-statline v3-slot-statline--auto', 'data-slot-auto-preview': statPreviewLinePct(a, p.slotIndex, previewShadow, AUTO_PCT_V49), 'data-slot-auto-pct': String(AUTO_PCT_V49), text: `🤖 자동 ${AUTO_PCT_V49}%: ${statPreviewLinePct(a, p.slotIndex, previewShadow, AUTO_PCT_V49)}` }),
             (() => {
               const isChoiceSlot = !!vg.choice;
               // v4.5 — 같은 주 대화형 2택 선택은 1칸만(가장 앞선 choice 칸), 나머지 choice 칸은 이야기로 흐른다
@@ -620,35 +650,41 @@ export function openScheduleModal(shell) {
                 return el('span', {
                   class: 'v3-slot-statline v3-slot-statline--direct v3-slot-statline--folded',
                   'data-slot-direct-preview': '',
-                  'data-slot-direct-pct': '100',
+                  'data-slot-direct-pct': String(AUTO_PCT_V49),
                   'data-slot-folded': '1',
-                  text: `📖 이야기로 흐름 (자동 100%): 이번 주 선택 상황은 ${stopIdx + 1}칸 먼저 — 이 칸은 정산 뒤에 접어 둬요`,
+                  text: `📖 이야기로 흐름 (자동 ${AUTO_PCT_V49}%): 이번 주 선택 상황은 ${stopIdx + 1}칸 먼저 — 이 칸은 정산 뒤에 접어 둬요`,
                 });
               }
-              // v4.2.1 — 상황 선택은 그 주차·칸의 실제 이벤트 배율(120% 또는 130%)로 예고를 맞춘다 (v4.3.2: 쿨다운 반영)
-              const directMult = isChoiceSlot ? choiceBonusMultAt(a.id, s.week, p.slotIndex, s) : 1.3;
-              const directPct = Math.round(directMult * 100);
-              const directLine = statPreviewLineDirect(a, p.slotIndex, previewShadow, directMult);
+              // v4.9 — 직접 플레이는 최고 등급 S 120% · 상황 선택은 그 이벤트의 알맞은 선택 등급(S 120% 또는 A 110%)
+              const directGrade = isChoiceSlot ? choiceGradeAt(a.id, s.week, p.slotIndex, s) : 'S';
+              const directPct = rewardPctV49(directGrade);
+              const directLine = statPreviewLineDirect(a, p.slotIndex, previewShadow, directPct);
               return el('span', {
                 class: 'v3-slot-statline v3-slot-statline--direct',
                 'data-slot-direct-preview': directLine,
                 'data-slot-direct-pct': String(directPct),
-                text: isChoiceSlot ? `💬 알맞은 선택 ${directPct}%: ${directLine}` : `✋ 직접 130%: ${directLine}`,
+                'data-slot-direct-grade': directGrade,
+                text: isChoiceSlot ? `💬 알맞은 선택 ${directGrade} ${directPct}%: ${directLine}` : `👑 직접 ${directGrade} ${directPct}%: ${directLine}`,
               });
             })(),
             (() => {
-              // v4.6 — 실행 전 한 줄 보상 비교: buildSlotPreviewV46 단일 계산(편성 시트 = 실행창 = 실제 지급)
+              // v4.9 — 실행 전 한 줄 보상 비교: buildSlotPreviewV46 단일 계산(편성 시트 = 실행창 = 실제 지급)
               const isChoiceSlot = !!vg.choice;
               const isFoldedSlot = isChoiceSlot && p.slotIndex !== stopIdx;
-              const directMult = isFoldedSlot ? 1 : isChoiceSlot ? choiceBonusMultAt(a.id, s.week, p.slotIndex, s) : 1.3;
-              const pv = buildSlotPreviewV46(a, p.slotIndex, previewShadow, { directPct: Math.round(directMult * 100), choice: isChoiceSlot, folded: isFoldedSlot, stopSlot: stopIdx + 1 });
-              shadowAdvanceV46(previewShadow, pv.rawGrowth);
+              const cGrade = isChoiceSlot && !isFoldedSlot ? choiceGradeAt(a.id, s.week, p.slotIndex, s) : null;
+              const directPct = isChoiceSlot ? (cGrade ? rewardPctV49(cGrade) : AUTO_PCT_V49) : REWARD_PCT_V49.S;
+              const pv = buildSlotPreviewV46(a, p.slotIndex, previewShadow, { directPct, choice: isChoiceSlot, folded: isFoldedSlot, stopSlot: stopIdx + 1, choiceGrade: cGrade });
+              shadowAdvanceForPctV49(previewShadow, pv.rawGrowth, AUTO_PCT_V49);
               return el('span', {
                 class: 'v3-slot-statline v3-slot-compare',
                 'data-reward-compare': '1',
                 'data-auto': String(pv.totals.auto),
+                'data-auto-pct': String(AUTO_PCT_V49),
+                'data-b': String(pv.totals.b),
+                'data-s': String(pv.totals.s),
                 'data-direct': String(pv.totals.direct),
                 'data-diff': String(pv.totals.diff),
+                'data-pct': String(pv.pct),
                 'data-folded': isFoldedSlot ? '1' : '0',
                 'data-shards-auto': String(pv.overflow.auto),
                 'data-shards-direct': String(pv.overflow.direct),
@@ -748,7 +784,7 @@ export function openScheduleModal(shell) {
         }
       },
     });
-    // v4.1.1 — 보상 비교(자동 100%·직접 130%) 줄이 늘어나도 '▶ 이번 주 스케줄 실행' 버튼이 스크롤에 묻히지 않게 시트 하단에 고정한다
+    // v4.1.1 — 보상 비교(자동 70%·직접 100~120%) 줄이 늘어나도 '▶ 이번 주 스케줄 실행' 버튼이 스크롤에 묻히지 않게 시트 하단에 고정한다
     if (footEl && footEl.parentNode) footEl.parentNode.removeChild(footEl);
     footEl = el('div', { class: 'sheet-foot v3-sched-foot' }, [runBtn]);
     sheet.appendChild(footEl);
@@ -785,7 +821,7 @@ function showSlotIntro(shell, info) {
         el('p', { class: 'v3-intro-desc', text: activity.desc }),
         el('div', { class: 'v3-intro-game' }, [
           `🎮 ${minigame.emoji} ${minigame.title}`,
-          el('span', { class: 'unlock', text: '직접 플레이 시 130%' }),
+          el('span', { class: 'unlock', text: '직접 플레이 S 120% · A 110% · B 100%' }),
         ]),
         el('div', { class: 'v3-intro-preview', text: `예상 성장: ${statPreviewLine(activity, slotIndex, shell.engine.state)}` }),
       ]),
@@ -855,7 +891,7 @@ function showSlotResult(shell, { slotIndex, activity, minigame, entry, minigameO
 
 /* =========================================================================
  * 3) 주간 스케줄 실행 — 프메식 3칸 미니 실행창(1칸→2칸→3칸) → 주간 결산
- *  · 자동 진행 = 100% 보상 · [✋ 직접 해서 130% 받기] = 미니게임(난이도 스케일 래퍼) → 1.3배 보상
+ *  · v4.9 자동 진행 = 70% 보상 · [✋ 직접 플레이 (B 100%~S 120%)] = 미니게임 등급별 보상(S 120% · A 110% · B 100% · C 90% · D 80% · F 60%)
  * ========================================================================= */
 export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
   injectScheduleStyles();
@@ -962,14 +998,13 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       stageArtPick.cheeseUrl = assetUrl(stageArtPick.cheesePath);
       st.stageArtHistory = pushStageArtHistoryV44(recentStageKeys, stageArtPick.stem);
     }
-    // v4.5 → v4.6 — 실행 전 한 줄 보상 비교: 자동 +X / 직접(알맞은 선택) +Y (차이 +Z · C등급은 자동보다 적을 수 있음) + 상한 초과분 앨범 조각
-    const comparePct = isChoiceSlot
-      ? Math.round(Math.max(1.2, Math.min(1.3, Number(slotChoiceEvent && slotChoiceEvent.bonusMult) || 1.3)) * 100)
-      : 130;
-    const compareTotals = compareTotalsFromRawV46(preview, previewShadow, isChoiceFolded ? 100 : comparePct);
-    // v4.6 — 상한(500) 초과분 → 앨범 조각 (자동 100% / 직접 comparePct% 투트랙)
+    // v4.9 — 실행 전 한 줄 보상 비교: ⚖️ 자동 +X (70%) / 직접 B +Y (100%) ~ S +Z (120%) (상황 선택은 알맞은 선택 등급 %) + 상한 초과분 앨범 조각
+    const compareGrade = isChoiceSlot ? choiceGradeV49(slotChoiceEvent) : 'S';
+    const comparePct = isChoiceFolded ? AUTO_PCT_V49 : rewardPctV49(compareGrade);
+    const compareTotals = compareTotalsFromRawV46(preview, previewShadow, comparePct);
+    // v4.9 — 상한(500) 초과분 → 앨범 조각 (자동 70% / 직접 comparePct% 투트랙)
     const overflowShards = slotAlbumShardPreviewV46(preview.statDelta || {}, previewShadow, comparePct);
-    const compareText = formatRewardCompareText(compareTotals, { choice: isChoiceSlot, folded: isChoiceFolded, stopSlot: stopIdx + 1, shards: overflowShards });
+    const compareText = formatRewardCompareText(compareTotals, { choice: isChoiceSlot, folded: isChoiceFolded, stopSlot: stopIdx + 1, shards: overflowShards, choiceGrade: isChoiceSlot ? compareGrade : null });
     runnerSlots.push({
       id: activity.id,
       title: `${activity.icon} ${activity.label}`,
@@ -980,6 +1015,8 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       choiceFolded: isChoiceFolded,
       choiceStopSlot: stopIdx >= 0 ? stopIdx + 1 : 0,
       choiceEvent: slotChoiceEvent,
+      choiceGrade: isChoiceSlot ? compareGrade : null,
+      directPct: comparePct,
       compareText,
       compareTotals,
       overflowShards,
@@ -998,7 +1035,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       // v4.6 — 상황 선택 칸은 그 상황 전용 고양이 대사(stageLines)로 수채화·상황 캡션과 일치(빗질 문구 반복 제거)
       catLines: slotChoiceEvent && Array.isArray(slotChoiceEvent.stageLines) ? slotChoiceEvent.stageLines.slice() : (profile.lines || []),
       planText: planParts.join(' · '),
-      directText: statPreviewLineDirect(activity, i, previewShadow, vg.choice ? choiceBonusMultAt(activity.id, st.week, i, st) : 1.3),
+      directText: statPreviewLineDirect(activity, i, previewShadow, comparePct == null ? REWARD_PCT_V49.S : comparePct),
       // v4.2.1 — 통합 미니게임 시작 화면용 '등급별 지급표 한 줄' (실제 지급 계산과 같은 함수·같은 rng)
       gradeTable: gradeParts.line,
       gradeTableParts: gradeParts,
@@ -1011,8 +1048,8 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       _stage: stage,
       _gameMeta: gameMeta,
     });
-    // v4.6 — 이 칸의 자동 100% 반영을 그림자 상태에 누적 → 다음 칸 예고가 실제와 일치
-    shadowAdvanceV46(previewShadow, preview);
+    // v4.9 — 이 칸의 자동 70% 반영을 그림자 상태에 누적 → 다음 칸 예고가 실제와 일치
+    shadowAdvanceForPctV49(previewShadow, preview, AUTO_PCT_V49);
   }
   if (!runnerSlots.length) {
     st.fsmState = 'WEEK_SETTLE';
@@ -1038,13 +1075,13 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       }),
       // v4.1 — 성장 배율 반영 (v4.2.4: 액세서리 오버레이 제거)
       growthScale: (e.stage && e.stage.scale) || 1,
-      // [✋ 직접 해서 130% 받기] → 해당 칸 미니게임(난이도 스케일 래퍼) 즉시 진입
-      // [✋ 직접 해서 130% 받기] → v4.2 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이) 즉시 진입
+      // [✋ 직접 플레이 (B 100%~S 120%)] → 해당 칸 미니게임 즉시 진입
+      // [✋ 직접 플레이 (B 100%~S 120%)] → v4.2 통합 미니게임(사냥놀이 · 영역 다툼 v2.1 · 담요 꾹꾹이 · 생선가게 서리) 즉시 진입
       launchManualMinigame: async (slot) => {
         const plan = slot._plan;
         const vg = scheduleGameInfo(plan.activityId);
         if (!vg || !vg.module) {
-          return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
+          return { cleared: false, grade: 'auto', rewardPct: AUTO_PCT_V49, cancelled: true, skipped: false };
         }
         // v4.8.1 — 생선가게 서리는 사냥/먹이수급에서 분리된 독립 활동으로 바로 진입(예전 선택 시트 제거)
         const payload = await openV42ScheduleGame(shell, plan.activityId, {
@@ -1058,19 +1095,18 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           rewardCompare: slot.compareText || '',
         });
         if (!payload || payload.cancelled) {
-          return { cleared: false, grade: '아쉬움', rewardMult: 1.0, cancelled: true, skipped: false };
+          // v4.9 — 그만두기 = 자동 진행과 같은 70%
+          return { cleared: false, grade: 'auto', rewardPct: AUTO_PCT_V49, cancelled: true, skipped: false };
         }
-        // v4.2 — S=대성공 · A/B=성공 · C(최하위·패배)=아쉬움(보상 0)
-        const gradeNorm = payload.v2Grade || '성공';
-        const skipped = false;
-        const isMiss = gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail';
-        // v4.1.1 — 직접 플레이 실패·최하위는 보상 0 (자동 100%가 안전판)
-        const rewardMult = isMiss ? 0 : 1.3;
+        // v4.9 — 등급 키 그대로: S 120% · A 110% · B 100% · C 90% · D 80% · F 60%
+        const gradeKey = gradeKeyV49(payload.rawGrade) || gradeKeyV49(payload.grade) || 'B';
+        const rewardPct = rewardPctV49(gradeKey);
         return {
-          cleared: !isMiss,
-          grade: gradeNorm,
-          skipped,
-          rewardMult,
+          cleared: ['S', 'A', 'B'].includes(gradeKey),
+          grade: gradeKey,
+          skipped: false,
+          rewardPct,
+          rewardMult: rewardPct / 100,
           payload,
         };
       },
@@ -1078,31 +1114,37 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const slot = res.slot;
         const plan = slot._plan;
         const i = slot._slotIndex;
-        const isManual = res.mode === 'manual';
-        // v4.5 — 같은 주 두 번째 이후 선택 칸은 'choice-fold'(막지 않고 이야기로 흘러감 · 자동 100%)
-        const isChoiceFold = res.mode === 'choice-fold';
-        const isChoice = res.mode === 'choice' || isChoiceFold;
+        const mode = res.mode; // 'auto' | 'manual' | 'choice' | 'choice-fold'
+        const isManual = mode === 'manual';
+        // v4.5 — 같은 주 두 번째 이후 선택 칸은 'choice-fold'(막지 않고 이야기로 흘러감 · 자동 70%)
+        const isChoiceFold = mode === 'choice-fold';
+        const isChoice = mode === 'choice' || isChoiceFold;
         const outcome = res.manualOutcome || null;
         const choiceOutcome = res.choiceOutcome || null;
         const skipped = isManual && !!(outcome && outcome.skipped);
-        // v4.1.1 — 미니게임을 열었다가 그만두기로 돌아온 경우는 실패가 아니라 자동 100%와 같은 결과로 처리
+        // v4.9 — 미니게임을 열었다가 그만두기로 돌아온 경우는 실패가 아니라 자동 70%와 같은 결과로 처리
         const cancelled = isManual && !!(outcome && outcome.cancelled);
-        // v4.2 — 상황 선택(동네 인사 · 훈련): 알맞은 선택 = 120~130% 보너스 · 다른 선택/무시/시간초과 = 100%
-        const gradeNorm = isChoice ? '성공' : !isManual || cancelled ? '성공' : skipped ? '성공' : String(outcome?.grade || '성공').split(' ')[0] || '성공';
-        const miss = isManual && !cancelled && !skipped && (gradeNorm === '아쉬움' || gradeNorm === '실패' || gradeNorm === 'miss' || gradeNorm === 'fail');
-        const choiceBoost = isChoice && choiceOutcome && choiceOutcome.correct
-          ? Math.max(1.2, Math.min(1.3, Number(choiceOutcome.mult) || 1.3))
-          : 1;
-        const boost = isChoice ? choiceBoost : isManual && !cancelled && !skipped && !miss ? 1.3 : 1;
+        const manualGradeKey = isManual && !cancelled ? (gradeKeyV49(outcome && outcome.grade) || 'B') : null;
+        // v4.9 — 상황 선택: 알맞은 선택 = 그 이벤트 등급(S 120% 또는 A 110%) · 다른 선택/무시/시간초과 = 자동 70%
+        let gradeKey = 'auto';
+        let pct = AUTO_PCT_V49;
+        if (mode === 'choice' && choiceOutcome && choiceOutcome.correct) {
+          gradeKey = gradeKeyV49(choiceOutcome.grade) || choiceGradeV49(slot.choiceEvent) || 'S';
+          pct = rewardPctV49(gradeKey);
+        } else if (isManual && !cancelled) {
+          gradeKey = manualGradeKey;
+          pct = rewardPctV49(gradeKey);
+        }
         // v4.6 — 직접 플레이 미니게임 자체 엽전(out.coinsGained)도 정산 칸별 엽전 수입에 누락되지 않게 함께 넣는다
         const manualOut = (outcome && outcome.payload && outcome.payload.out) || null;
         const entry = e.applyScheduleSlot({
           activityId: plan.activityId,
           minigameId: plan.minigameId,
           slotIndex: i,
-          grade: miss ? '아쉬움' : '성공',
+          grade: gradeKey,
+          rewardPct: pct,
+          rewardMode: mode,
           skippedWithLightning: skipped,
-          directPlayBoost: boost,
           rng: slot.rng, // v4.6 — 편성 시트·예고와 같은 주차·칸 시드로 실제 결과 일치
           manualSummary: manualOut ? { coinsGained: manualOut.coinsGained || 0, delta: manualOut.delta || null } : null,
         });
@@ -1111,7 +1153,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           const ev = slot.choiceEvent;
           const actLabel = `${(plan.activity && plan.activity.icon) || ''} ${(plan.activity && plan.activity.label) || ''}`.trim();
           const title = `${ev.icon || '💬'} ${actLabel} · ${ev.short || '지나친 상황'}`;
-          const body = `${ev.prompt} → ${choiceOutcome.optionLabel || '가만히 지나가기'}. ${choiceOutcome.reply || ''} (자동 100% · 이번 주 선택 상황은 ${(slot.choiceStopSlot || stopIdx + 1)}칸)`.trim();
+          const body = `${ev.prompt} → ${choiceOutcome.optionLabel || '가만히 지나가기'}. ${choiceOutcome.reply || ''} (자동 ${AUTO_PCT_V49}% · 이번 주 선택 상황은 ${(slot.choiceStopSlot || stopIdx + 1)}칸)`.trim();
           if (typeof e.archiveDeferredChronicle === 'function') {
             e.archiveDeferredChronicle({ id: `slot_choice:${st.week}:${i}`, week: st.week, title, body });
             e.save();
@@ -1120,7 +1162,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         shell.announceAlbum((entry && entry.newAlbum) || []);
         if (entry && entry.troubleOccurred) shell.toast(`🚨 ${entry.troubleMessage}`, 2800);
         else if (entry && entry.tension && entry.tension.level === 'warning' && !skipped) shell.toast(`⚠️ ${entry.tension.message}`, 2200);
-        else if (isChoice && !isChoiceFold && choiceOutcome && !choiceOutcome.correct) shell.toast(choiceOutcome.timedOut ? `⏳ 시간 초과 → ${choiceOutcome.optionLabel || '기본 선택지'} 자동 선택 (보상 100%)` : '💬 다음엔 더 알맞은 선택을 해 봐요! (보상 100%)', 1800);
+        else if (isChoice && !isChoiceFold && choiceOutcome && !choiceOutcome.correct) shell.toast(choiceOutcome.timedOut ? `⏳ 시간 초과 → ${choiceOutcome.optionLabel || '기본 선택지'} 자동 선택 (자동 ${AUTO_PCT_V49}%)` : `💬 다음엔 더 알맞은 선택을 해 봐요! (자동 ${AUTO_PCT_V49}%)`, 1800);
         shell.refresh();
         return entry; // v4.0.5 — 실행창 '실제 결과' 한 줄(data-actual-*)에 반영
       },

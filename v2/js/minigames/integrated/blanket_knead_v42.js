@@ -515,6 +515,7 @@ body{
 .rank-badge.rank-A{background:radial-gradient(circle at 35% 30%,#ffc48a,#ef7d2a 75%,#c2510a);box-shadow:0 0 0 4px #ef7d2a;}
 .rank-badge.rank-B{background:radial-gradient(circle at 35% 30%,#ffb3c9,#f06a92 75%,#c0416c);box-shadow:0 0 0 4px #f06a92;}
 .rank-badge.rank-C{background:radial-gradient(circle at 35% 30%,#cfd6dd,#8b98a5 75%,#5e6b78);box-shadow:0 0 0 4px #8b98a5;}
+.rank-badge.rank-D{background:radial-gradient(circle at 35% 30%,#d8c7ad,#9a8568 75%,#6f5e48);box-shadow:0 0 0 4px #9a8568;}
 .rank-text{display:flex;flex-direction:column;gap:1px;}
 .rank-cap{font-size:11px;font-weight:800;color:#9a7448;letter-spacing:1px;}
 .rank-title{font-size:22px;font-weight:900;color:var(--ink);line-height:1.15;}
@@ -834,7 +835,8 @@ const RANKS = [
   { min: 9500, key: 'S', title: '골골송 마스터' },
   { min: 6500, key: 'A', title: '담요 꾹꾹 달인' },
   { min: 3500, key: 'B', title: '담요 단짝' },
-  { min: 0,    key: 'C', title: '꾹꾹이 새싹' },
+  { min: 1500, key: 'C', title: '꾹꾹이 새싹' },
+  { min: 0,    key: 'D', title: '담요 구경 냥이' },
 ];
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32];
 const PET_LINES = ['쓰담! +120', '골골~ +120', '꾹꾹! +120', '행복 +120', '몽글! +120'];
@@ -1373,18 +1375,19 @@ function renderResultCompare(gradeKey, gradeTitle) {
   const el = elResultCompare;
   if (!el) return;
   const parts = mctx.gradeTableParts || null;
-  const ok = ['S', 'A', 'B'].includes(String(gradeKey || '').toUpperCase());
-  const paid = parts ? (ok ? parts.okText : parts.failText) : (ok ? '성장·엽전 130%' : '성장·엽전 0');
+  const key = String(gradeKey || 'D').toUpperCase();
+  const pct = { S: 120, A: 110, B: 100, C: 90, D: 80, F: 60 }[key] || 80;
+  const paid = parts && parts.byPct ? parts.byPct[key] : `성장·엽전 ${pct}%`;
   const plan = String(mctx.planDirectText || mctx.planAutoText || '');
   el.textContent = '';
   const main = document.createElement('div');
-  main.textContent = `🔎 예고${plan ? `(직접 130%): ${plan}` : ''} → 획득 등급 ${gradeKey}(${gradeTitle}) → 이 등급 지급: ${paid}`;
+  main.textContent = `🔎 예고${plan ? `(직접 B 100%~S 120%): ${plan}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
   const note = document.createElement('small');
-  note.textContent = '※ 지급에는 담요 꾹꾹이 자체 보상(유대·체력 등)이 더해지고, 골골송 츄르 보너스는 최대 2개까지 지급돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
+  note.textContent = '※ 지급에는 담요 꾹꾹이 자체 보상(유대감·체력 등)이 더해지고, 골골송 츄르 보너스는 최대 2개까지 지급돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
   el.append(main, note);
   el.hidden = false;
-  el.dataset.resultCompareGrade = String(gradeKey || '');
-  container.dataset.resultCompare = `예고 → ${gradeKey} → ${paid}`;
+  el.dataset.resultCompareGrade = key;
+  container.dataset.resultCompare = `예고 → ${key} → ${paid}`;
 }
 
 function endRound() {
@@ -2730,7 +2733,7 @@ function bindUI() {
   // v4.2 — 결과 확인 → mctx.done (골골송 횟수·층르 보너스 포함)
   elConfirmBtn.addEventListener('click', () => {
     if (state !== 'result') return;
-    const rank = lastRank || { key: 'C', title: '꾹꾹이 새싹' };
+    const rank = lastRank || { key: 'D', title: '담요 구경 냥이' };
     finishGame({
       score: Math.max(0, Math.round(score)),
       grade: rank.key,
@@ -2749,7 +2752,7 @@ function onAssetsReady() {
   {
     const gt = root.getElementById('gradeTableLine');
     if (gt) {
-      const txt = mctx.gradeTable || '등급 지급표 · S(대성공)·A·B(성공) → 성장·엽전 130% ／ C(실패) → 성장·엽전 0';
+      const txt = mctx.gradeTable || '등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% (그만두기=자동 70%)';
       gt.textContent = '';
       // v4.5 — 시작 화면(실행 전)에 한 줄 보상 비교: ⚖️ 자동 +X / 직접 성공 시 +Y (차이 +Z)
       const cmpTxt = String(mctx.rewardCompare || '');

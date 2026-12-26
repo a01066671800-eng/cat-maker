@@ -14,7 +14,7 @@ const REWARD_LABEL = {
   obedience: '순응',
   wild: '야생',
   curiosity: '호기심',
-  bond: '유대',
+  bond: '유대감',
   mood: '기분',
   stamina: '체력',
 };

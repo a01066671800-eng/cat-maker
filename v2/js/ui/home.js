@@ -1,4 +1,5 @@
 // 아지트 홈 — 실시간 무대(AzitStage + SeasonWeatherFX) + 돌봄 + 미니게임 입구 + 업적/도감/상점
+import { pickParticleKo } from '../core/particles_v49.js';
 import { el, clear, assetUrl } from './dom.js';
 import { AzitStage } from '../stage/azit_stage.js';
 import { createAzitTouch } from '../stage/azit_touch_v47.js';
@@ -270,7 +271,7 @@ export function mountHome(shell, root) {
   shell.lastStage = stage; // QA·검증용 (무대 인스턴스)
 
   /* ---------------------------------------------------------------- v4.7 아지트 살아있는 고양이 교감 (hideout_touch_proto 이식) */
-  const AZIT_TOUCH_BOND_WEEKLY_CAP = 6; // 주당 친밀 → 유대(bond) 반영 상한(밸런스 보호)
+  const AZIT_TOUCH_BOND_WEEKLY_CAP = 6; // 주당 친밀 → 유대감(bond) 반영 상한(밸런스 보호)
   let azitTouchBondAccum = 0;
 
   function ensureAzitTouchState() {
@@ -1274,7 +1275,7 @@ function openSnackCraft(shell) {
     desc: r.description,
     effectText: Object.entries(r.bonuses || {})
       .filter(([, v]) => v > 0)
-      .map(([k, v]) => `${({ obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대', stamina: '체력' })[k] || k} +${Math.max(1, Math.round(v * STAT_GAIN_SCALE))}`)
+      .map(([k, v]) => `${({ obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력' })[k] || k} +${Math.max(1, Math.round(v * STAT_GAIN_SCALE))}`)
       .join(' · '),
     ingredients: r.ingredients.map((id) => ({ id, name: ingName[id] || id, count: 1 })),
   }));
@@ -1362,7 +1363,7 @@ function openFriends(shell) {
     activeCompanionId: e.state.activeCompanion,
     onToggleCompanion: (friend) => {
       const res = e.setCompanion(friend ? friend.id : null);
-      if (friend && res) shell.toast(`🐾 ${friend.name}와(과) 함께 산책을 떠나요!`);
+      if (friend && res) shell.toast(`🐾 ${friend.name}${pickParticleKo(friend.name, '와(과)')} 함께 산책을 떠나요!`);
       shell.refresh();
     },
     onClose: () => shell.refresh(),

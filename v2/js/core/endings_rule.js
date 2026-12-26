@@ -194,7 +194,7 @@ export function districtRequestTotal(state = {}) {
 
 /** 조건이 바뀐 엔딩의 안내 문구 — 생성된 endings_data.js 는 건드리지 않는다 */
 const HINT_OVERRIDE = {
-  happy: '민지의 집 초대를 받아들이고 순응·유대가 높으면 최우선 — 또는 건강·기분·유대를 잘 돌보고 아지트에서 지내는 시간이 많은 해',
+  happy: '민지의 집 초대를 받아들이고 순응·유대감가 높으면 최우선 — 또는 건강·기분·유대감를 잘 돌보고 아지트에서 지내는 시간이 많은 해',
   normal: '무사히 52주를 보냈다 — 어떤 인연·성향도 유난히 두드러지지 않은 해',
   wild: '야생 성향이 330 이상이면',
   hidden: '추억 앨범(엔딩 컷 제외)을 76% 이상 모으면',
@@ -211,11 +211,11 @@ const HINT_OVERRIDE = {
   alley_detective: '호기심 300 이상 + 영역 확장 구역 대장냥 격파 1회 이상(또는 구역 민원 4회+)이면',
   sleep_monarch: '담요 꾹꾹이 직접 플레이 성공 4회 이상 + 건강 80 · 기분 80 이상이면 (자동 휴식은 세지 않아요)',
   rich_azit_butler: '아지트 Lv.3 3종(구름 이불·해먹 캣타워·샘물 분수) 모두 보유(또는 소품 6종+) + 엽전 150 이상이면',
-  allround_balance: '순응·야생·호기심·유대 네 스탯이 모두 220 이상이면',
-  free_wanderer: '야생 240 이상 + 호기심 240 이상 + 유대 150~300 사이라면',
+  allround_balance: '순응·야생·호기심·유대감 네 스탯이 모두 220 이상이면',
+  free_wanderer: '야생 240 이상 + 호기심 240 이상 + 유대감 150~300 사이라면',
   happy_chubby: '특식·간식 5회 이상 + 배부름 90 · 체력 85 이상 (사냥 S 1회 이하)이면',
   miser_safe_cat: '엽전 600 이상 모으고 아지트 유료 소품을 하나도 사지 않았으면',
-  cafe_mascot: '유대 350 이상 + 순응 250 이상 + 꽃향기 젤리·특식 2회 이상이면',
+  cafe_mascot: '유대감 350 이상 + 순응 250 이상 + 꽃향기 젤리·특식 2회 이상이면',
 };
 
 const ENDING_TITLE_OVERRIDE = { happy: '따뜻한 이불' };
@@ -302,11 +302,11 @@ export function getEndingReasons(endingId, state = {}) {
       return [`아지트 Lv.3 ${azitLv3Count(state)}/3종`, `아지트 소품 ${owned.size}종`, `엽전 ${Math.round(Number(state.coins) || 0)}개`];
     }
     case 'allround_balance':
-      return [`순응 ${obedience} · 야생 ${wild}`, `호기심 ${curiosity} · 유대 ${bond}`, '네 스탯 모두 220 이상'];
+      return [`순응 ${obedience} · 야생 ${wild}`, `호기심 ${curiosity} · 유대감 ${bond}`, '네 스탯 모두 220 이상'];
     case 'free_wanderer':
-      return [`야생 ${wild}/500 · 호기심 ${curiosity}/500`, `유대 ${bond}/500 (150~300)`, '바람 따라 떠난 자유로운 해'];
+      return [`야생 ${wild}/500 · 호기심 ${curiosity}/500`, `유대감 ${bond}/500 (150~300)`, '바람 따라 떠난 자유로운 해'];
     case 'cafe_mascot':
-      return [`유대 ${bond}/500`, `순응 ${obedience}/500`, `꽃향기 젤리·특식 ${Math.max(0, Number(state.flowerMealUsedCount) || 0)}회`];
+      return [`유대감 ${bond}/500`, `순응 ${obedience}/500`, `꽃향기 젤리·특식 ${Math.max(0, Number(state.flowerMealUsedCount) || 0)}회`];
     case 'happy_chubby':
       return [
         `특식·간식 ${Math.max(Number(state.snackUsedCount) || 0, Number(state.snacksEaten) || 0)}회`,
@@ -430,7 +430,7 @@ export function judgeEnding(state) {
     return pick('rich_azit_butler', `아지트 Lv.3 ${lv3Count}/3종 · 소품 ${ownedProps.size}종 — 엽전 ${Math.round(state.coins)}개`);
   }
   if (s.obedience >= R.balanceStat && s.wild >= R.balanceStat && s.curiosity >= R.balanceStat && s.bond >= R.balanceStat) {
-    return pick('allround_balance', '순응·야생·호기심·유대 네 스탯이 모두 220 이상으로 균형을 이뤘다');
+    return pick('allround_balance', '순응·야생·호기심·유대감 네 스탯이 모두 220 이상으로 균형을 이뤘다');
   }
   if (
     s.wild >= R.wanderWild &&
@@ -438,11 +438,11 @@ export function judgeEnding(state) {
     s.bond >= R.wanderBondMin &&
     s.bond <= R.wanderBondMax
   ) {
-    return pick('free_wanderer', `야생 ${Math.round(s.wild)} · 호기심 ${Math.round(s.curiosity)} — 유대 ${Math.round(s.bond)}/500의 자유로운 떠돌이`);
+    return pick('free_wanderer', `야생 ${Math.round(s.wild)} · 호기심 ${Math.round(s.curiosity)} — 유대감 ${Math.round(s.bond)}/500의 자유로운 떠돌이`);
   }
   const flowerMeals = Math.max(0, Number(state.flowerMealUsedCount) || 0);
   if (s.bond >= R.cafeBond && s.obedience >= R.cafeObedience && flowerMeals >= R.cafeFlowerMeals) {
-    return pick('cafe_mascot', `유대 ${Math.round(s.bond)}/500 · 순응 ${Math.round(s.obedience)}/500 — 꽃향기 젤리·특식 ${flowerMeals}회`);
+    return pick('cafe_mascot', `유대감 ${Math.round(s.bond)}/500 · 순응 ${Math.round(s.obedience)}/500 — 꽃향기 젤리·특식 ${flowerMeals}회`);
   }
 
   /* 5-C) v4.3.1 — 재미·히든 3종 */

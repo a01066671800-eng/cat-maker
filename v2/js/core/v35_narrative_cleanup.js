@@ -26,6 +26,13 @@ export const CORE_MILESTONE_IDS = new Set([
   'ending_finale',
 ]);
 
+
+/** v4.9 — 서사·꿈 아카이브 문구의 `{WEEK}` 토큰을 실제 주차로 바로 치환 (정산 '접어 둔 이야기' 목록 미치환 수정) */
+function fillWeekTokenV49(text, week) {
+  if (!text) return text || '';
+  return String(text).replace(/\{WEEK\}/g, String(week ?? 1));
+}
+
 export function ensureCleanupState(state = {}) {
   if (!state || typeof state !== 'object') return null;
   if (!state.v35Narrative || typeof state.v35Narrative !== 'object') {
@@ -74,8 +81,8 @@ export function handleDreamEventV35(state = {}, dreamData = {}, { week = state?.
     ...dreamData,
     id: dreamId,
     week: w,
-    title: replaceDevKeywords(dreamData.title || '조용한 밤의 꿈'),
-    body: replaceDevKeywords(dreamData.body || dreamData.text || ''),
+    title: fillWeekTokenV49(replaceDevKeywords(dreamData.title || '조용한 밤의 꿈'), w),
+    body: fillWeekTokenV49(replaceDevKeywords(dreamData.body || dreamData.text || ''), w),
   };
 
   const exists = ns.dreamArchive.some((item) => item.id === dreamId);
@@ -159,8 +166,8 @@ export function recordNarrativeShownV35(state = {}, narrative = {}, { week = sta
   const archived = {
     id,
     week: w,
-    title: replaceDevKeywords(narrative.title || '동네 이야기'),
-    body: replaceDevKeywords(narrative.body || narrative.text || ''),
+    title: fillWeekTokenV49(replaceDevKeywords(narrative.title || '동네 이야기'), w),
+    body: fillWeekTokenV49(replaceDevKeywords(narrative.body || narrative.text || ''), w),
     isMilestone: isCoreMilestoneNarrative(narrative),
   };
 

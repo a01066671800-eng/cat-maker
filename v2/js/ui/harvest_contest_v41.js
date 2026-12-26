@@ -294,7 +294,8 @@ export function openHarvestContest(shell, options = {}) {
           el('img', { src: spriteUrlFor(r.sprite, r.pose), alt: r.name, 'data-rival-sprite': `${r.sprite}_${r.pose}` }),
           el('b', { text: r.name }),
           el('span', { class: 'hc-rival-power', 'data-rival-power': String(r.power), text: `전력 ${r.power}` }),
-          el('span', { text: '“' + r.line + '”' }),
+          // v4.9 — 라이벌 고양이의 한 줄은 3인칭 관찰 묘사이므로 따옴표(대사 표시) 없이 보여 준다
+          el('span', { class: 'hc-rival-line', 'data-hc-rival-line': '1', text: r.line }),
         ])
       );
     }

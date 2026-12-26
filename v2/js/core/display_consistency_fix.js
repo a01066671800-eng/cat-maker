@@ -25,7 +25,7 @@ export const UNLOCK_CONDITION_LABELS = Object.freeze({
   evt_spring_flower_nap: '봄날 꽃잎 아래 낮잠 자기',
   evt_summer_rain_puddle: '여름 소나기 처마 밑에서 비 피하기',
   evt_winter_warm_stove: '겨울 한파 속 따뜻한 불가에서 몸 녹이기',
-  evt_healing_purr: '아픈 날의 수호자 이벤트로 깊은 유대 나누기',
+  evt_healing_purr: '아픈 날의 수호자 이벤트로 깊은 유대감 나누기',
   evt_leaf_gift: '고양이가 물어다 준 나뭇잎 선물 간직하기',
   evt_pressed_leaf: '책갈피에 넣어 둔 나뭇잎 간직하기',
   evt_vacuum_captain: '배달 로봇에 올라탄 고양이 포착하기',

@@ -1,6 +1,6 @@
 // 주간 정산 시트 — 생활 게이지 변화·의뢰 보상·4주 주기 전면 광고 자리
 import { el } from './dom.js';
-import { NEED_LABEL, STAT_LABEL } from '../core/store.js';
+import { NEED_LABEL, STAT_LABEL, fillWeekTokens } from '../core/store.js';
 import { catSpriteEl } from './cat_sprite.js';
 // v2.5 P1 — 정산 문구와 실제 반영 수치 100% 일치 검증 (표시 불일치 전수 제거)
 import { verifyWeeklySettleConsistency } from '../core/display_consistency_fix.js';
@@ -206,12 +206,18 @@ export function openSettle(shell) {
       (res.newAlbum || []).length
         ? el('div', { class: 'town-tip', text: `📷 새 앨범 ${res.newAlbum.length}장이 열렸습니다.` })
         : null,
-      // v3.0 — 이번 주 3칸 스케줄 실행 결과 요약 (v4.0.5: 직접 플레이 130% 보너스 하이라이트 박스)
+      // v3.0 — 이번 주 3칸 스케줄 실행 결과 요약 (v4.9: 등급 보상 S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 자동 70%)
       res.schedule && res.schedule.slots && res.schedule.slots.length
         ? (() => {
-            const boostedSlots = res.schedule.slots.filter((slot) => Number(slot.directPlayBoost) > 1);
-            const choiceBoosted = boostedSlots.filter((slot) => slot.activityId === 'social_parttime' || slot.activityId === 'train_groom');
-            const manualBoosted = boostedSlots.filter((slot) => !(slot.activityId === 'social_parttime' || slot.activityId === 'train_groom'));
+            const pctOfSlot = (slot) => {
+              if (slot.rewardPct != null && Number.isFinite(Number(slot.rewardPct))) return Number(slot.rewardPct);
+              return Math.round((Number(slot.directPlayBoost) || 1) * 100);
+            };
+            const boostedSlots = res.schedule.slots.filter((slot) => pctOfSlot(slot) > 100);
+            const choiceBoosted = boostedSlots.filter((slot) => slot.rewardMode === 'choice' || slot.activityId === 'social_parttime' || slot.activityId === 'train_groom');
+            const manualBoosted = boostedSlots.filter((slot) => !(slot.rewardMode === 'choice' || slot.activityId === 'social_parttime' || slot.activityId === 'train_groom'));
+            const maxPct = boostedSlots.reduce((m, slot) => Math.max(m, pctOfSlot(slot)), 100);
+            const pctList = (arr) => [...new Set(arr.map(pctOfSlot))].sort((a, b) => b - a).map((p) => `${p}%`).join('·');
             return el(
               'div',
               {
@@ -222,16 +228,16 @@ export function openSettle(shell) {
               [
                 el('div', { class: 'v3-settle-schedule-title', text: '📅 이번 주 스케줄 결산' }),
                 boostedSlots.length
-                  ? el('div', { class: 'v40-settle-bonus-box', 'data-direct-bonus': '130', 'data-bonus-percent': '130', role: 'status' }, [
+                  ? el('div', { class: 'v40-settle-bonus-box', 'data-direct-bonus': String(maxPct), 'data-bonus-percent': String(maxPct), role: 'status' }, [
                       el('div', {
                         class: 'v40-settle-bonus-main',
                         text: manualBoosted.length
-                          ? '🔥 직접 플레이 130% 보너스 적용! (+30% 추가)'
-                          : '💬 좋은 선택 보너스 적용! (120~130%)',
+                          ? `👑 직접 플레이 ${pctList(manualBoosted)} 보너스 적용!`
+                          : `💬 좋은 선택 ${pctList(choiceBoosted)} 보너스 적용!`,
                       }),
                       el('div', {
                         class: 'v40-settle-bonus-sub',
-                        text: [manualBoosted.length ? `직접 플레이 ${manualBoosted.length}칸` : '', choiceBoosted.length ? `상황 선택 ${choiceBoosted.length}칸` : ''].filter(Boolean).join(' · ') + ' · 기본 100% 대비 추가 성장·엽전 보너스가 반영됐어요!',
+                        text: [manualBoosted.length ? `직접 플레이 ${manualBoosted.length}칸(${pctList(manualBoosted)})` : '', choiceBoosted.length ? `상황 선택 ${choiceBoosted.length}칸(${pctList(choiceBoosted)})` : ''].filter(Boolean).join(' · ') + ' · B 100% 기준 대비 추가 성장·엽전 보너스가 반영됐어요!',
                       }),
                     ])
                   : null,
@@ -250,12 +256,18 @@ export function openSettle(shell) {
                     shardGain ? `🧩 앨범 조각 +${shardGain}` : '',
                     slot.foodGain ? `사료 +${slot.foodGain}` : '',
                   ].filter(Boolean).join(' · ');
-                  const boostPct = Math.round((Number(slot.directPlayBoost) || 1) * 100);
+                  const boostPct = pctOfSlot(slot);
+                  const mode = String(slot.rewardMode || (boostPct === 70 ? 'auto' : 'manual'));
+                  const gradeTxt = slot.grade === 'auto' || mode === 'auto' || mode === 'choice-fold' ? '' : String(slot.grade || '');
+                  const badgeIcon = mode === 'auto' ? '🤖' : mode === 'choice-fold' ? '📖' : mode === 'choice' ? '💬' : '✋';
                   return el(
                     'div',
                     {
                       class: 'settle-row v3-settle-slot',
                       'data-slot-boost': String(boostPct),
+                      'data-slot-pct': String(boostPct),
+                      'data-slot-mode': mode,
+                      'data-slot-grade': String(slot.grade || ''),
                       'data-slot-activity': String(slot.activityId || ''),
                       'data-slot-coins': String(slotCoins),
                       'data-slot-minigame-coins': String(manualCoins),
@@ -266,12 +278,12 @@ export function openSettle(shell) {
                       el('span', { class: 'k', text: `${slot.activityIcon || ''} ${slot.activityLabel || '일정'}`.trim() }),
                       el('span', { class: 'v', text: `${slot.skippedWithLightning ? '⚡ ' : ''}${parts || '기분 회복'}`, style: { fontWeight: '600', fontSize: '11px' } }),
                       el('span', { class: 'd up' }, [
-                        slot.grade || '',
-                        boostPct >= 120
+                        gradeTxt,
+                        boostPct !== 100 || mode !== 'manual'
                           ? el('span', {
                               class: 'v40-slot-bonus',
                               'data-slot-bonus': String(boostPct),
-                              text: (slot.activityId === 'social_parttime' || slot.activityId === 'train_groom') ? ` 💬 ${boostPct}%` : ` 🔥 ${boostPct}%`,
+                              text: ` ${badgeIcon} ${boostPct}%`,
                             })
                           : null,
                       ]),
@@ -312,9 +324,9 @@ export function openSettle(shell) {
           ...dreams.map((d) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'dream', text: `🌙 ${d.title || '꿈'}` })),
           // v4.5 — 흘러간 선택 칸의 접힌 이야기도 제목 + 한 줄 요약으로 모아 보여 준다
           ...stories.map((n) => el('div', { class: 'settle-archive-item', 'data-archive-kind': 'story', 'data-archive-id': n.id || '', 'data-archive-folded': n.id && String(n.id).startsWith('slot_choice:') ? '1' : '0' }, [
-            el('div', { class: 'settle-archive-title', text: `📖 ${n.title || '이야기'}` }),
+            el('div', { class: 'settle-archive-title', text: `📖 ${fillWeekTokens(n.title || '이야기', n.week || wk)}` }),
             n.body
-              ? el('div', { class: 'settle-archive-body', text: n.body, style: { fontWeight: '500', fontSize: '10.5px', color: '#6b5a48', lineHeight: '1.4', marginTop: '2px' } })
+              ? el('div', { class: 'settle-archive-body', text: fillWeekTokens(n.body, n.week || wk), style: { fontWeight: '500', fontSize: '10.5px', color: '#6b5a48', lineHeight: '1.4', marginTop: '2px' } })
               : null,
           ])),
           el('button', {

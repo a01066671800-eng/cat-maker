@@ -6,13 +6,13 @@
 
 /** 다음 회차 추천 품종 — 현행 7품종(v2 스탯 키)과 25종 엔딩명 */
 export const BREED_RECOMMENDATIONS = [
-  { breedId: 'calico', breedLabel: '삼색이', focusStats: ['obedience', 'bond'], focusLabel: '순응 · 유대', pitch: '동네 인사와 애교로 「동네 카페 마스코트」·「애교 스타」 루트에 잘 어울려요.' },
-  { breedId: 'cheese', breedLabel: '치즈태비', focusStats: ['bond', 'stamina'], focusLabel: '유대 · 체력', pitch: '사계절을 넉넉히 버티며 「따뜻한 이불」·「배부른 뚱냥이」를 노리기 좋아요.' },
+  { breedId: 'calico', breedLabel: '삼색이', focusStats: ['obedience', 'bond'], focusLabel: '순응 · 유대감', pitch: '동네 인사와 애교로 「동네 카페 마스코트」·「애교 스타」 루트에 잘 어울려요.' },
+  { breedId: 'cheese', breedLabel: '치즈태비', focusStats: ['bond', 'stamina'], focusLabel: '유대감 · 체력', pitch: '사계절을 넉넉히 버티며 「따뜻한 이불」·「배부른 뚱냥이」를 노리기 좋아요.' },
   { breedId: 'mackerel', breedLabel: '고등어태비', focusStats: ['wild', 'curiosity'], focusLabel: '야생 · 호기심', pitch: '사냥놀이와 영역 다툼으로 「전설의 사냥꾼」·「골목 탐정냥」을 노리기 제격이에요.' },
   { breedId: 'tuxedo', breedLabel: '턱시도', focusStats: ['obedience', 'curiosity'], focusLabel: '순응 · 호기심', pitch: '단정하고 영리한 육성으로 「만능 균형냥」·「골목 탐정냥」에 유리해요.' },
   { breedId: 'brown_tabby', breedLabel: '갈색태비', focusStats: ['wild', 'stamina'], focusLabel: '야생 · 체력', pitch: '거친 골목 이벤트에 강해 「골목의 왕」·「무술 챔피언」 루트 공략을 추천해요.' },
   { breedId: 'black', breedLabel: '까망', focusStats: ['curiosity', 'wild'], focusLabel: '호기심 · 야생', pitch: '밤길 이벤트와 「자유로운 떠돌이」·「골목 탐정냥」 엔딩을 수집하기 좋아요.' },
-  { breedId: 'white', breedLabel: '하양', focusStats: ['obedience', 'bond'], focusLabel: '순응 · 유대', pitch: '단정한 애교와 계절 특별 앨범 수집에 잘 맞아요.' },
+  { breedId: 'white', breedLabel: '하양', focusStats: ['obedience', 'bond'], focusLabel: '순응 · 유대감', pitch: '단정한 애교와 계절 특별 앨범 수집에 잘 맞아요.' },
 ];
 
 /** 기본 카탈로그(호환용 최소 목록 — 실제 화면은 ALBUM_CATALOG 74장을 넘긴다) */
@@ -36,7 +36,7 @@ function escapeHtml(str) {
 }
 
 const STAT_FALLBACK = {
-  obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대', stamina: '체력', mood: '기분', clean: '청결', full: '배부름',
+  obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력', mood: '기분', clean: '청결', full: '배부름',
   fish: '생선가게 인연', conv: '편의점 인연', lot: '공터 인연', roof: '지붕 인연', vet: '수의사 인연',
 };
 

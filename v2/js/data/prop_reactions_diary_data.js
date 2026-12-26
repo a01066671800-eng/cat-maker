@@ -83,7 +83,7 @@ export const CAT_DIARY_TEMPLATES = [
   { id: 'diary_32', tag: 'winter', text: '{week}주차: 눈발이 사납게 불던 밤, {prop}에서 꾹꾹이 삼매경에 빠졌다. 파고들수록 따뜻한 모양이다.' },
   { id: 'diary_33', tag: 'winter', text: '{week}주차: 발끝이 시린 날에도 아지트 안은 봄처럼 따뜻하다. {prop} 앞에서 기지개를 쭉 켰다.' },
   { id: 'diary_34', tag: 'winter', text: '{week}주차: 겨울 밤은 유난히 길다. {prop}에 턱을 얹고 골목 불빛을 세다가 스르르 잠들었다.' },
-  { id: 'diary_35', tag: 'prop', text: '{week}주차: 아지트에 놓인 {prop}을(를) 하루 종일 톡톡 건드려 보았다. 제 자리가 점점 더 아늑해지는 모양이다.' },
+  { id: 'diary_35', tag: 'prop', text: '{week}주차: 아지트에 놓인 {prop} 앞을 하루 종일 톡톡 건드려 보았다. 제 자리가 점점 더 아늑해지는 모양이다.' },
   { id: 'diary_36', tag: 'prop', text: '{week}주차: 오늘의 최애 자리는 {prop} 앞인 모양이다! 꾹꾹이 한 판 하고 곤히 잤다.' },
 ];
 
@@ -92,10 +92,24 @@ export function stripDiaryWeekPrefix(text) {
   return String(text || '').replace(/^\s*(?:\[\s*)?\d+\s*주차(?:\s*\])?\s*[:.\-]?\s*/, '').trim();
 }
 
+// v4.9 — 받침 유무로 조사 자동 선택 (diary_35 의 `{prop}을(를)` 미치환 표기 제거)
+function hasBatchimDiary(word) {
+  const s = String(word || '').replace(/["'”’」』)\]]+\s*$/, '').trim();
+  if (!s) return false;
+  const c = s.charCodeAt(s.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return false;
+  return (c - 0xac00) % 28 !== 0;
+}
+
 function fillDiaryText(template, week, propsPool = []) {
   const pool = Array.isArray(propsPool) && propsPool.length ? propsPool : ['담요 방석'];
   const prop = pool[Math.abs(Number(week) || 1) % pool.length];
-  return String(template || '').replaceAll('{week}', String(week)).replaceAll('{prop}', prop);
+  const withParticle = String(template || '')
+    .replace(/\{prop\}을\(를\)/g, `${prop}${hasBatchimDiary(prop) ? '을' : '를'}`)
+    .replace(/\{prop\}이\(가\)/g, `${prop}${hasBatchimDiary(prop) ? '이' : '가'}`)
+    .replace(/\{prop\}은\(는\)/g, `${prop}${hasBatchimDiary(prop) ? '은' : '는'}`)
+    .replace(/\{prop\}과\(와\)/g, `${prop}${hasBatchimDiary(prop) ? '과' : '와'}`);
+  return withParticle.replaceAll('{week}', String(week)).replaceAll('{prop}', prop);
 }
 
 /**

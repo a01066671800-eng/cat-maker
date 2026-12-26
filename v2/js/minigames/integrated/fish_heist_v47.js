@@ -282,6 +282,7 @@ button{font-family:inherit;}
 .rank-badge[data-rank="B"]{background:linear-gradient(155deg,#d9a066,#9a6230 70%,#70461f);}
 .rank-badge[data-rank="C"]{background:linear-gradient(155deg,#9fb59b,#61805d 70%,#46634a);}
 .rank-badge[data-rank="F"]{background:linear-gradient(155deg,#9a938c,#5c5651 70%,#403c38);}
+.rank-badge[data-rank="D"]{background:linear-gradient(155deg,#b8a27e,#84704f 70%,#5d4d35);}
 .rank-cap{font-size:10px;font-weight:800;letter-spacing:1.6px;color:#a07a4e;}
 .rank-title{font-size:20.5px;font-weight:900;color:#3b2615;line-height:1.2;letter-spacing:-.4px;}
 .rank-sub{margin-top:2px;font-size:11.5px;font-weight:700;color:#7a5a3a;}
@@ -430,7 +431,7 @@ const GAME_HTML = `<div id="app">
         <div class="title-meta">45초 안에 생선 3마리 · 기회 3번</div>
         <div id="gradeTableLine" class="grade-table-line" data-grade-table="1" hidden></div>
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="cta-finger" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 40V23.5a2.6 2.6 0 0 1 5.2 0V30l.2-12.8a2.6 2.6 0 0 1 5.2 0V30l.2-8.6a2.6 2.6 0 0 1 5.2 0V32c0 5-3.4 8.6-8.6 8.6h-1.5c-3 0-5.4-1.3-7.2-3.9l-4.3-6.3a2.3 2.3 0 0 1 3.8-2.6L19 30" fill="#fff6e2" stroke="#4a2e16" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span> 서리 시작</button>
-        <div class="tiny-note">성공(S·A·B) → 성장·엽전 130% · 실패(C·F) → 보상 0</div>
+        <div class="tiny-note">등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70%</div>
       </div>
     </div>
 
@@ -509,14 +510,16 @@ const FISH = [
   { key: 'bream',    name: '특대 도미', len: 96, cTop: '#cf4f58', cMid: '#ee9791', cBelly: '#fbe7d9', cStripe: '#c0454e', cFin: '#e0746e', line: '#ffe3b0', bars: 0, barH: 0 },
 ];
 
+// v4.9 — 등급 문구와 보상 배율 100% 일치 (S 120 · A 110 · B 100 · C 90 · D 80 · F 60)
 const RANKS = {
-  S: { seal: 'S', title: '전설의 골목 도둑냥!', sub: '들킨 적도, 망설임도 없었다' },
-  A: { seal: 'A', title: '날쌘 생선 도둑!', sub: '발끝까지 프로의 솜씨' },
-  B: { seal: 'B', title: '배부른 서리 성공', sub: '생선 세 마리, 냠냠!' },
-  C: { seal: 'C', title: '들켰지만 도망 성공!', sub: '오늘은 여기까지, 내일 또 보자' },
-  F: { seal: 'F', title: '💦 빈손으로 쫓겨남', sub: '다음엔 꼭! 숨을 죽이고 노려보자' },
+  S: { seal: 'S', title: '전설의 골목 도둑냥! (120%)', sub: '들킨 적도, 망설임도 없었다' },
+  A: { seal: 'A', title: '날쌘 생선 도둑! (110%)', sub: '발끝까지 프로의 솜씨' },
+  B: { seal: 'B', title: '배부른 서리 성공 (100%)', sub: '생선 세 마리, 냠냠!' },
+  C: { seal: 'C', title: '아슬아슬 도망! (90%)', sub: '생선 두 마리 챙기고 살금살금 빠져나왔다' },
+  D: { seal: 'D', title: '아슬아슬 도망! (80%)', sub: '한 마리 건졌으니 오늘은 이만큼' },
+  F: { seal: 'F', title: '들켜서 서둘러 도망… (60%)', sub: '다음엔 꼭! 숨을 죽이고 노려보자' },
 };
-const RANK_ORDER = { S: 5, A: 4, B: 3, C: 2, F: 1 };
+const RANK_ORDER = { S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
 
 const CAT_POSES = {
   curious: { img: 'curious', w: 78,  h: 114, baseFlip: 1 },   // 품종 hungry 원본 (눈 뜬 앉은 자세)
@@ -2625,8 +2628,9 @@ function computeRank() {
     if (G.caught <= 1 && t >= 4) return 'A';
     return 'B';
   }
-  if (G.stolen >= 1) return 'C';
-  return 'F';
+  if (G.stolen === 2) return 'C'; // 아슬아슬 도망! (90%)
+  if (G.stolen === 1) return 'D'; // 아슬아슬 도망! (80%)
+  return 'F'; // 들켜서 서둘러 도망… (60%)
 }
 
 function endGame(reason) {
@@ -2668,22 +2672,24 @@ function updateBestLine() {
 }
 
 /* v4.7 — 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 이 등급 지급 (hunt_play v4.3.2 규격) */
+const PCT_BY_RANK_V49 = { S: 120, A: 110, B: 100, C: 90, D: 80, F: 60 };
 function renderResultCompareV47(gradeKey, gradeTitle) {
   const el = elResultCompare;
   if (!el) return;
   const parts = mctx.gradeTableParts || null;
-  const ok = ['S', 'A', 'B'].includes(String(gradeKey || '').toUpperCase());
-  const paid = parts ? (ok ? parts.okText : parts.failText) : (ok ? '성장·엽전 130%' : '성장·엽전 0');
+  const key = String(gradeKey || 'F').toUpperCase();
+  const pct = PCT_BY_RANK_V49[key] || 60;
+  const paid = parts && parts.byPct ? parts.byPct[key] : `성장·엽전 ${pct}%`;
   const plan = String(mctx.planDirectText || mctx.planAutoText || '');
   el.textContent = '';
   const main = document.createElement('div');
-  main.textContent = `🔎 예고${plan ? `(직접 130%): ${plan}` : ''} → 획득 등급 ${gradeKey}(${gradeTitle}) → 이 등급 지급: ${paid}`;
+  main.textContent = `🔎 예고${plan ? `(직접 B 100%~S 120%): ${plan}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
   const note = document.createElement('small');
-  note.textContent = '※ 지급에는 생선가게 몰래 서리 자체 보상(야생·유대 등 · 성공 시 포만감 +훔친 생선)이 더해지고, 사냥 활동 고유의 순응 -1 같은 트레이드오프는 등급과 무관하게 유지돼요. C·F 등급은 실패(보상 0)예요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
+  note.textContent = '※ 지급에는 생선가게 몰래 서리 자체 보상(야생·유대감 등 · 훔친 생선만큼 포만감)이 더해지고, 등급 배율은 성장·엽전에만 적용돼요. F 등급도 60%는 챙겨요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
   el.append(main, note);
   el.hidden = false;
-  el.dataset.resultCompareGrade = String(gradeKey || '');
-  container.dataset.resultCompare = `예고 → ${gradeKey} → ${paid}`;
+  el.dataset.resultCompareGrade = key;
+  container.dataset.resultCompare = `예고 → ${key} → ${paid}`;
 }
 
 function fillResult() {
@@ -2881,7 +2887,8 @@ function confirmResultV47() {
     bonus: {
       stolen: G.stolen, caught: G.caught, perfects: G.perfects,
       timeLeft: Math.round(G.timeLeft * 10) / 10,
-      foodGain: okGrade ? Math.max(0, Math.min(3, G.stolen)) : 0,
+      // v4.9 — 훔친 생선만큼 포만감(0~3). F(0마리)는 자동으로 0
+      foodGain: Math.max(0, Math.min(3, G.stolen)),
     },
     stats: { wild: 1 },
   });

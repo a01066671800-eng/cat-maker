@@ -54,7 +54,7 @@ export const AZIT_PROP_CATALOG = Object.freeze({
     radius: 42,
     upgradeChain: 'bed',
     tier: 3,
-    description: '포근한 크림·살구빛 둥근 극세사 이불 쿠션 — 잠자리 Lv.3. 기분·체력·유대가 푸근하게 올라가요.',
+    description: '포근한 크림·살구빛 둥근 극세사 이불 쿠션 — 잠자리 Lv.3. 기분·체력·유대감가 푸근하게 올라가요.',
   },
   decor_ceramic_fountain: {
     id: 'decor_ceramic_fountain',
@@ -362,7 +362,7 @@ export function purchaseAzitProp(state, propId) {
     upgradedFrom: placedSameGroup.length && !higherPlaced ? placedSameGroup[0] : null,
     toastMessage: placedSameGroup.length && !higherPlaced && myTier >= 3
       ? `🏡 ${meta.name}(으)로 업그레이드! 아지트에 놓였어요!`
-      : `🏡 ${meta.name}이(가) 아지트에 놓였어요!`,
+      : `🏡 ${meta.name}${pickParticleKo(meta.name, '이(가)')} 아지트에 놓였어요!`,
     ownedProps: [...state.ownedProps],
     placedProps: [...state.placedProps],
   };
@@ -401,11 +401,11 @@ export function togglePlacedProp(state, propId, forcePlaced = null) {
     placed: nextPlaced,
     autoPlaced: false,
     toastMessage: nextPlaced
-      ? `🏡 ${meta?.name ?? propId}을(를) 아지트에 놓았어요.`
-      : `🧺 ${meta?.name ?? propId}을(를) 아지트에서 치웠어요.`,
+      ? `🏡 ${withParticleKo(meta?.name ?? propId, '을(를)')} 아지트에 놓았어요.`
+      : `🧺 ${withParticleKo(meta?.name ?? propId, '을(를)')} 아지트에서 치웠어요.`,
     message: nextPlaced
-      ? `${meta?.name ?? propId}을(를) 아지트에 배치했어요.`
-      : `${meta?.name ?? propId}을(를) 아지트에서 치웠어요.`,
+      ? `${withParticleKo(meta?.name ?? propId, '을(를)')} 아지트에 배치했어요.`
+      : `${withParticleKo(meta?.name ?? propId, '을(를)')} 아지트에서 치웠어요.`,
     placedProps: [...state.placedProps],
   };
 }

@@ -2,9 +2,10 @@
 //  · 능력치·유대가 상한(500)에 닿은 칸에서 직접 플레이 차이 예고가 +0 이 되어 유인이 사라지지 않게,
 //    상한을 넘긴 성장분(클램프로 버려지던 양)을 '앨범 조각'으로 모아 기존 앨범 화면(엔딩 도감)에만 표시한다.
 //  · 새 재화·새 화면·새 메뉴 없음 — 엽전처럼 쓸 수 있는 재화가 아니라 수집 진행도다.
-//  · 자동 100% / 직접 130% 투트랙 그대로(100%→조각 100%, 130%→조각 130%) · 실패(0%)는 조각 0.
+//  · v4.9 투트랙 그대로 — 자동 70% / 직접 등급 S 120% · A 110% · B 100% · C 90% · D 80% · F 60%.
+//    배율이 100% 미만인 등급은 같은 scaleRewardDeltaV49 규칙으로 상한 초과분이 적거나 생기지 않는다.
 import { capOfStatV411, currentOfStatV411 } from './stat_display_v411.js';
-import { boostRewardDelta } from './pm_balance_v31.js';
+import { scaleRewardDeltaV49, clampPctV49, REWARD_PCT_V49 } from './reward_grades_v49.js';
 import { ENDING_DEX_IDS } from '../data/album_catalog.js';
 
 /** 앨범 조각 30개마다 미해금 엔딩 1종의 '이름 힌트'가 열린다 */
@@ -21,10 +22,10 @@ export function ensureAlbumShardStateV46(state = {}) {
  * 상한 초과분(조각) 계산 — 단일 계산 함수 (편성 시트·실행창 예고·실제 지급 공용)
  * @param {object} rawRewards 상한 클램프 전 성장 델타 (computeActivityGrowth().statDelta)
  * @param {object} state 상태(현재 능력치)
- * @param {number} pct 100(자동) · 120~130(직접 성공/알맞은 선택)
+ * @param {number} pct 100(B) · 120(S) · 110(A) · 90(C) · 80(D) · 60(F) · 70(자동)
  */
 export function capOverflowShardsV46(rawRewards = {}, state = {}, pct = 100) {
-  const mult = Math.max(1, Math.min(2, (Number(pct) || 100) / 100));
+  const p = clampPctV49(pct);
   let shards = 0;
   for (const [k, v] of Object.entries(rawRewards || {})) {
     if (k === 'stamina') continue;
@@ -33,7 +34,7 @@ export function capOverflowShardsV46(rawRewards = {}, state = {}, pct = 100) {
     const cap = capOfStatV411(k);
     if (!Number.isFinite(cap)) continue;
     const cur = currentOfStatV411(state, k);
-    const requested = mult > 1 ? boostRewardDelta(n, mult) : n;
+    const requested = scaleRewardDeltaV49(n, p);
     const remaining = Math.max(0, cap - cur);
     if (requested > remaining) shards += requested - remaining;
   }
@@ -41,9 +42,9 @@ export function capOverflowShardsV46(rawRewards = {}, state = {}, pct = 100) {
 }
 
 /** 같은 칸의 자동 100% / 직접(알맞은 선택) % 상한 초과분 → 앨범 조각 예상 */
-export function slotAlbumShardPreviewV46(rawRewards = {}, state = {}, pct = 130) {
+export function slotAlbumShardPreviewV46(rawRewards = {}, state = {}, pct = REWARD_PCT_V49.S) {
   return {
-    auto: capOverflowShardsV46(rawRewards, state, 100),
+    auto: capOverflowShardsV46(rawRewards, state, 70),
     direct: capOverflowShardsV46(rawRewards, state, pct),
   };
 }

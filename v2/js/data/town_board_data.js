@@ -62,7 +62,7 @@ export const TOWN_BOARD_POSTS = [
   },
   {
     id: "BOARD_08_OBEDIENCE_GREETING",
-    triggerCondition: { minStats: { obedience: 200 }, label: "순종도 200 이상" },
+    triggerCondition: { minStats: { obedience: 200 }, label: "순응 200 이상" },
     author: "어린이집 선생님",
     title: "아이들 앞에서도 얌전한 예의 바른 고양이",
     body: "하원 시간에 마주쳤는데 시끄러운 소리에도 놀라지 않고 얌전히 앉아서 인사하듯 눈을 깜빡여 줬어요. 어쩜 저렇게 차분하고 똑똑하게 컸을까요.",

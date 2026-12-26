@@ -404,7 +404,7 @@ export function mountTown(shell, root) {
     if (res.condition) msgs.push(`${res.condition.emoji} ${res.condition.name} 증상이 나타났어요 — 아지트에서 치료하세요`);
     if (res.weatherCoins) msgs.push(`🌈 특수 기상 보너스 엽전 +${res.weatherCoins}`);
     if (res.rareMoments && res.rareMoments.length) {
-      msgs.push(`📸 희귀 순간 해금: ${res.rareMoments[0].title} (+유대 ${res.rareMoments[0].bonusBond})`);
+      msgs.push(`📸 희귀 순간 해금: ${res.rareMoments[0].title} (+유대감 ${res.rareMoments[0].bonusBond})`);
       if (sfxAllowed()) {
         try {
           playPolaroidShutter();
