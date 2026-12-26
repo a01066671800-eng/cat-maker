@@ -74,6 +74,9 @@ export const MINIGAME_UNLOCK_SCHEDULE = [
   { slot: 17, unlockWeek: 9, id: 'territory_fight', title: '영역 다툼 · 사료 자리', emoji: '⚔️', category: '야생' },
   // v4.7 18번째 — 5번째 정식 통합 미니게임 '생선가게 몰래 서리' (5주차 해금 · 사냥 칸 직접 하기/연습 목록)
   { slot: 18, unlockWeek: 5, id: 'fish_heist', title: '생선가게 몰래 서리', emoji: '🐟', category: '잠입' },
+  // v4.10 19·20번째 — '냥냥팡'(훈련/그루밍 칸 매치3) · '냥냥짝'(동네 인사 칸 패 잇기) (5주차 해금 · 손맛 놀이 목록 맨 위 1탭 연습)
+  { slot: 19, unlockWeek: 5, id: 'nyangnyang_pang', title: '냥냥팡', emoji: '💥', category: '매치3' },
+  { slot: 20, unlockWeek: 5, id: 'nyangnyang_jjak', title: '냥냥짝', emoji: '🧩', category: '패 잇기' },
 ];
 
 const STAGE_TO_DIFFICULTY = {

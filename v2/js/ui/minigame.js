@@ -33,6 +33,9 @@ export const MINIGAMES = [
   { kind: 'territory_fight', icon: '⚔️', label: '영역 다툼 · 사료 자리', hint: '가드 · 연타', cut: 'angry', bg: 'bg_lot', scene: '뒷골목', v2: true },
   // v4.7 — 18번째 · 5번째 정식 통합 미니게임: 생선가게 몰래 서리 (사냥 칸 직접 하기 · 여기서는 자유 연습/다시하기)
   { kind: 'fish_heist', icon: '🐟', label: '생선가게 몰래 서리', hint: '잠입 · 타이밍', cut: 'hunt', bg: 'bg_alley', scene: '생선시장', v2: true },
+  // v4.10 — 19·20번째 정식 통합 미니게임: 냥냥팡(매치3 · 훈련/그루밍 칸) · 냥냥짝(패 잇기 · 동네 인사 칸) — 손맛 놀이 목록 맨 위 1탭 연습 카드
+  { kind: 'nyangnyang_pang', icon: '💥', label: '냥냥팡', hint: '매치3 · 60초', cut: 'happy', bg: 'bg_alley', scene: '아지트 처마 아래', v2: true },
+  { kind: 'nyangnyang_jjak', icon: '🧩', label: '냥냥짝', hint: '패 잇기 · 2꺾임', cut: 'happy', bg: 'bg_alley', scene: '한지 탁자 위', v2: true },
 ];
 
 /** v2.2 — 미니게임 배경은 계절에 맞춰 고른다(방 배경·다른 계절 그림 금지).
@@ -64,6 +67,8 @@ const V2_MINIGAME_MODULES = {
   butt_pat: '../minigames/minigame_butt_pat.js',
   territory_fight: '../minigames/territory_fight.js',
   fish_heist: '../minigames/integrated/fish_heist_v47.js', // v4.7 통합 미니게임 (연습 모드)
+  nyangnyang_pang: '../minigames/integrated/nyangnyang_pang_v410.js', // v4.10 통합 미니게임 (연습 모드)
+  nyangnyang_jjak: '../minigames/integrated/nyangnyang_jjak_v410.js', // v4.10 통합 미니게임 (연습 모드)
 };
 const V2_MINIGAME_TIPS = {
   star_walk: '좌우로 움직여 떨어지는 별과 별똥별을 받아내세요! (15초)',
@@ -78,6 +83,8 @@ const V2_MINIGAME_TIPS = {
   butt_pat: '리듬 원이 맞춰질 때 궁디 존을 톡톡! 기분 75%면 골골송 절정! (15초)',
   territory_fight: '라이벌의 ! 예고에 [가드/회피] → 빈틈에 [냥냥펀치] 연타! 게이지 100%면 [할퀴기 필살]! 승리하면 2~3주 사료 자리를 차지합니다! (18초)',
   fish_heist: '꾹 눌러 살금살금 · 사장님이 돌아보기 전에 손 떼기! 45초 안에 생선 3마리(전갱이·고등어·특대 도미)를 훔쳐요!',
+  nyangnyang_pang: '이웃한 고양이를 밀거나 두 번 탭해 바꿔 3마리 이상 팡! 4·5마리면 특수 블록 · 60초 · 5콤보 피버 ×2',
+  nyangnyang_jjak: '같은 패 두 장을 선이 2번 이하로 꺾이는 길로 잇기! 1·2·3단계 선택 가능 · 100% 풀이보장 · 24종 수채화 패',
 };
 
 const CUT_OF = { pet: 'happy', hunt: 'hunt', feed: 'hungry', groom: 'happy', wall: 'jump', rest: 'sleepy' };
@@ -246,10 +253,11 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   const modulePath = V2_MINIGAME_MODULES[game.kind] || '../minigames/star_walk.js';
   const difficulty = Math.max(1, Math.min(4, Number(opts.difficulty) || e.difficulty));
   const profile = DIFFICULTY_TIERS[difficulty] || e.difficultyProfile;
-  const sfxVol = (e.state.settings && e.state.settings.sfxVolume) || 80;
+  // v4.10 — sfxVolume 0(음소거)도 그대로 전달해 통합 미니게임이 본편 음소거를 존중
+  const sfxVol = (e.state.settings && e.state.settings.sfxVolume != null) ? Number(e.state.settings.sfxVolume) : 80;
   // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
   Promise.all([
-    import(`${modulePath}?v=490`),
+    import(`${modulePath}?v=410`),
     playCountdown(layer, { stepMs: 450, goMs: 300 }),
   ])
     .then(([mod]) => {
@@ -424,7 +432,36 @@ export function openMinigamePicker(shell) {
   const diff = e.difficulty;
   const prof = e.difficultyProfile;
   const fishGame = MINIGAMES.find((g) => g.kind === 'fish_heist');
-  const gridGames = MINIGAMES.filter((g) => g.kind !== 'fish_heist');
+  // v4.10 — 냥냥팡 · 냥냥짝: 손맛 놀이 목록 맨 위 1탭 연습 카드 (주차 제한 없이 언제든 연습)
+  const puzzleFeatured = [
+    { kind: 'nyangnyang_pang', emoji: '💥', label: '냥냥팡', sub: '60초 수채화 고양이 매치3! 3마리 이상 팡 · 4·5마리 특수 블록 · 5콤보 피버 ×2' },
+    { kind: 'nyangnyang_jjak', emoji: '🧩', label: '냥냥짝', sub: '같은 패 두 장을 2번 이하 꺾임 길로 잇기! 1·2·3단계 모두 선택 가능' },
+  ].map((f) => {
+    const g = MINIGAMES.find((x) => x.kind === f.kind);
+    return el(
+      'button',
+      {
+        type: 'button',
+        class: 'care-btn mg-card mg-card--featured',
+        'data-mg-kind': f.kind,
+        'data-featured': '1',
+        'data-unlocked': '1',
+        onclick: () => {
+          shell.close();
+          openMinigame(shell, g);
+        },
+      },
+      [
+        el('span', { class: 'ico', text: f.emoji }),
+        el('span', { class: 'mg-feat-body' }, [
+          el('span', { class: 'lb', text: f.label }),
+          el('span', { class: 'sub', text: f.sub }),
+          el('span', { class: 'mg-feat-go', text: '한 번 탭하면 바로 시작 ▶' }),
+        ]),
+      ]
+    );
+  });
+  const gridGames = MINIGAMES.filter((g) => g.kind !== 'fish_heist' && g.kind !== 'nyangnyang_pang' && g.kind !== 'nyangnyang_jjak');
   const fishInfo = byId['fish_heist'] || { unlockWeek: 5, unlocked: true, title: fishGame.label, emoji: fishGame.icon, category: '' };
   const fishLocked = !fishInfo.unlocked;
   const featuredFish = el(
@@ -459,7 +496,8 @@ export function openMinigamePicker(shell) {
       el('div', { class: 'mg-unlock-line', text: '🎮 자유 연습 놀이터 — 스케줄의 핵심 놀이 3종은 이번 주 스케줄에서!' }),
     ]),
     el('p', { class: 'ev-desc', text: '4주 간격으로 하나씩 열리는 손맛 미니게임이에요. 주차와 성장 단계가 오를수록 더 화려한 도전이 열립니다.' }),
-    // v4.8.1 — 생선가게 몰래 서리: 맨 위 전용 카드에서 한 번 탭 → 즉시 실행
+    // v4.10 — 냥냥팡 · 냥냥짝 맨 위 1탭 연습 카드 → 그 아래 생선가게 몰래 서리 카드
+    ...puzzleFeatured,
     featuredFish,
     el(
       'div',

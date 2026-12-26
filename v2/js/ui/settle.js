@@ -214,8 +214,9 @@ export function openSettle(shell) {
               return Math.round((Number(slot.directPlayBoost) || 1) * 100);
             };
             const boostedSlots = res.schedule.slots.filter((slot) => pctOfSlot(slot) > 100);
-            const choiceBoosted = boostedSlots.filter((slot) => slot.rewardMode === 'choice' || slot.activityId === 'social_parttime' || slot.activityId === 'train_groom');
-            const manualBoosted = boostedSlots.filter((slot) => !(slot.rewardMode === 'choice' || slot.activityId === 'social_parttime' || slot.activityId === 'train_groom'));
+            // v4.10 — 동네 인사(냥냥짝)·훈련/그루밍(냥냥팡) 칸이 직접 플레이 미니게임이 되어 '상황 선택' 구분은 rewardMode === 'choice' 만
+            const choiceBoosted = boostedSlots.filter((slot) => slot.rewardMode === 'choice');
+            const manualBoosted = boostedSlots.filter((slot) => slot.rewardMode !== 'choice');
             const maxPct = boostedSlots.reduce((m, slot) => Math.max(m, pctOfSlot(slot)), 100);
             const pctList = (arr) => [...new Set(arr.map(pctOfSlot))].sort((a, b) => b - a).map((p) => `${p}%`).join('·');
             return el(

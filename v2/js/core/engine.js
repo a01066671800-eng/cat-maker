@@ -305,6 +305,9 @@ export const MINIGAME_REWARD_TABLE = {
   territory_fight: { wild: 7, stamina: 2, curiosity: 2 },
   // v4.7 신규 — 생선가게 몰래 서리 (한국 전통시장 생선가게 잠입 · 야생·유대 중심)
   fish_heist: { wild: 6, bond: 4, curiosity: 2 },
+  // v4.10 신규 — 냥냥팡(훈련/그루밍 매치3 → 순응·호기심) · 냥냥짝(동네 인사 패 잇기 → 유대감·순응)
+  nyangnyang_pang: { obedience: 5, curiosity: 4 },
+  nyangnyang_jjak: { bond: 5, obedience: 3 },
 };
 
 /** ES 모듈 미니게임이 자체 calcBonus 안에서 이미 곱한 난이도 보상 배수 — 엔진의 1.0/1.3/1.6/2.0 배수로 정규화하기 위해 나눈다 */

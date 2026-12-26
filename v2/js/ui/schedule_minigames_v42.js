@@ -60,27 +60,28 @@ export const V42_SCHEDULE_GAMES = Object.freeze({
     legacyKind: 'rest',
     choice: false,
   }),
+  // v4.10 — '동네 인사' 칸 = 🧩 냥냥짝(패 잇기 v3) · '훈련 / 그루밍' 칸 = 💥 냥냥팡(매치3 v2) (5주차+ 직접 플레이)
   social_parttime: Object.freeze({
-    id: 'social_event',
+    id: 'nyangnyang_jjak',
     activityId: 'social_parttime',
-    emoji: '🤝',
-    title: '동네 인사 · 상황 선택',
-    short: '동네 인사',
-    desc: '수채화 상황에서 알맞은 한 수를 고르면 S 120%·A 110% 보너스! (그냥 두면 자동 70%)',
-    module: null,
-    legacyKind: 'pet',
-    choice: true,
+    emoji: '🧩',
+    title: '냥냥짝',
+    short: '냥냥짝',
+    desc: '같은 패 두 장을 2번 이하로 꺾이는 길로 잇기! 1단계 6×8 · 16종 · 3:00 (수채화 24종 패)',
+    module: '../minigames/integrated/nyangnyang_jjak_v410.js',
+    legacyKind: 'nyangnyang_jjak',
+    choice: false,
   }),
   train_groom: Object.freeze({
-    id: 'train_event',
+    id: 'nyangnyang_pang',
     activityId: 'train_groom',
-    emoji: '🪮',
-    title: '훈련 · 상황 선택',
-    short: '훈련',
-    desc: '수채화 상황에서 알맞은 한 수를 고르면 S 120%·A 110% 보너스! (그냥 두면 자동 70%)',
-    module: null,
-    legacyKind: 'groom',
-    choice: true,
+    emoji: '💥',
+    title: '냥냥팡',
+    short: '냥냥팡',
+    desc: '60초 수채화 고양이 매치3 — 3마리 이상 팡! 4·5마리면 특수 블록 · 5콤보 피버 ×2',
+    module: '../minigames/integrated/nyangnyang_pang_v410.js',
+    legacyKind: 'nyangnyang_pang',
+    choice: false,
   }),
 });
 
@@ -661,6 +662,9 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       blanket_knead: { title: '🛏️ 담요 꾹꾹이', module: '../minigames/integrated/blanket_knead_v42.js', legacyKind: 'rest' },
       knead_baby: { title: '🤱 어미젖 꾹꾹이', module: '../minigames/integrated/knead_baby_v42.js', legacyKind: null },
       fish_heist: { title: '🐟 생선가게 몰래 서리', module: '../minigames/integrated/fish_heist_v47.js', legacyKind: 'fish_heist' },
+      // v4.10 — 냥냥팡(매치3) · 냥냥짝(패 잇기)
+      nyangnyang_pang: { title: '💥 냥냥팡', module: '../minigames/integrated/nyangnyang_pang_v410.js', legacyKind: 'nyangnyang_pang' },
+      nyangnyang_jjak: { title: '🧩 냥냥짝', module: '../minigames/integrated/nyangnyang_jjak_v410.js', legacyKind: 'nyangnyang_jjak' },
     }[gameKey];
     if (!meta) {
       resolve({ cancelled: true, error: true });
@@ -719,7 +723,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       resolve({ cancelled: true, kind: gameKey });
     }
 
-    import(`${meta.module}?v=490`)
+    import(`${meta.module}?v=410`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);
@@ -764,7 +768,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
                   out = e.finishMinigame(meta.legacyKind, v2Grade, {
                     score: res && res.score,
                     difficulty,
-                    bonus: gameKey === 'fish_heist' ? ((res && res.bonus) || {}) : undefined,
+                    bonus: (gameKey === 'fish_heist' || gameKey === 'nyangnyang_pang' || gameKey === 'nyangnyang_jjak') ? ((res && res.bonus) || {}) : undefined,
                   });
                 } catch (err) { out = null; }
               }

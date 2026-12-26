@@ -151,14 +151,14 @@ const ACTIVITY_META = Object.freeze({
     icon: '🤝',
     category: 'social',
     color: '#c99a3e',
-    desc: '이웃에게 인사하고 심부름을 도우며 인연과 엽전을 쌓아요 (순응↑ · 유대감↑ · 엽전+6~8)',
+    desc: '이웃에게 인사하고 심부름을 도우며 인연과 엽전을 쌓아요 (순응↑ · 유대감↑ · 엽전+6~8) — 🧩 냥냥짝 직접 플레이',
     minigamePool: ['pet', 'feed', 'memory_snack', 'fishing'],
   },
   train_groom: {
     icon: '🪮',
     category: 'train',
     color: '#8a7ab8',
-    desc: '빗질과 놀이로 단정한 습관과 총명함을 다져요 (순응↑ · 야생↓)',
+    desc: '빗질과 놀이로 단정한 습관과 총명함을 다져요 (순응↑ · 야생↓) — 💥 냥냥팡 직접 플레이',
     minigamePool: ['groom', 'pet', 'butt_pat', 'yarn_roll', 'firefly_catch', 'memory_snack'],
   },
   rest_walk: {
