@@ -1,6 +1,6 @@
-# 🔥 고양이 애니팡 (매치3 퍼즐) — 독립 프로토타입 v2 (2026-12-26)
+# 🔥 냥냥팡 (매치3 퍼즐) — 독립 프로토타입 v2 (2026-12-26)
 
-〈길냥이 메이커〉의 기존 수채화 고양이 자산만으로 만든 **애니팡 스타일 모바일 세로형(390×844) 매치3 퍼즐**의 **v2 손맛 · 사운드 · 시인성 개편**입니다.
+〈길냥이 메이커〉의 기존 수채화 고양이 자산만으로 만든 **냥냥팡 모바일 세로형(390×844) 매치3 퍼즐**의 **v2 손맛 · 사운드 · 시인성 개편**입니다.
 v1 피드백 — "사운드가 박진감이 없고", "빗금친 고양이가 뭔지 잘 안보여", "손맛이 없다" — 를 3대 목표로 뜯어고쳤습니다.
 **`v2_rebuild/`, `github-pages/v2/`, `cat-sichuan-proto/`, 루트 `v12.1`은 건드리지 않았고 `cat-match3-proto/`만 수정했습니다.**
 
@@ -54,5 +54,5 @@ cat-match3-proto/
 ## 검증
 - `window.__catMatch3.qa.selfTest()` — **33/33 PASS** (기존 25 + v2 특수 블록 DOM 클래스 · 레이저 스펙 · 햅틱 패턴 · 진동 가드 · 히트스톱 · BGM 스펙 · 손맛 상수 · 사운드 API 8항목).
 - Playwright 실터치 QA(390×844, `touchscreen.tap` + CDP 터치 스와이프만, JS `.click()` 0) — 로컬/라이브 **71/71 PASS**.
-  - 결과·스크린샷: `/workspace/deliverables/고양이_애니팡_v2_2026-12-26/`
+  - 이름 변경(냥냥팡) 후 라이브 스모크 결과·스크린샷: `/workspace/deliverables/냥냥팡_냥냥짝_이름변경_2026-12-26/live/`
 - QA 훅 `window.__catMatch3.qa`: `selfTest, tileRect, board, boardRaw, availableMoves, invalidSwap, loadBoard, setTime, setScore, setSeed, fxStats, soundCounts, images, runs, movesCount, simulate, searchFeverFixture, feverFixture, fixtures, parse, analyze, audio, haptics, specialDom, hitstop, hapticForStep, haptic, safeVibrate, bgmSpec, laserSpec`.

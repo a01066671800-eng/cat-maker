@@ -1,6 +1,6 @@
 /* ==========================================================================
-   고양이 사천성 · 길냥이 메이커 독립 프로토타입 (Shisen-Sho) — v3 손맛·사운드 강화
-   - 진짜 사천성 규칙: 격자 바깥 1칸 외곽 통로까지 허용, 2회 이하 꺾임(최대 3직선)
+   냥냥짝 · 길냥이 메이커 독립 프로토타입 (패 잇기 퍼즐) — v3 손맛·사운드 강화
+   - 냥냥짝 규칙: 격자 바깥 1칸 외곽 통로까지 허용, 2회 이하 꺾임(최대 3직선)
    - 100% 풀이 보장 보드 생성(그리디 완주 검증) + 막히면 자동 셔플
    - v3: 아케이드 펀치감 Web Audio(킥·스냅·펜타토닉 상승 콤보) + 경쾌한 펜타토닉 BGM 루프(≤30초 템포 업·긴장 째깍)
          Android 햅틱 진동 · 굵은 금빛+흰 코어 전류 빔 · 꿍임 별 스파크 · 스쿼시 1.16 팡 · 꽃잎 파티클 · 화면 흔들림
@@ -100,7 +100,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
 
-  /* ======================= 사천성 규칙 엔진 ======================= */
+  /* ======================= 냥냥짝 규칙 엔진 ======================= */
   function emptyGrid(R, C) {
     const g = [];
     for (let r = 0; r < R + 2; r++) g.push(new Array(C + 2).fill(-1));
@@ -1438,7 +1438,7 @@
     const ratio = S.timeTotal > 0 ? S.timeLeft / S.timeTotal : 0;
     let rank, rtitle, cond;
     if (!cleared) { rank = 'D'; rtitle = '시간 초과… 한 번 더!'; cond = '제한 시간이 다 됐어요'; }
-    else if (ratio >= 0.40 && S.hintsUsed <= 1) { rank = 'S'; rtitle = '전설의 사천성 고양이!'; cond = '남은 시간 40% 이상 · 힌트 1회 이하'; }
+    else if (ratio >= 0.40 && S.hintsUsed <= 1) { rank = 'S'; rtitle = '전설의 냥냥짝 고양이!'; cond = '남은 시간 40% 이상 · 힌트 1회 이하'; }
     else if (ratio >= 0.25 && S.hintsUsed <= 4) { rank = 'A'; rtitle = '눈썰미 대장냥'; cond = '남은 시간 25% 이상 · 힌트 4회 이하'; }
     else if (ratio >= 0.10) { rank = 'B'; rtitle = '산뜻한 승부였어요'; cond = '남은 시간 10% 이상'; }
     else { rank = 'C'; rtitle = '아슬아슬 클리어!'; cond = '시간이 거의 다 됐어요'; }
