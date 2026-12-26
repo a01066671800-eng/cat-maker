@@ -1,10 +1,11 @@
 /* ==========================================================================
-   고양이 사천성 · 길냥이 메이커 독립 프로토타입 (Shisen-Sho)
+   고양이 사천성 · 길냥이 메이커 독립 프로토타입 (Shisen-Sho) — v3 손맛·사운드 강화
    - 진짜 사천성 규칙: 격자 바깥 1칸 외곽 통로까지 허용, 2회 이하 꺾임(최대 3직선)
    - 100% 풀이 보장 보드 생성(그리디 완주 검증) + 막히면 자동 셔플
-   - DOM 타일(터치) + Canvas FX(금빛 꺾임 경로선·발자국/별 파티클)
-   - Web Audio 실시간 합성 효과음 + 기존 수채화 음성 mp3
-   의존성 0 · 빌드 없음
+   - v3: 아케이드 펀치감 Web Audio(킥·스냅·펜타토닉 상승 콤보) + 경쾌한 펜타토닉 BGM 루프(≤30초 템포 업·긴장 째깍)
+         Android 햅틱 진동 · 굵은 금빛+흰 코어 전류 빔 · 꿍임 별 스파크 · 스쿼시 1.16 팡 · 꽃잎 파티클 · 화면 흔들림
+         오선택 붉은 테두리 흔들림 · ≤30초 붉은 맥박 · 비블로킹 입력 버퍼
+   - DOM 타일(터치) + Canvas FX · 의존성 0 · 빌드 없음
    ========================================================================== */
 (() => {
   'use strict';
@@ -67,7 +68,7 @@
 
   const COMBO_WINDOW = 5.0;   // 초 — v2: 패가 많아진 만큼 여유 있게 (v1 4.5 → 5.0) 이 안에 다음 매칭을 하면 콤보 유지
   const LS_PREFIX = 'catSichuan.v2.';   // v2 최고 기록·단계 선택은 v1 키(catSichuan.best / catSichuan.stage)와 분리
-  const M = 10;               // boardWrap 여백(px) — 경로선이 보드 바깥을 지날 공간
+  const M = 14;               // boardWrap 여백(px) — v3: 굵은 빔·글로우가 보드 바깥에서 잘리지 않게 10→14
   const LANE = 5.5;           // 외곽 통로 선의 보드 가장자리 밖 거리(px)
   const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
@@ -387,9 +388,34 @@
     return true;
   }
 
-  /* ======================= 사운드 (Web Audio 합성 + 기존 음성 mp3) ======================= */
+  /* ======================= 사운드 v3 (Web Audio 아케이드 펀치감 + 경쾌한 펜타토닉 BGM + 햅틱) ======================= */
+  const HAPTIC = { tap: 6, match: 14, combo3: [15, 20, 25], error: 18, clear: [25, 30, 25, 45] };
+  const hapticLog = [];
+  /** navigator.vibrate 안전 래퍼 — 미지원/예외 환경에서는 조용히 no-op, 호출 기록은 QA용 로그로 남김 */
+  function safeVibrate(pattern, nav, noLog) {
+    const n = nav || (typeof navigator !== 'undefined' ? navigator : null);
+    let ok = false;
+    try { if (n && typeof n.vibrate === 'function') ok = n.vibrate(pattern) !== false; } catch (e) { ok = false; }
+    if (!noLog) { hapticLog.push({ p: Array.isArray(pattern) ? pattern.slice() : pattern, ok }); if (hapticLog.length > 60) hapticLog.shift(); }
+    return ok;
+  }
+  const DANGER_TIME = 30;           // 초 — 남은 시간 ≤30초: 시간 경고 맥박 + BGM 템포 업 + 긴장 째깍
+  const VERSION = 'v3';
+  const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  /* BGM: C 펜타토닉(C D E G A) 32스텝 = 4마디 8분음표 루프(0 = 쉼). 경쾌한 동양풍 마림바 + 피치카토 베이스 + 가벼운 퍼커션 */
+  const BGM_MEL = [
+    76, 0, 74, 72, 69, 0, 72, 74,   76, 0, 79, 76, 74, 0, 72, 0,
+    69, 0, 72, 74, 76, 0, 74, 72,   69, 72, 69, 67, 69, 0, 0, 0,
+  ];
+  const BGM_BASS = [
+    48, 0, 0, 0, 55, 0, 0, 0,   45, 0, 0, 0, 52, 0, 0, 0,
+    48, 0, 0, 0, 55, 0, 0, 0,   43, 0, 0, 0, 50, 0, 0, 0,
+  ];
+  const BGM_BASE_BPM = 112, BGM_HURRY_BPM = 150, BGM_STEPS = 32;
+
   const Sound = (() => {
-    let ctx = null, master = null, muted = false;
+    let ctx = null, master = null, comp = null, muted = false, errors = 0;
+    let bgmOn = false, bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmEnergy = 'normal', bgmScheduled = 0;
     const VOICE_FILES = {
       meow: 'assets/voices/meow.mp3', purr: 'assets/voices/purr.mp3',
       kitten: 'assets/voices/kitten_mew.mp3', grumble: 'assets/voices/grumble.mp3', chatter: 'assets/voices/chatter.mp3',
@@ -402,50 +428,86 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         ctx = new AC();
+        comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6;
+        comp.attack.value = 0.003; comp.release.value = 0.16;
         master = ctx.createGain();
-        master.gain.value = muted ? 0 : 1;
-        master.connect(ctx.destination);
-      } catch (e) { ctx = null; }
+        master.gain.value = muted ? 0 : 0.9;
+        master.connect(comp); comp.connect(ctx.destination);
+      } catch (e) { errors++; ctx = null; }
       return ctx;
     }
     function unlock() {
       const c = ensure();
-      if (c && c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+      if (c && c.state === 'suspended') {
+        try { const p = c.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { errors++; }
+      }
     }
     function setMuted(m) {
       muted = !!m;
-      if (master) master.gain.value = muted ? 0 : 1;
+      if (master && ctx) {
+        try {
+          master.gain.cancelScheduledValues(ctx.currentTime);
+          master.gain.setTargetAtTime(muted ? 0 : 0.9, ctx.currentTime, 0.012);
+        } catch (e) { errors++; }
+      }
     }
     function tone(freq, opt) {
       const c = ensure(); if (!c || muted) return;
       const o = opt || {};
-      const t0 = c.currentTime + (o.t || 0);
-      const dur = o.dur || 0.15, type = o.type || 'sine', gain = o.gain || 0.15;
+      const t0 = o.at != null ? o.at : c.currentTime + (o.t || 0);
+      const dur = o.dur || 0.15, type = o.type || 'sine', gain = o.gain == null ? 0.15 : o.gain;
+      const atk = Math.max(0.001, Math.min(o.attack != null ? o.attack : 0.006, dur * 0.5));
       try {
         const osc = c.createOscillator(), g = c.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.setValueAtTime(Math.max(20, freq), t0);
         if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t0 + dur);
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(gain, t0 + 0.008);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0003, gain), t0 + atk);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         osc.connect(g); g.connect(master);
-        osc.start(t0); osc.stop(t0 + dur + 0.04);
-      } catch (e) {}
+        osc.start(t0); osc.stop(t0 + dur + 0.06);
+      } catch (e) { errors++; }
     }
-    function noise(dur, gain, freq, t) {
+    function noise(opt) {
       const c = ensure(); if (!c || muted) return;
+      const o = opt || {};
+      const t0 = o.at != null ? o.at : c.currentTime + (o.t || 0);
+      const dur = o.dur || 0.05, gain = o.gain == null ? 0.08 : o.gain;
       try {
         const n = Math.max(1, Math.floor(c.sampleRate * dur));
         const buf = c.createBuffer(1, n, c.sampleRate);
         const d = buf.getChannelData(0);
-        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const pw = o.pow || 1.5;
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, pw);
         const src = c.createBufferSource(); src.buffer = buf;
-        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 2400; f.Q.value = 0.8;
-        const g = c.createGain(); g.gain.value = gain || 0.08;
+        const f = c.createBiquadFilter(); f.type = o.type || 'bandpass';
+        f.frequency.setValueAtTime(Math.max(40, o.freq || 2400), t0);
+        if (o.toFreq) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.toFreq), t0 + dur);
+        f.Q.value = o.q == null ? 0.9 : o.q;
+        const g = c.createGain();
+        g.gain.setValueAtTime(gain, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         src.connect(f); f.connect(g); g.connect(master);
-        src.start(c.currentTime + (t || 0));
-      } catch (e) {}
+        src.start(t0); src.stop(t0 + dur + 0.02);
+      } catch (e) { errors++; }
+    }
+    /** 저음 킥 펀치: 사인 스윕 165→46Hz + 짧은 로우 노이즈 타격 */
+    function kick(opt) {
+      const o = opt || {};
+      const g = o.gain == null ? 0.42 : o.gain;
+      tone(o.from || 168, { at: o.at, t: o.t || 0, dur: o.dur || 0.17, type: 'sine', gain: g, to: o.to || 46, attack: 0.002 });
+      noise({ at: o.at, t: o.t || 0, dur: 0.035, gain: g * 0.32, type: 'lowpass', freq: 900, pow: 2 });
+    }
+    /** 반짝이 스윕: 빠르게 상승하는 고음 사인 + 하이패스 노이즈 샤인 */
+    function sweep(t, dur, n, gain, base) {
+      const b = base || 1568;
+      for (let k = 0; k < n; k++) {
+        const f = b * Math.pow(2, (k / n) * 1.7);
+        tone(f, { t: t + (k / n) * dur, dur: 0.13, type: 'sine', gain: gain || 0.05, attack: 0.002 });
+      }
+      noise({ t, dur: dur + 0.1, gain: (gain || 0.05) * 0.7, type: 'highpass', freq: 5200, toFreq: 9500, pow: 1.1 });
     }
     function voice(name, vol) {
       if (muted) return;
@@ -458,45 +520,178 @@
         a.play().catch(() => {});
       } catch (e) {}
     }
-    const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+    // 맑고 탄탄한 나무 마작패 '탁!'
+    function sfxTap() {
+      const p = 1 + (Math.random() - 0.5) * 0.08;
+      noise({ dur: 0.028, gain: 0.15, type: 'bandpass', freq: 2300 * p, q: 1.5, pow: 2.2 });
+      tone(620 * p, { dur: 0.055, type: 'triangle', gain: 0.16, to: 430 * p, attack: 0.002 });
+      tone(1240 * p, { dur: 0.016, type: 'square', gain: 0.035, attack: 0.001 });
+      noise({ dur: 0.06, gain: 0.05, type: 'lowpass', freq: 420, pow: 2 });
+    }
+    function sfxSelect() {
+      sfxTap();
+      tone(880, { t: 0.01, dur: 0.1, type: 'triangle', gain: 0.1, attack: 0.003 });
+      tone(1318.5, { t: 0.02, dur: 0.12, type: 'sine', gain: 0.06, attack: 0.003 });
+    }
+    function sfxDeselect() {
+      tone(430, { dur: 0.06, type: 'triangle', gain: 0.08, to: 280 });
+      noise({ dur: 0.045, gain: 0.06, type: 'bandpass', freq: 1300, q: 1.2, pow: 2 });
+    }
+    const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98, 1760, 2093, 2349.3]; // C5→D7 펜타토닉 ×1~×12
+    function sfxMatch(combo) {
+      const cb = Math.max(1, combo | 0);
+      const i = Math.min(cb - 1, PENTA.length - 1);
+      const f = PENTA[i];
+      kick({ gain: 0.42 });                                                           // 저음 킥 펀치
+      noise({ dur: 0.045, gain: 0.14, type: 'highpass', freq: 2800, pow: 2 });        // 스냅
+      tone(f, { dur: 0.22, type: 'triangle', gain: 0.19, attack: 0.004 });            // 맑은 타격음(콤보마다 상승)
+      tone(f * 2, { t: 0.03, dur: 0.3, type: 'sine', gain: 0.1, attack: 0.004 });     // 띠링
+      tone(f * 1.5, { t: 0.02, dur: 0.16, type: 'sine', gain: 0.06, attack: 0.003 });
+      tone(f * 3, { t: 0.02, dur: 0.22, type: 'sine', gain: 0.045, attack: 0.004 });  // 반짝 지글
+      if (cb >= 2) {
+        const f2 = PENTA[Math.min(i + 1, PENTA.length - 1)];
+        tone(f2, { t: 0.085, dur: 0.2, type: 'triangle', gain: 0.12, attack: 0.004 });
+        tone(f2 * 2, { t: 0.085, dur: 0.22, type: 'sine', gain: 0.06, attack: 0.004 });
+      }
+      if (cb >= 3) {                                                                  // 콤보 3↑: 추가 화음 차임 + 반짝이 스윕
+        [1, 1.25, 1.5, 2].forEach((r, k) => tone(f * r, { t: 0.12 + k * 0.012, dur: 0.36, type: 'sine', gain: 0.055, attack: 0.006 }));
+        sweep(0.13, 0.42, 6, 0.048);
+      }
+      if (cb >= 5) {                                                                  // 콤보 5↑: 한 겹 더 화려하게
+        const f5 = PENTA[Math.min(i + 2, PENTA.length - 1)];
+        [1, 1.5, 2, 2.5].forEach((r, k) => tone(f5 * r, { t: 0.2 + k * 0.01, dur: 0.42, type: 'triangle', gain: 0.06, attack: 0.006 }));
+        sweep(0.2, 0.5, 9, 0.056, f5 * 2);
+        kick({ t: 0.16, gain: 0.26, from: 130 });
+      }
+    }
+    // 묵직하고 짧은 뚝/버저 튕김음 (안 이어짐)
+    function sfxError() {
+      tone(190, { dur: 0.12, type: 'sawtooth', gain: 0.14, to: 120, attack: 0.003 });
+      tone(95, { dur: 0.13, type: 'square', gain: 0.08, to: 80, attack: 0.003 });
+      noise({ dur: 0.06, gain: 0.1, type: 'lowpass', freq: 380, pow: 2 });
+      tone(300, { t: 0.07, dur: 0.09, type: 'triangle', gain: 0.05, to: 160, attack: 0.002 });
+    }
+    function sfxHint() {
+      tone(1318.5, { dur: 0.1, gain: 0.11, type: 'sine' });
+      tone(1760, { t: 0.08, dur: 0.14, gain: 0.11, type: 'sine' });
+      tone(2637, { t: 0.14, dur: 0.16, gain: 0.05, type: 'sine' });
+      noise({ t: 0.02, dur: 0.16, gain: 0.03, type: 'highpass', freq: 6000 });
+    }
+    function sfxShuffle() {
+      noise({ dur: 0.3, gain: 0.09, type: 'bandpass', freq: 600, toFreq: 3000, q: 1.1, pow: 1.1 });
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, { t: 0.05 + k * 0.055, dur: 0.13, type: 'triangle', gain: 0.1, attack: 0.003 }));
+      for (let k = 0; k < 4; k++) noise({ t: 0.03 + k * 0.07, dur: 0.022, gain: 0.07, type: 'bandpass', freq: 1900, q: 1.5, pow: 2 });
+    }
+    function sfxStart() {
+      kick({ gain: 0.3 });
+      [392, 523.25, 659.25, 783.99].forEach((f, k) => tone(f, { t: 0.02 + k * 0.075, dur: 0.18, type: 'triangle', gain: 0.13, attack: 0.003 }));
+      tone(1567.98, { t: 0.26, dur: 0.24, type: 'sine', gain: 0.07 });
+      noise({ t: 0.26, dur: 0.22, gain: 0.04, type: 'highpass', freq: 6000 });
+    }
+    // 화려한 팡파레: 상승 펜타토닉 런 + 최종 화음 + 반짝이 스윕
+    function sfxClear() {
+      kick({ gain: 0.4 });
+      [523.25, 659.25, 783.99, 880, 1046.5, 1318.5, 1567.98, 2093].forEach((f, i) => {
+        tone(f, { t: i * 0.075, dur: 0.28, type: 'triangle', gain: 0.16, attack: 0.004 });
+        tone(f * 2, { t: i * 0.075, dur: 0.22, type: 'sine', gain: 0.06, attack: 0.004 });
+      });
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, k) => tone(f, { t: 0.62 + k * 0.015, dur: 0.9, type: 'triangle', gain: 0.11, attack: 0.008 }));
+      kick({ t: 0.6, gain: 0.34 });
+      sweep(0.5, 0.62, 10, 0.05, 1568);
+      noise({ t: 0.62, dur: 0.5, gain: 0.05, type: 'highpass', freq: 6500, pow: 1 });
+      voice('purr', 0.5);
+      setTimeout(() => voice('kitten', 0.4), 300);
+    }
+    // 시간 초과: 긴장감 있는 종료음
+    function sfxFail() {
+      tone(440, { dur: 0.3, gain: 0.13, type: 'triangle', to: 196 });
+      tone(330, { t: 0.18, dur: 0.42, gain: 0.1, type: 'triangle', to: 150 });
+      tone(110, { t: 0.1, dur: 0.6, gain: 0.16, type: 'sine', to: 55 });
+      noise({ t: 0.05, dur: 0.5, gain: 0.05, type: 'lowpass', freq: 600, toFreq: 150, pow: 1 });
+      voice('grumble', 0.4);
+    }
+    function sfxNewBest() {
+      kick({ gain: 0.24 });
+      [783.99, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone(f, { t: i * 0.075, dur: 0.24, gain: 0.1, type: 'triangle', attack: 0.003 }));
+      sweep(0.1, 0.4, 7, 0.045, 1568);
+      voice('meow', 0.4);
+    }
+
+    /* ---- 경쾌한 동양풍 펜타토닉 BGM 루프 (마림바 + 피치카토 + 가벼운 퍼커션) ---- */
+    function marimba(f, at, gain, dur) {
+      tone(f, { at, dur: dur || 0.26, type: 'sine', gain: gain || 0.06, attack: 0.004 });
+      tone(f * 4, { at, dur: 0.05, type: 'sine', gain: (gain || 0.06) * 0.28, attack: 0.002 });
+      tone(f * 2, { at, dur: 0.09, type: 'triangle', gain: (gain || 0.06) * 0.2, attack: 0.002 });
+    }
+    function pizz(f, at, gain) {
+      tone(f, { at, dur: 0.2, type: 'triangle', gain: gain || 0.075, attack: 0.004 });
+      tone(f * 2, { at, dur: 0.07, type: 'sawtooth', gain: (gain || 0.075) * 0.12, attack: 0.002 });
+    }
+    function taiko(at, gain) {
+      tone(104, { at, dur: 0.12, type: 'sine', gain: gain || 0.09, to: 56, attack: 0.002 });
+      noise({ at, dur: 0.03, gain: (gain || 0.09) * 0.4, type: 'lowpass', freq: 500, pow: 2 });
+    }
+    function woodblock(at, gain) {
+      tone(1040, { at, dur: 0.035, type: 'triangle', gain: gain || 0.045, attack: 0.001 });
+      noise({ at, dur: 0.02, gain: (gain || 0.045) * 0.5, type: 'bandpass', freq: 3200, q: 1.4, pow: 2 });
+    }
+    function shaker(at, gain) {
+      noise({ at, dur: 0.026, gain: gain || 0.02, type: 'highpass', freq: 6000, pow: 1.4 });
+    }
+    function bgmStepDur() { return 60 / (bgmEnergy === 'hurry' ? BGM_HURRY_BPM : BGM_BASE_BPM) / 2; }
+    function playBgmStep(step, at) {
+      const m = BGM_MEL[step], b = BGM_BASS[step];
+      if (m) marimba(midi(m), at, 0.062, 0.26);
+      if (b) pizz(midi(b), at, 0.075);
+      const s8 = step % 8;
+      if (s8 === 0 || s8 === 4) taiko(at, 0.085);
+      if (s8 === 2 || s8 === 6) woodblock(at, 0.04);
+      if (s8 % 2 === 1) shaker(at, 0.02);
+      if (s8 === 0 && m) marimba(midi(m - 12), at, 0.035, 0.3);
+      if (bgmEnergy === 'hurry') {
+        // 긴장 째깍: 8분음표마다 또각또각 시계 소리 + 셰이커 강화
+        tone(step % 2 === 0 ? 1760 : 1568, { at, dur: 0.022, type: 'square', gain: 0.045, attack: 0.001 });
+        if (s8 % 4 === 0) shaker(at, 0.03);
+      }
+    }
+    function bgmPump() {
+      const c = ensure(); if (!c) return;
+      if (!bgmOn || muted) return;
+      const now = c.currentTime;
+      if (c.state !== 'running') { if (bgmNext < now) bgmNext = now + 0.08; return; }
+      if (bgmNext < now) bgmNext = now + 0.06;
+      let guard = 0;
+      while (bgmNext < now + 0.24 && guard++ < 12) {
+        try { playBgmStep(bgmStep, bgmNext); bgmScheduled++; } catch (e) { errors++; }
+        bgmNext += bgmStepDur();
+        bgmStep = (bgmStep + 1) % BGM_STEPS;
+      }
+    }
+    function bgmStart() {
+      const c = ensure(); if (!c) return;
+      bgmOn = true; bgmStep = 0; bgmNext = 0; bgmEnergy = 'normal';
+      if (!bgmTimer) bgmTimer = setInterval(bgmPump, 60);
+      bgmPump();
+    }
+    function bgmStop() {
+      bgmOn = false;
+      if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    }
+    function setEnergy(e) { bgmEnergy = e === 'hurry' ? 'hurry' : 'normal'; }
+    function audioStats() {
+      return {
+        ctxState: ctx ? ctx.state : 'none', errors, muted,
+        bgm: { on: bgmOn, energy: bgmEnergy, step: bgmStep, scheduled: bgmScheduled, bpm: bgmEnergy === 'hurry' ? BGM_HURRY_BPM : BGM_BASE_BPM },
+        haptics: hapticLog.length,
+      };
+    }
 
     return {
-      unlock, setMuted, isMuted: () => muted,
-      tap() { tone(760, { dur: 0.045, type: 'triangle', gain: 0.07 }); noise(0.03, 0.04, 3200); },
-      select() { tone(880, { dur: 0.07, gain: 0.12 }); tone(1318.5, { t: 0.02, dur: 0.06, gain: 0.06 }); },
-      deselect() { tone(560, { dur: 0.06, gain: 0.07, type: 'triangle' }); },
-      error() { tone(210, { dur: 0.13, gain: 0.06, type: 'sawtooth', to: 150 }); },
-      hint() { tone(1318.5, { dur: 0.12, gain: 0.1 }); tone(1760, { t: 0.09, dur: 0.16, gain: 0.09 }); },
-      shuffle() { noise(0.28, 0.07, 900); tone(320, { dur: 0.22, gain: 0.06, type: 'triangle', to: 880 }); },
-      match(combo) {
-        const f = PENTA[Math.min(combo - 1, PENTA.length - 1)];
-        tone(f, { dur: 0.2, type: 'triangle', gain: 0.16 });
-        tone(f * 2, { t: 0.04, dur: 0.28, gain: 0.08 });
-        tone(f * 1.5, { t: 0.02, dur: 0.18, gain: 0.05 });
-        if (combo >= 2) {
-          const f2 = PENTA[Math.min(combo, PENTA.length - 1)];
-          tone(f2 * 2, { t: 0.09, dur: 0.24, gain: 0.09 });
-          tone(f2 * 3, { t: 0.12, dur: 0.2, gain: 0.04 });
-        }
-      },
-      start() { tone(392, { dur: 0.1, gain: 0.1, type: 'triangle' }); tone(523.25, { t: 0.09, dur: 0.12, gain: 0.12 }); tone(659.25, { t: 0.18, dur: 0.2, gain: 0.13 }); },
-      clear() {
-        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-          tone(f, { t: i * 0.09, dur: 0.32, gain: 0.14, type: 'triangle' });
-          tone(f * 2, { t: i * 0.09, dur: 0.24, gain: 0.05 });
-        });
-        voice('purr', 0.5);
-        setTimeout(() => voice('kitten', 0.4), 280);
-      },
-      fail() {
-        tone(440, { dur: 0.3, gain: 0.1, type: 'triangle', to: 196 });
-        tone(330, { t: 0.18, dur: 0.4, gain: 0.08, type: 'triangle', to: 150 });
-        voice('grumble', 0.4);
-      },
-      newBest() {
-        [783.99, 1046.5, 1318.5, 1568].forEach((f, i) => tone(f, { t: i * 0.08, dur: 0.22, gain: 0.09 }));
-        voice('meow', 0.4);
-      },
+      unlock, setMuted, isMuted: () => muted, audioStats,
+      bgmStart, bgmStop, setEnergy,
+      tap: sfxTap, select: sfxSelect, deselect: sfxDeselect, error: sfxError,
+      hint: sfxHint, shuffle: sfxShuffle, match: sfxMatch,
+      start: sfxStart, clear: sfxClear, fail: sfxFail, newBest: sfxNewBest,
       meow(vol) { voice('meow', vol == null ? 0.34 : vol); },
       voice(name, vol) { voice(name, vol); },
     };
@@ -512,6 +707,7 @@
   const pauseBtn = $('pauseBtn'), muteBtn = $('muteBtn');
   const stageNoEl = $('stageNo'), stageNameEl = $('stageName');
   const scoreEl = $('scoreVal'), timeFill = $('timeFill'), timeVal = $('timeVal');
+  const timeBoxEl = document.querySelector('.time-box'), timeTrackEl = document.querySelector('.time-track');
   const leftVal = $('leftVal'), comboPill = $('comboPill'), comboVal = $('comboVal'), comboFill = $('comboFill');
   const hintBtn = $('hintBtn'), shuffleBtn = $('shuffleBtn'), restartBtn = $('restartBtn'), shuffleLeftEl = $('shuffleLeft');
   const titleOverlay = $('titleOverlay'), pauseOverlay = $('pauseOverlay'), resultOverlay = $('resultOverlay');
@@ -543,6 +739,10 @@
     seed: (Math.random() * 1e9) | 0, runCount: 0,
     rng: Math.random,
     swappingUntil: 0,
+    // v3 손맛·압박
+    pendingTap: null,         // 섞기 연출 중 버퍼링된 탭
+    shakeT: 0, shakeMag: 0, shakeDur: 0,
+    timeCrit: false, hurry: false, hurryAnnounced: false,
   };
   const G = { cell: 56, gap: 3, boardW: 0, boardH: 0, cols: 0, rows: 0, fxW: 0, fxH: 0 };
   let tileEls = [];          // [rows+2][cols+2]
@@ -626,7 +826,7 @@
     for (let r = 1; r <= S.rows; r++) for (let c = 1; c <= S.cols; c++) {
       const el = tileEls[r][c]; if (!el) continue;
       const t = S.grid[r][c];
-      el.classList.remove('sel', 'hint', 'pop', 'gone', 'shake', 'swap');
+      el.classList.remove('sel', 'hint', 'pop', 'gone', 'shake', 'wrong', 'swap');
       if (t === -1) { el.classList.add('gone'); }
       else { applyType(el, t); }
     }
@@ -650,13 +850,16 @@
 
   function onTileTap(r, c) {
     if (S.mode !== 'playing' || S.finishing) return;
-    if (S.clock < S.swappingUntil) return;
+    Sound.unlock();
+    // 섞기 연출(340ms) 중 입력은 버리고 말고 버퍼에 담아 두었다가 잠금이 풀리는 첫 프레임에 바로 처리
+    if (S.clock < S.swappingUntil) { S.pendingTap = { r, c }; return; }
     const t = S.grid[r][c];
     if (t === -1) return;
     clearHintHighlight();
     const sel = S.selected;
     if (!sel) {
-      S.selected = { r, c }; setSel(r, c, true); Sound.tap(); Sound.select();
+      S.selected = { r, c }; setSel(r, c, true);
+      Sound.select(); safeVibrate(HAPTIC.tap);
       return;
     }
     if (sel.r === r && sel.c === c) {
@@ -664,15 +867,17 @@
       return;
     }
     if (S.grid[sel.r][sel.c] !== t) {
+      // 다른 종류 → 새 타일로 선택 이동 (마작패 톡 + 짧은 진동)
       setSel(sel.r, sel.c, false);
       S.selected = { r, c }; setSel(r, c, true);
-      Sound.error(); Sound.tap();
+      Sound.select(); safeVibrate(HAPTIC.tap);
       return;
     }
+    // 같은 종류: 매칭 연출 중에도 입력을 막지 않는 논블로킹 처리 (grid 는 즉시 갱신)
     const path = findPath(S.grid, S.rows, S.cols, sel, { r, c });
     if (!path) {
-      shakeTile(sel.r, sel.c); shakeTile(r, c);
-      Sound.error();
+      wrongTile(sel.r, sel.c); wrongTile(r, c);
+      Sound.error(); safeVibrate(HAPTIC.error);
       setSel(sel.r, sel.c, false);
       S.selected = { r, c }; setSel(r, c, true);
       toast('길이 막혔어요! 2번 이하로 꺾여야 이어져요');
@@ -691,6 +896,12 @@
     const el = tileEls[r] && tileEls[r][c]; if (!el) return;
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
     setTimeout(() => el.classList.remove('shake'), 320);
+  }
+  /** v3 오선택: 좌우로 부드럽게 흔들리며 붉은 테두리 번쩍 */
+  function wrongTile(r, c) {
+    const el = tileEls[r] && tileEls[r][c]; if (!el) return;
+    el.classList.remove('wrong'); void el.offsetWidth; el.classList.add('wrong');
+    setTimeout(() => el.classList.remove('wrong'), 480);
   }
 
   /* ======================= 매칭 ======================= */
@@ -714,6 +925,8 @@
     floatGain(a, b, gain, S.combo);
 
     Sound.match(S.combo);
+    if (S.combo >= 3) { safeVibrate(HAPTIC.combo3); shake(S.combo >= 5 ? 6 : 4, 0.26); }
+    else safeVibrate(HAPTIC.match);
     if (S.combo === 3 || S.combo === 6 || S.combo === 9) Sound.meow(0.34);
 
     scoreEl.classList.remove('bump'); void scoreEl.offsetWidth; scoreEl.classList.add('bump');
@@ -861,7 +1074,7 @@
   }
 
   function addParticle(p) {
-    if (S.particles.length > 420) return;
+    if (S.particles.length > 620) return;
     S.particles.push(p);
   }
   function addStar(x, y, opt) {
@@ -906,6 +1119,27 @@
   function addRing(x, y) {
     addParticle({ kind: 'ring', x, y, vx: 0, vy: 0, g: 0, life: 0.36, max: 0, size: 10, rot: 0, vr: 0, color: '#ffe08a' });
   }
+  /** v3 꽃잎 파티클 — 매칭 순간 시원하게 흩날림 */
+  function addPetal(x, y, opt) {
+    const o = opt || {};
+    const cols = ['#ffd6e0', '#ffe9c2', '#ffc2cf', '#fff2d0', '#ffd9a8', '#fff7e6'];
+    addParticle({
+      kind: 'petal', x, y,
+      vx: o.vx != null ? o.vx : (Math.random() - 0.5) * 130,
+      vy: o.vy != null ? o.vy : -30 - Math.random() * 80,
+      g: 190,
+      life: o.life != null ? o.life : 0.6 + Math.random() * 0.35,
+      max: 0, size: o.size != null ? o.size : 4.5 + Math.random() * 3.5,
+      rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 9,
+      color: cols[(Math.random() * cols.length) | 0],
+    });
+  }
+  /** v3 가변 화면 흔들림 — 콤보 3↑/5↑·클리어에서 보드가 가볍게 흔들림 */
+  function shake(mag, time) {
+    S.shakeMag = Math.max(S.shakeT > 0 ? S.shakeMag : 0, mag);
+    S.shakeT = Math.max(S.shakeT, time || 0.26);
+    S.shakeDur = Math.max(S.shakeDur || 0, time || 0.26);
+  }
 
   function spawnMatchParticles(pts, a, b, combo) {
     const boost = Math.min(combo, 6);
@@ -920,6 +1154,15 @@
       if (Math.random() < 0.5) addDot(p.x + (Math.random() - 0.5) * 12, p.y + (Math.random() - 0.5) * 12, { size: 1.6 + Math.random() * 2 });
       d += step;
     }
+    // v3 꿍임 코너 별 스파크: 경로가 꿍이는 자리마다 반짝 별이 팡
+    for (let ci = 1; ci < pts.length - 1; ci++) {
+      const cp = pts[ci];
+      for (let k = 0; k < 3; k++) {
+        const ang = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 110;
+        addStar(cp.x, cp.y, { vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 20, g: 120, life: 0.42 + Math.random() * 0.3, colors: ['#ffffff', '#fff3b0', '#ffd84d'], size: 5 + Math.random() * 5 });
+      }
+      addRing(cp.x, cp.y);
+    }
     [a, b].forEach((t) => {
       const c = centerOf(t.r, t.c);
       const n = 9 + boost * 2;
@@ -932,6 +1175,7 @@
         const ang = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 80;
         addDot(c.x, c.y, { vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 90, size: 1.8 + Math.random() * 2.4 });
       }
+      for (let i = 0; i < 6 + Math.min(boost, 4); i++) addPetal(c.x, c.y);
       addPaw(c.x, c.y, { size: 7.5 + Math.random() * 2.5, life: 0.95 });
       addRing(c.x, c.y);
     });
@@ -961,20 +1205,52 @@
       const p = (now - a.t0) / a.dur;
       if (p >= 1) { S.pathAnims.splice(i, 1); continue; }
       if (a.kind === 'match') {
-        const dp = Math.min(1, p / 0.28);
+        const dp = Math.min(1, p / 0.24);
         const e = 1 - Math.pow(1 - dp, 3);
-        const alpha = p < 0.6 ? 1 : Math.max(0, 1 - (p - 0.6) / 0.4);
+        const alpha = p < 0.62 ? 1 : Math.max(0, 1 - (p - 0.62) / 0.38);
         const part = polyPartial(a.pts, Math.max(0.01, a.len * e));
+        const pulse = 1 + 0.1 * Math.sin(p * Math.PI * 9);
         fxCtx.save();
         fxCtx.lineCap = 'round'; fxCtx.lineJoin = 'round'; fxCtx.globalAlpha = alpha;
-        fxCtx.shadowColor = 'rgba(255,190,60,0.95)'; fxCtx.shadowBlur = 16;
-        fxCtx.strokeStyle = 'rgba(255,196,64,0.38)'; fxCtx.lineWidth = 13; strokePoly(fxCtx, part);
+        // v3 굵고 빛나는 금빛+흰색 코어 전류/광선 빔 (3중 레이어 + 맥박)
+        fxCtx.shadowColor = 'rgba(255,190,60,0.98)'; fxCtx.shadowBlur = 24;
+        fxCtx.strokeStyle = 'rgba(255,182,46,0.34)'; fxCtx.lineWidth = 19 * pulse; strokePoly(fxCtx, part);
+        fxCtx.shadowBlur = 14;
+        fxCtx.strokeStyle = 'rgba(255,206,72,0.94)'; fxCtx.lineWidth = 10.5 * pulse; strokePoly(fxCtx, part);
         fxCtx.shadowBlur = 0;
-        fxCtx.strokeStyle = 'rgba(255,208,84,0.94)'; fxCtx.lineWidth = 6.5; strokePoly(fxCtx, part);
-        fxCtx.strokeStyle = '#fffbe8'; fxCtx.lineWidth = 2.6; strokePoly(fxCtx, part);
-        const head = part[part.length - 1];
-        fxCtx.fillStyle = '#fffef2'; fxCtx.shadowColor = '#ffd257'; fxCtx.shadowBlur = 14;
-        fxCtx.beginPath(); fxCtx.arc(head.x, head.y, 4.5, 0, Math.PI * 2); fxCtx.fill();
+        fxCtx.strokeStyle = '#fffdf0'; fxCtx.lineWidth = 4.6; strokePoly(fxCtx, part);
+        fxCtx.strokeStyle = 'rgba(255,255,255,0.95)'; fxCtx.lineWidth = 1.9; strokePoly(fxCtx, part);
+        if (p < 0.78) {
+          // 머리 헤드 글로우 + 코어 위를 달리는 전류 펄스 2개
+          const head = part[part.length - 1];
+          fxCtx.fillStyle = '#ffffff'; fxCtx.shadowColor = '#ffd257'; fxCtx.shadowBlur = 16;
+          fxCtx.beginPath(); fxCtx.arc(head.x, head.y, 6.5 * pulse, 0, Math.PI * 2); fxCtx.fill();
+          const tA = (p * 2.8) % 1, tB = (p * 2.8 + 0.5) % 1;
+          for (const tt of [tA, tB]) {
+            const q = pointAt(a.pts, a.len * e * tt);
+            fxCtx.beginPath(); fxCtx.arc(q.x, q.y, 3.6, 0, Math.PI * 2); fxCtx.fill();
+          }
+        }
+        // 꿍임 코너마다 번쩍이는 별 스파크 플래시
+        if (p < 0.55 && a.pts.length > 2) {
+          const cp = p / 0.55;
+          const cAlpha = Math.max(0, 1 - cp);
+          const grow = 1 - Math.pow(1 - cp, 2);
+          for (let ci = 1; ci < a.pts.length - 1; ci++) {
+            const c = a.pts[ci];
+            fxCtx.save();
+            fxCtx.translate(c.x, c.y);
+            fxCtx.globalAlpha = alpha * cAlpha;
+            fxCtx.shadowColor = '#ffd257'; fxCtx.shadowBlur = 18;
+            fxCtx.fillStyle = '#ffe38a';
+            fxCtx.rotate((p + ci) * 3.2);
+            drawStar(fxCtx, 10 + 14 * grow);
+            fxCtx.fillStyle = '#ffffff';
+            fxCtx.rotate(-(p + ci) * 6.4);
+            drawStar(fxCtx, 5 + 8 * grow);
+            fxCtx.restore();
+          }
+        }
         fxCtx.restore();
       } else {
         const blink = 0.55 + 0.35 * Math.sin(p * Math.PI * 10);
@@ -1021,6 +1297,12 @@
         ctx.globalAlpha = k * 0.85;
         ctx.strokeStyle = pt.color; ctx.lineWidth = 3 * k + 0.5;
         ctx.beginPath(); ctx.arc(0, 0, pt.size + age * 30, 0, Math.PI * 2); ctx.stroke();
+      } else if (pt.kind === 'petal') {
+        ctx.globalAlpha = Math.min(1, k * 1.5) * 0.95;
+        ctx.fillStyle = pt.color;
+        ctx.rotate(pt.rot);
+        ctx.scale(1, 0.5 + 0.4 * Math.abs(Math.sin(pt.rot * 1.7)));
+        ctx.beginPath(); ctx.ellipse(0, 0, pt.size * (0.55 + 0.45 * k), pt.size, 0, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.globalAlpha = Math.min(1, k * 1.4);
         ctx.fillStyle = pt.color;
@@ -1070,6 +1352,23 @@
     if (timeFill.dataset.c !== cls) { timeFill.dataset.c = cls; timeFill.className = 'time-fill ' + cls; }
     const sec = Math.ceil(Math.max(0, S.timeLeft));
     if (force || sec !== lastSecText) { lastSecText = sec; timeVal.textContent = fmtTime(sec); }
+    applyTimePressure();
+  }
+  function isTimeCrit(t) { return t > 0 && t <= DANGER_TIME; }
+  /** v3 시간 압박: 남은 시간 ≤30초 → 시간 숫자·게이지 붉은 맥박 + BGM 템포 업(긴장 째깍) */
+  function applyTimePressure() {
+    const crit = S.mode === 'playing' && isTimeCrit(S.timeLeft);
+    if (crit !== !!S.timeCrit) {
+      S.timeCrit = crit;
+      timeVal.classList.toggle('crit', crit);
+      if (timeTrackEl) timeTrackEl.classList.toggle('crit', crit);
+      if (timeBoxEl) timeBoxEl.classList.toggle('crit', crit);
+    }
+    if (crit !== !!S.hurry) {
+      S.hurry = crit;
+      Sound.setEnergy(crit ? 'hurry' : 'normal');
+      if (crit && !S.hurryAnnounced) { S.hurryAnnounced = true; toast('⏰ 30초! 템포 UP — 서둘러요!'); }
+    }
   }
   function updateComboHud(pop) {
     const on = S.combo >= 2;
@@ -1102,6 +1401,9 @@
     S.result = null; S.finishing = false; S.lastPath = null;
     S.pathAnims.length = 0; S.particles.length = 0;
     S.swappingUntil = 0; S.clock = 0;
+    S.pendingTap = null; S.shakeT = 0; S.shakeMag = 0; S.shakeDur = 0;
+    if (boardWrap) boardWrap.style.transform = '';
+    S.timeCrit = false; S.hurry = false; S.hurryAnnounced = false;
     S.availablePairs = countAvailablePairs(S.grid, S.rows, S.cols);
     S.mode = 'playing';
 
@@ -1117,6 +1419,7 @@
     updateHud(true);
     toast(st.types.length + '종 패 중 같은 두 장을 2번 이하로 꺾어 이어 보세요!', true);
     Sound.start();
+    Sound.bgmStart();
     Sound.voice('kitten', 0.32);
   }
 
@@ -1126,7 +1429,11 @@
     if (S.selected) { setSel(S.selected.r, S.selected.c, false); S.selected = null; }
     S.finishing = false;
     S.pathAnims.length = 0; S.particles.length = 0;
+    S.pendingTap = null; S.shakeT = 0; S.shakeMag = 0; S.shakeDur = 0;
+    if (boardWrap) boardWrap.style.transform = '';
+    Sound.bgmStop();
     S.mode = 'result';
+    applyTimePressure();
     const st = STAGES[S.stageIndex];
     const ratio = S.timeTotal > 0 ? S.timeLeft / S.timeTotal : 0;
     let rank, rtitle, cond;
@@ -1156,7 +1463,7 @@
       isBest, prevBest, stageNo: st.no, stageIndex: S.stageIndex, nextStage: nextIdx, final,
     };
     renderResult();
-    if (cleared) { Sound.clear(); if (isBest && prevBest) setTimeout(() => Sound.newBest(), 500); }
+    if (cleared) { safeVibrate(HAPTIC.clear); Sound.clear(); if (isBest && prevBest) setTimeout(() => Sound.newBest(), 500); }
     else Sound.fail();
   }
 
@@ -1185,6 +1492,8 @@
   function pauseGame() {
     if (S.mode !== 'playing') return;
     S.mode = 'paused';
+    S.pendingTap = null;
+    Sound.bgmStop();
     pauseOverlay.classList.remove('hidden');
     Sound.deselect();
   }
@@ -1192,6 +1501,8 @@
     if (S.mode !== 'paused') return;
     S.mode = 'playing';
     pauseOverlay.classList.add('hidden');
+    Sound.bgmStart();
+    Sound.setEnergy(S.hurry ? 'hurry' : 'normal');
     Sound.tap();
   }
 
@@ -1199,6 +1510,9 @@
     clearTimeout(clearTimer); clearTimeout(stuckTimer); clearTimeout(hintTimer);
     S.mode = 'title';
     S.pathAnims.length = 0; S.particles.length = 0;
+    S.pendingTap = null; S.shakeT = 0; S.shakeMag = 0; S.shakeDur = 0;
+    if (boardWrap) boardWrap.style.transform = '';
+    Sound.bgmStop();
     S.grid = null; S.remaining = 0; S.selected = null; S.hintPair = null;
     tileEls = [];
     board.innerHTML = '';
@@ -1209,6 +1523,7 @@
     resultOverlay.classList.add('hidden');
     titleOverlay.classList.remove('hidden');
     toastEl.classList.remove('on');
+    applyTimePressure();
     renderTitle();
   }
 
@@ -1269,8 +1584,15 @@
     if (!muted) { Sound.unlock(); Sound.tap(); }
   });
 
-  // 첫 제스처에서 오디오 잠금 해제
+  // 첫 제스처에서 오디오 잠금 해제 (AudioContext.resume 보장)
   window.addEventListener('pointerdown', () => Sound.unlock(), { capture: true, passive: true });
+  window.addEventListener('touchstart', () => Sound.unlock(), { capture: true, passive: true });
+  window.addEventListener('keydown', () => Sound.unlock(), { capture: true });
+  // 탭 전환: 숨김 동안 BGM 정지 → 복귀 시 이어서
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (S.mode === 'playing') Sound.bgmStop(); }
+    else if (S.mode === 'playing') { Sound.unlock(); Sound.bgmStart(); Sound.setEnergy(S.hurry ? 'hurry' : 'normal'); }
+  });
 
   // 화면 크기/회전 변경
   let resizeTimer = null;
@@ -1302,7 +1624,21 @@
           else updateComboGauge();
         }
         updateTimeHud(false);
+        // 섞기 잠금이 풀리는 첫 프레임에 버퍼링된 탭을 즉시 처리
+        if (S.pendingTap && S.clock >= S.swappingUntil) {
+          const pt = S.pendingTap; S.pendingTap = null;
+          onTileTap(pt.r, pt.c);
+        }
       }
+    }
+    // v3 화면 흔들림 (보드 래퍼만 이동 — HUD·컨트롤 고정)
+    if (S.shakeT > 0) {
+      S.shakeT = Math.max(0, S.shakeT - dt);
+      const k = S.shakeT / (S.shakeDur || 0.26);
+      const tx = Math.sin(S.clock * 0.09) * S.shakeMag * k;
+      const ty = Math.cos(S.clock * 0.125) * S.shakeMag * k;
+      boardWrap.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px)';
+      if (S.shakeT <= 0) { boardWrap.style.transform = ''; S.shakeMag = 0; S.shakeDur = 0; }
     }
     drawFx(dt);
   }
@@ -1334,6 +1670,12 @@
       adjacentPairs: S.grid ? countAdjacentPairs(S.grid, S.rows, S.cols) : 0,
       typeCount: S.grid ? (() => { const m = {}; for (let r = 1; r <= S.rows; r++) for (let c = 1; c <= S.cols; c++) { const t = S.grid[r][c]; if (t !== -1) m[TYPES[t].id] = (m[TYPES[t].id] || 0) + 1; } return m; })() : null,
       stageTypeCount: STAGES[S.stageIndex].types.length,
+      version: VERSION,
+      timeCrit: !!S.timeCrit, hurry: !!S.hurry, shakeT: S.shakeT, pendingTap: S.pendingTap,
+      timeValCrit: timeVal.classList.contains('crit'),
+      wrongClassCount: document.querySelectorAll('#board .tile.wrong').length,
+      popClassCount: document.querySelectorAll('#board .tile.pop').length,
+      haptics: hapticLog.length, audio: Sound.audioStats(),
     };
   }
 
@@ -1474,6 +1816,35 @@
       const { g, R, C } = build(['AB', 'BA']);
       T('교착 2×2 판별 (가능한 쌍 0)', countAvailablePairs(g, R, C) === 0 && findAnyPair(g, R, C, null) === null, 'count=' + countAvailablePairs(g, R, C));
     }
+    // 12) v3 가드: 사운드·BGM·햅틱·시간 압박·버전/기록 키
+    {
+      const sfxNames = ['tap', 'select', 'deselect', 'error', 'hint', 'shuffle', 'match', 'start', 'clear', 'fail', 'newBest', 'meow', 'voice'];
+      T('v3 사운드 효과음 API 13종 (탁 클릭·선택·매칭·오선택·힌트·섞기·시작·클리어·실패·신기록·음성)', sfxNames.every((k) => typeof Sound[k] === 'function'), sfxNames.join(','));
+      T('v3 BGM 컨트롤 (시작·정지·템포 전환·상태 조회)', typeof Sound.bgmStart === 'function' && typeof Sound.bgmStop === 'function' && typeof Sound.setEnergy === 'function' && typeof Sound.audioStats === 'function',
+        JSON.stringify(Sound.audioStats().bgm));
+      const hOk = HAPTIC.tap === 6 && HAPTIC.match === 14 && HAPTIC.error === 18
+        && JSON.stringify(HAPTIC.combo3) === '[15,20,25]' && JSON.stringify(HAPTIC.clear) === '[25,30,25,45]';
+      T('v3 햅틱 진동 패턴 (탭 6 · 매칭 14 · 콤보3 [15,20,25] · 오선택 18 · 클리어 [25,30,25,45])', hOk, JSON.stringify(HAPTIC));
+      const mockCalls = [];
+      const okMissing = safeVibrate(6, {}, true) === false;
+      const okMock = safeVibrate([15, 20, 25], { vibrate(p) { mockCalls.push(p); return true; } }, true) === true && JSON.stringify(mockCalls[0]) === '[15,20,25]';
+      let threw = false;
+      try { safeVibrate(18, { vibrate() { throw new Error('x'); } }, true); } catch (e) { threw = true; }
+      T('v3 햅틱 안전 호출 (미지원 환경 no-op · 예외 무시 · 지원 시 패턴 전달)', okMissing && okMock && !threw, `missing=${okMissing} mock=${okMock} threw=${threw}`);
+      const pentaSet = new Set([0, 2, 4, 7, 9]);
+      const melOk = BGM_MEL.length === BGM_STEPS && BGM_MEL.every((m) => m === 0 || pentaSet.has(((m % 12) + 12) % 12));
+      const bassOk = BGM_BASS.length === BGM_STEPS && BGM_BASS.every((m) => m === 0 || pentaSet.has(((m % 12) + 12) % 12));
+      T('v3 BGM 펜타토닉 32스텝 루프 (C D E G A 음계) · 기본 112 → 긴장 150 BPM', melOk && bassOk && BGM_BASE_BPM === 112 && BGM_HURRY_BPM === 150,
+        `mel=${BGM_MEL.filter(Boolean).length} bass=${BGM_BASS.filter(Boolean).length} bpm=${BGM_BASE_BPM}->${BGM_HURRY_BPM}`);
+      T('v3 시간 압박: 남은 시간 ≤30초에서 경고 맥박 + BGM 템포 업', DANGER_TIME === 30 && isTimeCrit(30) === true && isTimeCrit(30.01) === false && isTimeCrit(0) === false,
+        `DANGER_TIME=${DANGER_TIME}`);
+      const scriptEl = document.querySelector('script[src*="game.js"]'), cssEl = document.querySelector('link[href*="style.css"]');
+      const scriptSrc = scriptEl ? scriptEl.getAttribute('src') : '';
+      const cssHref = cssEl ? cssEl.getAttribute('href') : '';
+      const tagTxt = (document.querySelector('.ver-tag') || {}).textContent || '';
+      T('v3 버전 표시 · 캐시버스터 (?v=3) · 기록 키 catSichuan.v2.* 유지', VERSION === 'v3' && scriptSrc.indexOf('v=3') >= 0 && cssHref.indexOf('v=3') >= 0 && LS_PREFIX === 'catSichuan.v2.' && tagTxt.trim() === 'v3',
+        `version=${VERSION} script=${scriptSrc} css=${cssHref} tag=${tagTxt.trim()} ls=${LS_PREFIX}`);
+    }
     const passed = results.filter((r) => r.pass).length;
     return { total: results.length, passed, failed: results.filter((r) => !r.pass), results };
   }
@@ -1515,6 +1886,23 @@
     return null;
   }
 
+  /** QA 전용: 지금 판에서 같은 종류인데 길이 막혀 이을 수 없는 쌍 찾기 (오선택 피드백 검증용) */
+  function qaBlockedPair() {
+    if (!S.grid) return null;
+    const by = new Map();
+    for (let r = 1; r <= S.rows; r++) for (let c = 1; c <= S.cols; c++) {
+      const t = S.grid[r][c]; if (t === -1) continue;
+      if (!by.has(t)) by.set(t, []);
+      by.get(t).push({ r, c });
+    }
+    for (const arr of by.values()) {
+      for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) {
+        if (!findPath(S.grid, S.rows, S.cols, arr[i], arr[j])) return { a: arr[i], b: arr[j], type: TYPES[S.grid[arr[i].r][arr[i].c]].id };
+      }
+    }
+    return null;
+  }
+
   window.__catSichuan = {
     get state() { return snapshot(); },
     imageStats,
@@ -1529,6 +1917,11 @@
       autoShuffleNow() { doShuffle(true); },
       shuffleNow() { doShuffle(false); },
       armDeadlockTrap: qaArmDeadlockTrap,
+      blockedPair: qaBlockedPair,
+      audio() { return Sound.audioStats(); },
+      haptics() { return { supported: (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'), log: hapticLog.slice(), patterns: HAPTIC }; },
+      clearHaptics() { hapticLog.length = 0; },
+      v3() { return { version: VERSION, dangerTime: DANGER_TIME, baseBpm: BGM_BASE_BPM, hurryBpm: BGM_HURRY_BPM, lsPrefix: LS_PREFIX, squash: 1.16 }; },
       tileRect(r, c) {
         const el = tileEls[r] && tileEls[r][c]; if (!el) return null;
         const b = el.getBoundingClientRect();
