@@ -591,13 +591,14 @@ body{
   overflow:hidden; display:flex; flex-direction:column; align-items:stretch;
   padding:12px 14px 0; gap:5px;
 }
+/* v4.10.2 (뮤즈④) — 본문/설명은 안쪽 스크롤(min-height:0 · overflow-y:auto), 버튼은 하단 고정 + 버튼 3D 그림자(6px)가 설명 힌트를 가리지 않게 간격 10px */
 .result-scroll{
   flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
-  display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding-bottom:2px;
+  display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding-bottom:8px;
 }
 .result-actions{
-  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;
-  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:10px;
+  padding:8px 0 max(12px, env(safe-area-inset-bottom, 12px));
   border-top:1px solid rgba(150,110,60,.22);
   background:linear-gradient(180deg, rgba(255,244,218,0), rgba(255,244,218,.98) 24%);
 }

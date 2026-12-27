@@ -5,7 +5,7 @@
 // v4.8.4 (M-1) — 엔딩 후 자유 아지트 「추억 회상 대화」 3줄이 고양이 1인칭 말하기로 남아 있던 것을 3인칭 관찰자 묘사로 정리
 //              (v4.8.3 고양이 말하기 제거 개편에서 이 파일이 빠져 DEFAULT_REMINISCE_LINES 가 그대로 노출됨)
 // v4.9 — 미사용 speaker 정리 · 2번째 줄 1인칭 흔적 '제' → 3인칭 · 3줄 모두 '~모양이다' 어미 통일
-import { pickParticleKo } from '../core/particles_v49.js';
+import { pickParticleKo, withParticleKo } from '../core/particles_v49.js';
 
 export const DEFAULT_REMINISCE_LINES = [
   {
@@ -93,7 +93,8 @@ export function mountPostEndingBanner(container, options = {}) {
     const head = document.createElement('div');
     head.style.cssText =
       'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:800;font-size:14px;';
-    head.innerHTML = `<span>🐾 ${pickParticleKo(catName, '와(과)')}의 추억 회상</span>`;
+    // v4.10.2 — 이름 포함 조사 처리(withParticleKo): '고등어와의 추억 회상' / '알밤과의 추억 회상'
+    head.innerHTML = `<span>🐾 ${withParticleKo(catName, '와(과)')}의 추억 회상</span>`;
 
     const xBtn = document.createElement('button');
     xBtn.type = 'button';

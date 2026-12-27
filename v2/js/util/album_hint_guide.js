@@ -38,6 +38,8 @@ function escapeHtml(str) {
 const STAT_FALLBACK = {
   obedience: '순응', wild: '야생', curiosity: '호기심', bond: '유대감', stamina: '체력', mood: '기분', clean: '청결', full: '배부름',
   fish: '생선가게 인연', conv: '편의점 인연', lot: '공터 인연', roof: '지붕 인연', vet: '수의사 인연',
+  // v4.10.2 (뮤즈②) — 내부 영문 키가 화면에 그대로 나오지 않게 한국어 라벨로
+  manualGreat: '직접 대성공', outingCount: '동네 외출', decorCount: '아지트 아이템',
 };
 
 /**
@@ -188,10 +190,7 @@ export function renderAlbumHintCardHTML(input = {}) {
         .map(
           (item, idx) => `
       <li class="acm-hint-item" style="padding:10px 12px;border-radius:10px;background:#fffdf8;border:1px solid #eadfcd;margin-bottom:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <strong style="font-size:14px;color:#3b2f26;">${idx + 1}. ${escapeHtml(item.title)}</strong>
-          <span style="font-size:12px;color:#a36b4f;font-weight:700;">근접도 ${item.closenessPercent}%</span>
-        </div>
+        <div style="margin-bottom:4px;font-size:14px;font-weight:800;color:#3b2f26;">${idx + 1}. ${escapeHtml(item.title)} · 근접도 ${item.closenessPercent}%</div>
         <p style="margin:0;font-size:12px;line-height:1.45;color:#665649;">${escapeHtml(item.hint || '')}</p>
       </li>`
         )

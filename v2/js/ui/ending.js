@@ -210,10 +210,10 @@ export function openEnding(shell, ending) {
     missed.appendChild(el('p', { text: '모든 앨범을 모았습니다! 🐾' }));
   } else {
     for (const [i, item] of analysis.missedTop3.entries()) {
+      // v4.10.2 (뮤즈③) — 제목·근접도를 한 텍스트 노드로: DOM 정리(trim)가 노드 경계 공백을 지워 '기적근접도'처럼 붙던 것 수정
       missed.appendChild(
         el('p', { style: { margin: '6px 0 0' } }, [
-          el('b', { text: `${i + 1}. ${item.title} ` }),
-          el('span', { text: `근접도 ${item.closenessPercent}% · ${item.hint}` }),
+          `${i + 1}. ${item.title} · 근접도 ${item.closenessPercent}% · ${item.hint}`,
         ])
       );
     }

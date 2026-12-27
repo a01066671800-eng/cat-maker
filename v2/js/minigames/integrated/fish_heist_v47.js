@@ -2749,10 +2749,13 @@ function renderResultCompareV47(gradeKey, gradeTitle) {
   const key = String(gradeKey || 'F').toUpperCase();
   const pct = PCT_BY_RANK_V49[key] || 60;
   const paid = parts && parts.byPct ? parts.byPct[key] : `성장·엽전 ${pct}%`;
+  // v4.10.2 (뮤즈⑤) — 예고는 획득 등급의 지급표 행(byPct[key])으로: 예고 == 이 등급 지급 == 실제 반영
+  const hasParts = !!(parts && parts.byPct);
   const plan = String(mctx.planDirectText || mctx.planAutoText || '');
+  const promised = hasParts ? parts.byPct[key] : plan;
   el.textContent = '';
   const main = document.createElement('div');
-  main.textContent = `🔎 예고${plan ? `(직접 B 100%~S 120%): ${plan}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
+  main.textContent = `🔎 예고${hasParts ? `(${key} ${pct}% 지급표)` : (plan ? '(직접 B 100%~S 120%)' : '')}${promised ? `: ${promised}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
   const note = document.createElement('small');
   note.textContent = '※ 지급에는 생선가게 몰래 서리 자체 보상(야생·유대감 등 · 훔친 생선만큼 포만감)이 더해지고, 등급 배율은 성장·엽전에만 적용돼요. F 등급도 60%는 챙겨요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
   el.append(main, note);

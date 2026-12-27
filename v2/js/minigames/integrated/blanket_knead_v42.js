@@ -606,13 +606,14 @@ body{
   overflow:hidden; display:flex; flex-direction:column; align-items:stretch;
   padding:12px 14px 0; gap:5px;
 }
+/* v4.10.2 (뮤즈④) — 본문/설명은 안쪽 스크롤(min-height:0 · overflow-y:auto), 버튼은 하단 고정 + 버튼 3D 그림자(6px)가 설명 힌트를 가리지 않게 간격 10px */
 .result-scroll{
   flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
-  display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding-bottom:2px;
+  display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding-bottom:8px;
 }
 .result-actions{
-  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;
-  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:10px;
+  padding:8px 0 max(12px, env(safe-area-inset-bottom, 12px));
   border-top:1px solid rgba(150,110,60,.22);
   background:linear-gradient(180deg, rgba(255,244,218,0), rgba(255,244,218,.98) 24%);
 }
@@ -1445,10 +1446,13 @@ function renderResultCompare(gradeKey, gradeTitle) {
   const key = String(gradeKey || 'D').toUpperCase();
   const pct = { S: 120, A: 110, B: 100, C: 90, D: 80, F: 60 }[key] || 80;
   const paid = parts && parts.byPct ? parts.byPct[key] : `성장·엽전 ${pct}%`;
+  // v4.10.2 (뮤즈⑤) — 예고는 획득 등급의 지급표 행(byPct[key])으로: 예고 == 이 등급 지급 == 실제 반영
+  const hasParts = !!(parts && parts.byPct);
   const plan = String(mctx.planDirectText || mctx.planAutoText || '');
+  const promised = hasParts ? parts.byPct[key] : plan;
   el.textContent = '';
   const main = document.createElement('div');
-  main.textContent = `🔎 예고${plan ? `(직접 B 100%~S 120%): ${plan}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
+  main.textContent = `🔎 예고${hasParts ? `(${key} ${pct}% 지급표)` : (plan ? '(직접 B 100%~S 120%)' : '')}${promised ? `: ${promised}` : ''} → 획득 등급 ${key}(${gradeTitle}) → 이 등급 지급 ${pct}%: ${paid}`;
   const note = document.createElement('small');
   note.textContent = '※ 지급에는 담요 꾹꾹이 자체 보상(유대감·체력 등)이 더해지고, 골골송 츄르 보너스는 최대 2개까지 지급돼요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
   el.append(main, note);

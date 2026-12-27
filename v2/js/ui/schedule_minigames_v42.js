@@ -571,7 +571,7 @@ function injectV42Styles() {
     .v42-game-layer { background: #1d1712; height: 100dvh; max-height: 100dvh; overflow: hidden; box-sizing: border-box; }
     /* v4.10.1 — 시작 직후 그만두기 악용 차단: 확인 모달 (조금 더 하기 / F 60% 정산) */
     .v42-quit-confirm {
-      position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+      position: absolute; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
       padding: 18px; background: rgba(18, 12, 8, 0.62); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
       box-sizing: border-box;
     }
@@ -786,14 +786,16 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
     function quit() {
       if (settled || quitConfirmEl) return;
       const playedMs = playedMsNow();
-      const early = playedMs < EARLY_QUIT_MAX_MS && actionCount < EARLY_QUIT_MIN_ACTIONS;
+      // v4.10.2 (뮤즈①) — 15초 미만이면 조작 횟수와 무관하게, 또는 조작 3회 미만이면 시간이 지나도 확인 모달(경계 우회 차단)
+      const early = playedMs < EARLY_QUIT_MAX_MS || actionCount < EARLY_QUIT_MIN_ACTIONS;
       if (!early) { finishQuit(false); return; }
       // 시작 직후 그만두기 → 다시 해 보도록 안내하고, 그래도 나가면 F 60%로 정산
       quitConfirmEl = el('div', { class: 'v42-quit-confirm', role: 'dialog', 'aria-modal': 'true', 'data-v42-quit-confirm': '1' }, [
         el('div', { class: 'v42-qc-card' }, [
           el('div', { class: 'v42-qc-emoji', text: '🐾' }),
           el('div', { class: 'v42-qc-title', text: '아직 시작 직후예요!' }),
-          el('p', { class: 'v42-qc-text', html: '조금만 더 해 보거나, 지금 나가면 <b>F 60%</b>로 정산돼요.<br>충분히 플레이한 뒤 그만두면 자동 70%예요.' }),
+          // v4.10.2 (뮤즈③) — '지금 나가면 F 60%' 공백 유지: 인라인 <b> 경계·DOM 정리 trim 으로 '나가면F' 로 붙던 것 → 한 텍스트 노드로
+          el('p', { class: 'v42-qc-text', html: '조금만 더 해 보거나, 지금 나가면 F 60%로 정산돼요.<br>충분히 플레이한 뒤 그만두면 자동 70%예요.' }),
           el('button', { type: 'button', class: 'v42-qc-btn keep', 'data-v42-quit-keep': '1', text: '계속 하기', onclick: () => closeQuitConfirm() }),
           el('button', { type: 'button', class: 'v42-qc-btn leave', 'data-v42-quit-leave': '1', text: '지금 나가기 · F 60%', onclick: () => finishQuit(true) }),
         ]),
@@ -812,7 +814,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       try { shell.setScene(shell.audioSceneFor(shell.screen)); } catch (err) { /* 무시 */ }
     }
 
-    import(`${meta.module}?v=4101`)
+    import(`${meta.module}?v=4102`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);

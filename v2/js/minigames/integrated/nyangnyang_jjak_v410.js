@@ -2306,10 +2306,13 @@ export function mount(container, mctx = {}) {
     if (!SCHEDULE_MODE){ el.hidden = true; container.dataset.resultCompare = ''; return; }
     const parts = mctx.gradeTableParts || null;
     const paid = parts && parts.byPct ? parts.byPct[key] : `성장·엽전 ${G.pct}%`;
+    // v4.10.2 (뮤즈⑤) — 예고는 획득 등급의 지급표 행(byPct[key])으로: 예고 == 이 등급 지급 == 실제 반영
+    const hasParts = !!(parts && parts.byPct);
     const plan = String(mctx.planDirectText || mctx.planAutoText || '');
+    const promised = hasParts ? parts.byPct[key] : plan;
     el.textContent = '';
     const main = document.createElement('div');
-    main.textContent = `🔎 예고${plan ? `(직접 B 100%~S 120%): ${plan}` : ''} → 획득 등급 ${key}(${gradeTitle || G.title}) → 이 등급 지급 ${G.pct}%: ${paid}`;
+    main.textContent = `🔎 예고${hasParts ? `(${key} ${G.pct}% 지급표)` : (plan ? '(직접 B 100%~S 120%)' : '')}${promised ? `: ${promised}` : ''} → 획득 등급 ${key}(${gradeTitle || G.title}) → 이 등급 지급 ${G.pct}%: ${paid}`;
     const note = document.createElement('small');
     note.textContent = '※ 지급에는 냥냥짝 자체 보상(유대감·순응·엽전)이 더해지고, 등급 배율은 성장·엽전에만 적용돼요. F 등급도 60%는 챙겨요. 실제 반영은 결과 확인 후 실행창에 표시됩니다.';
     el.append(main, note);

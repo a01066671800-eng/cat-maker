@@ -705,12 +705,31 @@ function formatResultCompare(res) {
   const gradeLabel = gradeKey
     ? `${gradeKey} ${rewardPctV49(gradeKey)}%${title ? ` (${title})` : ''}`
     : `${gradeNorm}${raw ? `(${raw}${title ? ' ' + title : ''})` : ''}`;
-  const plan = slot.directText || slot.planText || '';
   const pct = res.rewardPct != null ? Number(res.rewardPct) : Math.round((Number(res.rewardMultiplier) || 1) * 100);
   // v4.9 — '그만두기'는 실패가 아니라 자동 진행과 같은 70% 지급(직접 플레이 보상 없음). F 등급도 60% 지급.
   const cancelled = !!outcome.cancelled;
   const summary = formatActualSummary(res);
-  const expectLabel = slot.v42Choice ? '알맞은 선택 보너스 기준' : '직접 B 100%~S 120% 기준';
+  // v4.10.2 (뮤즈⑤) — 예고는 "이번 판에 실제로 받은 등급/배율"의 지급표 행으로 계산 (직접 S 120% 미리보기를 예고로 쓰지 않는다)
+  //   · 시작 직후 바로 그만두기(F 60%) → 등급표 F 행 · 충분히 하고 그만두기(자동 70%) → 자동 70% 예고 줄
+  const byPct = slot.gradeTableParts && slot.gradeTableParts.byPct ? slot.gradeTableParts.byPct : null;
+  let expectLabel;
+  let plan;
+  if (cancelled && pct !== REWARD_PCT_V49.F) {
+    expectLabel = `자동 ${pct}% 기준`;
+    plan = slot.planText || slot.directText || '';
+  } else {
+    const keyUse = cancelled ? 'F' : gradeKey;
+    if (byPct && keyUse && byPct[keyUse]) {
+      expectLabel = `등급표 ${keyUse} ${pct}%`;
+      plan = byPct[keyUse];
+    } else if (slot.v42Choice) {
+      expectLabel = '알맞은 선택 보너스 기준';
+      plan = slot.directText || slot.planText || '';
+    } else {
+      expectLabel = '직접 B 100%~S 120% 기준';
+      plan = slot.directText || slot.planText || '';
+    }
+  }
   const text = cancelled
     ? (pct === REWARD_PCT_V49.F
         ? `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 바로 그만둠(시작 직후) → F ${pct}% 정산 실제: ${summary || '변경 없음'}`
@@ -722,6 +741,17 @@ function formatResultCompare(res) {
     : `그만둠은 실패가 아니라 자동 진행과 같은 ${pct}% 결과(직접 플레이 보너스 없음)`);
   if (extra.length) notes.push(`예고에 없던 항목(${extra.join(' · ')})은 미니게임 자체 보상`);
   if (tradeoff.length) notes.push(`${tradeoff.join(' · ')} 같은 활동 고유의 트레이드오프(등급과 무관하게 유지)`);
+  // v4.10.2 — 실제에 더해진 미니게임 자체 보상을 숫자로 밝혀 예고(등급표)와의 차이를 설명
+  if (!cancelled && out) {
+    const selfParts = [];
+    for (const [k, v] of Object.entries(out.delta || {})) {
+      if (!Number(v)) continue;
+      if (!planKeys.has(k) || Number(v) > 0) selfParts.push(`${STAT_LABELS[k] || k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
+    }
+    if (Number(out.coinsGained)) selfParts.push(`엽전 +${Math.round(Number(out.coinsGained))}`);
+    if (selfParts.length) notes.push(`예고(등급표)에 더해진 미니게임 자체 보상: ${selfParts.join(' · ')}`);
+  }
+  if (Number((a && a.albumShardsGained) || 0) > 0) notes.push(`상한(500)에 닿아 남은 성장분은 앨범 조각 +${Math.round(Number(a.albumShardsGained))}로 전환`);
   return { text, note: notes.length ? `※ ${notes.join(' / ')}` : '' };
 }
 
