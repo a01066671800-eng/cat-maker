@@ -84,7 +84,7 @@ const V2_MINIGAME_TIPS = {
   territory_fight: '라이벌의 ! 예고에 [가드/회피] → 빈틈에 [냥냥펀치] 연타! 게이지 100%면 [할퀴기 필살]! 승리하면 2~3주 사료 자리를 차지합니다! (18초)',
   fish_heist: '꾹 눌러 살금살금 · 사장님이 돌아보기 전에 손 떼기! 45초 안에 생선 3마리(전갱이·고등어·특대 도미)를 훔쳐요!',
   nyangnyang_pang: '이웃한 고양이를 밀거나 두 번 탭해 바꿔 3마리 이상 팡! 4·5마리면 특수 블록 · 60초 · 5콤보 피버 ×2',
-  nyangnyang_jjak: '같은 패 두 장을 선이 2번 이하로 꺾이는 길로 잇기! 1·2·3단계 선택 가능 · 100% 풀이보장 · 24종 수채화 패',
+  nyangnyang_jjak: '같은 패 두 장을 선이 2번 이하로 꺾이는 길로 잇기! 1·2·3단계 선택 가능 · 100% 풀이보장 · 단계별 16·20·24종 수채화 패',
 };
 
 const CUT_OF = { pet: 'happy', hunt: 'hunt', feed: 'hungry', groom: 'happy', wall: 'jump', rest: 'sleepy' };
@@ -257,7 +257,7 @@ function openV2Minigame(shell, game, opts = {}, resolve = () => {}) {
   const sfxVol = (e.state.settings && e.state.settings.sfxVolume != null) ? Number(e.state.settings.sfxVolume) : 80;
   // 9차 — 모든 미니게임 시작 전 fx_kit 카운트다운 3-2-1-GO! (끝난 뒤 실제 모듈이 출발) + 로드 실패 시 빼고 진행
   Promise.all([
-    import(`${modulePath}?v=410`),
+    import(`${modulePath}?v=4101`),
     playCountdown(layer, { stepMs: 450, goMs: 300 }),
   ])
     .then(([mod]) => {
@@ -366,7 +366,8 @@ function renderResult(shell, layer, game, grade, out, cleanup, extra, opts = {},
     el('span', { class: 'mg-result-cat-shadow', 'aria-hidden': 'true' }),
     catSpriteEl(shell.engine, { cut: resultCut, className: 'mg-result-cat-sprite', role: 'minigame-result-cat' }),
   ]);
-  const panel = el('div', { class: 'sheet mg-result-sheet', style: { margin: 'auto 10px', borderRadius: '18px' } }, [
+  // v4.10.1 — 100dvh 한 화면 고정: 결과 시트도 좌우 여백을 남기고 화면 안에(overflow 없이) 들어오게
+  const panel = el('div', { class: 'sheet mg-result-sheet', style: { margin: 'auto', width: 'calc(100% - 16px)', borderRadius: '18px' } }, [
     el('div', { class: 'sheet-head' }, [el('h3', { text: `${game.label} 결과` }), el('span', { class: 'badge-type', text: `${gradeKo} ${gradePct}%` })]),
     el('div', { class: 'sheet-body' }, [
       // v4.0.5 — 스케줄 [✋ 직접 해서 130% 받기] 로 성공 완료한 결과 카드 상단에 130% 보너스 하이라이트 박스

@@ -475,6 +475,63 @@ body{
 /* v4.3.2 — 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 이 등급 지급 */
 .result-compare{width:100%;font-size:11.5px;font-weight:800;color:#6b4a2a;background:#fff4e0;border:1px solid #e8c894;border-radius:12px;padding:8px 10px;line-height:1.5;text-align:left;word-break:keep-all;box-sizing:border-box;}
 .result-compare small{display:block;font-weight:700;font-size:10.5px;color:#8a6b49;margin-top:3px;line-height:1.4;}
+
+/* ===== v4.10.1 한 화면 고정(100dvh) — 시작/결과 화면 ===== */
+.start-overlay, .result-overlay{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:stretch; justify-content:flex-start;
+  padding:0; height:100%; max-height:100dvh; overflow:hidden; box-sizing:border-box;
+}
+.start-inner{
+  width:100%; max-width:400px; margin:0 auto; height:100%; max-height:100dvh;
+  padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 0;
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  gap:5px; overflow:hidden;
+}
+.start-head{ flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
+.start-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; padding:2px 2px 6px;
+}
+.start-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;
+  padding:5px 0 max(10px, env(safe-area-inset-bottom, 10px));
+  background:linear-gradient(180deg, rgba(255,247,225,0), rgba(255,247,225,.92) 28%);
+}
+.start-actions .start-btn{ margin-top:0; }
+.start-actions .tiny-note{ margin-top:2px; }
+.result-card{
+  width:100%; max-width:382px; margin:auto; max-height:calc(100% - 12px); height:auto;
+  overflow:hidden; display:flex; flex-direction:column; align-items:stretch;
+  padding:12px 14px 0; gap:5px;
+}
+.result-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding-bottom:2px;
+}
+.result-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;
+  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  border-top:1px solid rgba(150,110,60,.22);
+  background:linear-gradient(180deg, rgba(255,244,218,0), rgba(255,244,218,.98) 24%);
+}
+.result-actions .big-btn{ margin-top:2px; }
+@media (max-height:700px){
+  .start-inner{ padding-top:calc(4px + env(safe-area-inset-top, 0px)); gap:4px; }
+  .title{ font-size:36px; }
+  .hero-cat{ height:72px; }
+  .hero-frame{ width:min(34%, 132px); }
+  .rule{ font-size:11.5px; padding:3px 10px 4px; }
+  .panel{ padding:5px 8px 6px; }
+  .start-btn{ padding:10px 10px 11px; font-size:21px; }
+  .tiny-note{ font-size:10.5px; }
+  .result-card{ padding-top:8px; gap:3px; }
+  .result-banner{ font-size:22px; }
+  .rank-badge{ width:56px; height:56px; font-size:34px; }
+  .rank-title{ font-size:17px; }
+  .final-score{ font-size:40px; }
+  .result-actions .big-btn{ padding:10px 10px 11px; font-size:19px; }
+}
 `;
 const GAME_HTML = `<div id="app">
   <div id="stage">
@@ -528,8 +585,11 @@ const GAME_HTML = `<div id="app">
     <!-- Start overlay -->
     <div id="startOverlay" class="overlay start-overlay">
       <div class="start-inner">
+        <div class="start-head">
         <h1 class="title">영역 다툼</h1>
         <p class="rule">큰 글씨 행동이 뜨면 그 버튼만! ✋ 기다려! 땐 손 떼기!</p>
+        </div>
+        <div class="start-scroll" data-start-scroll="1">
 
         <div class="panel rule-panel">
           <div class="panel-cap">큰 글씨 = 눌러야 할 행동</div>
@@ -572,14 +632,18 @@ const GAME_HTML = `<div id="app">
         </div>
 
         <div class="grade-table-line" id="gradeTableLine" data-grade-table="1" hidden></div>
+        </div>
+        <div class="start-actions" data-start-actions="1">
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 대결 시작</button>
         <div class="tiny-note">청기백기 한 판 · 하트 5개 · 링이 닫힐 때 누르면 퍼펙트!</div>
+        </div>
       </div>
     </div>
 
     <!-- Result overlay -->
     <div id="resultOverlay" class="overlay result-overlay hidden">
       <div class="result-card">
+        <div class="result-scroll" data-result-scroll="1">
         <div id="resultBanner" class="result-banner">승리! 영역 확보!</div>
         <div class="rank-wrap">
           <div id="rankBadge" class="rank-badge">S</div>
@@ -608,8 +672,11 @@ const GAME_HTML = `<div id="app">
         </div>
         <div class="buff-used-line" id="buffUsedLine" data-duel-buff-used="1" hidden></div>
         <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
+        </div>
+        <div class="result-actions" data-result-actions="1">
         <button id="confirmBtn" class="big-btn next-btn" type="button">✅ 결과 확인 · 돌아가기</button>
         <div class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
+        </div>
       </div>
     </div>
   </div>

@@ -677,6 +677,65 @@ button{ font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transpa
 .title-grade .rc-line{ font-weight:900; color:#8a3a0c; }
 .result-compare{ margin:10px 0 0; padding:9px 10px; border-radius:12px; background:#fff6e2; border:1.5px solid #e7c98d; font-size:10.5px; font-weight:800; color:#5a3a1a; line-height:1.5; text-align:left; word-break:keep-all; }
 .result-compare small{ display:block; margin-top:4px; font-weight:700; color:#8a6a48; font-size:9.5px; line-height:1.45; }
+
+/* ===== v4.10.1 한 화면 고정(100dvh) — 시작/결과 화면 ===== */
+/* v4.10.1 — 냥냥팡 결과 오버레이는 class 없이 #resultOverlay 뿐이라 id 도 함께 지정 */
+.title-overlay, .result-overlay, #resultOverlay{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:stretch; justify-content:flex-start;
+  padding:0; height:100%; max-height:100dvh; overflow:hidden; box-sizing:border-box;
+}
+.title-inner{
+  height:100%; max-height:100dvh; width:100%; max-width:392px;
+  margin:0 auto; padding:calc(10px + env(safe-area-inset-top, 0px)) 16px 0;
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  gap:6px; overflow:hidden;
+}
+.title-head{ flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
+.title-mute{ position:absolute; z-index:4; top:calc(10px + env(safe-area-inset-top, 0px)); right:12px; }
+.title-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; padding:2px 2px 6px;
+}
+.title-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:6px 0 max(10px, env(safe-area-inset-bottom, 10px));
+  background:linear-gradient(180deg, rgba(239,217,174,0), rgba(239,217,174,.96) 26%);
+}
+.title-actions .start-btn{ margin-top:0; }
+.title-actions .title-foot{ margin-top:0; }
+.result-card{
+  width:100%; max-width:352px; margin:auto; max-height:calc(100% - 12px); height:auto;
+  padding:12px 14px 0; display:flex; flex-direction:column; overflow:hidden; text-align:center;
+}
+.result-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; width:100%; padding-bottom:2px;
+}
+.result-actions{
+  flex:0 0 auto; width:100%; margin-top:6px; padding-top:6px;
+  padding-bottom:max(12px, env(safe-area-inset-bottom, 12px));
+  background:linear-gradient(180deg, rgba(247,231,200,0), rgba(247,231,200,.98) 24%);
+  border-top:1px solid rgba(192,138,78,.28);
+}
+.result-actions .card-btns{ display:flex; flex-direction:column; gap:8px; margin:0; width:100%; }
+@media (max-height:700px){
+  .title-inner{ padding-top:calc(6px + env(safe-area-inset-top, 0px)); gap:4px; }
+  .title-head{ gap:2px; }
+  .title-logo{ font-size:38px; } .title-logo em{ font-size:44px; }
+  .title-sub{ font-size:12px; }
+  .title-cats{ margin:2px 0 0; gap:4px; } .title-cats .tc{ width:36px; height:36px; } .title-cats img{ width:30px; height:30px; }
+  .guide{ padding:8px 10px; gap:5px; } .guide li{ font-size:12px; }
+  .start-btn{ height:52px; font-size:21px; }
+  .result-card{ padding-top:8px; padding-left:12px; padding-right:12px; max-height:calc(100% - 8px); }
+  .stamp-wrap{ height:74px; } .grade-stamp{ width:68px; height:68px; font-size:42px; padding-bottom:10px; }
+  #resultScore{ font-size:36px; }
+  .stats{ gap:5px; margin-top:6px; } .stat{ padding:4px 4px 3px; } .stat .v{ font-size:16px; }
+  .result-comment{ font-size:12.5px; margin:2px 0; }
+  .result-card .btn{ height:44px; font-size:16px; }
+  .result-actions .card-btns{ gap:6px; }
+  .result-card .btn-ghost{ height:38px; font-size:13px; }
+}
 `;
 
 const GAME_HTML = String.raw`<div id="app">
@@ -744,26 +803,32 @@ const GAME_HTML = String.raw`<div id="app">
       <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4l4.6 3.8V5.7L7.4 9.5H4z"/><path d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
     </button>
     <div class="title-inner">
-      <div class="title-tag">🐾 길냥이 메이커 · 미니게임 <b class="v2-chip">v2</b></div>
-      <h1 class="title-logo">냥냥<em>팡</em></h1>
-      <p class="title-sub">60초 · 수채화 고양이 매치3 퍼즐</p>
-      <div class="title-cats" aria-hidden="true">
-        <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/cheese.webp" alt=""></span>
-        <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/black.webp" alt=""></span>
-        <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/white.webp" alt=""></span>
-        <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/tabby.webp" alt=""></span>
-        <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/brown.webp" alt=""></span>
-        <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/calico.webp" alt=""></span>
+      <div class="title-head">
+        <div class="title-tag">🐾 길냥이 메이커 · 미니게임 <b class="v2-chip">v2</b></div>
+        <h1 class="title-logo">냥냥<em>팡</em></h1>
+        <p class="title-sub">60초 · 수채화 고양이 매치3 퍼즐</p>
+        <div class="title-cats" aria-hidden="true">
+          <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/cheese.webp" alt=""></span>
+          <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/black.webp" alt=""></span>
+          <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/white.webp" alt=""></span>
+          <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/tabby.webp" alt=""></span>
+          <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/brown.webp" alt=""></span>
+          <span class="tc"><img src="assets/minigames/nyangnyang_pang/tiles/calico.webp" alt=""></span>
+        </div>
       </div>
-      <ul class="guide">
-        <li><span class="num">1</span><span>이웃한 고양이를 <b>밀거나 두 번 탭</b>해서 바꿔요</span></li>
-        <li><span class="num">2</span><span>3마리 이상 모으면 팡! <b>4·5마리면 특수 블록</b></span></li>
-        <li><span class="num">3</span><span>60초 안에 최고 점수에 도전! <b>5콤보 피버 ×2</b></span></li>
-      </ul>
-      <div class="title-best">최고 기록 <strong id="titleBest">0</strong>점</div>
-      <div id="gradeTableLine" class="title-grade" data-grade-table="1" hidden></div>
-      <button id="startBtn" class="start-btn" type="button">게임 시작</button>
-      <div class="title-foot">v2 · 박진감 사운드 · 특수 블록 시인성 · 손맛 개편</div>
+      <div class="title-scroll" data-title-scroll="1">
+        <ul class="guide">
+          <li><span class="num">1</span><span>이웃한 고양이를 <b>밀거나 두 번 탭</b>해서 바꿔요</span></li>
+          <li><span class="num">2</span><span>3마리 이상 모으면 팡! <b>4·5마리면 특수 블록</b></span></li>
+          <li><span class="num">3</span><span>60초 안에 최고 점수에 도전! <b>5콤보 피버 ×2</b></span></li>
+        </ul>
+        <div class="title-best">최고 기록 <strong id="titleBest">0</strong>점</div>
+        <div id="gradeTableLine" class="title-grade" data-grade-table="1" hidden></div>
+      </div>
+      <div class="title-actions" data-title-actions="1">
+        <button id="startBtn" class="start-btn" type="button">게임 시작</button>
+        <div class="title-foot">v2 · 박진감 사운드 · 특수 블록 시인성 · 손맛 개편</div>
+      </div>
     </div>
   </section>
 
@@ -784,24 +849,26 @@ const GAME_HTML = String.raw`<div id="app">
   <!-- ===== RESULT ===== -->
   <section id="resultOverlay" class="overlay hidden">
     <div class="card result-card">
-      <div class="card-title small">결과</div>
-      <div class="stamp-wrap">
-        <div id="gradeStamp" class="grade-stamp" data-grade="C">C</div>
+      <div class="result-scroll" data-result-scroll="1">
+        <div class="card-title small">결과</div>
+        <div class="stamp-wrap">
+          <div id="gradeStamp" class="grade-stamp" data-grade="C">C</div>
+        </div>
+        <p id="resultComment" class="result-comment">잘했어요!</p>
+        <div class="result-score-line">
+          <span class="rs-cap">점수</span>
+          <strong id="resultScore">0</strong>
+          <span id="newBestBadge" class="new-best hidden">NEW BEST!</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">최대 콤보</div><div class="v" id="statMaxCombo">×0</div></div>
+          <div class="stat"><div class="k">특수 블록</div><div class="v" id="statSpecials">0회</div></div>
+          <div class="stat"><div class="k">지운 고양이</div><div class="v" id="statClears">0마리</div></div>
+          <div class="stat"><div class="k">최고 기록</div><div class="v" id="statBest">0점</div></div>
+        </div>
+        <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
       </div>
-      <p id="resultComment" class="result-comment">잘했어요!</p>
-      <div class="result-score-line">
-        <span class="rs-cap">점수</span>
-        <strong id="resultScore">0</strong>
-        <span id="newBestBadge" class="new-best hidden">NEW BEST!</span>
-      </div>
-      <div class="stats">
-        <div class="stat"><div class="k">최대 콤보</div><div class="v" id="statMaxCombo">×0</div></div>
-        <div class="stat"><div class="k">특수 블록</div><div class="v" id="statSpecials">0회</div></div>
-        <div class="stat"><div class="k">지운 고양이</div><div class="v" id="statClears">0마리</div></div>
-        <div class="stat"><div class="k">최고 기록</div><div class="v" id="statBest">0점</div></div>
-      </div>
-      <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
-      <div class="card-btns">
+      <div class="card-btns result-actions" data-result-actions="1">
         <button id="confirmBtn" class="btn btn-primary" type="button">✅ 정산하고 돌아가기</button>
         <button id="retryBtn" class="btn btn-soft" type="button">↻ 한 판 더</button>
         <button id="resultTitleBtn" class="btn btn-ghost" type="button">타이틀로</button>
@@ -2636,7 +2703,7 @@ function resumeGame(){
 
 const COMMENTS = {
   S: '전설의 냥냥 마스터! 발바닥이 불타오른다 🔥 (120%)',
-  A: '냥냥 달인! 한 번 더 가면 S다냥! (110%)',
+  A: '냥냥 달인! 한 번 더 가면 S 등급이 보인다 (110%)',
   B: '고양이 단짝! 손맛이 올라오고 있어요 (100%)',
   C: '새싹 집사! 특수 블록을 노려 봐요 (90%)',
   D: '앗, 다시 한 번! 특수 블록으로 뒤집자 (80%)',

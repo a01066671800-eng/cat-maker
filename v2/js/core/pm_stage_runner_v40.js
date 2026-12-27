@@ -204,34 +204,54 @@ function ensureRunnerStyles() {
       position: fixed; inset: 0; z-index: 9990;
       background: rgba(38, 28, 20, 0.56);
       backdrop-filter: blur(3px);
-      display: flex; align-items: center; justify-content: center;
-      padding: 16px; box-sizing: border-box;
+      display: flex; align-items: stretch; justify-content: center;
+      /* v4.10.1 — 한 화면 고정(100dvh): 실행창도 화면 안에 고정, 가운데만 스크롤 */
+      padding: calc(6px + env(safe-area-inset-top, 0px)) 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      box-sizing: border-box; height: 100dvh; max-height: 100dvh;
       touch-action: manipulation;
-      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      overflow: hidden;
     }
     .pm40-modal {
       width: 100%; max-width: 372px;
-      flex: 0 0 auto; margin: auto;
+      flex: 1 1 auto; margin: 0 auto; height: 100%; max-height: calc(100dvh - 12px);
       background: #fffaf1;
       border: 2px solid #dfcaa8;
       border-radius: 22px;
       box-shadow: 0 18px 42px rgba(45, 30, 16, 0.28);
-      padding: 14px; box-sizing: border-box;
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 12px 12px 0; box-sizing: border-box;
+      display: flex; flex-direction: column; gap: 6px;
       font-family: inherit; color: #4d3826;
       user-select: none; -webkit-user-select: none;
-      position: relative;
+      position: relative; overflow: hidden;
+    }
+    .pm40-body {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      display: flex; flex-direction: column; gap: 7px; padding: 1px 1px 2px;
+    }
+    .pm40-actions {
+      flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px;
+      padding: 6px 0 max(10px, env(safe-area-inset-bottom, 10px));
+      border-top: 1px solid rgba(190, 150, 100, 0.25);
+      background: linear-gradient(180deg, rgba(255,250,241,0), rgba(255,250,241,.98) 22%);
+    }
+    .pm40-body .pm40-stage { flex: 0 0 auto; }
+    @media (max-height: 700px) {
+      .pm40-stage { max-height: 190px; aspect-ratio: auto; height: 190px; }
+      .pm40-modal { padding-top: 10px; gap: 5px; }
+      .pm40-manual-btn { padding: 11px 12px; font-size: 14.5px; }
+      .pm40-plan-line { font-size: 9.5px; }
     }
     /* v4.2 — 상황 선택 보너스 이벤트(동네 인사 · 훈련) */
     .pm40-choice-layer {
       position: absolute; inset: 0; z-index: 30; border-radius: 22px;
       background: linear-gradient(180deg, rgba(255, 250, 241, 0.98) 0%, rgba(255, 243, 224, 0.98) 100%);
       display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box;
+      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
       animation: pm40ChoiceIn 0.22s ease-out both;
     }
     .pm40-choice-layer[hidden] { display: none !important; }
     @keyframes pm40ChoiceIn { 0% { opacity: 0; transform: scale(0.95); } 100% { opacity: 1; transform: scale(1); } }
-    .pm40-choice-card { position: relative; width: 100%; display: flex; flex-direction: column; gap: 7px; }
+    .pm40-choice-card { position: relative; width: 100%; display: flex; flex-direction: column; gap: 7px; margin: auto 0; flex: 0 0 auto; }
     /* v4.4 — 상황 선택 카드에도 그 상황의 활동 수채화를 함께 (상황 문구 ↔ 일러스트 매칭) */
     .pm40-choice-art {
       align-self: center; width: min(200px, 62%); aspect-ratio: 4 / 3;
@@ -692,10 +712,14 @@ function formatResultCompare(res) {
   const summary = formatActualSummary(res);
   const expectLabel = slot.v42Choice ? '알맞은 선택 보너스 기준' : '직접 B 100%~S 120% 기준';
   const text = cancelled
-    ? `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 그만둠 → 자동 진행(성장·엽전 ${pct}%) 실제: ${summary || '변경 없음'}`
+    ? (pct === REWARD_PCT_V49.F
+        ? `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 바로 그만둠(시작 직후) → F ${pct}% 정산 실제: ${summary || '변경 없음'}`
+        : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 그만둠 → 자동 진행(성장·엽전 ${pct}%) 실제: ${summary || '변경 없음'}`)
     : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 등급: ${gradeLabel} → 실제: ${summary || '변경 없음'}`;
   const notes = [];
-  if (cancelled) notes.push(`그만둠은 실패가 아니라 자동 진행과 같은 ${pct}% 결과(직접 플레이 보너스 없음)`);
+  if (cancelled) notes.push(pct === REWARD_PCT_V49.F
+    ? `시작 직후 바로 그만둠은 F ${pct}% 정산 — 충분히 플레이한 뒤 그만두면 자동 ${AUTO_PCT_V49}%`
+    : `그만둠은 실패가 아니라 자동 진행과 같은 ${pct}% 결과(직접 플레이 보너스 없음)`);
   if (extra.length) notes.push(`예고에 없던 항목(${extra.join(' · ')})은 미니게임 자체 보상`);
   if (tradeoff.length) notes.push(`${tradeoff.join(' · ')} 같은 활동 고유의 트레이드오프(등급과 무관하게 유지)`);
   return { text, note: notes.length ? `※ ${notes.join(' / ')}` : '' };
@@ -1371,9 +1395,18 @@ export function openPmStageRunner(options = {}) {
 
   const manualHint = document.createElement('div');
   manualHint.className = 'pm40-manual-hint';
-  manualHint.textContent = '✋ 직접 플레이 등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70%';
+  manualHint.textContent = '✋ 직접 플레이 등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70% (시작 직후 바로 그만두기=F 60%)';
 
-  modal.append(header, bonusBanner, slotsBar, stage, sceneCaptionEl, planLineEl, planDirectEl, planCompareEl, choiceReplyEl, lastResultEl, lastCompareEl, manualBtn, manualHint, choiceLayer);
+  // v4.10.1 — 한 화면 고정(100dvh): 가운데(body)만 스크롤, [직접 플레이] 버튼·힌트는 하단 고정
+  const bodyEl = document.createElement('div');
+  bodyEl.className = 'pm40-body';
+  bodyEl.dataset.pm40Body = '1';
+  bodyEl.append(stage, sceneCaptionEl, planLineEl, planDirectEl, planCompareEl, choiceReplyEl, lastResultEl, lastCompareEl);
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'pm40-actions';
+  actionsEl.dataset.pm40Actions = '1';
+  actionsEl.append(manualBtn, manualHint);
+  modal.append(header, bonusBanner, slotsBar, bodyEl, actionsEl, choiceLayer);
   backdrop.appendChild(modal);
   host.appendChild(backdrop);
 
@@ -1657,7 +1690,7 @@ export function openPmStageRunner(options = {}) {
       }
     } else {
       manualBtn.hidden = false;
-      manualHint.textContent = '✋ 직접 플레이 등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70%';
+      manualHint.textContent = '✋ 직접 플레이 등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70% (시작 직후 바로 그만두기=F 60%)';
       manualBtn.disabled = !options.launchManualMinigame && !slot.onManual;
       delete stage.dataset.choiceEvent;
       delete stage.dataset.choiceFolded;
@@ -1677,7 +1710,11 @@ export function openPmStageRunner(options = {}) {
     const isChoice = res.mode === 'choice';
     modal.dataset.directBonus = isChoice ? '' : String(pct);
     if (isChoice) modal.dataset.choiceBonus = String(pct);
-    if (cancelled) {
+    const earlyQuit = cancelled && pct === REWARD_PCT_V49.F;
+    if (earlyQuit) {
+      bonusMain.textContent = `🏳️ 바로 그만두기 → F ${pct}% 정산`;
+      bonusSub.textContent = `${res.slotIndex + 1}칸 · ${resolveTheme(res.slot).label} — 시작 직후 바로 나가면 F 60%로 정산돼요 (충분히 플레이한 뒤 그만두면 자동 70%)`;
+    } else if (cancelled) {
       bonusMain.textContent = `🤖 그만두기 → 자동 진행 ${pct}%`;
       bonusSub.textContent = `${res.slotIndex + 1}칸 · ${resolveTheme(res.slot).label} — 그만두기는 자동 진행과 같은 ${pct}% 보상이에요`;
     } else if (isChoice) {
@@ -1905,7 +1942,8 @@ export function openPmStageRunner(options = {}) {
     if (cmp) {
       lastCompareEl.hidden = false;
       const cmpCancelled = !!(res.manualOutcome && res.manualOutcome.cancelled);
-      lastCompareEl.dataset.resultCompareGrade = cmpCancelled ? '그만둠' : String((res.manualOutcome && res.manualOutcome.grade) || '');
+      const cmpEarlyQuit = cmpCancelled && res.rewardPct === REWARD_PCT_V49.F;
+      lastCompareEl.dataset.resultCompareGrade = cmpCancelled ? (cmpEarlyQuit ? 'F' : '그만둠') : String((res.manualOutcome && res.manualOutcome.grade) || '');
       lastCompareEl.dataset.resultCancelled = cmpCancelled ? '1' : '0';
       lastCompareEl.textContent = '';
       const main = document.createElement('div');
@@ -2028,9 +2066,10 @@ export function openPmStageRunner(options = {}) {
       const outcome = await runner(slot, currentIdx);
       if (closed) return;
       // v4.9 — 직접 플레이 결과 등급(S 120·A 110·B 100·C 90·D 80·F 60) · 그만두기(cancelled)=자동 70%
+      // v4.10.1 — 시작 직후 바로 그만두기(earlyQuit)는 F 60%로 정산
       const cancelled = !!outcome?.cancelled;
       let pct;
-      if (cancelled) pct = AUTO_PCT_V49;
+      if (cancelled) pct = (outcome?.earlyQuit && outcome?.rewardPct != null && Number.isFinite(Number(outcome.rewardPct))) ? clampPctV49(outcome.rewardPct) : AUTO_PCT_V49;
       else if (outcome?.rewardPct != null && Number.isFinite(Number(outcome.rewardPct))) pct = clampPctV49(outcome.rewardPct);
       else if (outcome?.rewardMult != null && Number.isFinite(Number(outcome.rewardMult))) pct = clampPctV49(Math.round(Number(outcome.rewardMult) * 100));
       else pct = rewardPctV49(outcome?.grade || 'B');

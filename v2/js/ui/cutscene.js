@@ -3,6 +3,19 @@ import { el } from './dom.js';
 import { CUTSCENES, expressionSprite, resolveSpeaker } from '../data/cutscenes.js';
 import { sceneBg, sceneBgFit, bgHasCat, warmBlanketArt, endingArtById } from '../data/art_map.js';
 import { fillWeekTokens } from '../core/store.js';
+import { withParticleKo } from '../core/particles_v49.js';
+
+/** v4.10.1 — {CAT_NAME} 뒤 조사(를/을 등)를 이름 받침에 맞춰 자동 선택 */
+function fillCatNameToken(text, name) {
+  const n = name || '길냥이';
+  return String(text || '')
+    .replace(/\{CAT_NAME\}(을\(를\)|를\(을\)|이\(가\)|가\(이\)|은\(는\)|는\(은\)|과\(와\)|와\(과\))/g, (m, pair) => withParticleKo(n, pair))
+    .replace(/\{CAT_NAME\}[을를]/g, withParticleKo(n, '을(를)'))
+    .replace(/\{CAT_NAME\}[은는]/g, withParticleKo(n, '은(는)'))
+    .replace(/\{CAT_NAME\}[이기]/g, withParticleKo(n, '이(가)'))
+    .replace(/\{CAT_NAME\}[와과]/g, withParticleKo(n, '와(과)'))
+    .replace(/\{CAT_NAME\}/g, n);
+}
 import { assetUrl } from './dom.js';
 
 const BGM_SCENE = [
@@ -211,7 +224,7 @@ export function playCutscene(shell, cutsceneId) {
     renderProgress();
     speakerEl.textContent = resolveSpeaker(f.speaker, e.state.catName);
     applyEffects(f);
-    typeText(fillWeekTokens(String(f.text || '').replace('{CAT_NAME}', e.state.catName), e.state.week || 52));
+    typeText(fillWeekTokens(fillCatNameToken(f.text || '', e.state.catName), e.state.week || 52));
   }
 
   function advance() {

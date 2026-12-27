@@ -351,6 +351,14 @@ export function buildGradeTableParts(activity, slotIndex, state, rng = null) {
       if (k === 'stamina' || !v) continue;
       let n = Math.round(Number(v) || 0);
       if (pct !== 100 && n > 0) n = scaleRewardDeltaV49(n, pct);
+      // v4.10.1 — 상한(500)에 닿은 능력치는 남은 만큼만 (예고=실제 지급 일치 · 냥냥짝 B -1 불일치 수정)
+      if (n > 0) {
+        const cap = capOfStatV411(k);
+        if (Number.isFinite(cap)) {
+          const cur = currentOfStatV411(state, k);
+          n = Math.min(n, Math.max(0, cap - cur));
+        }
+      }
       if (n) parts.push(`${STAT_LABEL[k] || k} ${n > 0 ? '+' : ''}${n}`);
     }
     let coins = Math.round(Number(g.coinGain) || 0);
@@ -508,7 +516,7 @@ export function openScheduleModal(shell) {
       el('div', {
         class: 'v3-slot-dual-guide',
         'data-dual-reward-guide': '1',
-        text: '🤖 자동 진행 = 보상 70% · ✋ 직접 플레이 = S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기 = 자동 70%',
+        text: '🤖 자동 진행 = 보상 70% · ✋ 직접 플레이 = S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기 = 자동 70% (시작 직후 바로 그만두기 = F 60%)',
       })
     );
     // v4.5 — 같은 주 대화형 2택 선택은 1번만: 나머지 선택 칸은 이야기로 흐른다
@@ -935,11 +943,17 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
       rewardsPreview[k] = n; // 양수(성장)와 음수(시소 트레이드오프) 모두 실제 결과대로 표시
       planStats[k] = n;
     }
-    const planParts = Object.entries(planStats).map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`);
+    // v4.10.1 (알밤2호 M-1) — `📋 이번 칸 예고 · 🤖 자동 70%` 줄은 실제 자동 지급과 같은 70% 배율 수치로 표시 (음수 트레이드오프는 그대로)
+    const planParts = Object.entries(planStats).map(([k, v]) => {
+      const shown = v > 0 ? scaleRewardDeltaV49(v, AUTO_PCT_V49) : v;
+      if (!shown) return '';
+      return `${STAT_LABEL[k] || k} ${shown > 0 ? '+' : ''}${shown}`;
+    }).filter(Boolean);
     if (preview.coinGain) {
       rewardsPreview.coins = Math.round(Number(preview.coinGain));
       planStats.coins = rewardsPreview.coins;
-      planParts.push(`엽전 +${rewardsPreview.coins}`);
+      const autoCoins = rewardsPreview.coins > 0 ? scaleRewardDeltaV49(rewardsPreview.coins, AUTO_PCT_V49) : rewardsPreview.coins;
+      if (autoCoins) planParts.push(`엽전 +${autoCoins}`);
     }
     if (preview.foodGain) planParts.push(`사료 +${Math.round(Number(preview.foodGain))}`);
     const capClamp = (key, val) => {
@@ -1083,6 +1097,12 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         if (!vg || !vg.module) {
           return { cleared: false, grade: 'auto', rewardPct: AUTO_PCT_V49, cancelled: true, skipped: false };
         }
+        // v4.10.1 — 앞 칸들의 실제 반영 뒤 현재 상태 기준으로 등급별 지급표를 다시 계산 (상한 근처 -1 불일치 0)
+        try {
+          const liveParts = buildGradeTableParts(plan.activity, slot._slotIndex, e.state, scheduleSlotRngV46(e.state, slot._slotIndex));
+          slot.gradeTableParts = liveParts;
+          slot.gradeTable = liveParts.line;
+        } catch (_) { /* 계산 실패 시 기존 값 유지 */ }
         // v4.8.1 — 생선가게 서리는 사냥/먹이수급에서 분리된 독립 활동으로 바로 진입(예전 선택 시트 제거)
         const payload = await openV42ScheduleGame(shell, plan.activityId, {
           difficulty: slot._stage.difficulty,
@@ -1095,6 +1115,10 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
           rewardCompare: slot.compareText || '',
         });
         if (!payload || payload.cancelled) {
+          // v4.10.1 — 시작 직후 바로 그만두기 = F 60% 정산 (무임승차 악용 차단) · 충분히 한 뒤 그만두기 = 자동 70%
+          if (payload && payload.earlyQuit) {
+            return { cleared: false, grade: 'F', rewardPct: REWARD_PCT_V49.F, rewardMult: REWARD_PCT_V49.F / 100, cancelled: true, earlyQuit: true, skipped: false, payload };
+          }
           // v4.9 — 그만두기 = 자동 진행과 같은 70%
           return { cleared: false, grade: 'auto', rewardPct: AUTO_PCT_V49, cancelled: true, skipped: false };
         }
@@ -1122,7 +1146,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         const outcome = res.manualOutcome || null;
         const choiceOutcome = res.choiceOutcome || null;
         const skipped = isManual && !!(outcome && outcome.skipped);
-        // v4.9 — 미니게임을 열었다가 그만두기로 돌아온 경우는 실패가 아니라 자동 70%와 같은 결과로 처리
+        // v4.9 — 미니게임을 열었다가 그만두기로 돌아온 경우는 실패가 아니라 자동 70%와 같은 결과로 처리 (v4.10.1: 시작 직후 바로 그만두기만 F 60%)
         const cancelled = isManual && !!(outcome && outcome.cancelled);
         const manualGradeKey = isManual && !cancelled ? (gradeKeyV49(outcome && outcome.grade) || 'B') : null;
         // v4.9 — 상황 선택: 알맞은 선택 = 그 이벤트 등급(S 120% 또는 A 110%) · 다른 선택/무시/시간초과 = 자동 70%
@@ -1134,6 +1158,10 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
         } else if (isManual && !cancelled) {
           gradeKey = manualGradeKey;
           pct = rewardPctV49(gradeKey);
+        } else if (isManual && cancelled && outcome && outcome.earlyQuit) {
+          // v4.10.1 — 시작 직후 바로 그만두기는 F 60%로 정산 (자동 70% 아님)
+          gradeKey = 'F';
+          pct = REWARD_PCT_V49.F;
         }
         // v4.6 — 직접 플레이 미니게임 자체 엽전(out.coinsGained)도 정산 칸별 엽전 수입에 누락되지 않게 함께 넣는다
         const manualOut = (outcome && outcome.payload && outcome.payload.out) || null;

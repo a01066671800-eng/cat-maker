@@ -95,7 +95,7 @@ export const STAGE_ART_ENTRIES_V44 = Object.freeze([
   entry('train', 'train_03_call_name', ['summer'], '방울 소리를 듣고 이름을 부르면 폴짝 달려오기!'),
   entry('train', 'train_04_high_jump', ['autumn'], '담장을 훌쩍 뛰어넘는 점프 연습에 한창이다'),
   entry('train', 'train_05_claw_control', ['summer'], '마루 발톱 긁개 앞에서 앞발 쓰는 법을 익힌다'),
-  entry('train', 'train_06_mirror_pose', ['summer'], '물동이에 비친 제 모습을 보며 당당한 자세 연습'),
+  entry('train', 'train_06_mirror_pose', ['summer'], '물동이에 비친 자기 모습을 보며 당당한 자세 연습'),
   entry('train', 'train_07_string_dodge', ['spring'], '굴러오는 실타래를 가볍게 뛰어 넘어 본다'),
   entry('train', 'train_08_quiet_sit', ['winter'], '밥그릇 앞에서도 얌전히 기다리는 예절 연습 중'),
 

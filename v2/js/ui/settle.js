@@ -243,7 +243,15 @@ export function openSettle(shell) {
                     ])
                   : null,
                 ...res.schedule.slots.map((slot) => {
-                  const statText = Object.entries(slot.appliedStats || {})
+                  // v4.10.1 (알밤2호 S-2) — 칸별 성장 표시 = 스케줄 성장(appliedStats) + 미니게임 자체 성장(manualDelta) 합산
+                  const combinedStats = {};
+                  for (const [k, v] of Object.entries(slot.appliedStats || {})) {
+                    if (Number(v)) combinedStats[k] = (combinedStats[k] || 0) + Number(v);
+                  }
+                  for (const [k, v] of Object.entries(slot.manualDelta || {})) {
+                    if (Number(v)) combinedStats[k] = (combinedStats[k] || 0) + Number(v);
+                  }
+                  const statText = Object.entries(combinedStats)
                     .filter(([, v]) => v)
                     .map(([k, v]) => `${STAT_LABEL[k] || k} ${v > 0 ? '+' : ''}${v}`)
                     .join(' · ');
@@ -273,6 +281,8 @@ export function openSettle(shell) {
                       'data-slot-coins': String(slotCoins),
                       'data-slot-minigame-coins': String(manualCoins),
                       'data-slot-total-coins': String(slotCoins + manualCoins),
+                      'data-slot-manual-delta': JSON.stringify(slot.manualDelta || {}),
+                      'data-slot-combined-stats': JSON.stringify(combinedStats),
                       'data-slot-album-shards': String(shardGain),
                     },
                     [

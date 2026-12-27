@@ -286,7 +286,7 @@ export function resolveMusaTurn(battle, skillId) {
 
   // 2) 적의 반격
   if (intent.type === 'guard') {
-    lines.push(`🛡️ ${enemy.name}이(가) 방어 태세를 갖췄다.`);
+    lines.push(`🛡️ ${withParticleKo(enemy.name, '이(가)')} 방어 태세를 갖췄다.`);
   } else {
     let raw = Math.max(1, Math.round(enemy.atk * intent.mult));
     if (skill.id === 'roar') raw = Math.max(1, Math.round(raw * 0.6)); // 위협포효 — 적 공격 약화

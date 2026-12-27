@@ -500,6 +500,63 @@ button:focus-visible{ outline:3px solid #e28a2b; outline-offset:2px; }
 .sched-stage-note{ width:100%; padding:9px 12px; border-radius:14px; background:linear-gradient(180deg,#fff7de,#ffe6ae); border:2px solid #e6b567; box-shadow:0 3px 0 rgba(195,154,99,.45); font-size:13px; font-weight:900; color:#6b3b14; }
 .result-compare{ padding:8px 10px; border-radius:12px; background:#fff6e2; border:1.5px solid #e2c28f; font-size:10.5px; font-weight:800; color:#5a3a1a; line-height:1.5; text-align:left; word-break:keep-all; }
 .result-compare small{ display:block; margin-top:4px; font-weight:700; color:#8a6a48; font-size:9.5px; line-height:1.45; }
+
+/* ===== v4.10.1 한 화면 고정(100dvh) — 시작/결과 화면 ===== */
+.title-overlay, .result-overlay{
+  position:absolute; inset:0; z-index:30; display:flex; flex-direction:column;
+  align-items:stretch; justify-content:flex-start;
+  padding:0; height:100%; max-height:100dvh; overflow:hidden; box-sizing:border-box;
+}
+.title-inner{
+  width:100%; max-width:420px; margin:0 auto; height:100%; max-height:100dvh;
+  padding:calc(10px + env(safe-area-inset-top, 0px)) 14px 0;
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  gap:6px; overflow:hidden; text-align:center;
+}
+.title-head{ flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
+.title-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; padding:2px 2px 6px;
+}
+.title-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:6px 0 max(10px, env(safe-area-inset-bottom, 10px));
+  background:linear-gradient(180deg, rgba(240,224,194,0), rgba(240,224,194,.96) 26%);
+}
+.title-actions .start-btn{ margin-top:0; }
+.title-actions .title-foot{ margin-top:0; }
+.result-card{
+  width:100%; max-width:372px; margin:auto; max-height:calc(100% - 12px); height:auto;
+  padding:12px 14px 0; display:flex; flex-direction:column; gap:6px; overflow:hidden;
+}
+.result-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; gap:8px; width:100%; padding-bottom:2px;
+}
+.result-actions{
+  flex:0 0 auto; margin-top:4px; gap:7px;
+  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  border-top:1px solid rgba(201,168,119,.35);
+  background:linear-gradient(180deg, rgba(245,231,204,0), rgba(245,231,204,.98) 24%);
+}
+@media (max-height:700px){
+  .title-inner{ padding-top:calc(6px + env(safe-area-inset-top, 0px)); gap:4px; }
+  .title-head{ gap:2px; }
+  .brand-chip, .ver-chip{ font-size:10.5px; padding:3px 10px; }
+  .title-faces{ height:46px; } .title-faces img{ width:38px; height:38px; }
+  .title-main{ font-size:36px; }
+  .title-sub{ font-size:11.5px; line-height:1.35; }
+  .stage-card{ padding:5px 3px 4px; } .sc-name{ font-size:14px; } .sc-meta{ font-size:9.5px; }
+  .guide{ padding:6px 9px; gap:4px; } .guide li{ font-size:11px; line-height:1.34; }
+  .start-btn{ height:52px; font-size:20px; }
+  .result-card{ padding-top:8px; padding-left:12px; padding-right:12px; max-height:calc(100% - 8px); gap:4px; }
+  .stamp{ width:60px; height:60px; font-size:36px; }
+  .result-titles h2{ font-size:17px; }
+  #finalScore{ font-size:26px; }
+  .result-stats dd{ font-size:12.5px; }
+  .btn.primary{ height:46px; font-size:16px; } .ra-row .btn{ height:40px; font-size:13px; }
+  .result-scroll{ gap:6px; }
+}
 `;
 
 const GAME_HTML = String.raw`<div id="app">
@@ -565,14 +622,16 @@ const GAME_HTML = String.raw`<div id="app">
   <!-- ===== TITLE OVERLAY ===== -->
   <section id="titleOverlay" class="overlay title-overlay" aria-label="시작 화면">
     <div class="title-inner">
-      <div class="brand-chip">🐾 길냥이 메이커 · 수채화 퍼즐 미니게임</div>
-      <div class="ver-chip"><b>v3</b> 박진감 사운드 · 손맛 강화</div>
-      <div class="title-faces" aria-hidden="true">
-        <img src="assets/minigames/nyangnyang_jjak/tiles/cheese.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/black.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/calico.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/tuxedo.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/white.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/tabby.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/brown.webp" alt="">
+      <div class="title-head">
+        <div class="brand-chip">🐾 길냥이 메이커 · 수채화 퍼즐 미니게임</div>
+        <div class="ver-chip"><b>v3</b> 박진감 사운드 · 손맛 강화</div>
+        <div class="title-faces" aria-hidden="true">
+          <img src="assets/minigames/nyangnyang_jjak/tiles/cheese.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/black.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/calico.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/tuxedo.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/white.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/tabby.webp" alt=""><img src="assets/minigames/nyangnyang_jjak/tiles/brown.webp" alt="">
+        </div>
+        <h1 class="title-main">냥냥짝</h1>
+        <p class="title-sub" id="titleSub">수채화 길냥이·소품 24종 패를 잇는<br>한지 탁자 위 냥냥짝 퍼즐</p>
       </div>
-      <h1 class="title-main">냥냥짝</h1>
-      <p class="title-sub">수채화 길냥이·소품 24종 패를 잇는<br>한지 탁자 위 냥냥짝 퍼즐</p>
-
+      <div class="title-scroll" data-title-scroll="1">
       <div class="stage-select" id="stageSelect" role="radiogroup" aria-label="단계 선택">
         <button class="stage-card sel" type="button" data-stage="0" role="radio" aria-checked="true">
           <span class="sc-no">1단계</span><span class="sc-name">입문</span>
@@ -594,16 +653,19 @@ const GAME_HTML = String.raw`<div id="app">
 
       <ul class="guide">
         <li><span class="g-ic">①</span><span>같은 패 두 장을 <b>선이 2번 이하로 꺾이는 길</b>로 이어 주세요 (바깥 테두리 통로도 OK)</span></li>
-        <li><span class="g-ic">②</span><span>패는 <b>24종</b> — 대부분 <b>딱 2장뿐</b>! 빠르게 이으면 <b>콤보</b>·점수 쑥쑥</span></li>
+        <li><span class="g-ic">②</span><span id="guideTypeLi">패는 <b>24종</b> — 대부분 <b>딱 2장뿐</b>! 빠르게 이으면 <b>콤보</b>·점수 쑥쑥</span></li>
         <li><span class="g-ic">③</span><span>막히면 <b>자동으로 섞여요</b> · 시간 안에 다 지우면 <b>S~F 등급</b> 판정</span></li>
       </ul>
 
       <div id="gradeTableLine" class="title-grade" data-grade-table="1" hidden></div>
-      <button id="startBtn" class="start-btn" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4l12-7.2-12-7.2z"/></svg>
-        게임 시작
-      </button>
-      <p class="title-foot" id="titleFoot">고양이 7품종 + 소품 17종 = 24종 패 · 한 손 터치용 세로 화면</p>
+      </div>
+      <div class="title-actions" data-title-actions="1">
+        <button id="startBtn" class="start-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4l12-7.2-12-7.2z"/></svg>
+          게임 시작
+        </button>
+        <p class="title-foot" id="titleFoot">고양이 7품종 + 소품 17종 = 24종 패 · 한 손 터치용 세로 화면</p>
+      </div>
     </div>
   </section>
 
@@ -624,28 +686,30 @@ const GAME_HTML = String.raw`<div id="app">
   <!-- ===== RESULT OVERLAY ===== -->
   <section id="resultOverlay" class="overlay result-overlay hidden" aria-label="결과">
     <div class="result-card">
-      <div class="result-head">
-        <div class="stamp rank-s" id="rankStamp">S</div>
-        <div class="result-titles">
-          <span class="result-kicker" id="resultKicker">1단계 클리어!</span>
-          <h2 id="rankTitle">전설의 냥냥짝 고양이!</h2>
-          <div class="rank-cond" id="rankCond">남은 시간 40% 이상 · 힌트 1회 이하</div>
+      <div class="result-scroll" data-result-scroll="1">
+        <div class="result-head">
+          <div class="stamp rank-s" id="rankStamp">S</div>
+          <div class="result-titles">
+            <span class="result-kicker" id="resultKicker">1단계 클리어!</span>
+            <h2 id="rankTitle">전설의 냥냥짝 고양이!</h2>
+            <div class="rank-cond" id="rankCond">남은 시간 40% 이상 · 힌트 1회 이하</div>
+          </div>
         </div>
+        <div class="result-score">
+          <span class="rs-cap">총점</span><strong id="finalScore">0</strong>
+          <span class="best-badge hidden" id="newBest">최고 기록 갱신!</span>
+        </div>
+        <dl class="result-stats">
+          <div><dt>남은 시간</dt><dd id="rsTime">0:00</dd></div>
+          <div><dt>최대 콤보</dt><dd id="rsCombo">×1</dd></div>
+          <div><dt>힌트</dt><dd id="rsHint">0회</dd></div>
+          <div><dt>섞기</dt><dd id="rsShuffle">0회</dd></div>
+        </dl>
+        <div class="result-breakdown" id="resultBreakdown">매칭 점수 0 + 시간 보너스 0</div>
+        <p class="result-best" id="resultBest"></p>
+        <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
       </div>
-      <div class="result-score">
-        <span class="rs-cap">총점</span><strong id="finalScore">0</strong>
-        <span class="best-badge hidden" id="newBest">최고 기록 갱신!</span>
-      </div>
-      <dl class="result-stats">
-        <div><dt>남은 시간</dt><dd id="rsTime">0:00</dd></div>
-        <div><dt>최대 콤보</dt><dd id="rsCombo">×1</dd></div>
-        <div><dt>힌트</dt><dd id="rsHint">0회</dd></div>
-        <div><dt>섞기</dt><dd id="rsShuffle">0회</dd></div>
-      </dl>
-      <div class="result-breakdown" id="resultBreakdown">매칭 점수 0 + 시간 보너스 0</div>
-      <p class="result-best" id="resultBest"></p>
-      <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
-      <div class="result-actions">
+      <div class="result-actions" data-result-actions="1">
         <button id="confirmBtn" class="btn primary" type="button">✅ 정산하고 돌아가기</button>
         <button id="nextStageBtn" class="btn primary" type="button">다음 단계 ▶</button>
         <div class="ra-row">
@@ -2226,7 +2290,8 @@ export function mount(container, mctx = {}) {
       else { el.textContent = '미도전'; el.classList.add('none'); }
     }
     const b = best[String(STAGES[S.stageIndex].no)];
-    titleFoot.textContent = b ? ('선택한 단계 최고 기록 · ' + b.rank + '등급 · ' + b.score.toLocaleString('ko-KR') + '점') : '고양이 7품종 + 소품 17종 = 24종 패 · 한 손 터치용 세로 화면';
+    const footDefault = SCHEDULE_MODE ? '스케줄 동네 인사 칸 = 1단계 16종 패 고정 · 연습 1~3단계 최대 24종' : '고양이 7품종 + 소품 17종 = 24종 패 · 한 손 터치용 세로 화면';
+    titleFoot.textContent = b ? ('선택한 단계 최고 기록 · ' + b.rank + '등급 · ' + b.score.toLocaleString('ko-KR') + '점') : footDefault;
   }
 
 
@@ -2281,6 +2346,11 @@ export function mount(container, mctx = {}) {
       if (SCHEDULE_MODE) {
         stageSelect.classList.add('hidden');
         if (schedStageNote) schedStageNote.classList.remove('hidden');
+        // v4.10.1 — 스케줄(1단계 16종 고정)와 연습(최대 24종) 표기 혼선 정리
+        try {
+          const ts = $('titleSub'); if (ts) ts.innerHTML = '1단계 16종 패를 잇는<br>한지 탁자 위 냥냥짝 퍼즐 (연습 1~3단계 최대 24종)';
+          const gl = $('guideTypeLi'); if (gl) gl.innerHTML = '패는 <b>16종</b>(연습 1~3단계 최대 24종) — 대부분 <b>딱 2장뿐</b>! 빠르게 이으면 <b>콤보</b>·점수 쑥쑥';
+        } catch (e) { /* 무시 */ }
         confirmBtn.textContent = '✅ 정산하고 돌아가기';
         confirmBtn.classList.remove('hidden');
         nextStageBtn.classList.add('hidden');

@@ -561,6 +561,63 @@ body{
   .hero-frame{width:min(62%, 230px);}
   .title{font-size:38px;}
 }
+
+/* ===== v4.10.1 한 화면 고정(100dvh) — 시작/결과 화면 ===== */
+.start-overlay, .result-overlay{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:stretch; justify-content:flex-start;
+  padding:0; height:100%; max-height:100dvh; overflow:hidden; box-sizing:border-box;
+}
+.start-inner{
+  width:100%; max-width:400px; margin:0 auto; height:100%; max-height:100dvh;
+  padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 0;
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  gap:5px; overflow:hidden;
+}
+.start-head{ flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
+.start-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; padding:2px 2px 6px;
+}
+.start-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;
+  padding:5px 0 max(10px, env(safe-area-inset-bottom, 10px));
+  background:linear-gradient(180deg, rgba(255,247,225,0), rgba(255,247,225,.92) 28%);
+}
+.start-actions .start-btn{ margin-top:0; }
+.start-actions .tiny-note{ margin-top:2px; }
+.result-card{
+  width:100%; max-width:382px; margin:auto; max-height:calc(100% - 12px); height:auto;
+  overflow:hidden; display:flex; flex-direction:column; align-items:stretch;
+  padding:12px 14px 0; gap:5px;
+}
+.result-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding-bottom:2px;
+}
+.result-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px;
+  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  border-top:1px solid rgba(150,110,60,.22);
+  background:linear-gradient(180deg, rgba(255,244,218,0), rgba(255,244,218,.98) 24%);
+}
+.result-actions .big-btn{ margin-top:2px; }
+@media (max-height:700px){
+  .start-inner{ padding-top:calc(4px + env(safe-area-inset-top, 0px)); gap:4px; }
+  .title{ font-size:36px; }
+  .hero-cat{ height:72px; }
+  .hero-frame{ width:min(34%, 132px); }
+  .rule{ font-size:11.5px; padding:3px 10px 4px; }
+  .panel{ padding:5px 8px 6px; }
+  .start-btn{ padding:10px 10px 11px; font-size:21px; }
+  .tiny-note{ font-size:10.5px; }
+  .result-card{ padding-top:8px; gap:3px; }
+  .result-banner{ font-size:22px; }
+  .rank-badge{ width:56px; height:56px; font-size:34px; }
+  .rank-title{ font-size:17px; }
+  .final-score{ font-size:40px; }
+  .result-actions .big-btn{ padding:10px 10px 11px; font-size:19px; }
+}
 `;
 const GAME_HTML = `<div id="app">
   <div id="stage">
@@ -651,8 +708,11 @@ const GAME_HTML = `<div id="app">
     <!-- Start overlay -->
     <div id="startOverlay" class="overlay start-overlay">
       <div class="start-inner">
+        <div class="start-head">
         <div class="hero-frame"><img id="heroCat" alt="" draggable="false"></div>
         <h1 class="title">어미젖 꾹꾹이</h1>
+        </div>
+        <div class="start-scroll" data-start-scroll="1">
 
         <div class="panel rule-panel">
           <div class="rule-row">
@@ -674,14 +734,18 @@ const GAME_HTML = `<div id="app">
           <div id="breedRow" class="breed-row"></div>
         </div>
 
+        </div>
+        <div class="start-actions" data-start-actions="1">
         <button id="startBtn" class="big-btn start-btn" type="button"><span class="play-tri">▶</span> 시작하기</button>
         <div class="tiny-note">30초 한 판 · 꾹꾹이 리듬 → 우유 퐁 → 쪽쪽 마시기</div>
+        </div>
       </div>
     </div>
 
     <!-- Result overlay -->
     <div id="resultOverlay" class="overlay result-overlay hidden">
       <div class="result-card">
+        <div class="result-scroll" data-result-scroll="1">
         <div class="rank-wrap">
           <div id="rankBadge" class="rank-badge">S</div>
           <div class="rank-text">
@@ -704,8 +768,11 @@ const GAME_HTML = `<div id="app">
           <div class="stat stat-good"><span class="stat-cap">GOOD</span><b id="goodCount">0</b></div>
           <div class="stat stat-miss"><span class="stat-cap">MISS</span><b id="missCount">0</b></div>
         </div>
+        </div>
+        <div class="result-actions" data-result-actions="1">
         <button id="confirmBtn" class="big-btn again-btn" type="button">✅ 결과 확인 · 돌아가기</button>
         <div class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
+        </div>
       </div>
     </div>
   </div>

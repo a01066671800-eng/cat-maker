@@ -67,7 +67,7 @@ export const V42_SCHEDULE_GAMES = Object.freeze({
     emoji: '🧩',
     title: '냥냥짝',
     short: '냥냥짝',
-    desc: '같은 패 두 장을 2번 이하로 꺾이는 길로 잇기! 1단계 6×8 · 16종 · 3:00 (수채화 24종 패)',
+    desc: '같은 패 두 장을 2번 이하로 꺾이는 길로 잇기! 1단계 6×8 · 16종 패 (연습 1~3단계 최대 24종) · 3:00',
     module: '../minigames/integrated/nyangnyang_jjak_v410.js',
     legacyKind: 'nyangnyang_jjak',
     choice: false,
@@ -327,9 +327,9 @@ export const V42_CHOICE_EVENTS = Object.freeze({
       short: '물동이에 비친 당당 자세',
       artStem: 'train_06_mirror_pose',
       icon: '🪞',
-      prompt: '물동이에 비친 제 모습을 보고 당당한 자세를 연습해요.',
+      prompt: '물동이에 비친 자기 모습을 보고 당당한 자세를 연습해요.',
       hint: '어떻게 할까요?',
-      stageLines: Object.freeze(['물동이에 비친 제 모습을 살피는 눈치다.', '턱을 들고 등을 곧게— 멋지게 앉는다!', '의젓한 모습! 자신감이 한 스푼 더해진 듯하다!']),
+      stageLines: Object.freeze(['물동이에 비친 자기 모습을 살피는 눈치다.', '턱을 들고 등을 곧게— 멋지게 앉는다!', '의젓한 모습! 자신감이 한 스푼 더해진 듯하다!']),
       bonusGrade: 'S', // v4.9 — 알맞은 선택 S 120%
       options: Object.freeze([
         Object.freeze({ key: 'a', label: '🐾 턱을 들고 등을 곧게 펴서 멋지게 앉는다', correct: true, reply: '물동이에 비친 모습이 의젓해졌어요! 자신감 한 스푼!' }),
@@ -568,19 +568,50 @@ function injectV42Styles() {
   const style = document.createElement('style');
   style.id = 'v42-schedule-game-style';
   style.textContent = `
-    .v42-game-layer { background: #1d1712; }
+    .v42-game-layer { background: #1d1712; height: 100dvh; max-height: 100dvh; overflow: hidden; box-sizing: border-box; }
+    /* v4.10.1 — 시작 직후 그만두기 악용 차단: 확인 모달 (조금 더 하기 / F 60% 정산) */
+    .v42-quit-confirm {
+      position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+      padding: 18px; background: rgba(18, 12, 8, 0.62); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+      box-sizing: border-box;
+    }
+    .v42-quit-confirm[hidden] { display: none !important; }
+    .v42-qc-card {
+      width: 100%; max-width: 330px; border-radius: 22px; padding: 18px 16px 14px;
+      background: linear-gradient(180deg, #fffaf1 0%, #f7e7c9 100%); border: 2px solid #d6b184;
+      box-shadow: 0 18px 42px rgba(20, 12, 4, 0.45); text-align: center; color: #4d3826;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .v42-qc-emoji { font-size: 30px; line-height: 1; }
+    .v42-qc-title { font-size: 17px; font-weight: 900; color: #5a3414; }
+    .v42-qc-text { margin: 0 0 2px; font-size: 12.5px; font-weight: 700; line-height: 1.5; color: #6b4a2a; word-break: keep-all; }
+    .v42-qc-text b { color: #b03a12; font-weight: 900; }
+    .v42-qc-btn {
+      width: 100%; min-height: 48px; border-radius: 15px; border: 2px solid transparent; padding: 10px 12px;
+      font-family: inherit; font-size: 14.5px; font-weight: 900; cursor: pointer; touch-action: manipulation;
+    }
+    .v42-qc-btn.keep { color: #fff; border-color: #fff3d0; background: linear-gradient(#ffb63d, #f07a12 60%, #d85d00); box-shadow: 0 4px 0 #9c4400; }
+    .v42-qc-btn.leave { color: #6b4a2a; border-color: #d2ae7c; background: linear-gradient(#fff4dc, #f3ddb4); box-shadow: 0 3px 0 #b98a55; }
+    .v42-qc-btn:active { transform: translateY(2px); box-shadow: none; }
     .v42-game-top {
       display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
       padding: calc(6px + env(safe-area-inset-top)) 12px 6px;
       color: #f2e5d3; font-size: 12px; background: #1d1712;
     }
-    .v42-game-top .v42-g-name { font-weight: 800; font-size: 12.5px; }
-    .v42-game-top .v42-g-step { color: #bda98d; font-size: 11px; }
+    .v42-game-top .v42-g-name { font-weight: 800; font-size: 12.5px; white-space: nowrap; flex: 0 0 auto; }
+    .v42-game-top .v42-g-step { color: #bda98d; font-size: 11px; min-width: 0; }
     .v42-game-top .v42-g-quit {
       margin-left: auto; border: 1px solid rgba(255, 240, 220, 0.35);
       background: rgba(30, 22, 16, 0.6); color: #f2e5d3; border-radius: 999px;
       padding: 6px 12px; font-family: inherit; font-size: 11.5px; font-weight: 800;
-      cursor: pointer; touch-action: manipulation;
+      cursor: pointer; touch-action: manipulation; white-space: nowrap; flex: 0 0 auto;
+    }
+    /* v4.10.1 — 360px 폭에서도 상단 바가 두 줄로 찢어지지 않게 */
+    @media (max-width: 380px) {
+      .v42-game-top { gap: 6px; padding-left: 8px; padding-right: 8px; }
+      .v42-game-top .v42-g-name { font-size: 11.5px; }
+      .v42-game-top .v42-g-step { font-size: 9.5px; line-height: 1.2; }
+      .v42-game-top .v42-g-quit { padding: 5px 9px; font-size: 11px; }
     }
     .v42-game-frame {
       flex: 1 1 auto; min-height: 0; display: flex; justify-content: center;
@@ -705,7 +736,73 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       try { window.CM.audio.setScene('playful'); } catch (err) { /* 무시 */ }
     }
 
+    // v4.10.1 — 시작 직후 그만두기(F 60%) 악용 차단 트래킹: 타이틀을 지나 실제 플레이 시간·의미 있는 조작 수를 잰다
+    const EARLY_QUIT_MAX_MS = 15000;
+    const EARLY_QUIT_MIN_ACTIONS = 3;
+    let activeSince = 0;
+    let activeAccumMs = 0;
+    let actionCount = 0;
+    const gameplayActiveNow = () => {
+      try {
+        const sr = hostEl.shadowRoot;
+        if (!sr) return false;
+        const ov = sr.querySelector('#titleOverlay, #startOverlay');
+        if (!ov) return false;
+        if (ov.classList.contains('hidden')) return true;
+        const cs = window.getComputedStyle ? window.getComputedStyle(ov) : null;
+        return !!(cs && (cs.display === 'none' || cs.visibility === 'hidden'));
+      } catch (err) { return false; }
+    };
+    const tickPlayClock = () => {
+      const now = performance.now();
+      if (gameplayActiveNow()) { if (!activeSince) activeSince = now; }
+      else if (activeSince) { activeAccumMs += now - activeSince; activeSince = 0; }
+    };
+    const playedMsNow = () => { tickPlayClock(); return activeAccumMs + (activeSince ? performance.now() - activeSince : 0); };
+    const playClockTimer = window.setInterval(tickPlayClock, 200);
+    hostEl.addEventListener('pointerdown', () => {
+      tickPlayClock();
+      if (activeSince) actionCount += 1;
+    }, true);
+    let quitConfirmEl = null;
+    const closeQuitConfirm = () => {
+      if (quitConfirmEl) { try { quitConfirmEl.remove(); } catch (err) { /* 무시 */ } }
+      quitConfirmEl = null;
+    };
+    const finishQuit = (early) => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(playClockTimer);
+      closeQuitConfirm();
+      cleanup();
+      if (early) {
+        shell.toast('바로 그만두어 F 60%로 정산돼요.', 2200);
+        resolve({ cancelled: true, earlyQuit: true, kind: gameKey, grade: 'F', rewardPct: 60, rewardMult: 0.6 });
+      } else {
+        shell.toast('놀이를 그만두었어요 — 자동 진행과 같은 보상 70%로 정산돼요.', 2200);
+        resolve({ cancelled: true, kind: gameKey });
+      }
+    };
+    function quit() {
+      if (settled || quitConfirmEl) return;
+      const playedMs = playedMsNow();
+      const early = playedMs < EARLY_QUIT_MAX_MS && actionCount < EARLY_QUIT_MIN_ACTIONS;
+      if (!early) { finishQuit(false); return; }
+      // 시작 직후 그만두기 → 다시 해 보도록 안내하고, 그래도 나가면 F 60%로 정산
+      quitConfirmEl = el('div', { class: 'v42-quit-confirm', role: 'dialog', 'aria-modal': 'true', 'data-v42-quit-confirm': '1' }, [
+        el('div', { class: 'v42-qc-card' }, [
+          el('div', { class: 'v42-qc-emoji', text: '🐾' }),
+          el('div', { class: 'v42-qc-title', text: '아직 시작 직후예요!' }),
+          el('p', { class: 'v42-qc-text', html: '조금만 더 해 보거나, 지금 나가면 <b>F 60%</b>로 정산돼요.<br>충분히 플레이한 뒤 그만두면 자동 70%예요.' }),
+          el('button', { type: 'button', class: 'v42-qc-btn keep', 'data-v42-quit-keep': '1', text: '계속 하기', onclick: () => closeQuitConfirm() }),
+          el('button', { type: 'button', class: 'v42-qc-btn leave', 'data-v42-quit-leave': '1', text: '지금 나가기 · F 60%', onclick: () => finishQuit(true) }),
+        ]),
+      ]);
+      layer.appendChild(quitConfirmEl);
+    }
+
     function cleanup() {
+      try { window.clearInterval(playClockTimer); } catch (err) { /* 무시 */ }
       try {
         if (typeof unmount === 'function') unmount();
         else if (unmount && typeof unmount.unmount === 'function') unmount.unmount();
@@ -715,15 +812,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       try { shell.setScene(shell.audioSceneFor(shell.screen)); } catch (err) { /* 무시 */ }
     }
 
-    function quit() {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      shell.toast('놀이를 그만두었어요 — 자동 진행과 같은 보상 70%로 정산돼요.', 2200);
-      resolve({ cancelled: true, kind: gameKey });
-    }
-
-    import(`${meta.module}?v=410`)
+    import(`${meta.module}?v=4101`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);

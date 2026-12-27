@@ -128,7 +128,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'ach_healing_touch',
     title: '말 없는 위로',
-    description: '아픈 날의 수호자 이벤트를 통해 깊은 유대감를 나눴습니다.',
+    description: '아픈 날의 수호자 이벤트를 통해 깊은 유대감을 나눴습니다.',
     rewardTitle: '마음을 잇는 사람',
     rewardHint: '아지트 특별 애교 대사 해금',
     condition: (s) => hasFlag(s, 'evt_healing_purr'),

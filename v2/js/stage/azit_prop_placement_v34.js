@@ -54,7 +54,7 @@ export const AZIT_PROP_CATALOG = Object.freeze({
     radius: 42,
     upgradeChain: 'bed',
     tier: 3,
-    description: '포근한 크림·살구빛 둥근 극세사 이불 쿠션 — 잠자리 Lv.3. 기분·체력·유대감가 푸근하게 올라가요.',
+    description: '포근한 크림·살구빛 둥근 극세사 이불 쿠션 — 잠자리 Lv.3. 기분·체력·유대감이 푸근하게 올라가요.',
   },
   decor_ceramic_fountain: {
     id: 'decor_ceramic_fountain',

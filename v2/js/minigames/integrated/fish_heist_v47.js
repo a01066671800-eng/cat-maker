@@ -353,6 +353,61 @@ button{font-family:inherit;}
   .title-main{font-size:27px;}
   .title-rule{font-size:15px;}
 }
+
+/* ===== v4.10.1 한 화면 고정(100dvh) — 시작/결과 화면 ===== */
+.title-overlay{
+  justify-content:flex-start; height:100%; max-height:100dvh; overflow:hidden; box-sizing:border-box;
+}
+.title-top{ flex:0 0 auto; padding:calc(18px + env(safe-area-inset-top, 0px)) 14px 0; }
+.title-cta{
+  flex:1 1 auto; min-height:0; display:flex; flex-direction:column; overflow:hidden;
+  padding:0 16px 0; text-align:center;
+}
+.title-cta-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px 0 6px;
+}
+.title-actions{
+  flex:0 0 auto; display:flex; flex-direction:column; align-items:center; width:100%;
+  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  background:linear-gradient(180deg, rgba(18,12,10,0), rgba(18,12,10,.84) 28%);
+}
+.title-actions .start-btn{ margin-top:0; }
+.title-actions .tiny-note{ margin-top:5px; }
+.result-overlay{
+  align-items:stretch; justify-content:stretch; padding:0; height:100%; max-height:100dvh; overflow:hidden; box-sizing:border-box;
+}
+.result-card{
+  margin:auto; max-height:calc(100% - 12px); height:auto; display:flex; flex-direction:column; overflow:hidden;
+  padding:12px 14px 0;
+}
+.result-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  display:flex; flex-direction:column; align-items:center; width:100%; padding-bottom:2px;
+}
+.result-actions{
+  flex:0 0 auto; width:100%; display:flex; flex-direction:column; align-items:center;
+  padding:6px 0 max(12px, env(safe-area-inset-bottom, 12px));
+  border-top:1px solid rgba(150,110,60,.25);
+  background:linear-gradient(180deg, rgba(248,233,204,0), rgba(248,233,204,.98) 24%);
+}
+.result-actions .big-btn{ margin-top:4px; }
+.result-actions .result-row{ width:100%; margin-top:7px; }
+.result-actions .feedback-hint{ margin-top:6px; }
+@media (max-height:700px){
+  .title-top{ padding-top:calc(10px + env(safe-area-inset-top, 0px)); }
+  .title-main{ margin:4px 0 2px; font-size:27px; }
+  .title-cat-row img{ height:80px; }
+  .title-rule{ font-size:15px; }
+  .title-meta{ font-size:11px; }
+  .big-btn{ padding:10px 10px; font-size:17px; margin-top:5px; }
+  .result-card{ padding-top:8px; }
+  .rank-badge{ width:58px; height:58px; flex-basis:58px; font-size:36px; }
+  .rank-title{ font-size:16.5px; }
+  .result-fish{ height:36px; margin:0 0 2px; } .result-fish img{ height:32px; }
+  .stats{ gap:4px; margin:4px 0; } .stat{ padding:4px 6px 3px; } .stat-val{ font-size:14px; }
+  .result-actions .big-btn{ margin-top:2px; }
+}
 `;
 
 const GAME_HTML = `<div id="app">
@@ -426,43 +481,51 @@ const GAME_HTML = `<div id="app">
         <div class="title-sub">한국 전통시장 생선가게 잠입 작전</div>
       </div>
       <div class="title-cta">
-        <div class="title-cat-row"><img id="titleCat" alt="" draggable="false"></div>
-        <div class="title-rule">꾹 눌러 살금살금 · 돌아보기 전 손 떼기!</div>
-        <div class="title-meta">45초 안에 생선 3마리 · 기회 3번</div>
-        <div id="gradeTableLine" class="grade-table-line" data-grade-table="1" hidden></div>
-        <button id="startBtn" class="big-btn start-btn" type="button"><span class="cta-finger" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 40V23.5a2.6 2.6 0 0 1 5.2 0V30l.2-12.8a2.6 2.6 0 0 1 5.2 0V30l.2-8.6a2.6 2.6 0 0 1 5.2 0V32c0 5-3.4 8.6-8.6 8.6h-1.5c-3 0-5.4-1.3-7.2-3.9l-4.3-6.3a2.3 2.3 0 0 1 3.8-2.6L19 30" fill="#fff6e2" stroke="#4a2e16" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span> 서리 시작</button>
-        <div class="tiny-note">등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70%</div>
+        <div class="title-cta-scroll" data-title-scroll="1">
+          <div class="title-cat-row"><img id="titleCat" alt="" draggable="false"></div>
+          <div class="title-rule">꾹 눌러 살금살금 · 돌아보기 전 손 떼기!</div>
+          <div class="title-meta">45초 안에 생선 3마리 · 기회 3번</div>
+          <div id="gradeTableLine" class="grade-table-line" data-grade-table="1" hidden></div>
+        </div>
+        <div class="title-actions" data-title-actions="1">
+          <button id="startBtn" class="big-btn start-btn" type="button"><span class="cta-finger" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M19 40V23.5a2.6 2.6 0 0 1 5.2 0V30l.2-12.8a2.6 2.6 0 0 1 5.2 0V30l.2-8.6a2.6 2.6 0 0 1 5.2 0V32c0 5-3.4 8.6-8.6 8.6h-1.5c-3 0-5.4-1.3-7.2-3.9l-4.3-6.3a2.3 2.3 0 0 1 3.8-2.6L19 30" fill="#fff6e2" stroke="#4a2e16" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span> 서리 시작</button>
+          <div class="tiny-note">등급 보상 · S 120% · A 110% · B 100% · C 90% · D 80% · F 60% · 그만두기=자동 70%</div>
+        </div>
       </div>
     </div>
 
     <!-- 결과 화면 -->
     <div id="resultOverlay" class="result-overlay" aria-hidden="true">
       <div class="result-card">
-        <div class="card-eyebrow">🐟 생선가게 몰래 서리</div>
-        <div class="rank-wrap">
-          <div id="rankBadge" class="rank-badge" data-rank="S">S</div>
-          <div class="rank-text">
-            <div class="rank-cap">이번 판 등급</div>
-            <div id="rankTitle" class="rank-title">전설의 골목 도둑냥!</div>
-            <div id="rankSub" class="rank-sub"></div>
+        <div class="result-scroll" data-result-scroll="1">
+          <div class="card-eyebrow">🐟 생선가게 몰래 서리</div>
+          <div class="rank-wrap">
+            <div id="rankBadge" class="rank-badge" data-rank="S">S</div>
+            <div class="rank-text">
+              <div class="rank-cap">이번 판 등급</div>
+              <div id="rankTitle" class="rank-title">전설의 골목 도둑냥!</div>
+              <div id="rankSub" class="rank-sub"></div>
+            </div>
           </div>
+          <div id="resultFish" class="result-fish"></div>
+          <div class="stats">
+            <div class="stat"><div class="stat-cap">훔친 생선</div><div class="stat-val"><span id="statStolen">0</span> / 3</div></div>
+            <div class="stat"><div class="stat-cap">들킨 횟수</div><div class="stat-val"><span id="statCaught">0</span> 번</div></div>
+            <div class="stat"><div class="stat-cap">남은 시간</div><div class="stat-val"><span id="statTime">0.0</span> 초</div></div>
+            <div class="stat"><div class="stat-cap">완벽한 앞발</div><div class="stat-val"><span id="statPerfect">0</span> 번</div></div>
+          </div>
+          <div id="bestLine" class="best-line"></div>
+          <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
         </div>
-        <div id="resultFish" class="result-fish"></div>
-        <div class="stats">
-          <div class="stat"><div class="stat-cap">훔친 생선</div><div class="stat-val"><span id="statStolen">0</span> / 3</div></div>
-          <div class="stat"><div class="stat-cap">들킨 횟수</div><div class="stat-val"><span id="statCaught">0</span> 번</div></div>
-          <div class="stat"><div class="stat-cap">남은 시간</div><div class="stat-val"><span id="statTime">0.0</span> 초</div></div>
-          <div class="stat"><div class="stat-cap">완벽한 앞발</div><div class="stat-val"><span id="statPerfect">0</span> 번</div></div>
+        <div class="result-actions" data-result-actions="1">
+          <button id="confirmBtn" class="big-btn again-btn" type="button">✅ 정산하고 돌아가기</button>
+          <button id="againBtn" class="big-btn again-btn" type="button" hidden>↻ 한 판 더</button>
+          <div class="result-row">
+            <button id="shareBtn" class="mid-btn" type="button">📸 결과 카드 저장</button>
+            <button id="titleBtn" class="mid-btn ghost" type="button" hidden>처음으로</button>
+          </div>
+          <div id="feedbackHint" class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
         </div>
-        <div id="bestLine" class="best-line"></div>
-        <div id="resultCompare" class="result-compare" data-result-compare="1" hidden></div>
-        <button id="confirmBtn" class="big-btn again-btn" type="button">✅ 정산하고 돌아가기</button>
-        <button id="againBtn" class="big-btn again-btn" type="button" hidden>↻ 한 판 더</button>
-        <div class="result-row">
-          <button id="shareBtn" class="mid-btn" type="button">📸 결과 카드 저장</button>
-          <button id="titleBtn" class="mid-btn ghost" type="button" hidden>처음으로</button>
-        </div>
-        <div id="feedbackHint" class="feedback-hint">직접 플레이 보상은 결과 확인 후 적용됩니다</div>
       </div>
     </div>
   </div>
@@ -519,6 +582,12 @@ const RANKS = {
   D: { seal: 'D', title: '아슬아슬 도망! (80%)', sub: '한 마리 건졌으니 오늘은 이만큼' },
   F: { seal: 'F', title: '들켜서 서둘러 도망… (60%)', sub: '다음엔 꼭! 숨을 죽이고 노려보자' },
 };
+// v4.10.1 — F 등급 원인별 문구 분기: 들킴(caught_out) = '들켜서 서둘러 도망…' · 시간 초과(timeout) = 별도 문구
+const RANK_F_TIMEOUT_V4101 = { seal: 'F', title: '시간 초과! 빈손으로 발길을 돌렸다 (60%)', sub: '다음엔 꼭! 숨을 죽이고 노려보자' };
+function rankInfoV4101(rank, reason) {
+  if (rank === 'F' && reason === 'timeout') return RANK_F_TIMEOUT_V4101;
+  return RANKS[rank] || RANKS.F;
+}
 const RANK_ORDER = { S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
 
 const CAT_POSES = {
@@ -2694,7 +2763,7 @@ function renderResultCompareV47(gradeKey, gradeTitle) {
 
 function fillResult() {
   const r = G.result;
-  const R = RANKS[r.rank];
+  const R = rankInfoV4101(r.rank, r.reason);
   elRankBadge.textContent = R.seal;
   elRankBadge.dataset.rank = r.rank;
   elRankTitle.textContent = R.title;
@@ -2877,7 +2946,7 @@ function confirmResultV47() {
   if (G.mode !== 'result' || __finished) return;
   const r = G.result || { rank: 'F', reason: 'timeout' };
   const rank = r.rank || 'F';
-  const R = RANKS[rank] || RANKS.F;
+  const R = rankInfoV4101(rank, r.reason);
   const okGrade = rank === 'S' || rank === 'A' || rank === 'B';
   const score = Math.max(0, Math.round(G.stolen * 500 + G.timeLeft * 10 + G.perfects * 60 - G.caught * 120));
   finishGame({
@@ -3190,7 +3259,7 @@ const debugApi = {
       ringU: +ringU.toFixed(3),
       grabQ: G.grabQ,
       rank: G.result ? G.result.rank : '',
-      rankTitle: G.result ? RANKS[G.result.rank].title : '',
+      rankTitle: G.result ? rankInfoV4101(G.result.rank, G.result.reason).title : '',
       reason: G.result ? G.result.reason : '',
       bubbles: elBubble.classList.contains('show') ? elBubble.textContent : '',
       bubbleKind: elBubble.classList.contains('show') ? (elBubble.dataset.kind || '') : '',
