@@ -93,7 +93,8 @@ export function computeMetaLegacyBonus(graduatedCats = loadGraduatedCats()) {
     };
   }
 
-  const startCoinsBonus = Math.min(120, count * 15);
+  // v4.11 — 계승 특전 엽전 유입 -20% (마리당 15 → 12 · 최대 120 → 96)
+  const startCoinsBonus = Math.min(96, count * 12);
   const statBonus = Math.min(10, count * 2);
 
   return {
@@ -142,7 +143,8 @@ export function rollSeniorCatVisit(state = {}) {
   const pool = SENIOR_LINES_BY_TONE[senior.tone] || SENIOR_LINES_BY_TONE.cozy;
   const line = pool[Math.floor(Math.random() * pool.length)];
 
-  const coinGift = 10 + Math.min(25, graduates.length * 3);
+  // v4.11 — 선배 고양이 방문 선물 엽전 -20% (10+3n → round(0.8×(10+3n)))
+  const coinGift = Math.round((10 + Math.min(25, graduates.length * 3)) * 0.8);
   const moodGift = 6;
 
   return {

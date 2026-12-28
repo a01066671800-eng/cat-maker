@@ -173,10 +173,10 @@ export const HARVEST_SEASONS_V41 = Object.freeze({
 });
 
 export const HARVEST_REWARDS_V41 = Object.freeze([
-  Object.freeze({ rank: 1, medal: '금상', medalIcon: '🥇', tier: 'gold', coins: 120, fame: 30 }),
-  Object.freeze({ rank: 2, medal: '은상', medalIcon: '🥈', tier: 'silver', coins: 70, fame: 18 }),
-  Object.freeze({ rank: 3, medal: '동상', medalIcon: '🥉', tier: 'bronze', coins: 35, fame: 10 }),
-  Object.freeze({ rank: 4, medal: '참가상', medalIcon: '🎗️', tier: 'participant', coins: 15, fame: 4 }),
+  Object.freeze({ rank: 1, medal: '금상', medalIcon: '🥇', tier: 'gold', coins: 96, fame: 30 }),
+  Object.freeze({ rank: 2, medal: '은상', medalIcon: '🥈', tier: 'silver', coins: 56, fame: 18 }),
+  Object.freeze({ rank: 3, medal: '동상', medalIcon: '🥉', tier: 'bronze', coins: 28, fame: 10 }),
+  Object.freeze({ rank: 4, medal: '참가상', medalIcon: '🎗️', tier: 'participant', coins: 12, fame: 4 }),
 ]);
 
 function clamp(n, a = 0, b = 100) {

@@ -107,7 +107,8 @@ export function evaluateContest(state, season = null, options = {}) {
   const skippedWeek = Boolean(options && (options.skippedWeek || options.skipped || options.lightningSkipped));
   const graded = evaluateContestResultV36({ rawScore: score, skipped: skippedWeek });
   const rank = graded.rankLabel;
-  const rewardCoins = rank === '금상' ? 20 : rank === '은상' ? 12 : rank === '동상' ? 9 : 6;
+  // v4.11 — 계절 품평회 엽전 보상 -20% (20/12/9/6 → 16/10/7/5)
+  const rewardCoins = rank === '금상' ? 16 : rank === '은상' ? 10 : rank === '동상' ? 7 : 5;
   const title = {
     id: `title_contest_${seasonKey}`,
     name: `${contest.title} ${rank}`,

@@ -2,6 +2,9 @@
 // 〈길냥이 메이커 v4.0〉 구역 민원 해결 + 3~4화 연작 스토리 + 장기 상점 목표
 // Vanilla JS ES Module
 
+// v4.11 — 조사 자동 선택(pickParticleKo) 미import ReferenceError 수정
+import { pickParticleKo } from './particles_v49.js';
+
 /* =========================================================================
  * 1. 엽전 상한 해제 및 장기 상점/아지트 목표
  * ========================================================================= */
@@ -176,7 +179,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '할머니가 잠시 자리 비운 사이 도둑까치가 못 오게 좌판 앞을 지켜요.',
     reqStat: 'obedience',
     reqValue: 15,
-    rewardCoins: 24,
+    rewardCoins: 19,
     rewardRep: 8,
     staminaCost: 14,
     moodDelta: -2,
@@ -189,7 +192,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '건어물 창고에 숨은 작은 쥐를 재빠르게 쫓아내 상인들을 도와요.',
     reqStat: 'wild',
     reqValue: 28,
-    rewardCoins: 36,
+    rewardCoins: 29,
     rewardRep: 12,
     staminaCost: 18,
     moodDelta: -4,
@@ -202,7 +205,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '손님들 발밑에 애교를 부려 오늘 특가 고등어 판매를 도와요.',
     reqStat: 'bond',
     reqValue: 35,
-    rewardCoins: 45,
+    rewardCoins: 36,
     rewardRep: 15,
     staminaCost: 15,
     moodDelta: 2,
@@ -217,7 +220,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '의자 옆에 얌전히 앉아 들어오는 손님들에게 눈인사를 건네요.',
     reqStat: 'obedience',
     reqValue: 20,
-    rewardCoins: 26,
+    rewardCoins: 21,
     rewardRep: 9,
     staminaCost: 12,
     moodDelta: 1,
@@ -230,7 +233,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '민지 언니가 떨어뜨린 앞치마 배지를 구석구석 냄새로 찾아내요.',
     reqStat: 'curiosity',
     reqValue: 25,
-    rewardCoins: 34,
+    rewardCoins: 27,
     rewardRep: 12,
     staminaCost: 15,
     moodDelta: -2,
@@ -243,7 +246,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '카페 신메뉴 홍보 사진 옆에서 얌전히 모델 역할을 해내요.',
     reqStat: 'bond',
     reqValue: 40,
-    rewardCoins: 48,
+    rewardCoins: 38,
     rewardRep: 16,
     staminaCost: 16,
     moodDelta: 3,
@@ -258,7 +261,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '집사들이 돌아올 때까지 현관 앞 택배 상자 옆을 든든히 지켜요.',
     reqStat: 'obedience',
     reqValue: 18,
-    rewardCoins: 22,
+    rewardCoins: 18,
     rewardRep: 8,
     staminaCost: 12,
     moodDelta: -1,
@@ -271,7 +274,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '화분 잎을 갉아먹는 벌레와 새들을 쫓아 화단을 지켜요.',
     reqStat: 'curiosity',
     reqValue: 24,
-    rewardCoins: 32,
+    rewardCoins: 26,
     rewardRep: 11,
     staminaCost: 16,
     moodDelta: -3,
@@ -284,7 +287,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '화단 구석에 떨어진 참새를 해치지 않고 어미가 볼 수 있게 지켜줘요.',
     reqStat: 'bond',
     reqValue: 32,
-    rewardCoins: 40,
+    rewardCoins: 32,
     rewardRep: 14,
     staminaCost: 14,
     moodDelta: 4,
@@ -299,7 +302,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '낯선 들개나 침입자가 없는지 담벼락 위를 따라 한 바퀴 돌아요.',
     reqStat: 'wild',
     reqValue: 22,
-    rewardCoins: 28,
+    rewardCoins: 22,
     rewardRep: 10,
     staminaCost: 16,
     moodDelta: -2,
@@ -312,7 +315,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '새로 온 길냥이들의 영역 다툼 사이에서 위엄 있게 질서를 잡아요.',
     reqStat: 'wild',
     reqValue: 38,
-    rewardCoins: 46,
+    rewardCoins: 37,
     rewardRep: 15,
     staminaCost: 20,
     moodDelta: -5,
@@ -325,7 +328,7 @@ export const DISTRICT_REQUESTS_V40 = Object.freeze([
     summary: '뒷골목 대장과 나란히 골목 어귀를 지키며 동네 평화를 지킵니다.',
     reqStat: 'curiosity',
     reqValue: 40,
-    rewardCoins: 54,
+    rewardCoins: 43,
     rewardRep: 18,
     staminaCost: 20,
     moodDelta: -3,
@@ -451,8 +454,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '1화. 첫 만남, 비릿한 경계선',
         body: '생선가게 할머니가 좌판 옆에서 웅크린 고양이에게 구운 고등어 꼬리를 내밀었습니다. "요 녀석, 눈빛이 야무진 게 도둑질은 안 하겠네."',
         choices: [
-          { label: '조심스레 받아먹고 고개 숙이기', reward: { coins: 12, rep: 5, obedience: 3, bond: 3 } },
-          { label: '좌판 주위를 한 바퀴 경계하며 먹기', reward: { coins: 10, rep: 6, wild: 3, curiosity: 2 } },
+          { label: '조심스레 받아먹고 고개 숙이기', reward: { coins: 10, rep: 5, obedience: 3, bond: 3 } },
+          { label: '좌판 주위를 한 바퀴 경계하며 먹기', reward: { coins: 8, rep: 6, wild: 3, curiosity: 2 } },
         ],
       },
       {
@@ -461,8 +464,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '2화. 도둑까치 소동',
         body: '할머니가 주문 전화를 받는 사이, 큰 까치 한 마리가 마른 멸치 바구니로 날아들었습니다!',
         choices: [
-          { label: '낮게 으르렁거리며 펄쩍 뛰어 쫓아내기', reward: { coins: 22, rep: 8, wild: 4, bond: 2 } },
-          { label: '할머니 치맛자락을 톡톡 쳐서 알리기', reward: { coins: 20, rep: 8, obedience: 4, bond: 3 } },
+          { label: '낮게 으르렁거리며 펄쩍 뛰어 쫓아내기', reward: { coins: 18, rep: 8, wild: 4, bond: 2 } },
+          { label: '할머니 치맛자락을 톡톡 쳐서 알리기', reward: { coins: 16, rep: 8, obedience: 4, bond: 3 } },
         ],
       },
       {
@@ -471,8 +474,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '3화. 비 오는 날의 작은 우산',
         body: '갑작스러운 소나기에 할머니가 낡은 파라솔 아래 스티로폼 상자를 깔아주셨습니다. "비 맞으면 감기 걸려. 여기서 쉬다 가."',
         choices: [
-          { label: '무릎 옆에 몸을 동그랗게 말고 꾹꾹이', reward: { coins: 28, rep: 10, bond: 6, mood: 8 } },
-          { label: '빗물 떨어지는 처마 끝을 지키며 파수 보기', reward: { coins: 30, rep: 10, obedience: 4, stamina: 5 } },
+          { label: '무릎 옆에 몸을 동그랗게 말고 꾹꾹이', reward: { coins: 22, rep: 10, bond: 6, mood: 8 } },
+          { label: '빗물 떨어지는 처마 끝을 지키며 파수 보기', reward: { coins: 24, rep: 10, obedience: 4, stamina: 5 } },
         ],
       },
       {
@@ -481,8 +484,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '4화. 생선가게 공식 단골 1호',
         body: '할머니가 작은 나무 팻말에 고양이 그림을 그려 좌판 옆에 세웠습니다. "이 집 지킴이 우리 냥이 전용 자리야!"',
         choices: [
-          { label: '팻말 옆에서 당당하게 야옹 인사하기', reward: { coins: 50, rep: 15, bond: 8, obedience: 5 } },
-          { label: '든든한 골목 파트너로 눈 키스 보내기', reward: { coins: 50, rep: 15, bond: 10, mood: 10 } },
+          { label: '팻말 옆에서 당당하게 야옹 인사하기', reward: { coins: 40, rep: 15, bond: 8, obedience: 5 } },
+          { label: '든든한 골목 파트너로 눈 키스 보내기', reward: { coins: 40, rep: 15, bond: 10, mood: 10 } },
         ],
       },
     ],
@@ -499,8 +502,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '1화. 유리창 너머의 호기심',
         body: '카페 민지 언니가 원두를 가는 소리가 창문 너머로 들립니다. 유리창에 앞발을 대자 민지 언니가 환하게 웃으며 문을 살짝 열었습니다.',
         choices: [
-          { label: '꼬리를 세우고 살랑살랑 안으로 인사', reward: { coins: 12, rep: 5, curiosity: 3, bond: 3 } },
-          { label: '문지방 앞에서 예의 바르게 앉아 기다리기', reward: { coins: 12, rep: 6, obedience: 4 } },
+          { label: '꼬리를 세우고 살랑살랑 안으로 인사', reward: { coins: 10, rep: 5, curiosity: 3, bond: 3 } },
+          { label: '문지방 앞에서 예의 바르게 앉아 기다리기', reward: { coins: 10, rep: 6, obedience: 4 } },
         ],
       },
       {
@@ -509,8 +512,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '2화. 따뜻한 펫밀크 한 잔',
         body: '민지 언니가 락토프리 펫밀크에 하트 거품을 띄워 내밀었습니다. "단골 손님 특별 서비스야!"',
         choices: [
-          { label: '코에 거품 묻히며 맛있게 핥아먹기', reward: { coins: 20, rep: 8, bond: 5, mood: 8 } },
-          { label: '다 먹고 작은 나뭇잎 하나 선물로 물어다 주기', reward: { coins: 25, rep: 9, curiosity: 4, bond: 4 } },
+          { label: '코에 거품 묻히며 맛있게 핥아먹기', reward: { coins: 16, rep: 8, bond: 5, mood: 8 } },
+          { label: '다 먹고 작은 나뭇잎 하나 선물로 물어다 주기', reward: { coins: 20, rep: 9, curiosity: 4, bond: 4 } },
         ],
       },
       {
@@ -519,8 +522,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '3화. 비 오는 주말 손님 응대',
         body: '비 때문에 우울해하던 손님 옆자리에 살며시 올라가 앉자, 손님 표정이 금세 환해졌고 카페 분위기가 살아났습니다.',
         choices: [
-          { label: '손님 손등에 머리를 부드럽게 비비기', reward: { coins: 35, rep: 12, bond: 6, obedience: 3 } },
-          { label: '민지 언니 옆에서 함께 주문 카운터 지키기', reward: { coins: 38, rep: 12, obedience: 5, curiosity: 3 } },
+          { label: '손님 손등에 머리를 부드럽게 비비기', reward: { coins: 28, rep: 12, bond: 6, obedience: 3 } },
+          { label: '민지 언니 옆에서 함께 주문 카운터 지키기', reward: { coins: 30, rep: 12, obedience: 5, curiosity: 3 } },
         ],
       },
       {
@@ -529,8 +532,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '4화. 명예 바리스타 명찰',
         body: '민지 언니가 고양이 얼굴이 그려진 작은 펠트 명찰을 아지트에 선물했습니다. "언제든 놀러 와, 우리 골목 마스코트!"',
         choices: [
-          { label: '그르렁 소리로 화답하며 포즈 잡기', reward: { coins: 55, rep: 15, bond: 9, mood: 12 } },
-          { label: '카페 골목 전체를 도는 기분 좋은 순찰', reward: { coins: 55, rep: 15, curiosity: 6, wild: 4 } },
+          { label: '그르렁 소리로 화답하며 포즈 잡기', reward: { coins: 44, rep: 15, bond: 9, mood: 12 } },
+          { label: '카페 골목 전체를 도는 기분 좋은 순찰', reward: { coins: 44, rep: 15, curiosity: 6, wild: 4 } },
         ],
       },
     ],
@@ -547,8 +550,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '1화. 튤립 구근을 지켜라',
         body: '화단 지기 어르신이 새로 심은 튤립 구근 근처를 낯선 비둘기 떼가 노리고 있습니다.',
         choices: [
-          { label: '흙을 파헤치지 않고 조용히 비둘기만 쫓기', reward: { coins: 15, rep: 6, obedience: 4, curiosity: 2 } },
-          { label: '화단 울타리 위에서 위엄 있게 감시하기', reward: { coins: 15, rep: 6, wild: 3, obedience: 2 } },
+          { label: '흙을 파헤치지 않고 조용히 비둘기만 쫓기', reward: { coins: 12, rep: 6, obedience: 4, curiosity: 2 } },
+          { label: '화단 울타리 위에서 위엄 있게 감시하기', reward: { coins: 12, rep: 6, wild: 3, obedience: 2 } },
         ],
       },
       {
@@ -557,8 +560,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '2화. 택배 기사님과의 호흡',
         body: '어르신의 무거운 화분 택배가 도착했을 때, 문 앞을 막지 않고 옆에서 얌전히 안내해 어르신이 크게 기뻐하셨습니다.',
         choices: [
-          { label: '어르신 발걸음 맞춰 집 앞까지 에스코트', reward: { coins: 26, rep: 10, bond: 5, obedience: 4 } },
-          { label: '빈 택배 박스에 쏙 들어가 재롱 부리기', reward: { coins: 26, rep: 10, curiosity: 5, mood: 8 } },
+          { label: '어르신 발걸음 맞춰 집 앞까지 에스코트', reward: { coins: 21, rep: 10, bond: 5, obedience: 4 } },
+          { label: '빈 택배 박스에 쏙 들어가 재롱 부리기', reward: { coins: 21, rep: 10, curiosity: 5, mood: 8 } },
         ],
       },
       {
@@ -567,8 +570,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '3화. 햇볕 제일 좋은 명당 자리',
         body: '어르신이 화단 한쪽에 고양이 전용 짚 방석을 놓아주셨습니다. "네가 온 뒤로 꽃들이 훨씬 잘 크는구나."',
         choices: [
-          { label: '꽃향기 맡으며 기분 좋게 식빵 굽기', reward: { coins: 45, rep: 14, bond: 8, mood: 12 } },
-          { label: '화단 한 바퀴 돌며 인사 올리기', reward: { coins: 45, rep: 14, curiosity: 5, obedience: 5 } },
+          { label: '꽃향기 맡으며 기분 좋게 식빵 굽기', reward: { coins: 36, rep: 14, bond: 8, mood: 12 } },
+          { label: '화단 한 바퀴 돌며 인사 올리기', reward: { coins: 36, rep: 14, curiosity: 5, obedience: 5 } },
         ],
       },
     ],
@@ -585,8 +588,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '1화. 담벼락 위의 첫 대치',
         body: '커다란 흉터를 가진 뒷골목 대장이 담벼락 위에서 길을 막고 섰습니다. 새로 온 신참이 이 골목 규칙을 알고 다니는지 묻는 눈치입니다.',
         choices: [
-          { label: '눈을 피하지 않고 당당히 맞서기', reward: { coins: 16, rep: 7, wild: 5 } },
-          { label: '천천히 눈을 깜빡이며 예의를 갖추기', reward: { coins: 16, rep: 7, bond: 3, obedience: 3 } },
+          { label: '눈을 피하지 않고 당당히 맞서기', reward: { coins: 13, rep: 7, wild: 5 } },
+          { label: '천천히 눈을 깜빡이며 예의를 갖추기', reward: { coins: 13, rep: 7, bond: 3, obedience: 3 } },
         ],
       },
       {
@@ -595,8 +598,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '2화. 비 오는 밤 합동 경계',
         body: '골목 막다른 곳에 낯선 들개 무리가 기웃거리자, 대장이 고개를 까딱해 합동 작전을 제안합니다.',
         choices: [
-          { label: '높은 지붕에서 소리 내어 시선 끌기', reward: { coins: 28, rep: 10, curiosity: 4, wild: 4 } },
-          { label: '대장 옆에 나란히 서서 기세로 압도하기', reward: { coins: 30, rep: 10, wild: 6 } },
+          { label: '높은 지붕에서 소리 내어 시선 끌기', reward: { coins: 22, rep: 10, curiosity: 4, wild: 4 } },
+          { label: '대장 옆에 나란히 서서 기세로 압도하기', reward: { coins: 24, rep: 10, wild: 6 } },
         ],
       },
       {
@@ -605,8 +608,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '3화. 대장의 숨겨진 상처',
         body: '철조망에 발을 살짝 다친 대장이 구석에서 쉬고 있습니다. 평소라면 경계했을 텐데 오늘은 조용히 바라만 봅니다.',
         choices: [
-          { label: '아껴둔 간식을 슬쩍 밀어주고 물러서기', reward: { coins: 35, rep: 12, bond: 6, curiosity: 2 } },
-          { label: '대신 오늘 밤 골목 순찰을 도맡아 돌기', reward: { coins: 40, rep: 13, wild: 5, stamina: -5 } },
+          { label: '아껴둔 간식을 슬쩍 밀어주고 물러서기', reward: { coins: 28, rep: 12, bond: 6, curiosity: 2 } },
+          { label: '대신 오늘 밤 골목 순찰을 도맡아 돌기', reward: { coins: 32, rep: 13, wild: 5, stamina: -5 } },
         ],
       },
       {
@@ -615,8 +618,8 @@ export const SERIAL_STORIES_V40 = Object.freeze([
         title: '4화. 달빛 골목 공동 수호자',
         body: '대장이 담벼락 가장 높은 자리를 내어주며, 이제 이 구역의 절반은 파트너에게 양보하는 눈치입니다.',
         choices: [
-          { label: '달빛 아래 힘차게 야옹 포효하기', reward: { coins: 60, rep: 18, wild: 8, bond: 6 } },
-          { label: '앞으로의 동네 평화를 조용히 다짐하기', reward: { coins: 60, rep: 18, bond: 8, curiosity: 6 } },
+          { label: '달빛 아래 힘차게 야옹 포효하기', reward: { coins: 48, rep: 18, wild: 8, bond: 6 } },
+          { label: '앞으로의 동네 평화를 조용히 다짐하기', reward: { coins: 48, rep: 18, bond: 8, curiosity: 6 } },
         ],
       },
     ],

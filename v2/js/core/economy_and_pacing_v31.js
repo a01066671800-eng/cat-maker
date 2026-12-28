@@ -14,6 +14,8 @@
 import { seasonOf } from './store.js';
 // v3.6 — 엽전 보유 상한은 상점 단일 소스(COIN_CAP)와 같은 값이어야 한다
 import { COIN_CAP } from './shop_single_source.js';
+// v4.11 — 아지트 밥·물(bowl) 업그레이드 보유 효과(주간 결산 배부름·청결 회복 보너스) 단일 원본
+import { getAzitUpgradeEffectsV43 } from '../data/azit_upgrade_chains_v43.js';
 
 /* =========================================================================
  * 1. 스케줄별 엽전 수익 테이블
@@ -161,17 +163,21 @@ export function applyWeeklyEconomySettlement(state = {}, slotResults = [], extra
   if ((Number(state.territoryWeeks) || 0) > 0) state.territoryWeeks = Number(state.territoryWeeks) - 1;
 
   // 주간 사료 급여 — 유지비에 포함된 사료로 결산 시 배부름을 회복한다
+  // v4.11 — 아지트 밥·물(bowl) 업그레이드 Lv.2~3 보유 시 배부름·청결 회복량에 보너스가 붙는다
+  const azitFx = getAzitUpgradeEffectsV43(state);
+  const weeklyFeedRecover = ECONOMY_CONFIG.weeklyFeedRecover + (Number(azitFx.weeklyFull) || 0);
+  const weeklyCleanRecover = ECONOMY_CONFIG.weeklyCleanRecover + (Number(azitFx.weeklyClean) || 0);
   let feedRecover = 0;
   if (applyFeed && state.needs && typeof state.needs.full === 'number') {
     const prevFull = state.needs.full;
-    state.needs.full = Math.max(0, Math.min(100, prevFull + ECONOMY_CONFIG.weeklyFeedRecover));
+    state.needs.full = Math.max(0, Math.min(100, prevFull + weeklyFeedRecover));
     feedRecover = state.needs.full - prevFull;
   }
   // 주간 돌봄(단장·위생) — 유지비에 포함된 돌봄으로 청결을 회복한다
   let cleanRecover = 0;
   if (applyFeed && state.needs && typeof state.needs.clean === 'number') {
     const prevClean = state.needs.clean;
-    state.needs.clean = Math.max(0, Math.min(100, prevClean + ECONOMY_CONFIG.weeklyCleanRecover));
+    state.needs.clean = Math.max(0, Math.min(100, prevClean + weeklyCleanRecover));
     cleanRecover = state.needs.clean - prevClean;
   }
 
@@ -185,6 +191,9 @@ export function applyWeeklyEconomySettlement(state = {}, slotResults = [], extra
     capCut,
     feedRecover,
     cleanRecover,
+    feedRecoverBase: weeklyFeedRecover,
+    cleanRecoverBase: weeklyCleanRecover,
+    azitBonus: { weeklyFull: Number(azitFx.weeklyFull) || 0, weeklyClean: Number(azitFx.weeklyClean) || 0 },
     foodUsed,
     upkeep,
   };

@@ -73,7 +73,7 @@ export const NPC_REPLY_LETTERS = [
       '꼬마야, 네가 물어다 준 솔방울을 처마 평상 화분 옆에 두었더니 평상 끝까지 숲 내음이 가득하구나. 추운 날엔 언제든 평상 밑 따뜻한 방석으로 들어오렴.',
     rewards: {
       bond: 30,
-      coins: 40,
+      coins: 32,
       propId: 'prop_check_cushion',
       titleId: 'title_grandma_darling',
       titleName: '처마 평상의 작은 손님',
@@ -90,7 +90,7 @@ export const NPC_REPLY_LETTERS = [
       '야, 이 녀석아! 이렇게 예쁜 조개껍질은 어디서 났냐? 가게 카운터 어항 옆에 딱 올려뒀다. 오늘 저녁엔 특별히 잔뼈 없는 고등어 자투리 챙겨 줄게!',
     rewards: {
       bond: 30,
-      coins: 55,
+      coins: 44,
       propId: null,
       titleId: 'title_fish_vip',
       titleName: '어시장 명예 단골',
@@ -107,7 +107,7 @@ export const NPC_REPLY_LETTERS = [
       '야옹아, 네가 주고 간 네잎클로버를 내 명찰 뒤에 끼워 뒀어. 덕분에 오늘 야간 손님들도 다들 친절하고 시간도 금방 가더라. 고마워, 내일도 간식 줄게!',
     rewards: {
       bond: 25,
-      coins: 50,
+      coins: 40,
       propId: 'prop_mood_lamp',
       titleId: 'title_midnight_clover',
       titleName: '새벽 편의점의 행운부적',
@@ -124,7 +124,7 @@ export const NPC_REPLY_LETTERS = [
       '씩씩한 친구야, 네가 가져다준 들꽃을 작은 유리병에 꽂아 진료실 선반에 두었단다. 아픈 동물 친구들도 꽃을 보며 조금씩 기운을 내는 것 같아. 항상 건강하길!',
     rewards: {
       bond: 30,
-      coins: 45,
+      coins: 36,
       propId: 'prop_cat_grass',
       titleId: 'title_vet_helper',
       titleName: '진료실의 치유 요정',
@@ -141,7 +141,7 @@ export const NPC_REPLY_LETTERS = [
       '야옹아 대박! 우리가 제일 아끼던 구슬이랑 똑같은 색깔이야! 우리 비밀 아지트 보물상자에 잘 넣어 뒀어. 내일 학교 끝나고 또 놀자!',
     rewards: {
       bond: 35,
-      coins: 35,
+      coins: 28,
       propId: 'prop_2tier_tower',
       titleId: 'title_kids_captain',
       titleName: '골목 비밀기지 대장',
@@ -158,7 +158,7 @@ export const NPC_REPLY_LETTERS = [
       '고운 발걸음의 손님아, 네가 놓고 간 단풍잎을 말려 다관 덮개 위에 띄워 두었단다. 찻잔에 스민 은은한 빛깔처럼 네 하루도 늘 따뜻하고 고요하기를.',
     rewards: {
       bond: 30,
-      coins: 60,
+      coins: 48,
       propId: 'prop_brass_windchime',
       titleId: 'title_teahouse_muse',
       titleName: '다실의 풍류 고양이',
@@ -175,7 +175,7 @@ export const NPC_REPLY_LETTERS = [
       '바다 친구야, 햇빛에 비춰 보니 꼭 에메랄드빛 파도 같구나. 등대 전망대 난간에 올려두었으니, 밤바다가 어두워도 길을 잃지 말고 언제든 놀러 오렴.',
     rewards: {
       bond: 35,
-      coins: 65,
+      coins: 52,
       propId: 'prop_waterwheel_fountain',
       titleId: 'title_lighthouse_companion',
       titleName: '등대지기의 별빛 친구',

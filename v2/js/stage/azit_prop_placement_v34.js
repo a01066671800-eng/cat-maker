@@ -7,6 +7,9 @@
 //  · 배치/해제(켜기/끄기)된 placedProps만 azit_stage.js 바닥에 렌더링
 //  · 고양이 크기 2배 확장 (CAT_SCALE: 0.80 → 1.60) · 큰 고양이를 가리지 않는 슬롯(PROP_SLOTS)
 
+// v4.11 — 조사 자동 선택(pickParticleKo) 미import ReferenceError 수정(소품 구매 토스트)
+import { pickParticleKo } from '../core/particles_v49.js';
+
 export const BASE_CAT_SCALE = 0.80;
 export const CAT_SCALE = 1.60; // 기존 0.80 대비 2배 — 아기·꼬마냥·청소년냥·어른냥 모두 큼직하게
 

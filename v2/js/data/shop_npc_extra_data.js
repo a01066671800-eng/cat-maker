@@ -22,7 +22,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 2,
     statDelta: { wild: 5, stamina: 5 },
     moodDelta: 12,
-    description: "처마보다 한 뼘 높이에서 골목을 내려다보기 좋은 튼튼한 편백나무 쉼터. (놀이터 Lv.2)"
+    description: "처마보다 한 뼘 높이에서 골목을 내려다보기 좋은 튼튼한 편백나무 쉼터. (놀이터 Lv.2) · 구매 즉시 야생 +5 · 체력 +5 · 기분 +12 · 보유 효과: 직접 성공(S·A·B) 성장 보너스 +1"
   },
   {
     id: "decor_knitted_rug",
@@ -33,7 +33,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 2,
     statDelta: { obedience: 4, stamina: 6 },
     moodDelta: 8,
-    description: "골목 할머니 스타일의 포근한 털실 방석. 낮잠 효율이 올라간다. (잠자리 Lv.2)"
+    description: "골목 할머니 스타일의 포근한 털실 방석. 낮잠 효율이 올라간다. (잠자리 Lv.2) · 구매 즉시 순응 +4 · 체력 +6 · 기분 +8 · 보유 효과: 휴식/산책 체력 회복 +3 · 주간 시작 기분 +2"
   },
   {
     id: "decor_ceramic_fountain",
@@ -44,7 +44,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 2,
     statDelta: { curiosity: 4, stamina: 8 },
     moodDelta: 10,
-    description: "맑은 물이 졸졸 흘러 호기심과 수분 섭취를 동시에 채워 주는 그릇. (밥·물 Lv.2)"
+    description: "맑은 물이 졸졸 흘러 호기심과 수분 섭취를 동시에 채워 주는 그릇. (밥·물 Lv.2) · 구매 즉시 호기심 +4 · 체력 +8 · 기분 +10 · 보유 효과: 주간 결산 배부름 회복 +6 · 청결 회복 +4"
   }, 
   // --- v4.3 아지트 3단계 업그레이드 Lv.3 신상 소품 3종 (새 수채화 투명 WebP) ---
   {
@@ -56,7 +56,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 3,
     statDelta: { bond: 10, stamina: 12 },
     moodDelta: 20,
-    description: "포근한 크림·살구빛 둥근 극세사 이불 쿠션. 잠자리 Lv.3 — 기분·체력·유대감이 푸근하게 올라간다."
+    description: "포근한 크림·살구빛 둥근 극세사 이불 쿠션. (잠자리 Lv.3) · 구매 즉시 유대감 +10 · 체력 +12 · 기분 +20 · 보유 효과: 휴식/산책 체력 회복 +5 · 주간 시작 기분 +4"
   },
   {
     id: "decor_hammock_tower",
@@ -67,7 +67,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 3,
     statDelta: { wild: 9, stamina: 10 },
     moodDelta: 18,
-    description: "원목 3단 캣타워 + 천 해먹 + 스크래처. 놀이터 Lv.3 — 야생·체력·기분이 쑥쑥 올라간다."
+    description: "원목 3단 캣타워 + 천 해먹 + 스크래처. (놀이터 Lv.3) · 구매 즉시 야생 +9 · 체력 +10 · 기분 +18 · 보유 효과: 직접 성공(S·A·B) 성장 보너스 +2"
   },
   {
     id: "decor_spring_fountain",
@@ -78,7 +78,7 @@ export const SHOP_ITEMS_EXTRA = [
     tier: 3,
     statDelta: { curiosity: 9, stamina: 11 },
     moodDelta: 18,
-    description: "이끼 돌과 도자기 2단 작은 분수 급수기. 밥·물 Lv.3 — 호기심·체력·기분이 솟아난다."
+    description: "이끼 돌과 도자기 2단 작은 분수 급수기. (밥·물 Lv.3) · 구매 즉시 호기심 +9 · 체력 +11 · 기분 +18 · 보유 효과: 주간 결산 배부름 회복 +10 · 청결 회복 +6"
   },
   {
     id: "decor_catgrass_pot",

@@ -865,7 +865,7 @@ export function openAzitDecorModal(
 
     const head = document.createElement('div');
     head.className = 'v43-upgrades-head';
-    head.innerHTML = `<span class="v43-upgrades-title">🏡 아지트 3단계 업그레이드</span><span class="v43-upgrades-sub">Lv.1 → Lv.2 → Lv.3 · Lv.2 보유 시 Lv.3 20% 할인</span>`;
+    head.innerHTML = `<span class="v43-upgrades-title">🏡 아지트 3단계 업그레이드</span><span class="v43-upgrades-sub">Lv.1 → Lv.2 → Lv.3 · Lv.2 보유 시 Lv.3 20% 할인 · Lv.2~3 보유 효과는 사슬별 최고 단계 1개 적용</span>`;
     bodyEl.appendChild(head);
     for (const chain of AZIT_UPGRADE_CHAINS_V43) {
       bodyEl.appendChild(buildChainCard(chain));

@@ -285,7 +285,7 @@ export const STAGE_GOALS = Object.freeze({
       minRivalWins: 1,
     },
     reward: {
-      coins: 120,
+      coins: 96,
       title: '골목의 기대주',
       titleId: 'title_goal_adolescent_34',
       stats: { bond: 15, mood: 15 },
@@ -302,7 +302,7 @@ export const STAGE_GOALS = Object.freeze({
       minRivalWins: 2,
     },
     reward: {
-      coins: 250,
+      coins: 200,
       title: '동네를 제패한 묘생',
       titleId: 'title_goal_adult_52',
       stats: { bond: 25, mood: 20 },
@@ -322,8 +322,8 @@ export const RIVAL_TRIALS = Object.freeze([
     targetValue: 110,
     secondaryStat: 'stamina',
     secondaryMin: 40,
-    winReward: { coins: 80, stats: { wild: 18, bond: 10 }, titleBadge: '지붕 질주자', titleId: 'title_trial_w20_alley_dash' },
-    loseReward: { coins: 25, stats: { wild: 6, mood: -5 } },
+    winReward: { coins: 64, stats: { wild: 18, bond: 10 }, titleBadge: '지붕 질주자', titleId: 'title_trial_w20_alley_dash' },
+    loseReward: { coins: 20, stats: { wild: 6, mood: -5 } },
   },
   {
     id: 'trial_w28_market_charm',
@@ -335,8 +335,8 @@ export const RIVAL_TRIALS = Object.freeze([
     targetValue: 145,
     secondaryStat: 'bond',
     secondaryMin: 120,
-    winReward: { coins: 110, stats: { obed: 18, bond: 15 }, titleBadge: '시장터 인기스타', titleId: 'title_trial_w28_market_charm' },
-    loseReward: { coins: 35, stats: { obed: 6, mood: -5 } },
+    winReward: { coins: 88, stats: { obed: 18, bond: 15 }, titleBadge: '시장터 인기스타', titleId: 'title_trial_w28_market_charm' },
+    loseReward: { coins: 28, stats: { obed: 6, mood: -5 } },
   },
   {
     id: 'trial_w38_night_patrol',
@@ -348,8 +348,8 @@ export const RIVAL_TRIALS = Object.freeze([
     targetValue: 220,
     secondaryStat: 'wild',
     secondaryMin: 190,
-    winReward: { coins: 150, stats: { curious: 22, wild: 12 }, titleBadge: '밤골목 파수꾼', titleId: 'title_trial_w38_night_patrol' },
-    loseReward: { coins: 45, stats: { curious: 8, mood: -6 } },
+    winReward: { coins: 120, stats: { curious: 22, wild: 12 }, titleBadge: '밤골목 파수꾼', titleId: 'title_trial_w38_night_patrol' },
+    loseReward: { coins: 36, stats: { curious: 8, mood: -6 } },
   },
   {
     id: 'trial_w48_grand_crown',
@@ -361,8 +361,8 @@ export const RIVAL_TRIALS = Object.freeze([
     targetValue: 280,
     secondaryStat: 'health',
     secondaryMin: 60,
-    winReward: { coins: 220, stats: { bond: 25, mood: 20 }, titleBadge: '동네의 전설', titleId: 'title_trial_w48_grand_crown' },
-    loseReward: { coins: 60, stats: { bond: 10, mood: -8 } },
+    winReward: { coins: 176, stats: { bond: 25, mood: 20 }, titleBadge: '동네의 전설', titleId: 'title_trial_w48_grand_crown' },
+    loseReward: { coins: 48, stats: { bond: 10, mood: -8 } },
   },
 ]);
 
@@ -374,7 +374,7 @@ export const SPECIAL_WEEKLY_QUESTS = Object.freeze([
     title: '생선가게 아저씨의 쥐잡기 부탁',
     requiredSlot: 'hunt',
     requiredCount: 2,
-    reward: { coins: 65, stats: { wild: 10, bond: 6 } },
+    reward: { coins: 52, stats: { wild: 10, bond: 6 } },
   },
   {
     id: 'quest_alley_map',
@@ -382,7 +382,7 @@ export const SPECIAL_WEEKLY_QUESTS = Object.freeze([
     title: '새로 온 길냥이에게 골목 안내하기',
     requiredSlot: 'patrol',
     requiredCount: 2,
-    reward: { coins: 60, stats: { curious: 12, obed: 5 } },
+    reward: { coins: 48, stats: { curious: 12, obed: 5 } },
   },
   {
     id: 'quest_bakery_guardian',
@@ -390,7 +390,7 @@ export const SPECIAL_WEEKLY_QUESTS = Object.freeze([
     title: '빵집 앞 야간 경비 특별 의뢰',
     requiredSlot: 'part_time',
     requiredCount: 2,
-    reward: { coins: 95, stats: { obed: 14, bond: 10 } },
+    reward: { coins: 76, stats: { obed: 14, bond: 10 } },
   },
   {
     id: 'quest_winter_shelter',
@@ -398,7 +398,7 @@ export const SPECIAL_WEEKLY_QUESTS = Object.freeze([
     title: '한파 대비 쉼터 순찰 및 돌봄',
     requiredSlot: 'care',
     requiredCount: 1,
-    reward: { coins: 85, stats: { bond: 16, mood: 12 } },
+    reward: { coins: 68, stats: { bond: 16, mood: 12 } },
   },
 ]);
 

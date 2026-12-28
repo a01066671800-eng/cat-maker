@@ -52,6 +52,8 @@ import {
 } from '../core/reward_grades_v49.js';
 // v4.6 — 상한(500) 초과분 → 앨범 조각 (편성 시트·실행창·실제 지급 단일 계산)
 import { capOverflowShardsV46, slotAlbumShardPreviewV46 } from '../core/album_shards_v46.js';
+// v4.11 — 직접 성공(S·A·B) 보너스 단일 원본 (등급표·비교 줄·예고·상한 초과분 모두 같은 함수)
+import { directSuccessStatBonusV411 } from '../core/pm_balance_v31.js';
 
 const STYLE_ID = 'v3-schedule-style';
 
@@ -247,11 +249,14 @@ function _previewGrowth(activity, slotIndex, state) {
 function statPreviewParts(activity, slotIndex, state, pct = REWARD_PCT_V49.B) {
   const g = _previewGrowth(activity, slotIndex, state);
   const parts = [];
+  // v4.11 — 직접 성공(S·A·B) 보너스: 핵심 스탯에 추가 (자동 70%·C·D·F 는 없음)
+  const directBonus = directSuccessStatBonusV411(state, activity.id, pct);
   for (const [k, v] of Object.entries(g.statDelta)) {
     if (!v) continue;
     if (k === 'stamina') continue; // v3.3 — 체력은 ACTIVITY_LIFE_DELTAS 로 표시
     let n = Math.round(Number(v) || 0);
     if (pct !== 100 && n > 0) n = scaleRewardDeltaV49(n, pct);
+    if (n > 0 && directBonus.amount > 0 && directBonus.stat === k) n += directBonus.amount;
     if (n > 0) {
       // v4.1.1 — 상한(500·체력 100)에 닿은 능력치는 증가 예고를 숨긴다 (남은 만큼만)
       const cap = capOfStatV411(k);
@@ -347,10 +352,13 @@ export function buildGradeTableParts(activity, slotIndex, state, rng = null) {
   const rngUse = typeof rng === 'function' ? rng : scheduleSlotRngV46(state, slotIndex);
   const fmt = (g, pct) => {
     const parts = [];
+    // v4.11 — 직접 성공(S·A·B) 보너스: 핵심 스탯에 추가 (자동 70%·C·D·F 는 없음)
+    const directBonus = directSuccessStatBonusV411(state, activity.id, pct);
     for (const [k, v] of Object.entries(g.statDelta || {})) {
       if (k === 'stamina' || !v) continue;
       let n = Math.round(Number(v) || 0);
       if (pct !== 100 && n > 0) n = scaleRewardDeltaV49(n, pct);
+      if (n > 0 && directBonus.amount > 0 && directBonus.stat === k) n += directBonus.amount;
       // v4.10.1 — 상한(500)에 닿은 능력치는 남은 만큼만 (예고=실제 지급 일치 · 냥냥짝 B -1 불일치 수정)
       if (n > 0) {
         const cap = capOfStatV411(k);
@@ -390,6 +398,11 @@ export function buildGradeTableLine(activity, slotIndex, state, rng = null) {
  *  · 실제 applyScheduleSlot 과 같은 순서(scaleRewardDeltaV49 → 상한 클램프)라 상한 근처에서도 오차 0. */
 function compareTotalsFromRawV46(rawGrowth, state, pct = REWARD_PCT_V49.S) {
   const p = clampPctV49(pct);
+  // v4.11 — 직접 성공(S·A·B) 보너스: B 100% / S 120% / 직접 pct% 합계에 핵심 스탯 보너스를 더한다 (자동 70% 제외)
+  const activityId = (rawGrowth && (rawGrowth.activityId || (rawGrowth.activity && rawGrowth.activity.id))) || null;
+  const bonusB = directSuccessStatBonusV411(state, activityId, REWARD_PCT_V49.B);
+  const bonusS = directSuccessStatBonusV411(state, activityId, REWARD_PCT_V49.S);
+  const bonusD = directSuccessStatBonusV411(state, activityId, p);
   let auto = 0;
   let b = 0;
   let s = 0;
@@ -404,9 +417,9 @@ function compareTotalsFromRawV46(rawGrowth, state, pct = REWARD_PCT_V49.S) {
     const remaining = finite ? Math.max(0, cap - cur) : Infinity;
     const clamp = (x) => (finite ? Math.min(x, remaining) : x);
     auto += clamp(scaleRewardDeltaV49(n, AUTO_PCT_V49));
-    b += clamp(scaleRewardDeltaV49(n, REWARD_PCT_V49.B));
-    s += clamp(scaleRewardDeltaV49(n, REWARD_PCT_V49.S));
-    direct += clamp(scaleRewardDeltaV49(n, p));
+    b += clamp(scaleRewardDeltaV49(n, REWARD_PCT_V49.B) + (bonusB.stat === k ? bonusB.amount : 0));
+    s += clamp(scaleRewardDeltaV49(n, REWARD_PCT_V49.S) + (bonusS.stat === k ? bonusS.amount : 0));
+    direct += clamp(scaleRewardDeltaV49(n, p) + (bonusD.stat === k ? bonusD.amount : 0));
   }
   const coins = Math.round(Number(rawGrowth && rawGrowth.coinGain) || 0);
   if (coins > 0) {
@@ -444,7 +457,7 @@ export function buildSlotPreviewV46(activity, slotIndex, state, { directPct = RE
   if (coins) rewards.coins = coins;
   const pct = folded ? AUTO_PCT_V49 : clampPctV49(directPct);
   const totals = compareTotalsFromRawV46(rawGrowth, state, pct);
-  const overflow = slotAlbumShardPreviewV46(rawStats, state, pct);
+  const overflow = slotAlbumShardPreviewV46(rawStats, state, pct, directSuccessStatBonusV411(state, activity.id, pct));
   const text = formatRewardCompareText(totals, { choice, folded, stopSlot, shards: overflow, choiceGrade });
   return { rawGrowth, rewards, totals, overflow, text, pct };
 }
@@ -620,7 +633,7 @@ export function openScheduleModal(shell) {
     // 3칸 슬롯
     const list = el('div', { class: 'v3-slot-list' });
     // v4.6 — 앞 칸 반영을 누적한 그림자 상태로 각 칸 예고를 계산 (상한 근처에서도 편성 시트 = 실행창 = 실제)
-    const previewShadow = { week: s.week, stats: { ...(s.stats || {}) }, coins: s.coins };
+    const previewShadow = { week: s.week, stats: { ...(s.stats || {}) }, coins: s.coins, ownedProps: Array.isArray(s.ownedProps) ? s.ownedProps.slice() : [] };
     info.plan.forEach((p) => {
       const a = p.activity;
       // v4.2 — 활동별 핵심 놀이/상황 선택 메타 (17종 랜덤 미니게임 해금 표기 제거)
@@ -914,7 +927,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
   const runnerSlots = [];
   const seasonNow = STAGE_SEASON_ALLEY_BG[e.seasonId] ? e.seasonId : 'spring';
   // v4.6 — 앞 칸 반영을 누적한 그림자 상태(편성 시트 예고와 같은 규칙)
-  const previewShadow = { week: st.week, stats: { ...(st.stats || {}) }, coins: st.coins };
+  const previewShadow = { week: st.week, stats: { ...(st.stats || {}) }, coins: st.coins, ownedProps: Array.isArray(st.ownedProps) ? st.ownedProps.slice() : [] };
   // v4.5 — 이번 주 3칸 중 대화형 2택 상황 선택은 1칸만(가장 앞선 choice 칸). 재개(startIndex>0)해도 같은 기준
   const stopIdx = weeklyChoiceStopIndexV45(info.slots);
   for (let i = startIndex; i < total; i += 1) {
@@ -1017,7 +1030,7 @@ export async function startScheduleExecution(shell, { startIndex = 0 } = {}) {
     const comparePct = isChoiceFolded ? AUTO_PCT_V49 : rewardPctV49(compareGrade);
     const compareTotals = compareTotalsFromRawV46(preview, previewShadow, comparePct);
     // v4.9 — 상한(500) 초과분 → 앨범 조각 (자동 70% / 직접 comparePct% 투트랙)
-    const overflowShards = slotAlbumShardPreviewV46(preview.statDelta || {}, previewShadow, comparePct);
+    const overflowShards = slotAlbumShardPreviewV46(preview.statDelta || {}, previewShadow, comparePct, directSuccessStatBonusV411(previewShadow, activity.id, comparePct));
     const compareText = formatRewardCompareText(compareTotals, { choice: isChoiceSlot, folded: isChoiceFolded, stopSlot: stopIdx + 1, shards: overflowShards, choiceGrade: isChoiceSlot ? compareGrade : null });
     runnerSlots.push({
       id: activity.id,

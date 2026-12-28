@@ -16,12 +16,12 @@ export const NG_PLUS_PERKS = [
   {
     id: 'ngp_starter_coin',
     title: '골목의 비상금',
-    description: '새 회차 시작 시 초기 엽전 +200 (보유 상한 9999엽전까지 채워 지급).',
+    description: '새 회차 시작 시 초기 엽전 +160 (보유 상한 9999엽전까지 채워 지급).',
     conditionText: '엔딩 1회 이상 클리어',
     isUnlocked: (meta = {}) => (meta.totalClears ?? 0) >= 1,
     apply: (initialState) => {
       initialState.coin = (initialState.coin ?? 0) + 20;
-      initialState.gold = (initialState.gold ?? 0) + 200;
+      initialState.gold = (initialState.gold ?? 0) + 160;
     },
   },
   {

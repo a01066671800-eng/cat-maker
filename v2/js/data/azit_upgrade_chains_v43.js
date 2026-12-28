@@ -12,6 +12,60 @@ import { SHOP_ITEMS_EXTRA } from './shop_npc_extra_data.js';
 
 export const UPGRADE_DISCOUNT_V43 = 0.2;
 
+/* =========================================================================
+ * v4.11 — 아지트 Lv.2~3 업그레이드 보유 효과 (단일 원본)
+ *  · 사슬(잠자리·놀이터·밥·물)마다 '최고 보유 단계 1개' 효과만 적용된다 (중첩 없음).
+ *  · 🛏️ 잠자리(bed)   : 휴식/산책 슬롯 체력 회복 +N · 주간 시작 기분 +N
+ *  · 🪜 놀이터(tower) : 직접 성공(S·A·B) 성장 보너스 +N (직접 플레이 핵심 스탯에 추가)
+ *  · 🥣 밥·물(bowl)   : 주간 결산 배부름 회복 +N · 청결 회복 +N
+ *  · 상점·아지트 설명(shop_npc_extra_data)과 실제 적용 수치가 이 표 하나를 기준으로 일치한다.
+ * ========================================================================= */
+export const AZIT_TIER_BUFFS_V43 = Object.freeze({
+  // 🛏️ 잠자리
+  decor_knitted_rug: Object.freeze({ restStamina: 3, weeklyMood: 2 }),
+  decor_cloud_blanket: Object.freeze({ restStamina: 5, weeklyMood: 4 }),
+  // 🪜 놀이터
+  decor_cat_tower_mini: Object.freeze({ directBonus: 1 }),
+  decor_hammock_tower: Object.freeze({ directBonus: 2 }),
+  // 🥣 밥·물
+  decor_ceramic_fountain: Object.freeze({ weeklyFull: 6, weeklyClean: 4 }),
+  decor_spring_fountain: Object.freeze({ weeklyFull: 10, weeklyClean: 6 }),
+});
+
+/** 보유 중인 Lv.2~3 업그레이드 효과 합계 — 사슬별 최고 보유 단계 1개만 반영 */
+export function getAzitUpgradeEffectsV43(state = {}) {
+  const out = {
+    restStamina: 0,
+    weeklyMood: 0,
+    directBonus: 0,
+    weeklyFull: 0,
+    weeklyClean: 0,
+    tiers: { bed: 0, tower: 0, bowl: 0 },
+    applied: {},
+  };
+  for (const chain of AZIT_UPGRADE_CHAINS_V43) {
+    let bestTier = 0;
+    let bestId = null;
+    for (const t of chain.tiers) {
+      if (t.tier <= 1 || !t.id) continue;
+      if (isUpgradeTierOwned(state, t.id) && t.tier > bestTier) {
+        bestTier = t.tier;
+        bestId = t.id;
+      }
+    }
+    out.tiers[chain.id] = bestTier;
+    const buff = bestId ? AZIT_TIER_BUFFS_V43[bestId] || null : null;
+    if (!buff) continue;
+    out.restStamina += Number(buff.restStamina) || 0;
+    out.weeklyMood += Number(buff.weeklyMood) || 0;
+    out.directBonus += Number(buff.directBonus) || 0;
+    out.weeklyFull += Number(buff.weeklyFull) || 0;
+    out.weeklyClean += Number(buff.weeklyClean) || 0;
+    out.applied[chain.id] = { tier: bestTier, id: bestId, ...buff };
+  }
+  return out;
+}
+
 const SHOP_BY_ID = Object.fromEntries(SHOP_ITEMS_EXTRA.map((it) => [it.id, it]));
 
 function shopTier(id, tier, fallback) {

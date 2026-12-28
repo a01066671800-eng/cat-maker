@@ -13,9 +13,9 @@ function uniquePush(arr, v) {
 function applyToV2State(perkId, state) {
   switch (perkId) {
     case 'ngp_starter_coin': {
-      // 모듈: coin +20, gold +200 → v2 화폐는 엽전(coins) 하나이고 보유 상한은 COIN_CAP(150)
+      // 모듈: coin +20, gold +200 → v2 화폐는 엽전(coins) 하나 · v4.11 — 특전 엽전 +200 → +160 (-20%)
       const before = Number(state.coins) || 0;
-      state.coins = Math.min(COIN_CAP, before + 200);
+      state.coins = Math.min(COIN_CAP, before + 160);
       return `엽전 +${Math.max(0, state.coins - before)} (상한 ${COIN_CAP})`;
     }
     case 'ngp_special_prop': {

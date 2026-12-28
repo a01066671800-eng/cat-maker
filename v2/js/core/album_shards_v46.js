@@ -24,7 +24,7 @@ export function ensureAlbumShardStateV46(state = {}) {
  * @param {object} state 상태(현재 능력치)
  * @param {number} pct 100(B) · 120(S) · 110(A) · 90(C) · 80(D) · 60(F) · 70(자동)
  */
-export function capOverflowShardsV46(rawRewards = {}, state = {}, pct = 100) {
+export function capOverflowShardsV46(rawRewards = {}, state = {}, pct = 100, bonus = null) {
   const p = clampPctV49(pct);
   let shards = 0;
   for (const [k, v] of Object.entries(rawRewards || {})) {
@@ -34,18 +34,20 @@ export function capOverflowShardsV46(rawRewards = {}, state = {}, pct = 100) {
     const cap = capOfStatV411(k);
     if (!Number.isFinite(cap)) continue;
     const cur = currentOfStatV411(state, k);
-    const requested = scaleRewardDeltaV49(n, p);
+    // v4.11 — 직접 성공 보너스(bonus)까지 포함한 실제 요청량 기준으로 상한 초과분을 계산 (예고=실제)
+    const bonusAmt = bonus && bonus.stat === k ? Number(bonus.amount) || 0 : 0;
+    const requested = scaleRewardDeltaV49(n, p) + bonusAmt;
     const remaining = Math.max(0, cap - cur);
     if (requested > remaining) shards += requested - remaining;
   }
   return shards;
 }
 
-/** 같은 칸의 자동 100% / 직접(알맞은 선택) % 상한 초과분 → 앨범 조각 예상 */
-export function slotAlbumShardPreviewV46(rawRewards = {}, state = {}, pct = REWARD_PCT_V49.S) {
+/** 같은 칸의 자동 70% / 직접(알맞은 선택) % 상한 초과분 → 앨범 조각 예상 */
+export function slotAlbumShardPreviewV46(rawRewards = {}, state = {}, pct = REWARD_PCT_V49.S, bonus = null) {
   return {
     auto: capOverflowShardsV46(rawRewards, state, 70),
-    direct: capOverflowShardsV46(rawRewards, state, pct),
+    direct: capOverflowShardsV46(rawRewards, state, pct, bonus),
   };
 }
 

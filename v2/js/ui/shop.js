@@ -367,6 +367,16 @@ export function openShop(shell) {
         actRow.appendChild(el('div', { class: 'v43-shop-tier-act', 'data-tier': String(t.tier), 'data-shop-id': item.id }, [buyBtn, tryBtn]));
       }
       card.appendChild(actRow);
+      // v4.11 — 상점 카드에도 다음 구매 단계(최고 단계면 최종 단계) 소품 설명 — 구매 즉시·보유 효과 실수치를 상점에서 바로 확인
+      {
+        const descTier = prog.nextTier ? chain.tiers.find((x) => x.tier === prog.nextTier) : chain.tiers[chain.tiers.length - 1];
+        const descItem = descTier && descTier.id ? byId[descTier.id] : null;
+        if (descItem) {
+          card.appendChild(
+            el('div', { class: 'v43-shop-desc', 'data-shop-desc': descItem.id, text: descItem.desc || descItem.description || '' })
+          );
+        }
+      }
       host.appendChild(card);
     }
   }

@@ -83,12 +83,12 @@ export const MUSA_COURSES_V41 = Object.freeze([
     desc: '아지트 앞 골목을 따라 이웃 고양이들을 만나는 첫 영역 확장. 보물상자와 숨은 상인이 반겨 줍니다.',
     tileNames: ['골목 어귀', '담장 아래 발자국', '이웃의 궤짝', '행상 수레', '길냥이 점박이', '빨래 줄 아래', '수줍은 아기냥', '골목 대장 도토리', '골목 끝 햇살'],
     wilds: [
-      { id: 'alley_w1', name: '점박이 길냥이', sprite: 'calico', pose: 'angry', type: 'wild', hp: 32, atk: 7, intents: ['attack', 'feint'], reward: { coins: 8 } },
-      { id: 'alley_w2', name: '수줍은 아기냥', sprite: 'cheese', pose: 'hunt', type: 'curious', hp: 38, atk: 8, intents: ['feint', 'attack', 'guard'], reward: { coins: 10 } },
+      { id: 'alley_w1', name: '점박이 길냥이', sprite: 'calico', pose: 'angry', type: 'wild', hp: 32, atk: 7, intents: ['attack', 'feint'], reward: { coins: 6 } },
+      { id: 'alley_w2', name: '수줍은 아기냥', sprite: 'cheese', pose: 'hunt', type: 'curious', hp: 38, atk: 8, intents: ['feint', 'attack', 'guard'], reward: { coins: 8 } },
     ],
     boss: {
       id: 'alley_boss', name: '골목 대장 도토리', sprite: 'tuxedo', pose: 'angry', type: 'obedient', hp: 56, atk: 10,
-      intents: ['guard', 'attack', 'heavy'], reward: { coins: 35, fame: 12 },
+      intents: ['guard', 'attack', 'heavy'], reward: { coins: 28, fame: 12 },
     },
   },
   {
@@ -101,12 +101,12 @@ export const MUSA_COURSES_V41 = Object.freeze([
     desc: '생선 가게와 야시장 골목 사이, 진한 냄새가 따라오는 활기찬 영역 확장 코스.',
     tileNames: ['시장 입구', '생선 상자 사이', '버려진 장바구니', '고양이 밥집 주인', '생선 도둑 고등어', '비닐 하우스 그늘', '턱시도 행상', '시장 통 행상 대장', '시장 끝 야시장'],
     wilds: [
-      { id: 'market_w1', name: '생선 도둑 고등어', sprite: 'tabby', pose: 'hunt', type: 'curious', hp: 44, atk: 10, intents: ['attack', 'feint', 'guard'], reward: { coins: 11 } },
-      { id: 'market_w2', name: '턱시도 행상', sprite: 'tuxedo', pose: 'angry', type: 'obedient', hp: 50, atk: 11, intents: ['guard', 'attack', 'feint'], reward: { coins: 13 } },
+      { id: 'market_w1', name: '생선 도둑 고등어', sprite: 'tabby', pose: 'hunt', type: 'curious', hp: 44, atk: 10, intents: ['attack', 'feint', 'guard'], reward: { coins: 9 } },
+      { id: 'market_w2', name: '턱시도 행상', sprite: 'tuxedo', pose: 'angry', type: 'obedient', hp: 50, atk: 11, intents: ['guard', 'attack', 'feint'], reward: { coins: 10 } },
     ],
     boss: {
       id: 'market_boss', name: '시장 통 행상 대장', sprite: 'brown', pose: 'angry', type: 'wild', hp: 70, atk: 13,
-      intents: ['attack', 'guard', 'heavy'], reward: { coins: 50, fame: 16 },
+      intents: ['attack', 'guard', 'heavy'], reward: { coins: 40, fame: 16 },
     },
   },
   {
@@ -119,12 +119,12 @@ export const MUSA_COURSES_V41 = Object.freeze([
     desc: '벚나무와 풀숲이 이어진 공원 깊은 길을 누비는 영역 확장. 숲속 고양이들이 조용히 지켜봅니다.',
     tileNames: ['공원 정문', '풀숲 오솔길', '나무 밑 도토리 궤짝', '숲속 행상', '숲속 까망이', '연못가 돌다리', '하얀 민들레', '공원 벚나무 수호냥', '숲 끝 전망대'],
     wilds: [
-      { id: 'park_w1', name: '숲속 까망이', sprite: 'black', pose: 'hunt', type: 'wild', hp: 54, atk: 12, intents: ['feint', 'attack', 'heavy'], reward: { coins: 14 } },
-      { id: 'park_w2', name: '하얀 민들레', sprite: 'white', pose: 'happy', type: 'obedient', hp: 58, atk: 13, intents: ['guard', 'attack', 'feint'], reward: { coins: 16 } },
+      { id: 'park_w1', name: '숲속 까망이', sprite: 'black', pose: 'hunt', type: 'wild', hp: 54, atk: 12, intents: ['feint', 'attack', 'heavy'], reward: { coins: 11 } },
+      { id: 'park_w2', name: '하얀 민들레', sprite: 'white', pose: 'happy', type: 'obedient', hp: 58, atk: 13, intents: ['guard', 'attack', 'feint'], reward: { coins: 13 } },
     ],
     boss: {
       id: 'park_boss', name: '공원 벚나무 수호냥', sprite: 'calico', pose: 'jump', type: 'curious', hp: 84, atk: 15,
-      intents: ['guard', 'feint', 'heavy'], reward: { coins: 65, fame: 20 },
+      intents: ['guard', 'feint', 'heavy'], reward: { coins: 52, fame: 20 },
     },
   },
   {
@@ -137,12 +137,12 @@ export const MUSA_COURSES_V41 = Object.freeze([
     desc: '기와지붕과 담벼락을 타고 오르는 달빛 능선 영역 확장. 동네에서 가장 용맹한 고양이들이 모입니다.',
     tileNames: ['골목 지붕 오르막', '기와 위 발자국', '처마 끝 궤짝', '달빛 행상', '기와 위 고양이', '굴뚝 옆 은신처', '달빛 검은냥', '지붕 능선의 왕', '능선 끝 보름달'],
     wilds: [
-      { id: 'roof_w1', name: '기와 위 고양이', sprite: 'tabby', pose: 'jump', type: 'curious', hp: 64, atk: 14, intents: ['feint', 'heavy', 'attack'], reward: { coins: 17 } },
-      { id: 'roof_w2', name: '달빛 검은냥', sprite: 'black', pose: 'angry', type: 'wild', hp: 70, atk: 15, intents: ['attack', 'feint', 'heavy'], reward: { coins: 19 } },
+      { id: 'roof_w1', name: '기와 위 고양이', sprite: 'tabby', pose: 'jump', type: 'curious', hp: 64, atk: 14, intents: ['feint', 'heavy', 'attack'], reward: { coins: 14 } },
+      { id: 'roof_w2', name: '달빛 검은냥', sprite: 'black', pose: 'angry', type: 'wild', hp: 70, atk: 15, intents: ['attack', 'feint', 'heavy'], reward: { coins: 15 } },
     ],
     boss: {
       id: 'roof_boss', name: '지붕 능선의 왕', sprite: 'white', pose: 'angry', type: 'wild', hp: 98, atk: 17,
-      intents: ['guard', 'heavy', 'attack'], reward: { coins: 90, fame: 28 },
+      intents: ['guard', 'heavy', 'attack'], reward: { coins: 72, fame: 28 },
     },
   },
 ]);

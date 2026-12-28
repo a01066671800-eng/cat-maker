@@ -129,7 +129,9 @@ import {
   getStagePaceScale,
   rememberLastWeekSchedule,
 } from './pm_schedule_loop.js';
-import { clearLastWeekScheduleMemory, boostRewardDelta } from './pm_balance_v31.js';
+import { clearLastWeekScheduleMemory, boostRewardDelta, directSuccessStatBonusV411 } from './pm_balance_v31.js';
+// v4.11 — 아지트 Lv.2~3 업그레이드 보유 효과 (잠자리 휴식 회복·주간 시작 기분 · 밥·물 결산 회복)
+import { getAzitUpgradeEffectsV43 } from '../data/azit_upgrade_chains_v43.js';
 // v4.9 — 보상 배율 단일 테이블/함수 (S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · 자동 70)
 import { REWARD_PCT_V49, AUTO_PCT_V49, gradeKeyV49, rewardPctV49, clampPctV49, scaleRewardDeltaV49 } from './reward_grades_v49.js';
 import { pickParticleKo } from './particles_v49.js';
@@ -1065,6 +1067,8 @@ export class Engine extends GameLoopStateMachine {
         weeklyRepBonus += Number(gdef.weeklyRepBonus) || 0;
         weeklyMoodBonus += Number(gdef.weeklyMoodBonus) || 0;
       }
+      // v4.11 — 아지트 잠자리(bed) 업그레이드 Lv.2~3 최고 보유 단계의 주간 시작 기분 보너스
+      weeklyMoodBonus += Number(getAzitUpgradeEffectsV43(s).weeklyMood) || 0;
       if (weeklyMoodBonus) s.mood = clamp(Number(s.mood || 0) + weeklyMoodBonus, 0, 100);
       if (weeklyRepBonus) {
         ensureDistrictState(s);
@@ -1987,6 +1991,9 @@ export class Engine extends GameLoopStateMachine {
       stamina += Number(g.recoveryBonus) || 0;
       mood += Number(g.moodBonus) || 0;
     }
+    // v4.11 — 아지트 잠자리(bed) 업그레이드 Lv.2~3 최고 보유 단계의 휴식 체력 회복 보너스
+    const azitFx = getAzitUpgradeEffectsV43(this.state);
+    stamina += Number(azitFx.restStamina) || 0;
     return { stamina: Math.min(30, stamina), mood: Math.min(25, mood) };
   }
 
@@ -2062,6 +2069,13 @@ export class Engine extends GameLoopStateMachine {
     // v4.9 — 양수 성장·엽전에만 배율(음수 트레이드오프는 100% 유지) · 100% 초과는 최소 +1 보정
     for (const k of Object.keys(g.statDelta || {})) {
       if (Number(g.statDelta[k]) > 0) g.statDelta[k] = scaleRewardDeltaV49(g.statDelta[k], pct);
+    }
+    // v4.11 — 직접 성공(S·A·B) 보너스: 핵심 스탯에 +2/+3/+4 (놀이터 업그레이드 보유 시 +1/+2 추가)
+    //  · 등급별 지급표·비교 줄·실제 지급이 모두 directSuccessStatBonusV411 하나를 쓴다 (오차 0)
+    const directBonus = directSuccessStatBonusV411(s, actId, pct);
+    if (directBonus.stat && directBonus.amount > 0) {
+      const curBonusStat = Number(g.statDelta[directBonus.stat] || 0);
+      g.statDelta[directBonus.stat] = (curBonusStat > 0 ? curBonusStat : 0) + directBonus.amount;
     }
     if (Number(g.coinGain) > 0) g.coinGain = scaleRewardDeltaV49(g.coinGain, pct);
     g.rewardRatio = Number((pct / 100).toFixed(2));
@@ -2143,6 +2157,7 @@ export class Engine extends GameLoopStateMachine {
       lifeDelta: { ...lifeDelta, raw: lifeRes.delta },
       // v4.0 — 컨디션 위기감 · v4.9 보상 퍼센트(단일 테이블) · 아지트 목표 휴식 보너스
       directPlayBoost: Number((pct / 100).toFixed(2)),
+      directSuccessBonus: directBonus.stat && directBonus.amount > 0 ? { stat: directBonus.stat, amount: directBonus.amount, base: directBonus.base, azit: directBonus.azit } : null,
       restGoalBonus: restGoalBonus || null,
       tension: tensionResult ? tensionResult.tension : evaluateConditionTension(s),
       troubleOccurred: !!(tensionResult && tensionResult.troubleOccurred),

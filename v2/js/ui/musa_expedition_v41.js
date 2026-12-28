@@ -33,7 +33,7 @@ const GRID_PATH = [
 ];
 
 const SMALL_COIN_MIN = 1;
-const SMALL_COIN_MAX = 4;
+const SMALL_COIN_MAX = 3;
 
 function sfx(fn, ...args) {
   try {
@@ -298,7 +298,7 @@ export function openMusaExpedition(shell, options = {}) {
         session.resolved.add(tile.index);
         const roll = rng();
         if (roll < 0.4) {
-          const c = randInt(6, 14);
+          const c = randInt(5, 11);
           session.coins += c;
           session.loot.push(`🪙 ${c}`);
           session.pending = { type: 'chest', icon: '🪙', title: '보물상자 열림!', text: `엽전 ${c}개를 발견했어요.`, chips: [`엽전 +${c}`] };
@@ -360,7 +360,7 @@ export function openMusaExpedition(shell, options = {}) {
         session.resolved.add(tile.index);
         session.completed = true;
         session.over = true;
-        const bonusCoins = 10;
+        const bonusCoins = 8;
         const bonusFame = 5;
         session.coins += bonusCoins;
         session.fame += bonusFame;

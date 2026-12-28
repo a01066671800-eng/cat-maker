@@ -15,6 +15,8 @@
 //     - rememberLastWeekSchedule / restoreLastWeekSchedule / applySchedulePreset / mountPresetAndMemoryBar
 
 import { rollScheduleCoins } from './economy_and_pacing_v31.js';
+// v4.11 — 아지트 놀이터(tower) 업그레이드 보유 효과(직접 성공 성장 보너스) 단일 원본
+import { getAzitUpgradeEffectsV43 } from '../data/azit_upgrade_chains_v43.js';
 // v4.9 — 보상 배율 단일 테이블/함수 (S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · auto 70)
 import {
   BABY_SKIP_WEIGHT,
@@ -59,6 +61,51 @@ export const PACE_SCALE_BY_STAGE = Object.freeze({
   adolescent: 0.44, // 17~34주
   adult: 0.48, // 35~52주
 });
+
+/** v4.11 — 직접 성공(S·A·B) 보너스 — 자동 70% 대비 체감 격차 보장 (활동 핵심 스탯에 추가)
+ *  · 배율 곡선(S 120 · A 110 · B 100 · C 90 · D 80 · F 60 · 자동 70)은 그대로 두고,
+ *    직접 성공 등급(S·A·B)에만 핵심 스탯 보너스(+2/+3/+4)를 더한다.
+ *  · 놀이터(tower) Lv.2~3 보유 시 +1/+2 를 더한다 (아지트 업그레이드 효과 단일 원본).
+ *  · 예고(등급표)·비교 줄·실제 지급(applyScheduleSlot)이 모두 이 함수 하나를 쓴다 (오차 0).
+ *  · 자동(70%)·C·D·F 등급과 음수 트레이드오프는 그대로 — 부록 보너스 없음. */
+export const DIRECT_SUCCESS_BONUS_V411 = Object.freeze({ S: 4, A: 3, B: 2 });
+
+/** 활동id → 직접 성공 보너스를 받는 핵심 스탯 */
+export const ACTIVITY_CORE_STAT_V411 = Object.freeze({
+  hunt_forage: 'wild',
+  fish_heist: 'curiosity',
+  patrol_clash: 'wild',
+  train_groom: 'obedience',
+  social_parttime: 'bond',
+  rest_walk: 'bond',
+});
+
+/** pct(100/110/120) → 직접 성공 등급(S/A/B) 키. 그 외(70·90·80·60)는 null */
+function directSuccessGradeOfPctV411(pct) {
+  const p = Math.round(Number(pct));
+  if (p === 120) return 'S';
+  if (p === 110) return 'A';
+  if (p === 100) return 'B';
+  return null;
+}
+
+/**
+ * 직접 성공 보너스 계산 (단일 원본) — { stat, amount, grade, base, azit }
+ *  · pct 가 S/A/B(120/110/100)가 아니면 amount 0
+ */
+export function directSuccessStatBonusV411(state, activityId, pct) {
+  const grade = directSuccessGradeOfPctV411(pct);
+  const stat = ACTIVITY_CORE_STAT_V411[activityId] || null;
+  if (!grade || !stat) return { stat: null, amount: 0, grade, base: 0, azit: 0 };
+  const base = DIRECT_SUCCESS_BONUS_V411[grade];
+  let azit = 0;
+  try {
+    azit = Number(getAzitUpgradeEffectsV43(state || {}).directBonus) || 0;
+  } catch (_) {
+    azit = 0;
+  }
+  return { stat, amount: base + azit, grade, base, azit };
+}
 
 /**
  * 5대 활동 시소 트레이드오프 — v2_rebuild 실제 스탯 키(obedience·wild·curiosity·bond·stamina)로 매핑
@@ -426,6 +473,9 @@ export default {
   LIGHTNING_SKIP_RATIO,
   DIRECT_PLAY_MIN_RATIO,
   DIRECT_PLAY_MAX_RATIO,
+  DIRECT_SUCCESS_BONUS_V411,
+  ACTIVITY_CORE_STAT_V411,
+  directSuccessStatBonusV411,
   GRADE_REWARD_RATIO,
   PACE_SCALE_BY_STAGE,
   BALANCE_ACTIVITIES_V31,

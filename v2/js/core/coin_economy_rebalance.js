@@ -9,10 +9,10 @@
 
 export const COIN_INCOME_TABLE = Object.freeze({
   weeklyBaseAllowance: 4, // v4.1.1 — '골목의 인심' 주 4엽전: 영역 확장·타이틀전을 안 해도 기본 돌봄·주간 스케줄만으로 52주를 버틸 수 있게
-  questCoinScale: 0.5, // v2.5 — 기본 주간 의뢰 엽전 보상 배율
-  extraQuestCoinScale: 0.4, // v2.5 — 확장 주간 의뢰 엽전 보상 배율 (14~26 → 6~10)
-  festivalCoinScale: 0.35, // v2.5 — 계절 축제 효과 엽전 배율
-  exploreCoinScale: 0.5, // v2.5 — 탐험 이벤트·날씨·동반 산책 엽전 배율
+  questCoinScale: 0.4, // v4.11 — v2.5 0.5 → 0.4 (주간 의뢰 엽전 유입 -20%)
+  extraQuestCoinScale: 0.32, // v4.11 — v2.5 0.4 → 0.32 (확장 주간 의뢰 엽전 유입 -20%)
+  festivalCoinScale: 0.28, // v4.11 — v2.5 0.35 → 0.28 (축제 엽전 유입 -20%)
+  exploreCoinScale: 0.4, // v4.11 — v2.5 0.5 → 0.4 (탐험·날씨·동반 산책 엽전 유입 -20%)
   exploreCoinMin: 2,
   exploreCoinMax: 4,
   minigameCoinScale: 0.06, // v3.1 — 미니게임 엽전 보상 대폭 축소(엽전 수입은 동네인사/알바 중심, 미니게임은 스탯 보상 중심)
