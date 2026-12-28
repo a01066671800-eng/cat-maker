@@ -1735,6 +1735,9 @@ body { display: flex; justify-content: center; }
 .v40-slot-bonus { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 900; color: #a8330c; background: #ffe1a6; border: 1px solid #f0a23a; border-radius: 999px; padding: 0 5px; white-space: nowrap; }
 /* v4.10.3 — R-4: 등급 글자(D/F…)와 배지(✋ 80%) 사이 간격 보장 (앞 공백이 trim 돼도 붙지 않게) */
 .settle-row .d.up .v40-slot-bonus { margin-left: 2px; }
+/* v4.10.3.1 — 결산 등급/배지 셀 한 줄 고정: A ✋ 110% · S ✋ 120% 둘째 줄 줄바꿈 방지 (390·360 가로 넘침 0) */
+.settle-row .d { white-space: nowrap; flex: 0 0 auto; text-align: right; }
+.settle-row .v { min-width: 0; }
 
 /* =========================================================================
  * v4.1 — 🗺️🏆 무사수행 RPG · 수확제 품평회 (v4.2.4: 액세서리 버튼·배지 제거)

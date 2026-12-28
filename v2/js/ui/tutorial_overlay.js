@@ -11,7 +11,9 @@
 export const BABY_WEEK1_STEPS = [
   {
     id: "baby_step_care",
-    targetSelector: ".baby-care-row, [data-baby-progress], [data-tutorial='care']",
+    // v4.10.3.1 — 셀렉터 우선순위: 보이는 아기 돌봄 버튼 줄(.baby-care-row)을 먼저 잡는다
+    //   (DOM 순서상 먼저인 숨겨진 일반 독 .home-care-btn 은 0×0 이라 건너뜀)
+    targetSelector: ".baby-care-row, .baby-care-row .baby-care-btn, [data-baby-progress], [data-tutorial='care']",
     badge: "1 / 3 · 아지트 돌봄",
     title: "아래 돌봄 버튼으로 이번 주를 채워요",
     text: "밥·쓰다듬기·재우기 중 하나를 눌러 이번 주 돌봄을 3번 채워 주세요. 작은 교감이 52주의 기적을 만들어요."
@@ -25,7 +27,8 @@ export const BABY_WEEK1_STEPS = [
   },
   {
     id: "baby_step_week5",
-    targetSelector: "[data-baby-next], [data-baby-road], .baby-phase-hud-line",
+    // v4.10.3.1 — 셀렉터 우선순위: 로드맵 HUD 전체([data-baby-road])를 먼저 잡는다
+    targetSelector: "[data-baby-road], .baby-phase-hud-line, [data-baby-next], [data-baby-road-week]",
     badge: "3 / 3 · 5주차 예고",
     title: "5주차에 본격 육성이 시작돼요",
     text: "1~4주는 아기 시절이에요. 5주차 졸업과 함께 3칸 스케줄과 동네 활동이 열려요."
@@ -121,10 +124,62 @@ export function startTutorialOverlay(options = {}) {
   layer.append(dim, spot, bubble);
   container.appendChild(layer);
 
+  // v4.10.3.1 — 실제로 렌더된(0×0 이 아닌) 요소만 타깃으로 인정
+  function isRendered(el) {
+    if (!el || !el.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const cs = window.getComputedStyle(el);
+    return cs.display !== "none" && cs.visibility !== "hidden" && parseFloat(cs.opacity || "1") > 0.01;
+  }
+
+  // 셀렉터 목록은 적힌 순서를 우선순위로 보고, 각 셀렉터 안에서는 첫 번째 '보이는' 요소를 고른다.
+  //   v4.10.3.1 — 1주차 1단계가 숨겨진 일반 독 .home-care-btn(0×0)을 잡던 문제 수정
+  function pickTarget(selector) {
+    if (!selector) return null;
+    const terms = String(selector).split(",").map((s) => s.trim()).filter(Boolean);
+    let firstMatch = null;
+    for (const term of terms) {
+      let els = [];
+      try { els = document.querySelectorAll(term); } catch (err) { els = []; }
+      for (const el of els) {
+        if (!firstMatch) firstMatch = el;
+        if (isRendered(el)) return el;
+      }
+    }
+    return firstMatch;
+  }
+
+  // 하단 도크의 최상단과, 말풍선이 피해야 할 다른 버튼 사각형
+  function collectObstacles(target) {
+    let dockTop = Infinity;
+    for (const dock of document.querySelectorAll(".azit-bottom")) {
+      if (!isRendered(dock)) continue;
+      const dr = dock.getBoundingClientRect();
+      if (dr.top < dockTop) dockTop = dr.top;
+    }
+    const obstacles = [];
+    for (const el of document.querySelectorAll("#screen button, #screen [role='button'], #screen a.btn, #hud button")) {
+      if (layer.contains(el) || !isRendered(el)) continue;
+      if (target && (el === target || el.contains(target) || target.contains(el))) continue;
+      obstacles.push(el.getBoundingClientRect());
+    }
+    return { dockTop: Number.isFinite(dockTop) ? dockTop : null, obstacles };
+  }
+
+  let positionRetry = 0;
+  let positionRaf = null;
+
   function positionStep(step) {
-    const target = step.targetSelector ? document.querySelector(step.targetSelector) : null;
-    if (target) {
-      const rect = target.getBoundingClientRect();
+    if (positionRaf) {
+      cancelAnimationFrame(positionRaf);
+      positionRaf = null;
+    }
+    const target = step.targetSelector ? pickTarget(step.targetSelector) : null;
+    const rect = target ? target.getBoundingClientRect() : null;
+    if (target && rect && rect.width >= 2 && rect.height >= 2) {
+      positionRetry = 0;
+      bubble.style.visibility = "visible";
       dim.style.display = "none";
       spot.style.display = "block";
       spot.style.left = `${rect.left - 6}px`;
@@ -132,20 +187,68 @@ export function startTutorialOverlay(options = {}) {
       spot.style.width = `${rect.width + 12}px`;
       spot.style.height = `${rect.height + 12}px`;
 
-      const bubbleW = Math.min(330, window.innerWidth - 32);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const bubbleW = Math.min(330, vw - 32);
       // v4.10.3 — 말풍선 실제 높이를 재어 하단 버튼(스케줄·동네로 나가기)을 가리지 않는 쪽에 배치
+      // v4.10.3.1 — 도크 안 대상은 도크 전체(교감 도구·스케줄·돌봄·동네) 위쪽 빈 공간에 우선 배치해 다른 도크 버튼과도 겹치지 않게
       const bubbleH = bubble.offsetHeight || 180;
-      const left = Math.max(16, Math.min(window.innerWidth - bubbleW - 16, rect.left + rect.width / 2 - bubbleW / 2));
-      const fitsBelow = rect.bottom + 14 + bubbleH <= window.innerHeight - 10;
-      const fitsAbove = rect.top - 14 - bubbleH >= 10;
-      let top;
-      if (fitsBelow) top = rect.bottom + 14;
-      else if (fitsAbove) top = rect.top - bubbleH - 14;
-      else top = Math.max(10, Math.min(window.innerHeight - bubbleH - 10, rect.top + rect.height / 2 - bubbleH / 2));
+      const left = Math.max(16, Math.min(vw - bubbleW - 16, rect.left + rect.width / 2 - bubbleW / 2));
+      const topBar = document.querySelector(".azit-top");
+      const hudBottom = topBar && isRendered(topBar) ? topBar.getBoundingClientRect().bottom : 0;
+      const { dockTop, obstacles } = collectObstacles(target);
+      const inDock = !!(target.closest && target.closest(".azit-bottom"));
+      const overlapArea = (top) => {
+        let area = 0;
+        const b = { left, right: left + bubbleW, top, bottom: top + bubbleH };
+        for (const o of obstacles) {
+          const w = Math.min(b.right, o.right) - Math.max(b.left, o.left);
+          const h = Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top);
+          if (w > 0.5 && h > 0.5) area += w * h;
+        }
+        return area;
+      };
+      const inViewport = (top) => top >= 8 && top + bubbleH <= vh - 8;
+      const belowHud = (top) => top >= hudBottom + 6;
+      const candidates = [];
+      if (inDock && dockTop != null) candidates.push(dockTop - 10 - bubbleH);
+      candidates.push(rect.bottom + 14);
+      candidates.push(rect.top - 14 - bubbleH);
+      if (dockTop != null) candidates.push(dockTop - 10 - bubbleH);
+      candidates.push(Math.max(8, Math.min(vh - bubbleH - 8, rect.top + rect.height / 2 - bubbleH / 2)));
+
+      let top = null;
+      for (const c of candidates) {
+        if (inViewport(c) && belowHud(c) && overlapArea(c) === 0) { top = c; break; }
+      }
+      if (top == null) {
+        // 겹침 0 후보가 없으면 겹침이 가장 적고 HUD 아래·뷰포트 안인 후보로
+        let best = null;
+        for (const c of candidates) {
+          if (!inViewport(c)) continue;
+          const score = overlapArea(c) + (belowHud(c) ? 0 : 1e6);
+          if (!best || score < best.score) best = { c, score };
+        }
+        const fallback = inDock && dockTop != null ? dockTop - 10 - bubbleH : rect.top - 14 - bubbleH;
+        top = best ? best.c : Math.max(8, Math.min(vh - bubbleH - 8, fallback));
+      }
       bubble.style.left = `${left}px`;
       bubble.style.top = `${top}px`;
       bubble.style.transform = "none";
+    } else if (target && rect && positionRetry < 6) {
+      // 레이아웃 전(0×0)이면 한 프레임 뒤 다시 배치 (좌상단 이탈 방지)
+      positionRetry += 1;
+      bubble.style.visibility = "hidden";
+      dim.style.display = "none";
+      spot.style.display = "none";
+      positionRaf = requestAnimationFrame(() => {
+        positionRaf = null;
+        if (layer.isConnected) positionStep(step);
+      });
+      return;
     } else {
+      positionRetry = 0;
+      bubble.style.visibility = "visible";
       dim.style.display = "block";
       spot.style.display = "none";
       bubble.style.left = "50%";
@@ -155,6 +258,7 @@ export function startTutorialOverlay(options = {}) {
   }
 
   function render() {
+    positionRetry = 0;
     const step = steps[index];
     badgeEl.textContent = step.badge || `${index + 1} / ${steps.length}`;
     titleEl.textContent = step.title;
