@@ -135,10 +135,11 @@ export function openEventSheet(shell, event, npc = null, extras = {}) {
     body.appendChild(artBlock(catCutForEvent(event)));
     body.appendChild(el('div', { class: 'ev-desc', text: polishGameText(event.description || event.text || '') }));
     if (npc) {
+      // v4.10.3 (알밤2호 S-1) — 이름/대사 사이 간격: 공백만 있는 별도 텍스트 노드(' ')는 DOM trim(공백만 있는 노드는 건너뜀)에 지워지지 않는다
       body.appendChild(
         el('div', { class: 'ev-npc' }, [
           el('span', { class: 'glyph', text: npc.glyph || '💬' }),
-          el('div', {}, [el('b', { text: `${npc.name}  ` }), el('span', { text: npc.text })]),
+          el('div', {}, [el('b', { class: 'ev-npc-name', text: `${npc.name}` }), ' ', el('span', { class: 'ev-npc-line', text: npc.text })]),
         ])
       );
     }

@@ -79,6 +79,56 @@ export const BABY_PHASE_UI_CSS = `
   display: inline-flex;
 }
 
+/* v4.10.3 — 1~4주차 아지트 상단 진행 로드맵(1 / 52주 · 아기 1/4주 + 진행 막대 + 다음 해금 예고) */
+.baby-phase-hud-line.baby-road {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: min(100%, 370px);
+  padding: 6px 12px 7px;
+  border-radius: 15px;
+  font-size: 12.5px;
+  white-space: normal;
+}
+[data-baby-phase="true"] .baby-phase-hud-line.baby-road {
+  display: flex;
+}
+.baby-road-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  line-height: 1.2;
+}
+.baby-road-week { font-size: 12.5px; font-weight: 900; color: #5c4433; white-space: nowrap; letter-spacing: -0.02em; }
+.baby-road-dots { display: inline-flex; align-items: center; gap: 3px; }
+.baby-road-dots i {
+  display: block; width: 6px; height: 6px; border-radius: 999px;
+  background: rgba(214, 178, 140, 0.55);
+}
+.baby-road-dots i.on { background: #e0707c; }
+.baby-road-next {
+  font-size: 9.5px; font-weight: 800; color: #9a5320;
+  background: #fde4cf; border: 1px solid #f0c69a; border-radius: 999px;
+  padding: 2px 7px; white-space: nowrap;
+}
+.baby-road-track {
+  height: 4px; border-radius: 999px; overflow: hidden;
+  background: rgba(214, 178, 140, 0.35);
+}
+.baby-road-track > i {
+  display: block; height: 100%; min-width: 6px; border-radius: 999px;
+  background: linear-gradient(90deg, #f0a35a, #e0707c);
+  transition: width .25s ease;
+}
+/* 다음 해금 뱃지가 접히면 안 도도록 360px 대응 */
+@media (max-width: 380px) {
+  .baby-phase-hud-line.baby-road { padding: 5px 9px 6px; gap: 3px; }
+  .baby-road-week { font-size: 12px; }
+  .baby-road-next { font-size: 9px; padding: 2px 6px; }
+}
+
 /* v3.2 — 아지트 홈: 1~4주차에는 상단 수치/상세/조건 배지와 일반 독을 감추고 아기 독만 보여 준다 */
 [data-baby-phase="true"] .azit-hud-toggle,
 [data-baby-phase="true"] .azit-cond-row,
@@ -242,7 +292,15 @@ export function formatBabyHudLine(state = {}) {
   const week = Math.max(1, Number(state.week ?? 1));
   const rawSeason = String(state.season || seasonName(week) || 'spring').toLowerCase();
   const seasonLabel = SEASON_LABELS[rawSeason] || '봄';
-  return `${week}주 · ${seasonLabel} · 아기 시절`;
+  const babyWeek = Math.max(1, Math.min(BABY_PROLOGUE_END_WEEK, week));
+  return `${week} / 52주 · 아기 ${babyWeek}/${BABY_PROLOGUE_END_WEEK}주 · ${seasonLabel}`;
+}
+
+/** v4.10.3 — 1~4주차 다음 해금 예고 한 줄 (1주차엔 2주 눈뜸까지, 2~4주차엔 5주 스케줄·동네 오픈만) */
+export function babyNextUnlockText(week = 1) {
+  const w = Number(week) || 1;
+  if (w <= 1) return '다음 해금 · 2주 눈뜸 → 5주 스케줄·동네 오픈';
+  return '다음 해금 · 5주 스케줄·동네 오픈';
 }
 
 export function applyBabyPhaseUiGuard(state = {}, rootEl = null) {
@@ -264,7 +322,26 @@ export function applyBabyPhaseUiGuard(state = {}, rootEl = null) {
       (rootEl.querySelector && (rootEl.querySelector('.baby-phase-hud-line') || rootEl.querySelector('[data-baby-hud-line]'))) ||
       null;
 
-    if (hudEl) hudEl.textContent = babyMode ? formatBabyHudLine(state) : '';
+    if (hudEl) {
+      if (!babyMode) {
+        hudEl.textContent = '';
+      } else {
+        const roadWeek = hudEl.querySelector ? hudEl.querySelector('[data-baby-road-week]') : null;
+        if (roadWeek) {
+          // v4.10.3 — 구조화된 진행 로드맵(주차 라벨 + 진행 막대 + 단계 점 + 다음 해금 예고) 갱신
+          roadWeek.textContent = formatBabyHudLine(state);
+          const nextEl = hudEl.querySelector('[data-baby-next]');
+          if (nextEl) nextEl.textContent = babyNextUnlockText(week);
+          const fillEl = hudEl.querySelector('.baby-road-track > i');
+          if (fillEl) fillEl.style.width = `${Math.max(2, Math.round((week / 52) * 100))}%`;
+          const dots = hudEl.querySelectorAll ? [...hudEl.querySelectorAll('.baby-road-dots i')] : [];
+          dots.forEach((d, i) => d.classList.toggle('on', i < Math.min(week, BABY_PROLOGUE_END_WEEK)));
+          hudEl.dataset.babyWeek = String(week);
+        } else {
+          hudEl.textContent = formatBabyHudLine(state);
+        }
+      }
+    }
   }
 
   return { babyMode, eyesClosed, hudLine: babyMode ? formatBabyHudLine(state) : null };
@@ -670,6 +747,7 @@ export default {
   isBabyEyesClosed,
   injectBabyPhaseStyles,
   formatBabyHudLine,
+  babyNextUnlockText,
   applyBabyPhaseUiGuard,
   pickBabyWeek1Quote,
   drawBabyEyesClosedOverlay,

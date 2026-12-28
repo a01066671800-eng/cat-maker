@@ -289,12 +289,14 @@ export function openSettle(shell) {
                       el('span', { class: 'k', text: `${slot.activityIcon || ''} ${slot.activityLabel || '일정'}`.trim() }),
                       el('span', { class: 'v', text: `${slot.skippedWithLightning ? '⚡ ' : ''}${parts || '기분 회복'}`, style: { fontWeight: '600', fontSize: '11px' } }),
                       el('span', { class: 'd up' }, [
-                        gradeTxt,
+                        gradeTxt ? el('span', { class: 'v40-slot-grade', text: gradeTxt }) : null,
+                        // v4.10.3 (R-4) — 공백 전용 텍스트 노드(' ')는 DOM trim 에서 살아남아 'F ✋ 60%' 로 떨어지게 한다 (+ CSS margin-left 2px)
+                        gradeTxt ? ' ' : null,
                         boostPct !== 100 || mode !== 'manual'
                           ? el('span', {
                               class: 'v40-slot-bonus',
                               'data-slot-bonus': String(boostPct),
-                              text: ` ${badgeIcon} ${boostPct}%`,
+                              text: `${badgeIcon} ${boostPct}%`,
                             })
                           : null,
                       ]),

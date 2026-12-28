@@ -659,6 +659,9 @@ body { display: flex; justify-content: center; }
   color: #6a553f;
 }
 .ev-npc .glyph { font-size: 18px; }
+/* v4.10.3 — 알밤2호 S-1: 이름/대사 사이 공백 전용 텍스트 노드(' ')가 DOM trim 에 지워지지 않아 '할머니 생선 상자가…'로 떨어진다 */
+.ev-npc > div { min-width: 0; }
+.ev-npc .ev-npc-name { margin-right: 1px; }
 
 .choice-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .choice {
@@ -1606,6 +1609,16 @@ body { display: flex; justify-content: center; }
 .baby-care-progress-label { margin-right: 2px; color: #8a6a4a; }
 .baby-heart { font-style: normal; font-size: 13px; line-height: 1; color: #d9b8a2; }
 .baby-heart.on { color: #e0707c; }
+/* v4.10.3 — 아기 돌봄 진행 안내 한 줄 (돌봄 3번 채우면 자동으로 다음 주로 넘어가요) */
+.baby-care-hint {
+  align-self: center; margin-top: -2px; padding: 0 6px;
+  font-size: 10.5px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em;
+  color: #8a5a2c; text-align: center; text-shadow: 0 1px 0 rgba(255, 251, 243, 0.65);
+}
+.baby-care-hint.is-done { color: #3f7a45; }
+@media (max-width: 380px) {
+  .baby-care-hint { font-size: 10px; }
+}
 .azit-bottom .baby-care-row { display: flex; gap: 7px; position: static; }
 .azit-bottom .baby-care-row .baby-care-btn {
   flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1719,7 +1732,9 @@ body { display: flex; justify-content: center; }
 .v40-settle-bonus-box { margin: 3px 0 6px; padding: 10px 11px; border-radius: 13px; background: linear-gradient(180deg, #fff3cd 0%, #ffd98a 100%); border: 2.5px solid #f08a24; box-shadow: 0 0 0 3px rgba(255, 176, 60, 0.26), 0 5px 12px rgba(180, 90, 16, 0.2); text-align: center; }
 .v40-settle-bonus-main { font-size: 14.5px; font-weight: 900; color: #a8330c; letter-spacing: -0.3px; line-height: 1.25; text-shadow: 0 1px 0 #fff6da; }
 .v40-settle-bonus-sub { margin-top: 3px; font-size: 10px; font-weight: 800; color: #8a4a12; line-height: 1.35; }
-.v40-slot-bonus { display: inline-block; margin-left: 3px; font-size: 10px; font-weight: 900; color: #a8330c; background: #ffe1a6; border: 1px solid #f0a23a; border-radius: 999px; padding: 0 5px; white-space: nowrap; }
+.v40-slot-bonus { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 900; color: #a8330c; background: #ffe1a6; border: 1px solid #f0a23a; border-radius: 999px; padding: 0 5px; white-space: nowrap; }
+/* v4.10.3 — R-4: 등급 글자(D/F…)와 배지(✋ 80%) 사이 간격 보장 (앞 공백이 trim 돼도 붙지 않게) */
+.settle-row .d.up .v40-slot-bonus { margin-left: 2px; }
 
 /* =========================================================================
  * v4.1 — 🗺️🏆 무사수행 RPG · 수확제 품평회 (v4.2.4: 액세서리 버튼·배지 제거)

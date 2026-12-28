@@ -525,6 +525,12 @@ function ensureRunnerStyles() {
       padding: 4px 8px; border-radius: 10px; background: #fff4e0; border: 1px solid #e8c894;
       word-break: keep-all;
     }
+    /* v4.10.3 — 예고 / 미니게임 자체 보상 / 최종 합계 분리 3줄 대조 */
+    .pm40-result-compare .pm40-cmp-main { font-weight: 900; color: #5a3d22; }
+    .pm40-result-compare .pm40-cmp-line { font-weight: 800; line-height: 1.45; padding-left: 6px; margin-top: 2px; }
+    .pm40-result-compare .pm40-cmp-line--promise { color: #6b4a2a; }
+    .pm40-result-compare .pm40-cmp-line--self { color: #9a5320; }
+    .pm40-result-compare .pm40-cmp-line--total { color: #1f5a3a; font-weight: 900; }
     .pm40-result-compare[hidden] { display: none !important; }
     .pm40-result-compare small { display: block; font-weight: 700; font-size: 9px; color: #8a6b49; margin-top: 2px; }
     .pm40-manual-btn {
@@ -674,6 +680,29 @@ function formatActualSummary(res) {
   return parts.join(' · ');
 }
 
+/** v4.10.3 — 등급표 한 줄 문자열('순응 +1 · 유대감 +2 · 엽전 +6')을 맵으로 되읽어 합계=예고+자체 검산에 쓴다 */
+const REWARD_LINE_KEY_OF = { 순응: 'obedience', 야생: 'wild', 호기심: 'curiosity', 유대감: 'bond', 체력: 'stamina', 엽전: 'coins', 사료: 'food' };
+function parseRewardLineParts(text = '') {
+  const out = {};
+  const re = /(순응|야생|호기심|유대감|체력|엽전|사료)\s*([+-]?\d+)/g;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    const k = REWARD_LINE_KEY_OF[m[1]];
+    if (!k) continue;
+    out[k] = (out[k] || 0) + Number(m[2]);
+  }
+  return out;
+}
+function rewardMapsEqual(a = {}, b = {}) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const av = Math.round(Number(a[k]) || 0);
+    const bv = Math.round(Number(b[k]) || 0);
+    if (av !== bv) return false;
+  }
+  return true;
+}
+
 /** v4.3.2 (M-3) — 미니게임 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 실제 지급 (+ 예고에 없던 항목 이유) */
 function formatResultCompare(res) {
   if (!res || res.mode !== 'manual' || !res.manualOutcome) return null;
@@ -730,27 +759,70 @@ function formatResultCompare(res) {
       plan = slot.directText || slot.planText || '';
     }
   }
+  const notes = [];
+  if (cancelled) notes.push(pct === REWARD_PCT_V49.F
+    ? `시작 직후 바로 그만둠은 F ${pct}% 정산 — 충분히 플레이한 뒤 그만두면 자동 ${AUTO_PCT_V49}%`
+    : `그만둠은 실패가 아니라 자동 진행과 같은 ${pct}% 결과(직접 플레이 보너스 없음)`);
+  if (tradeoff.length) notes.push(`${tradeoff.join(' · ')} 같은 활동 고유의 트레이드오프(등급과 무관하게 유지)`);
+
+  // v4.10.3 (뮤즈 #3) — 예고(등급표) / 미니게임 자체 보상 / 최종 합계(실제 = 예고 + 자체)를 분리한 3줄 대조
+  //   · 미니게임 자체 보상(out.delta + out.coinsGained + out.foodGained)을 별도 줄로 밝혀
+  //     예고(등급표)와 실제의 차이가 한눈에 읽히게 한다.
+  //   · 상한(500) 클램프가 걸린 칸은 최종 합계가 예고+자체보다 작을 수 있고(eq=false), 앨범 조각 안내가 붙는다.
+  if (!cancelled && out) {
+    const labelOf = (k) => (k === 'coins' || k === 'gold' ? '엽전' : k === 'food' ? '사료' : k === 'stamina' ? '체력' : STAT_LABELS[k] || k);
+    const selfMap = {};
+    for (const [k, v] of Object.entries(out.delta || {})) {
+      const n = Math.round(Number(v) || 0);
+      if (n) selfMap[k] = (selfMap[k] || 0) + n;
+    }
+    const selfCoins = Math.round(Number(out.coinsGained) || 0);
+    if (selfCoins) selfMap.coins = (selfMap.coins || 0) + selfCoins;
+    const selfFood = Math.round(Number(out.foodGained) || 0);
+    if (selfFood) selfMap.food = (selfMap.food || 0) + selfFood;
+    const selfParts = Object.entries(selfMap)
+      .filter(([, v]) => Number(v))
+      .map(([k, v]) => `${labelOf(k)} ${v > 0 ? '+' : ''}${v}`);
+    const promiseMap = parseRewardLineParts(plan || '');
+    const totalMap = {};
+    for (const [k, v] of Object.entries(combined)) {
+      if (k === 'stamina' || !Number(v)) continue;
+      totalMap[k] = (totalMap[k] || 0) + Math.round(Number(v));
+    }
+    if (a) {
+      const coinsTotal = Math.round(Number(a.coinGain) || 0) + selfCoins;
+      if (coinsTotal) totalMap.coins = (totalMap.coins || 0) + coinsTotal;
+      const foodTotal = Math.round(Number(a.foodGain) || 0) + selfFood;
+      if (foodTotal) totalMap.food = (totalMap.food || 0) + foodTotal;
+    }
+    const expectMap = {};
+    for (const [k, v] of Object.entries(promiseMap)) if (k !== 'stamina' && Number(v)) expectMap[k] = (expectMap[k] || 0) + Number(v);
+    for (const [k, v] of Object.entries(selfMap)) if (k !== 'stamina' && Number(v)) expectMap[k] = (expectMap[k] || 0) + Number(v);
+    const eq = rewardMapsEqual(expectMap, totalMap);
+    if (!eq) notes.push('상한(500) 등으로 일부 성장분이 제한돼 실제 합계가 예고+자체와 다를 수 있어요');
+    if (Number((a && a.albumShardsGained) || 0) > 0) notes.push(`상한(500)에 닿아 남은 성장분은 앨범 조각 +${Math.round(Number(a.albumShardsGained))}로 전환`);
+    const head = `🔎 예고→등급→합계 · 등급: ${gradeLabel}`;
+    const lines = [
+      { kind: 'promise', text: `예고(${expectLabel}): ${plan || '예고 없음'}` },
+      { kind: 'self', text: `미니게임 자체 보상: ${selfParts.length ? selfParts.join(' · ') : '없음'}` },
+      { kind: 'total', text: `최종 합계(실제)${eq ? ' = 예고 + 자체' : ''}: ${summary || '변경 없음'}` },
+    ];
+    return {
+      text: [head, ...lines.map((l) => l.text)].join('\n'),
+      head,
+      lines,
+      eq,
+      breakdown: { promise: promiseMap, self: selfMap, total: totalMap, expect: expectMap },
+      note: notes.length ? `※ ${notes.join(' / ')}` : '',
+    };
+  }
+  // 그만두기·자체 보상 없는 경로 — 기존 한 줄 대조 그대로
   const text = cancelled
     ? (pct === REWARD_PCT_V49.F
         ? `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 바로 그만둠(시작 직후) → F ${pct}% 정산 실제: ${summary || '변경 없음'}`
         : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 그만둠 → 자동 진행(성장·엽전 ${pct}%) 실제: ${summary || '변경 없음'}`)
     : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 등급: ${gradeLabel} → 실제: ${summary || '변경 없음'}`;
-  const notes = [];
-  if (cancelled) notes.push(pct === REWARD_PCT_V49.F
-    ? `시작 직후 바로 그만둠은 F ${pct}% 정산 — 충분히 플레이한 뒤 그만두면 자동 ${AUTO_PCT_V49}%`
-    : `그만둠은 실패가 아니라 자동 진행과 같은 ${pct}% 결과(직접 플레이 보너스 없음)`);
   if (extra.length) notes.push(`예고에 없던 항목(${extra.join(' · ')})은 미니게임 자체 보상`);
-  if (tradeoff.length) notes.push(`${tradeoff.join(' · ')} 같은 활동 고유의 트레이드오프(등급과 무관하게 유지)`);
-  // v4.10.2 — 실제에 더해진 미니게임 자체 보상을 숫자로 밝혀 예고(등급표)와의 차이를 설명
-  if (!cancelled && out) {
-    const selfParts = [];
-    for (const [k, v] of Object.entries(out.delta || {})) {
-      if (!Number(v)) continue;
-      if (!planKeys.has(k) || Number(v) > 0) selfParts.push(`${STAT_LABELS[k] || k} ${Number(v) > 0 ? '+' : ''}${Math.round(Number(v))}`);
-    }
-    if (Number(out.coinsGained)) selfParts.push(`엽전 +${Math.round(Number(out.coinsGained))}`);
-    if (selfParts.length) notes.push(`예고(등급표)에 더해진 미니게임 자체 보상: ${selfParts.join(' · ')}`);
-  }
   if (Number((a && a.albumShardsGained) || 0) > 0) notes.push(`상한(500)에 닿아 남은 성장분은 앨범 조각 +${Math.round(Number(a.albumShardsGained))}로 전환`);
   return { text, note: notes.length ? `※ ${notes.join(' / ')}` : '' };
 }
@@ -1976,9 +2048,35 @@ export function openPmStageRunner(options = {}) {
       lastCompareEl.dataset.resultCompareGrade = cmpCancelled ? (cmpEarlyQuit ? 'F' : '그만둠') : String((res.manualOutcome && res.manualOutcome.grade) || '');
       lastCompareEl.dataset.resultCancelled = cmpCancelled ? '1' : '0';
       lastCompareEl.textContent = '';
-      const main = document.createElement('div');
-      main.textContent = cmp.text;
-      lastCompareEl.appendChild(main);
+      if (cmp.lines && cmp.lines.length) {
+        // v4.10.3 — 예고(등급표) · 미니게임 자체 보상 · 최종 합계(실제 = 예고 + 자체) 분리 3줄
+        lastCompareEl.dataset.resultCompareMode = 'breakdown';
+        lastCompareEl.dataset.resultCompareEq = cmp.eq ? '1' : '0';
+        lastCompareEl.dataset.resultComparePromise = JSON.stringify(cmp.breakdown.promise);
+        lastCompareEl.dataset.resultCompareSelf = JSON.stringify(cmp.breakdown.self);
+        lastCompareEl.dataset.resultCompareTotal = JSON.stringify(cmp.breakdown.total);
+        const headEl = document.createElement('div');
+        headEl.className = 'pm40-cmp-main';
+        headEl.textContent = cmp.head;
+        lastCompareEl.appendChild(headEl);
+        for (const ln of cmp.lines) {
+          const row = document.createElement('div');
+          row.className = `pm40-cmp-line pm40-cmp-line--${ln.kind}`;
+          row.dataset.resultComparePart = ln.kind;
+          row.textContent = ln.text;
+          lastCompareEl.appendChild(row);
+        }
+      } else {
+        lastCompareEl.dataset.resultCompareMode = 'line';
+        delete lastCompareEl.dataset.resultCompareEq;
+        delete lastCompareEl.dataset.resultComparePromise;
+        delete lastCompareEl.dataset.resultCompareSelf;
+        delete lastCompareEl.dataset.resultCompareTotal;
+        const main = document.createElement('div');
+        main.className = 'pm40-cmp-main';
+        main.textContent = cmp.text;
+        lastCompareEl.appendChild(main);
+      }
       if (cmp.note) {
         const note = document.createElement('small');
         note.textContent = cmp.note;

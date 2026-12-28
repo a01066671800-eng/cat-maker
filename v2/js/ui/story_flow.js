@@ -219,9 +219,10 @@ export async function runPending(shell) {
       return;
     }
 
-    // 4) 첫 1주차 인터랙티브 튜토리얼 3단계 (모든 가로막는 화면이 끝난 뒤 한 번만)
-    //    v3.2 — 1~4주차는 무수치 심쿵 아기 시절이라 튜토리얼을 미룬다(☰ 메뉴 > 튜토리얼에서 언제든 다시 보기)
-    if (!e.state.tutorialDone && !isBabyPrologueWeek(e.state.week || 1) && (e.state.week || 1) === 1 && !shell.overlayOpen) {
+    // 4) 인터랙티브 튜토리얼 3단계 — 가로막는 화면이 끝난 뒤 한 번만
+    //    v4.10.3 — 1~4주차(아기 시절)엔 1주차 튜토리얼(돌봄 3회 → 2주 눈뜸 → 5주 예고),
+    //               5주차(졸업 직후)엔 5주차 튜토리얼(3칸 스케줄·돌봄·동네/주간 의뢰)을 각각 1회씩 분리 노출
+    if (!shell.overlayOpen) {
       maybeStartTutorial(shell);
     }
   } finally {

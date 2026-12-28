@@ -8,6 +8,8 @@ import { mountAlbum } from './ui/album.js';
 import { renderOnboard } from './ui/onboard.js';
 import { runPending } from './ui/story_flow.js';
 import { openEnding } from './ui/ending.js';
+import { isBabyPrologueWeek } from './core/baby_prologue_loop.js';
+import { maybeStartTutorial } from './ui/tutorial_launcher.js';
 import { installUnifiedCloseUI } from './core/v3_bridge_and_polish.js';
 // v3.5 — 동적으로 뜨는 모달·오버레이까지 개발용 문구/깨진 글리프 전수 정리
 import { observeDevTextCleanup } from './core/v35_narrative_cleanup.js';
@@ -41,8 +43,13 @@ function boot() {
   const flags = saved.state.storyFlags || {};
   const pendingBabyEye = Number(saved.state.week || 1) >= 2 && !flags.openedEyesCutsceneShown;
   const pendingBabyGrad = Number(saved.state.week || 1) >= 5 && saved.state.babyGraduated && !flags.week5GraduatedShown;
+  // v4.10.3 — 아기 시절(1~4주)·5주차 튜토리얼을 아직 안 봤으면 부팅 직후에도 이어서 띄운다(각 1회성 플래그)
+  const pendingTut = (isBabyPrologueWeek(saved.state.week || 1) && !saved.state.tutorialBabyDone) || (Number(saved.state.week || 1) >= 5 && !saved.state.tutorialDone);
   if (saved.state.pendingCutscene || saved.state.pendingChain || saved.state.fsmState === 'WEEK_SETTLE' || pendingBabyEye || pendingBabyGrad) {
     runPending(shell);
+  } else if (pendingTut) {
+    // 다른 강제 화면이 없을 때만 토스트 없이 튜토리얼만 띄운다 (runPending 의 전체 흐름을 깨우지 않는다)
+    maybeStartTutorial(shell);
   }
 }
 

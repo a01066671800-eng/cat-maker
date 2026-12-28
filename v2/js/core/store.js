@@ -173,7 +173,8 @@ export function newState({ catName, breed = 'cheese', week = 1 } = {}) {
     titles: [], // 획득 칭호 [{id, name, source}]
     rivalDefeated: [], // 평가전에서 이긴 라이벌 id
     rivalMatches: {}, // 라이벌별 최근 대결 결과 {rivalId: {passed, at}}
-    tutorialDone: false, // 첫 1주차 튜토리얼 완료/건너뛰기 여부
+    tutorialDone: false, // 첫 1주차 튜토리얼(→5주차 3칸 스케줄·동네/주간 의뢰 안내) 완료/건너뛰기 여부
+    tutorialBabyDone: false, // v4.10.3 — 1~4주차 아기 시절 튜토리얼(돌봄 3회 → 2주 눈뜸 → 5주 예고) 완료/건너뛰기 여부
     playthroughCount: 0, // 시작 시 누적 기록에서 채워지는 회차 수
     /* --- 7차 확장 배치(꿈·소문판·NPC선물·희귀스냅·앰비언트·추천이름)용 추가 필드 --- */
     pendingDream: null, // 표시 대기 중인 꿈 이벤트 { id, trigger, week }
@@ -353,6 +354,9 @@ export function loadState() {
     }
     if (!merged.rivalMatches || typeof merged.rivalMatches !== 'object') merged.rivalMatches = {};
     if (typeof merged.tutorialDone !== 'boolean') merged.tutorialDone = false;
+    // v4.11.0/v4.10.3 — 옛 세이브(아기 튜토리얼 플래그 없음) 호환: 이미 튜토리얼을 끝냈으면 두 플래그 모두 완료로 본다
+    if (typeof parsed.tutorialBabyDone !== 'boolean') merged.tutorialBabyDone = !!merged.tutorialDone;
+    else if (typeof merged.tutorialBabyDone !== 'boolean') merged.tutorialBabyDone = false;
     if (typeof merged.playthroughCount !== 'number') merged.playthroughCount = 0;
     if (!merged.modifiers || typeof merged.modifiers !== 'object') merged.modifiers = {};
     // 7차 확장 배치 필드 보정 (옛 세이브 호환)

@@ -175,8 +175,20 @@ export function mountHome(shell, root) {
   const tensionHost = el('div', { class: 'v40-tension-host', 'data-v40-tension-host': '1' });
   const condRow = el('div', { class: 'azit-cond-row' }, [postEndingHost, weatherHost, conditionHost, seniorHost, tensionHost]);
 
-  // v3.2 — 1~4주차 무수치 HUD: 숫자 없이 `1주 · 봄 · 아기 시절` 감성 한 줄만 보여 준다
-  const babyHudLine = el('div', { class: 'baby-phase-hud-line', 'data-baby-hud-line': '1' });
+  // v3.2 — 1~4주차 무수치 HUD: 숫자 없이 아기 시절 한 줄
+  // v4.10.3 — 현재 주차·단계를 한눈에: `1 / 52주 · 아기 1/4주` + 진행 막대 + 다음 해금 예고 뱃지
+  const babyRoadWeek = el('b', { class: 'baby-road-week', 'data-baby-road-week': '1', text: '1 / 52주 · 아기 1/4주' });
+  const babyRoadDots = el(
+    'span',
+    { class: 'baby-road-dots', 'aria-hidden': 'true' },
+    [0, 1, 2, 3].map((i) => el('i', { class: i < 1 ? 'on' : '' }))
+  );
+  const babyRoadNext = el('span', { class: 'baby-road-next', 'data-baby-next': '1', text: '다음 해금 · 2주 눈뜸 → 5주 스케줄·동네 오픈' });
+  const babyRoadFill = el('i', { style: { width: '2%' } });
+  const babyHudLine = el('div', { class: 'baby-phase-hud-line baby-road', 'data-baby-hud-line': '1', 'data-baby-road': '1' }, [
+    el('div', { class: 'baby-road-head' }, [babyRoadWeek, babyRoadDots, babyRoadNext]),
+    el('div', { class: 'baby-road-track', 'aria-hidden': 'true' }, [babyRoadFill]),
+  ]);
 
   const topBar = el('header', { class: 'azit-top' }, [babyHudLine, hudToggle, condRow, detailCard]);
 
@@ -213,9 +225,11 @@ export function mountHome(shell, root) {
   // v3.2.1 — 버튼을 누르면 실제 아기 미니게임이 열린다 (브리지 스펙을 따라 매 갱신 시 동적 렌더)
   const babyBubble = el('div', { class: 'bubble baby-bubble' });
   const babyHearts = el('div', { class: 'baby-care-progress', 'data-baby-progress': '1', 'aria-label': '이번 주 돌봄' });
+  // v4.10.3 — `이번 주 돌봄 ♥ ♡ ♡` 바로 아래 짧은 진행 안내 한 줄
+  const babyCareHint = el('div', { class: 'baby-care-hint', 'data-baby-care-hint': '1', text: '돌봄 3번 채우면 자동으로 다음 주로 넘어가요' });
   const babyCareRow = el('div', { class: 'baby-care-row' });
   const babyAlbumBtn = el('button', { type: 'button', class: 'btn baby-album-btn', 'data-baby-action': 'album' });
-  const babyDock = el('div', { class: 'azit-bottom baby-bottom' }, [babyBubble, babyHearts, babyCareRow, babyAlbumBtn]);
+  const babyDock = el('div', { class: 'azit-bottom baby-bottom' }, [babyBubble, babyHearts, babyCareHint, babyCareRow, babyAlbumBtn]);
 
   const stageWrap = el('div', { class: 'stage-wrap stage-full' }, [
     el('canvas', { id: 'stageCanvas' }),
@@ -552,6 +566,14 @@ export function mountHome(shell, root) {
     for (let i = 0; i < BABY_ACTIONS_PER_WEEK; i += 1) {
       babyHearts.appendChild(el('i', { class: `baby-heart${i < done ? ' on' : ''}`, text: i < done ? '♥' : '♡' }));
     }
+    // v4.10.3 — 돌봄 진행을 한 줄로 알려 준다 (0회면 3번 기준 문구 그대로)
+    const remainCare = Math.max(0, BABY_ACTIONS_PER_WEEK - done);
+    babyCareHint.textContent = remainCare <= 0
+      ? '이번 주 돌봄 완료! 다음 주가 열려요'
+      : remainCare === BABY_ACTIONS_PER_WEEK
+        ? '돌봄 3번 채우면 자동으로 다음 주로 넘어가요'
+        : `돌봄 ${remainCare}번 더 채우면 자동으로 다음 주로 넘어가요`;
+    babyCareHint.classList.toggle('is-done', remainCare <= 0);
     const specs = getBabyAzitButtonSpecs(st.week || 1).filter((sp) => sp.type === 'care');
     babyCareRow.innerHTML = '';
     babyCareRow.classList.toggle('four', specs.length >= 4);

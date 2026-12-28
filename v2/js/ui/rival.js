@@ -53,7 +53,8 @@ export function openRivalSheet(shell, rivalArg = null) {
       ])
     );
     body.appendChild(el('div', { class: 'town-tip', text: `${rival.breedLabel} · ${SEASON_LABEL[rival.season]}의 강자` }));
-    body.appendChild(el('div', { class: 'ev-npc rival-intro' }, [el('span', { class: 'glyph', text: '💬' }), el('div', {}, [el('b', { text: `${rival.name}  ` }), el('span', { text: rival.introLine })])]));
+    // v4.10.3 (알밤2호 S-1) — 이름/대사 간격: 공백 전용 텍스트 노드(' ')가 DOM trim 에서 살아남는다
+    body.appendChild(el('div', { class: 'ev-npc rival-intro' }, [el('span', { class: 'glyph', text: '💬' }), el('div', {}, [el('b', { class: 'ev-npc-name', text: `${rival.name}` }), ' ', el('span', { class: 'ev-npc-line', text: rival.introLine })])]));
 
     // 목표 스탯 대조표
     const rows = el('div', { class: 'rival-stats' });
@@ -124,7 +125,7 @@ export function openRivalSheet(shell, rivalArg = null) {
         el('b', { class: 'rb-text', text: won ? `${rival.name}에게 승리!` : `${rival.name}에게 아쉽게 패배…` }),
       ])
     );
-    body.appendChild(el('div', { class: 'ev-npc' }, [el('span', { class: 'glyph', text: won ? '👑' : '🐾' }), el('div', {}, [el('b', { text: `${rival.name}  ` }), el('span', { class: 'rival-line', text: res.reactionLine })])]));
+    body.appendChild(el('div', { class: 'ev-npc' }, [el('span', { class: 'glyph', text: won ? '👑' : '🐾' }), el('div', {}, [el('b', { class: 'ev-npc-name', text: `${rival.name}` }), ' ', el('span', { class: 'rival-line ev-npc-line', text: res.reactionLine })])]));
 
     if (won) {
       if (sfxAllowed()) {

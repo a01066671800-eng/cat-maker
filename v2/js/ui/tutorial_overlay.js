@@ -1,32 +1,64 @@
-// tutorial_overlay.js — 첫 1주차 3단계 인터랙티브 튜토리얼 오버레이 (알밤2호(@albam2ho9)님 비서 모듈 원문)
+// tutorial_overlay.js — 첫 1주차·5주차 3단계 인터랙티브 튜토리얼 오버레이 (알밤2호(@albam2ho9)님 비서 모듈 원문 + v4.10.3 1주차/5주차 분리)
 /**
- * 〈길냥이 메이커 2.0〉 첫 1주차 인터랙티브 튜토리얼 (tutorial_overlay.js)
- * - 3단계 말풍선 툴팁: ① 아지트 돌봄 → ② 동네 탐험 → ③ 주간 의뢰
+ * 〈길냥이 메이커 2.0〉 인터랙티브 튜토리얼 (tutorial_overlay.js)
+ * - v4.10.3 — 1~4주차는 아기 시절(돌봄 3회 → 다음 주 → 5주차 예고)만 안내하고,
+ *   동네 탐험·주간 의뢰는 5주차(아기 시절 졸업 직후) 전용 3단계로 분리한다.
  * - 바닐라 JS ES Module (외부 라이브러리 없음)
  */
-const DEFAULT_STEPS = [
+
+// 1주차(아기 시절) 전용 3단계 — 지금 실제로 할 수 있는 것(돌봄 3회)과 다음 해금 예고만
+//   ※ 동네 탐험·주간 의뢰는 5주차에 열리므로 1주차에는 단계로 안내하지 않는다.
+export const BABY_WEEK1_STEPS = [
+  {
+    id: "baby_step_care",
+    targetSelector: ".baby-care-row, [data-baby-progress], [data-tutorial='care']",
+    badge: "1 / 3 · 아지트 돌봄",
+    title: "아래 돌봄 버튼으로 이번 주를 채워요",
+    text: "밥·쓰다듬기·재우기 중 하나를 눌러 이번 주 돌봄을 3번 채워 주세요. 작은 교감이 52주의 기적을 만들어요."
+  },
+  {
+    id: "baby_step_week2",
+    targetSelector: "[data-baby-progress], .baby-care-progress",
+    badge: "2 / 3 · 2주차 눈뜸",
+    title: "3번 채우면 다음 주로 넘어가요",
+    text: "이번 주 돌봄을 3번 채우면 자동으로 다음 주가 열려요. 2주차에는 드디어 눈을 뜨고 형제들이랑 놀기도 할 수 있어요!"
+  },
+  {
+    id: "baby_step_week5",
+    targetSelector: "[data-baby-next], [data-baby-road], .baby-phase-hud-line",
+    badge: "3 / 3 · 5주차 예고",
+    title: "5주차에 본격 육성이 시작돼요",
+    text: "1~4주는 아기 시절이에요. 5주차 졸업과 함께 3칸 스케줄과 동네 활동이 열려요."
+  }
+];
+
+// 5주차(졸업 직후) 전용 3단계 — 3칸 스케줄 · 돌봄 · 동네/주간 의뢰 오픈 시점
+export const WEEK5_STEPS = [
+  {
+    id: "step_schedule",
+    targetSelector: "[data-tutorial='schedule'], .home-schedule-btn",
+    badge: "1 / 3 · 이번 주 스케줄",
+    title: "3칸 스케줄로 한 주를 채워요",
+    text: "📅 이번 주 스케줄에서 3칸을 편성하고 실행하면 성장과 엽전을 얻어요. 직접 플레이하면 S 120%까지 받을 수 있어요!"
+  },
   {
     id: "step_care",
     targetSelector: "[data-tutorial='care'], #btn-care",
-    badge: "1 / 3 · 아지트 돌봄",
-    title: "따뜻한 밥과 손길로 하루를 시작해요",
-    text: "아지트에서 먹이를 주거나 쓰다듬어 주면 체력과 유대감이 차오릅니다. 작은 교감이 52주의 기적을 만들어요."
+    badge: "2 / 3 · 아지트 돌봄",
+    title: "돌봄과 교감으로 하루를 살펴요",
+    text: "아지트에서 먹이를 주거나 쓰다듬으면 기분과 체력이 차오릅니다. 작은 교감이 52주의 기적을 만들어요."
   },
   {
     id: "step_explore",
     targetSelector: "[data-tutorial='explore'], #btn-explore",
-    badge: "2 / 3 · 동네 탐험",
-    title: "동네 지도를 누비며 인연을 만나보세요",
-    text: "골목길, 편의점, 한옥 찻집 등 새로운 장소를 탐험하면 특별한 이벤트와 단골 이웃들의 이야기를 발견할 수 있어요."
-  },
-  {
-    id: "step_quest",
-    targetSelector: "[data-tutorial='quest'], #btn-quest",
-    badge: "3 / 3 · 주간 의뢰",
-    title: "이번 주의 목표를 함께 이뤄봐요",
-    text: "매주 주어지는 주간 의뢰를 달성하면 코인과 특별 보상을 받을 수 있습니다. 자, 이제 첫 번째 일주일을 시작해 볼까요?"
+    badge: "3 / 3 · 동네 탐험 · 주간 의뢰",
+    title: "동네에서 인연과 의뢰를 만나보세요",
+    text: "동네로 나가면 골목길·편의점·찻집을 탐험하고 주간 의뢰에 도전할 수 있어요. 자, 이제 첫 번째 한 주를 시작해 볼까요?"
   }
 ];
+
+// 기본값은 5주차 3단계(스케줄·돌봄·동네/주간 의뢰) — 실제 호출은 tutorial_launcher.js 가 주차에 맞는 steps 를 넘긴다
+const DEFAULT_STEPS = WEEK5_STEPS;
 
 export function startTutorialOverlay(options = {}) {
   const {
@@ -101,9 +133,15 @@ export function startTutorialOverlay(options = {}) {
       spot.style.height = `${rect.height + 12}px`;
 
       const bubbleW = Math.min(330, window.innerWidth - 32);
+      // v4.10.3 — 말풍선 실제 높이를 재어 하단 버튼(스케줄·동네로 나가기)을 가리지 않는 쪽에 배치
+      const bubbleH = bubble.offsetHeight || 180;
       const left = Math.max(16, Math.min(window.innerWidth - bubbleW - 16, rect.left + rect.width / 2 - bubbleW / 2));
-      const preferBelow = rect.bottom + 180 < window.innerHeight;
-      const top = preferBelow ? rect.bottom + 14 : Math.max(16, rect.top - 175);
+      const fitsBelow = rect.bottom + 14 + bubbleH <= window.innerHeight - 10;
+      const fitsAbove = rect.top - 14 - bubbleH >= 10;
+      let top;
+      if (fitsBelow) top = rect.bottom + 14;
+      else if (fitsAbove) top = rect.top - bubbleH - 14;
+      else top = Math.max(10, Math.min(window.innerHeight - bubbleH - 10, rect.top + rect.height / 2 - bubbleH / 2));
       bubble.style.left = `${left}px`;
       bubble.style.top = `${top}px`;
       bubble.style.transform = "none";
