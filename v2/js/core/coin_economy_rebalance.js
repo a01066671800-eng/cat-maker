@@ -104,7 +104,8 @@ export function formatRewardedAdEntryLabel(info = {}, { compact = false } = {}) 
  */
 export function isCoinShortfallForShop(coins = 0, items = []) {
   const have = Math.max(0, Number(coins) || 0);
-  return (items || []).some((it) => it && !it.owned && Number(it.price ?? it.displayPrice ?? 0) > have);
+  // v4.11.1.1 — 표시가(= 실제 차감액 displayPrice) 우선 · 없으면 price 폴백 (할인 반영 가격과 구매 가능 여부를 일치)
+  return (items || []).some((it) => it && !it.owned && Number(it.displayPrice ?? it.price ?? 0) > have);
 }
 
 /** 탐험 엽전 산출 (하향된 적정 테이블) */

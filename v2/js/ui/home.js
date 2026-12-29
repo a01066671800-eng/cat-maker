@@ -1072,7 +1072,10 @@ export function mountHome(shell, root) {
     else if (dreamBadge > 0) highlightMenuId = 'notebook';
     else if (Array.isArray(st.recentAlbumIds) && st.recentAlbumIds.length) highlightMenuId = 'diary';
     // v4.11.1 — 메뉴 드로어 하단 보상형 광고 진입점(남은 n/3회 · 눌러도 가짜 지급 없이 안내)
-    const adInfo = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : null;
+    // v4.11.1.1 — 부족 시점에만 노출: 돌봄 공급 단일 부족 판정(careSupplyStatus().showRewardedAdInSheet)일 때만 진입점을 넘긴다
+    const supplyNow = typeof e.careSupplyStatus === 'function' ? e.careSupplyStatus() : null;
+    const shortfallNow = !!(supplyNow && supplyNow.showRewardedAdInSheet);
+    const adInfo = shortfallNow && typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : null;
     return openMenuDrawer({
       container: document.body,
       highlightMenuId,

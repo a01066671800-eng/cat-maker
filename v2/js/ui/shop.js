@@ -427,7 +427,9 @@ export function openShop(shell) {
       })
     );
     // v2.6 P0 — 엽전이 모자랄 때만(상점 시트 내부에서만) 보상형 광고(+25엽전) 조건부 노출
-    // v4.11.1 — '부족 시점' 단일 판정: 이번 탭에서 못 사는 품목이 있거나 돌봄 공급이 부족하면 배너 + 광고 진입점(남은 n/3회)
+    // v4.11.1 — '부족 시점' 판정: 이번 탭에서 못 사는 품목이 있으면 배너 + 광고 진입점(남은 n/3회)
+    // v4.11.1.1 — 배너·광고 진입점을 '실제로 못 사는 품목(현재 탭 tabShortfall)' 또는 '실제 사료 공급 부족(dryStock <= 0)'과 정확히 일치시킨다
+    //              (돌봄 공급 판정 showRewardedAdInSheet 의 '둘 다 사면 모자라는 구간'은 상점 탭 구매 가능 여부와 무관하므로 여기서는 쓰지 않는다)
     const supply = typeof e.careSupplyStatus === 'function' ? e.careSupplyStatus() : null;
     const coinsNow = Number(s.coins || 0);
     let tabShortfall = false;
@@ -438,14 +440,17 @@ export function openShop(shell) {
     } else {
       tabShortfall = isCoinShortfallForShop(coinsNow, getShopDisplayList(s, tab));
     }
-    const shopShortfall = tabShortfall || !!(supply && supply.showRewardedAdInSheet);
+    const dryEmpty = !!(supply && Number(supply.dryStock ?? 0) <= 0);
+    const shopShortfall = tabShortfall || dryEmpty;
     if (supply && (shopShortfall || tab === 'repeat')) {
       body.appendChild(
         el('div', { class: 'shop-supply-banner', 'data-shop-supply': '1', 'data-shop-shortfall': shopShortfall ? '1' : '0' }, [
           el('span', {
             class: 'shop-supply-text',
-            text: (supply.dryStock ?? 0) <= 0
-              ? `🍚 사료가 떨어졌어요 — 4엽전으로 바로 살 수 있어요 (사료 ${supply.dryStock ?? 0} · 츄르 ${supply.churuStock ?? 0})`
+            text: dryEmpty
+              ? (supply.canAffordFood
+                ? `🍚 사료가 떨어졌어요 — ${supply.dryPrice ?? 4}엽전으로 바로 살 수 있어요 (사료 ${supply.dryStock ?? 0} · 츄르 ${supply.churuStock ?? 0})`
+                : `🍚 사료가 떨어졌어요 — 가진 엽전 ${coinsNow}개로는 살 수 없어요. 보상형 광고로 +${supply.rewardedAdCoins ?? 25}엽전을 더 받을 수 있어요. (사료 ${supply.dryStock ?? 0} · 츄르 ${supply.churuStock ?? 0})`)
               : shopShortfall
                 ? `🪙 가진 엽전 ${coinsNow}개 — 지금은 살 수 없는 품목이 있어요. 보상형 광고로 +${supply.rewardedAdCoins ?? 25}엽전을 더 받을 수 있어요.`
                 : `🍲 상비 소비처 — 영양 사료·수제 간식·계절 소모품·이웃 선물 키트를 반복 구매해 엽전을 순환시켜요.`,

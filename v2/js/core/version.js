@@ -180,6 +180,10 @@
 //          · (③ 3줄 대조표 직접 성공 보너스 분리) pm_stage_runner_v40 formatResultCompare 예고(등급표) 줄을 `기본 성장 … + 직접 성공 보너스 <핵심 스탯> +2/+3/+4` 로 분리 (promise 맵·eq·지급 불변 · data-result-compare-bonus)
 //          · (④ 꾸미기 모달 설명 동기화) azit_prop_placement_v34 AZIT_PROP_CATALOG.description 을 상점 단일 원본 SHOP_ITEMS_EXTRA.description 과 동일하게 연결 (버프 이중 적용 0)
 //          · 캐시 버스팅 ?v=4111 · 타이틀 길냥이 메이커 v4.11.1
-export const APP_VERSION = 'v4.11.1';
+// v4.11.1.1 — 사소 2건 정리 (새 콘텐츠·새 버튼·밸런스·경제 수치 변경 0)
+//          · (① 메뉴 드로어 하단 보상형 광고 진입점) 잔액 판정 없이 항상 노출하던 것을 돌봄 공급 단일 부족 판정(careSupplyStatus().showRewardedAdInSheet)일 때만 노출 — 20엽전·800엽전 미노출 · 0~15엽전 부족 시 노출
+//          · (② 상점 상단 배너 부족 판정·문구) shopShortfall = 현재 탭 구매 불가 품목(tabShortfall) || 실제 사료 공급 부족(dryStock <= 0) — 14엽전 기본 탭(사료 4·츄르 12 구매 가능·사료 재고 있음)에서 부족 배너·광고 버튼 미노출 · 사료 0 또는 못 사는 품목이 있는 탭에서만 노출(문구 분기 포함) · isCoinShortfallForShop 은 표시가(displayPrice) 우선
+//          · 캐시 버스팅 ?v=41111 · 타이틀 길냥이 메이커 v4.11.1.1
+export const APP_VERSION = 'v4.11.1.1';
 export const APP_VERSION_LABEL = `길냥이 메이커 ${APP_VERSION}`;
 export default APP_VERSION;
