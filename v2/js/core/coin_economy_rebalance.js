@@ -47,29 +47,64 @@ export const REWARDED_AD_CONFIG = Object.freeze({
   platform: 'web_preview',
 });
 
-/** 보상형 광고 버튼 상태 — 미연동 단계에서는 '준비 중' 비활성만 반환한다 */
+/**
+ * v4.11.1 — 보상형 광고 진입점 상태 (단일 소스)
+ *  · sdkConnected: false 여도 '이번 주 남은 횟수 n/3' 과 진입 라벨은 실제 상태로 계산해 보여 준다.
+ *  · ready(실제 광고 시청·지급 가능)는 SDK 연동 여부(sdkConnected)로만 정해진다 — 미연동에서는 어떤 지급도 하지 않는다.
+ *  · 남은 횟수가 0이면 available:false · disabled:true (이번 주 소진).
+ */
 export function getRewardedAdButtonState(state = {}) {
-  if (!REWARDED_AD_CONFIG.sdkConnected) {
-    return {
-      available: false,
-      disabled: true,
-      ready: false,
-      label: `보상형 광고 +${COIN_INCOME_TABLE.rewardedAdAmount} 엽전 (곧 열려요)`,
-      notice: '앱 패키징 단계에서 광고 SDK가 연동될 예정입니다.',
-    };
-  }
-  const usedThisWeek = Number(state?.rewardedAd?.coin ?? state?.weeklyAdCount ?? 0) || 0;
-  const remaining = Math.max(0, COIN_INCOME_TABLE.rewardedAdWeeklyCap - usedThisWeek);
+  const limit = COIN_INCOME_TABLE.rewardedAdWeeklyCap;
+  const amount = COIN_INCOME_TABLE.rewardedAdAmount;
+  const rawUsed = Number(state?.rewardedAd?.coin ?? state?.weeklyAdCount ?? 0) || 0;
+  const used = Math.max(0, Math.min(limit, Math.floor(rawUsed)));
+  const remaining = Math.max(0, limit - used);
+  const sdkConnected = !!REWARDED_AD_CONFIG.sdkConnected;
+  const exhausted = remaining <= 0;
+  const label = exhausted
+    ? `보상형 광고 — 이번 주 ${used}/${limit}회 모두 사용`
+    : `보상형 광고 +${amount}엽전 · 남은 ${remaining}/${limit}회${sdkConnected ? '' : ' (곧 열려요)'}`;
   return {
+    sdkConnected,
     available: remaining > 0,
-    disabled: remaining <= 0,
-    ready: true,
-    label:
-      remaining > 0
-        ? `보상형 광고 보고 +${COIN_INCOME_TABLE.rewardedAdAmount} 엽전 (${remaining}회 남음)`
-        : '이번 주 보상형 광고 횟수를 모두 사용했어요',
-    notice: '',
+    disabled: exhausted,
+    ready: sdkConnected, // 실제 광고 시청·지급 가능 여부 (SDK 미연동 시 항상 false)
+    used,
+    limit,
+    remaining,
+    left: remaining,
+    amount,
+    exhausted,
+    label,
+    notice: sdkConnected
+      ? ''
+      : '광고는 아직 연동 전이에요. 지금은 광고를 볼 수 없고 엽전 지급이나 횟수 차감도 없어요.',
   };
+}
+
+/**
+ * v4.11.1 — 보상형 광고 진입 버튼 문구 (상점·돌봄 시트·메뉴 공용)
+ *  · 남은 횟수 n/3 를 항상 표시 · SDK 미연동이면 '(곧 열려요)' 를 붙인다.
+ */
+export function formatRewardedAdEntryLabel(info = {}, { compact = false } = {}) {
+  const amount = Number(info.amount ?? COIN_INCOME_TABLE.rewardedAdAmount) || COIN_INCOME_TABLE.rewardedAdAmount;
+  const limit = Number(info.limit ?? COIN_INCOME_TABLE.rewardedAdWeeklyCap) || COIN_INCOME_TABLE.rewardedAdWeeklyCap;
+  const remaining = Math.max(0, Number(info.remaining ?? limit) || 0);
+  const used = Math.max(0, Number(info.used ?? (limit - remaining)) || 0);
+  if (remaining <= 0) return `📺 보상형 광고 — 이번 주 ${used}/${limit}회 모두 사용`;
+  const tail = info.sdkConnected ? '' : ' (곧 열려요)';
+  return compact
+    ? `📺 광고 +${amount}엽전 · 남은 ${remaining}/${limit}회${tail}`
+    : `📺 보상형 광고 +${amount}엽전 · 남은 ${remaining}/${limit}회${tail}`;
+}
+
+/**
+ * v4.11.1 — '엽전이 부족한 시점' 판정 (단일 소스) — 살 수 없는 품목이 하나라도 있으면 true
+ *  · items: [{ price, owned }] 형태의 이번 화면 품목 목록 · coins: 현재 엽전
+ */
+export function isCoinShortfallForShop(coins = 0, items = []) {
+  const have = Math.max(0, Number(coins) || 0);
+  return (items || []).some((it) => it && !it.owned && Number(it.price ?? it.displayPrice ?? 0) > have);
 }
 
 /** 탐험 엽전 산출 (하향된 적정 테이블) */
@@ -104,6 +139,8 @@ export default {
   OPTIONAL_SINK_PRICES,
   REWARDED_AD_CONFIG,
   getRewardedAdButtonState,
+  formatRewardedAdEntryLabel,
+  isCoinShortfallForShop,
   rollExploreCoins,
   simulate24WeekEconomy,
 };

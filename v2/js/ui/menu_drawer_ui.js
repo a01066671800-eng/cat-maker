@@ -189,6 +189,41 @@ function ensureStyles() {
       border-radius: 50%;
       background: #d9483b;
     }
+    /* v4.11.1 — 메뉴 드로어 하단 보상형 광고 진입점(남은 n/3회) + 정직한 안내 */
+    .sc-drawer-ad {
+      flex-shrink: 0;
+      padding: 8px 14px calc(env(safe-area-inset-bottom, 0px) + 10px);
+      background: #fffdf9;
+      border-top: 1px solid #ece4d8;
+      box-sizing: border-box;
+    }
+    .sc-drawer-ad-note {
+      margin: 0 0 6px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #7a5a2c;
+      background: #fff6e6;
+      border: 1px dashed #d8b98a;
+      border-radius: 9px;
+      padding: 6px 8px;
+      word-break: keep-all;
+    }
+    .sc-drawer-ad-btn {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px dashed #d8b98a;
+      border-radius: 10px;
+      background: #fff6e6;
+      color: #7a5a2c;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 9px 8px;
+      font-family: inherit;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+    .sc-drawer-ad-btn[data-ad-remaining="0"] { opacity: 0.75; }
   `;
   document.head.appendChild(style);
 }
@@ -198,10 +233,11 @@ function ensureStyles() {
  * @param {object} options
  * @param {(menuId: string) => void} options.onSelect
  * @param {string | null} [options.highlightMenuId] - 새 소식 점 배지를 표시할 메뉴 1개
+ * @param {object | null} [options.adEntry] - v4.11.1 보상형 광고 진입점 상태(남은 n/3회 · onClick)
  */
 export function openMenuDrawer(options = {}) {
   ensureStyles();
-  const { onSelect, highlightMenuId = null, container = document.body, badges = null } = options;
+  const { onSelect, highlightMenuId = null, container = document.body, badges = null, adEntry = null } = options;
 
   // 중복 오픈 방지 — 이미 열린 드로어가 있으면 스크롤 잠금을 먼저 풀고 정리한다
   const existing = document.querySelector('.sc-drawer-overlay');
@@ -308,7 +344,35 @@ export function openMenuDrawer(options = {}) {
   closeBtn.addEventListener('click', close);
   document.addEventListener('keydown', onKeydown);
 
+  // v4.11.1 — 메뉴 드로어 하단 보상형 광고 진입점(남은 n/3회) · 누르면 드로어 안에 정직한 안내 표시
+  let adFooter = null;
+  if (adEntry) {
+    adFooter = document.createElement('div');
+    adFooter.className = 'sc-drawer-ad';
+    adFooter.dataset.menuAd = '1';
+    const note = document.createElement('div');
+    note.className = 'sc-drawer-ad-note';
+    note.dataset.menuAdNote = '1';
+    note.hidden = true;
+    const adBtn = document.createElement('button');
+    adBtn.type = 'button';
+    adBtn.className = 'sc-drawer-ad-btn';
+    adBtn.dataset.menuAdBtn = '1';
+    adBtn.dataset.adRemaining = String(adEntry.remaining ?? '');
+    adBtn.dataset.adLimit = String(adEntry.limit ?? '');
+    adBtn.dataset.adReady = adEntry.ready ? '1' : '0';
+    adBtn.textContent = adEntry.label ? `📺 ${String(adEntry.label).replace(/^📺\s*/, '')}` : '📺 보상형 광고';
+    adBtn.addEventListener('click', () => {
+      let res = null;
+      if (typeof adEntry.onClick === 'function') res = adEntry.onClick();
+      note.textContent = (res && res.message) || adEntry.notice || '광고는 아직 연동 전이에요 · 지금은 엽전 지급·횟수 차감 없음';
+      note.hidden = false;
+    });
+    adFooter.append(note, adBtn);
+  }
+
   panel.append(header, body);
+  if (adFooter) panel.appendChild(adFooter);
   overlay.appendChild(panel);
   container.appendChild(overlay);
   return { close };

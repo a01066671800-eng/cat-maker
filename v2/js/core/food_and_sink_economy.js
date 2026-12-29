@@ -6,8 +6,11 @@
 //  · 반복 소비처(영양 사료·수제 간식 2종·계절 소모품 3종·이웃 선물 키트)로 52주 완주 시 엽전 수백 개 적체 해소
 //  · 기본 생존(사료 dryFood 4엽전)은 무료 플레이만으로 보장한다 — 굶는 고양이를 광고/결제로 인질 잡지 않는다
 
-export const REWARDED_AD_COINS = 25;
-export const REWARDED_AD_WEEKLY_CAP = 3;
+// v4.11.1 — 보상형 광고 지급량·주당 제한은 coin_economy_rebalance 의 단일 소스(COIN_INCOME_TABLE)를 그대로 쓴다
+import { COIN_INCOME_TABLE, getRewardedAdButtonState } from './coin_economy_rebalance.js';
+
+export const REWARDED_AD_COINS = COIN_INCOME_TABLE.rewardedAdAmount;
+export const REWARDED_AD_WEEKLY_CAP = COIN_INCOME_TABLE.rewardedAdWeeklyCap;
 
 /** 반복 소비처 7종 — 일반 사료(dryFood 4)·츄르(churu 12)와 함께 상점 '🍲 상비' 탭에 들어간다 */
 export const REPEAT_CONSUMABLES = Object.freeze({
@@ -145,7 +148,10 @@ export function getCareSupplyStatus(state = {}, prices = {}) {
   const canAffordFood = coins >= dryPrice;
   const canAffordSnack = coins >= churuPrice;
   const isSoftLockedZeroFood = foodCount === 0 && Number(state?.needs?.full ?? 100) <= 20;
-  const usedAdThisWeek = Number(state?.rewardedAd?.coin ?? 0) || 0;
+  // v4.11.1 — 남은 횟수(n/3)는 sdkConnected:false 여도 실제 상태를 그대로 보여 준다 (단일 소스)
+  const ad = getRewardedAdButtonState(state);
+  // v4.11.1 — '부족을 느끼는 지점': 사료·간식 중 지금 엽전으로 살 수 없는 게 있거나, 둘 다 사면 모자라는 구간
+  const shortfallForCare = !canAffordFood || !canAffordSnack || coins < dryPrice + churuPrice;
   return {
     foodCount,
     snackCount,
@@ -157,10 +163,19 @@ export function getCareSupplyStatus(state = {}, prices = {}) {
     canInstantBuy: canAffordFood,
     canAffordFood,
     canAffordSnack,
-    // 핵심: 엽전이 부족할 때만(돌봄/상점 시트 내부에서만) 광고 노출
-    showRewardedAdInSheet: !canAffordFood,
+    // v4.11.1 — 엽전이 부족할 때만(돌봄/상점 시트 내부에서만) 광고 진입점 노출
+    showRewardedAdInSheet: shortfallForCare,
     rewardedAdCoins: REWARDED_AD_COINS,
-    adAvailable: !canAffordFood && usedAdThisWeek < REWARDED_AD_WEEKLY_CAP,
+    adShortfall: shortfallForCare,
+    adAvailable: shortfallForCare && ad.remaining > 0,
+    adUsed: ad.used,
+    adLimit: ad.limit,
+    adRemaining: ad.remaining,
+    adReward: ad.amount,
+    adSdkConnected: ad.sdkConnected,
+    adReady: ad.ready,
+    adLabel: ad.label,
+    adNotice: ad.notice,
     isSoftLockedZeroFood,
   };
 }

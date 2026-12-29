@@ -90,6 +90,23 @@ export function openSettle(shell) {
     ? ledgerSum === actualDelta.coins && (ledger.ledgerDiff == null || ledger.ledgerDiff === 0)
     : null;
   const upkeepDetail = ledger && ledger.upkeepDetail ? ledger.upkeepDetail : null;
+  // v4.11.1 — 결산 표기: 밥·물 Lv.2 / Lv.3 보너스 실수치를 기본 회복량·최대 회복량과 분리해 보여 준다 (적용 공식·실제 수치는 그대로)
+  const azitBowl = ledger && ledger.azitBowl && Number(ledger.azitBowl.tier) >= 2 ? ledger.azitBowl : null;
+  const recoverFeedActual = Number(ledger && ledger.feedRecover) || 0;
+  const recoverCleanActual = Number(ledger && ledger.cleanRecover) || 0;
+  const recoverFeedMax = Number(ledger && ledger.feedRecoverMax) || 0;
+  const recoverCleanMax = Number(ledger && ledger.cleanRecoverMax) || 0;
+  const recoverBaseFeed = Number(ledger && ledger.baseFeedRecover) || 22;
+  const recoverBaseClean = Number(ledger && ledger.baseCleanRecover) || 18;
+  let recoverText = '';
+  if (azitBowl) {
+    const bowlCapped = recoverFeedActual < recoverFeedMax || recoverCleanActual < recoverCleanMax;
+    recoverText = ` — 주간 사료 급여로 배부름 +${recoverFeedActual} · 청결 +${recoverCleanActual}`
+      + ` (기본 배부름 +${recoverBaseFeed} · 청결 +${recoverBaseClean} + 🥣 밥·물 Lv.${azitBowl.tier}「${azitBowl.name}」 보너스 배부름 +${azitBowl.weeklyFull} · 청결 +${azitBowl.weeklyClean}`
+      + ` = 최대 배부름 +${recoverFeedMax} · 청결 +${recoverCleanMax}${bowlCapped ? ' · 현재 수치·상한 100 반영' : ''})`;
+  } else if (recoverFeedActual || recoverCleanActual) {
+    recoverText = ` — 주간 사료 급여로 배부름 +${recoverFeedActual}${recoverCleanActual ? ` · 청결 +${recoverCleanActual}` : ''}`;
+  }
 
   // 주간 결산 — 내 고양이 스프라이트를 함께 보여 준다(늦은 밤 마감이면 졸린 표정)
   const settleCut = engine.phase === 'night' ? 'sleepy' : 'happy';
@@ -194,7 +211,15 @@ export function openSettle(shell) {
             'data-settle-upkeep-surplus-net': String(upkeepDetail.surplusNetCost != null ? upkeepDetail.surplusNetCost : ''),
             'data-settle-upkeep-consumable': String(upkeepDetail.consumableCost != null ? upkeepDetail.consumableCost : ''),
             'data-settle-upkeep-food-stock': String(upkeepDetail.foodStockDiscount != null ? upkeepDetail.foodStockDiscount : ''),
-            text: `🏠 ${upkeepDetail.breakdownText}${ledger.feedRecover ? ` — 주간 사료 급여로 배부름 +${ledger.feedRecover}` : ''}${ledger.cleanRecover ? ` · 청결 +${ledger.cleanRecover}` : ''}`,
+            'data-settle-bowl-tier': String(azitBowl ? azitBowl.tier : 0),
+            'data-settle-bowl-name': azitBowl ? azitBowl.name : '',
+            'data-settle-feed-recover': String(recoverFeedActual),
+            'data-settle-clean-recover': String(recoverCleanActual),
+            'data-settle-feed-max': String(recoverFeedMax),
+            'data-settle-clean-max': String(recoverCleanMax),
+            'data-settle-feed-bonus': String(azitBowl ? azitBowl.weeklyFull : 0),
+            'data-settle-clean-bonus': String(azitBowl ? azitBowl.weeklyClean : 0),
+            text: `🏠 ${upkeepDetail.breakdownText}${recoverText}`,
           })
         : null,
       res.interstitial

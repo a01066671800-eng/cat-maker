@@ -1,7 +1,9 @@
 // v3.6 — 이름 기본값 '나비' 하드코딩 제거 (cat_name_guard_v36 이 잠근 이름을 읽는다)
 import { readCurrentCatName } from './cat_name_guard_v36.js';
-export const AD_COIN_REWARD = 25; // v2.2 — 보상형 광고 1회 엽전 보상
-export const AD_COIN_WEEKLY_LIMIT = 3; // 주 3회까지
+// v4.11.1 — 보상형 광고 지급량·주당 제한을 단일 소스(COIN_INCOME_TABLE)와 연결 (값 25·3 그대로)
+import { COIN_INCOME_TABLE } from './coin_economy_rebalance.js';
+export const AD_COIN_REWARD = COIN_INCOME_TABLE.rewardedAdAmount; // v2.2 — 보상형 광고 1회 엽전 보상
+export const AD_COIN_WEEKLY_LIMIT = COIN_INCOME_TABLE.rewardedAdWeeklyCap; // 주 3회까지
 // game_loop_fsm.js — 9점대 코어 루프 상태머신 (알밤2호(@albam2ho9)님 비서 모듈 원문)
 /**
  * 〈길냥이 메이커〉 9점대 코어 루프 상태머신

@@ -170,6 +170,16 @@
 //          · (직접 성공 보너스 — 자동 70% 대비 최소 +2~+4 격차) S/A/B 등급에 핵심 스탯 보너스 +4/+3/+2 (놀이터 보유 시 +1/+2 추가) · 배율 곡선(S 120% ~ F 60% · 자동 70%)은 그대로
 //            · 등급별 지급표·한 줄 비교(자동/B/S)·실행창 3줄 대조(예고+자체=합계)·정산·상한 초과 앨범 조각까지 같은 directSuccessStatBonusV411 하나 사용 → 예고=실제 오차 0
 //          · 캐시 버스팅 ?v=411 · 타이틀 길냥이 메이커 v4.11
-export const APP_VERSION = 'v4.11';
+// v4.11.1 — 광고 진입점·표기 3건 마감 (새 콘텐츠·배율·경제 수치 변경 0)
+//          · (① 부족 시점 보상형 광고 진입점) coin_economy_rebalance.js 단일 소스(getRewardedAdButtonState·formatRewardedAdEntryLabel·isCoinShortfallForShop)
+//            · sdkConnected:false 유지 · 주당 3회·1회 25엽전·주간 리셋(beginWeek) 그대로 · 남은 횟수 n/3 를 항상 표시
+//            · 엽전이 부족해 못 사는 카드(상점 아이템·업그레이드 체인·아지트 목표) 바로 밑 + 상점 상단 배너 + 돌봄 시트 + 메뉴 드로어 하단에 진입점 노출
+//            · 누르면 가짜 지급·조용한 먹통 없이 '광고 연동 준비 중 · 남은 n/3회 · 엽전 지급·횟수 차감 없음' 안내 (돌봄 시트는 시트 자체 토스트)
+//          · (② 밥·물 Lv.2/Lv.3 결산 표기) economy_and_pacing_v31 이 azitBowl(등급·이름·보너스·최대 회복량)을 내려보내고 settle.js 가
+//            `주간 사료 급여로 배부름 +실제 · 청결 +실제 (기본 22/18 + 🥣 밥·물 Lv.2/3「이름」 보너스 +6/+10 · +4/+6 = 최대 28/32 · 22/24)` 로 분리 표기 (공식·실제 회복량 불변)
+//          · (③ 3줄 대조표 직접 성공 보너스 분리) pm_stage_runner_v40 formatResultCompare 예고(등급표) 줄을 `기본 성장 … + 직접 성공 보너스 <핵심 스탯> +2/+3/+4` 로 분리 (promise 맵·eq·지급 불변 · data-result-compare-bonus)
+//          · (④ 꾸미기 모달 설명 동기화) azit_prop_placement_v34 AZIT_PROP_CATALOG.description 을 상점 단일 원본 SHOP_ITEMS_EXTRA.description 과 동일하게 연결 (버프 이중 적용 0)
+//          · 캐시 버스팅 ?v=4111 · 타이틀 길냥이 메이커 v4.11.1
+export const APP_VERSION = 'v4.11.1';
 export const APP_VERSION_LABEL = `길냥이 메이커 ${APP_VERSION}`;
 export default APP_VERSION;

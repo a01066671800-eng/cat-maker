@@ -814,7 +814,7 @@ export function launchIntegratedGame(shell, gameKey, opts = {}) {
       try { shell.setScene(shell.audioSceneFor(shell.screen)); } catch (err) { /* 무시 */ }
     }
 
-    import(`${meta.module}?v=411`)
+    import(`${meta.module}?v=4111`)
       .then((mod) => {
         if (settled) return;
         if (mod && Number(mod.CHURU_CAP_V42) > 0) moduleChuruCap = Number(mod.CHURU_CAP_V42);

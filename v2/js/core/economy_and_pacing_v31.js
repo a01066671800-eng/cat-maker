@@ -15,7 +15,7 @@ import { seasonOf } from './store.js';
 // v3.6 — 엽전 보유 상한은 상점 단일 소스(COIN_CAP)와 같은 값이어야 한다
 import { COIN_CAP } from './shop_single_source.js';
 // v4.11 — 아지트 밥·물(bowl) 업그레이드 보유 효과(주간 결산 배부름·청결 회복 보너스) 단일 원본
-import { getAzitUpgradeEffectsV43 } from '../data/azit_upgrade_chains_v43.js';
+import { getAzitUpgradeEffectsV43, AZIT_UPGRADE_CHAIN_BY_ID_V43 } from '../data/azit_upgrade_chains_v43.js';
 
 /* =========================================================================
  * 1. 스케줄별 엽전 수익 테이블
@@ -167,6 +167,17 @@ export function applyWeeklyEconomySettlement(state = {}, slotResults = [], extra
   const azitFx = getAzitUpgradeEffectsV43(state);
   const weeklyFeedRecover = ECONOMY_CONFIG.weeklyFeedRecover + (Number(azitFx.weeklyFull) || 0);
   const weeklyCleanRecover = ECONOMY_CONFIG.weeklyCleanRecover + (Number(azitFx.weeklyClean) || 0);
+  // v4.11.1 — 결산 표기용: 밥·물 Lv.2/Lv.3 보너스와 기본 회복량을 분리해 정확한 수치를 내려보낸다 (적용 공식은 그대로)
+  const bowlTier = Number(azitFx.tiers && azitFx.tiers.bowl) || 0;
+  const bowlChain = AZIT_UPGRADE_CHAIN_BY_ID_V43 ? AZIT_UPGRADE_CHAIN_BY_ID_V43.bowl : null;
+  const bowlTierObj = bowlChain && bowlTier >= 2 ? bowlChain.tiers.find((t) => t.tier === bowlTier) : null;
+  const azitBowl = {
+    tier: bowlTier,
+    id: (azitFx.applied && azitFx.applied.bowl && azitFx.applied.bowl.id) || null,
+    name: bowlTierObj ? bowlTierObj.name : '',
+    weeklyFull: Number(azitFx.weeklyFull) || 0,
+    weeklyClean: Number(azitFx.weeklyClean) || 0,
+  };
   let feedRecover = 0;
   if (applyFeed && state.needs && typeof state.needs.full === 'number') {
     const prevFull = state.needs.full;
@@ -193,7 +204,10 @@ export function applyWeeklyEconomySettlement(state = {}, slotResults = [], extra
     cleanRecover,
     feedRecoverBase: weeklyFeedRecover,
     cleanRecoverBase: weeklyCleanRecover,
+    baseFeedRecover: ECONOMY_CONFIG.weeklyFeedRecover,
+    baseCleanRecover: ECONOMY_CONFIG.weeklyCleanRecover,
     azitBonus: { weeklyFull: Number(azitFx.weeklyFull) || 0, weeklyClean: Number(azitFx.weeklyClean) || 0 },
+    azitBowl,
     foodUsed,
     upkeep,
   };

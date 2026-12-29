@@ -14,6 +14,8 @@ import { AZIT_PROP_CATALOG } from '../stage/azit_prop_placement_v34.js';
 import { AZIT_UPGRADE_CHAINS_V43, getUpgradeChainProgress, upgradeChainOfProp } from '../data/azit_upgrade_chains_v43.js';
 // v4.3 — 대회·대결 준비 버프 간식 활성/대기 표시
 import { ensureActiveBuffs, BUFF_SNACKS_V43, BUFF_ALREADY_ACTIVE_MESSAGE_V432 } from '../core/buff_snacks_v43.js';
+// v4.11.1 — 보상형 광고 진입점(남은 n/3회) · 엽전 부족(구매 불가 카드) 판정 단일 소스
+import { formatRewardedAdEntryLabel, isCoinShortfallForShop } from '../core/coin_economy_rebalance.js';
 
 const SHOP_TAB_LIST = [...SHOP_TABS, { id: 'goals', label: '🏡 아지트 목표' }];
 const GOAL_ICON = {
@@ -92,6 +94,25 @@ export function openShop(shell) {
   function refreshAll() {
     shell.refresh();
     draw();
+  }
+
+  /** v4.11.1 — 보상형 광고 진입 버튼 (단일 소스 상태 · 남은 n/3회 표시 · 눌리면 정직한 안내) */
+  function adInfoNow() {
+    return typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : null;
+  }
+  function makeShopAdBtn({ compact = false } = {}) {
+    const info = adInfoNow() || {};
+    return el('button', {
+      type: 'button',
+      class: compact ? 'si-ad-btn shop-ad-btn' : 'shop-ad-btn',
+      'data-shop-ad': compact ? 'card' : 'banner',
+      'data-ad-remaining': String(info.remaining ?? ''),
+      'data-ad-limit': String(info.limit ?? ''),
+      'data-ad-ready': info.ready ? '1' : '0',
+      'aria-disabled': info.remaining === 0 ? 'true' : null,
+      text: formatRewardedAdEntryLabel(info, { compact }),
+      onclick: () => shell.openCoinAd(),
+    });
   }
 
   function drawTabs() {
@@ -220,7 +241,8 @@ export function openShop(shell) {
         })
       : null;
     const actions = [buyBtn, tryBtnFor(item), useBtn].filter(Boolean);
-    return el('div', { class: `shop-item${owned ? ' owned' : ''}`, 'data-shop-id': item.id, 'data-price': String(price) }, [
+    const unaffordable = !owned && Number(price) > Number(s.coins || 0);
+    return el('div', { class: `shop-item${owned ? ' owned' : ''}${unaffordable ? ' is-short' : ''}`, 'data-shop-id': item.id, 'data-price': String(price), 'data-short': unaffordable ? '1' : '0' }, [
       el('div', { class: 'si-top' }, [
         el('span', { class: `ico${art ? ' si-art' : ''}`, 'data-art': art || null }, [
           art ? el('img', { src: assetUrl(art), alt: item.name, loading: 'lazy' }) : item.icon || ITEM_ICON[item.id] || '🎁',
@@ -239,6 +261,8 @@ export function openShop(shell) {
           })
         : null,
       el('div', { class: 'si-actions' }, actions),
+      // v4.11.1 — 엽전이 부족해 지금 살 수 없는 카드 바로 아래에 보상형 광고 진입점(남은 n/3회)
+      unaffordable ? makeShopAdBtn({ compact: true }) : null,
     ]);
   }
 
@@ -377,6 +401,14 @@ export function openShop(shell) {
           );
         }
       }
+      // v4.11.1 — 이 사슬에 지금 엽전으로 살 수 없는 단계가 있으면 카드 안에 보상형 광고 진입점(남은 n/3회)
+      const coinsInChain = Number(s.coins || 0);
+      const chainShortfall = chain.tiers.some((t) => {
+        if (!t.id) return false;
+        const it = byId[t.id];
+        return !!(it && !it.owned && Number(it.displayPrice) > coinsInChain);
+      });
+      if (chainShortfall) card.appendChild(makeShopAdBtn({ compact: true }));
       host.appendChild(card);
     }
   }
@@ -395,26 +427,30 @@ export function openShop(shell) {
       })
     );
     // v2.6 P0 — 엽전이 모자랄 때만(상점 시트 내부에서만) 보상형 광고(+25엽전) 조건부 노출
+    // v4.11.1 — '부족 시점' 단일 판정: 이번 탭에서 못 사는 품목이 있거나 돌봄 공급이 부족하면 배너 + 광고 진입점(남은 n/3회)
     const supply = typeof e.careSupplyStatus === 'function' ? e.careSupplyStatus() : null;
-    if (supply && (supply.showRewardedAdInSheet || tab === 'repeat')) {
+    const coinsNow = Number(s.coins || 0);
+    let tabShortfall = false;
+    if (tab === 'goals') {
+      ensureShopGoalsState(s);
+      const ownedGoalSet = new Set(s.ownedShopGoals || []);
+      tabShortfall = LONG_TERM_SHOP_GOALS_V40.some((g) => !ownedGoalSet.has(g.id) && Number(g.price) > coinsNow);
+    } else {
+      tabShortfall = isCoinShortfallForShop(coinsNow, getShopDisplayList(s, tab));
+    }
+    const shopShortfall = tabShortfall || !!(supply && supply.showRewardedAdInSheet);
+    if (supply && (shopShortfall || tab === 'repeat')) {
       body.appendChild(
-        el('div', { class: 'shop-supply-banner', 'data-shop-supply': '1' }, [
+        el('div', { class: 'shop-supply-banner', 'data-shop-supply': '1', 'data-shop-shortfall': shopShortfall ? '1' : '0' }, [
           el('span', {
             class: 'shop-supply-text',
             text: (supply.dryStock ?? 0) <= 0
               ? `🍚 사료가 떨어졌어요 — 4엽전으로 바로 살 수 있어요 (사료 ${supply.dryStock ?? 0} · 츄르 ${supply.churuStock ?? 0})`
-              : `🍲 상비 소비처 — 영양 사료·수제 간식·계절 소모품·이웃 선물 키트를 반복 구매해 엽전을 순환시켜요.`,
+              : shopShortfall
+                ? `🪙 가진 엽전 ${coinsNow}개 — 지금은 살 수 없는 품목이 있어요. 보상형 광고로 +${supply.rewardedAdCoins ?? 25}엽전을 더 받을 수 있어요.`
+                : `🍲 상비 소비처 — 영양 사료·수제 간식·계절 소모품·이웃 선물 키트를 반복 구매해 엽전을 순환시켜요.`,
           }),
-          supply.showRewardedAdInSheet
-            ? el('button', {
-                type: 'button',
-                class: 'shop-ad-btn',
-                'data-ad-ready': '0',
-                'aria-disabled': 'true',
-                text: `📺 보상형 광고 +${supply.rewardedAdCoins ?? 25} 엽전 (곧 열려요)`,
-                onclick: () => shell.openCoinAd(),
-              })
-            : null,
+          shopShortfall ? makeShopAdBtn() : null,
         ])
       );
     }
@@ -596,6 +632,8 @@ export function openShop(shell) {
             },
           })
         );
+        // v4.11.1 — 목표가 비싸 당장 못 들이면 카드 안에 보상형 광고 진입점(남은 n/3회)
+        if (!canBuy) foot.push(makeShopAdBtn({ compact: true }));
       }
       listHost.appendChild(
         el('div', { class: `v40-goal-card${isOwned ? ' owned' : ''}`, 'data-v40-goal-id': g.id, 'data-v40-goal-price': String(g.price), 'data-v40-goal-owned': isOwned ? '1' : '0', 'data-v40-goal-placed': placed ? '1' : '0' }, [

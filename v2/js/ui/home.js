@@ -1071,10 +1071,13 @@ export function mountHome(shell, root) {
     if (e.dailyBonusClaimable()) highlightMenuId = 'attendance';
     else if (dreamBadge > 0) highlightMenuId = 'notebook';
     else if (Array.isArray(st.recentAlbumIds) && st.recentAlbumIds.length) highlightMenuId = 'diary';
+    // v4.11.1 — 메뉴 드로어 하단 보상형 광고 진입점(남은 n/3회 · 눌러도 가짜 지급 없이 안내)
+    const adInfo = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : null;
     return openMenuDrawer({
       container: document.body,
       highlightMenuId,
       badges: dreamBadge > 0 ? { notebook: `꿈 ${dreamBadge}` } : null,
+      adEntry: adInfo ? { ...adInfo, onClick: () => shell.openCoinAd() } : null,
       onSelect: (id) => {
         switch (id) {
           case 'practice_minigames': return openMinigamePicker(shell);

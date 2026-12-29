@@ -291,25 +291,39 @@ export class Shell {
   }
 
   /** 새 앨범으로 앨범 탭을 열면서 방금 해금된 컷으로 자동 포커스 */
-  /** v2.5 — 보상형 광고는 SDK 연동 전까지 '준비 중'만 정직하게 알린다 (가짜 지급 없음) */
+  /**
+   * v2.5 — 보상형 광고는 SDK 연동 전까지 '준비 중'만 정직하게 알린다 (가짜 지급 없음)
+   * v4.11.1 — 남은 횟수 n/3 를 표시하고, 미연동·소진 시에도 조용히 먹통 되지 않도록 안내 메시지를 돌려준다.
+   *   · 반환값 { ok, reason, message, info } → 돌봄 시트처럼 자체 토스트를 쓰는 화면도 같은 안내를 보여 줄 수 있다.
+   */
   openCoinAd() {
     const e = this.engine;
-    const info = typeof e.adCoinInfo === 'function' ? e.adCoinInfo() : { ready: false, label: '보상형 광고 +25 엽전 (곧 열려요)' };
-    if (!info.ready) {
-      this.toast('📺 보상형 광고는 앱 패키징 단계에서 열려요.', 2200);
-      return;
+    const info = typeof e.adCoinInfo === 'function'
+      ? e.adCoinInfo()
+      : { ready: false, sdkConnected: false, remaining: 0, limit: 3, used: 0, amount: 25, notice: '광고는 아직 연동 전이에요.' };
+    const remaining = Math.max(0, Number(info.remaining ?? 0) || 0);
+    const limit = Number(info.limit ?? 3) || 3;
+    const used = Number(info.used ?? Math.max(0, limit - remaining)) || 0;
+    if (!info.ready || remaining <= 0) {
+      const exhausted = remaining <= 0 && used >= limit;
+      const msg = exhausted
+        ? `📺 이번 주 보상형 광고 ${used}/${limit}회 모두 사용 — 다음 주에 다시 열려요`
+        : `📺 광고는 아직 연동 전이에요 · 남은 ${remaining}/${limit}회 · 지금은 엽전 지급·횟수 차감 없음`;
+      this.toast(msg, 2800);
+      return { ok: false, reason: exhausted ? 'AD_COIN_LIMIT' : 'AD_NOT_CONNECTED', message: msg, info };
     }
     const sheet = el('div', { class: 'sheet ad-coin-sheet' }, [
       el('div', { class: 'sheet-head' }, [
         el('h3', { text: '📺 보상형 광고' }),
-        el('span', { class: 'badge-type', text: '곧 열려요' }),
+        el('span', { class: 'badge-type', text: `남은 ${remaining}/${limit}회` }),
       ]),
       el('div', { class: 'sheet-body' }, [
-        el('p', { class: 'ev-desc', text: info.notice || '광고 SDK 연동 후 이 자리에서 엽전 보상을 받을 수 있어요.' }),
+        el('p', { class: 'ev-desc', text: info.notice || `광고를 보면 +${info.amount ?? 25}엽전을 받을 수 있어요. (이번 주 남은 ${remaining}/${limit}회)` }),
       ]),
       el('div', { class: 'sheet-foot' }, [el('button', { class: 'btn ghost grow', text: '닫기', onclick: () => this.close() })]),
     ]);
     this.open(sheet);
+    return { ok: true, info };
   }
 
   openNewAlbum(focusIds = null) {

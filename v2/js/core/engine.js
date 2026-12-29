@@ -3739,6 +3739,12 @@ export class Engine extends GameLoopStateMachine {
     coinLedger.feedRecover = v31Econ.feedRecover;
     coinLedger.cleanRecover = v31Econ.cleanRecover;
     coinLedger.upkeepDetail = v31Econ.upkeep;
+    // v4.11.1 — 결산 표기용 밥·물 Lv.2~3 보너스 수치(기본 22/18 + 보너스 = 최대 회복량) — 실제 적용값은 feedRecover/cleanRecover 그대로
+    coinLedger.feedRecoverMax = v31Econ.feedRecoverBase;
+    coinLedger.cleanRecoverMax = v31Econ.cleanRecoverBase;
+    coinLedger.baseFeedRecover = v31Econ.baseFeedRecover;
+    coinLedger.baseCleanRecover = v31Econ.baseCleanRecover;
+    coinLedger.azitBowl = v31Econ.azitBowl || null;
 
     // v3.3 P1-2 — 모듈 settleWeeklyCoinsWithLedger 로 항목 합계 === 실제 엽전 잔액 변화(ledgerDiff === 0) 보장
     const actualEndBeforeLedger = Math.round(Number(s.coins) || 0);
@@ -4048,25 +4054,26 @@ export class Engine extends GameLoopStateMachine {
   /* ---------------------------------------------------------------- 보상형 광고 자리 */
   grantAd(type) {
     // v2.5 — 광고 SDK 연동 전에는 어떤 보상도 지급하지 않고 정직하게 '준비 중'만 알린다
-    if (type === 'coin' && !getRewardedAdButtonState(this.state).ready) {
+    // v4.11.1 — 단일 소스 상태의 sdkConnected(ready)로 판단 · 남은 횟수는 fsm 이 주당 3회로 제한
+    if (type === 'coin') {
       const st = getRewardedAdButtonState(this.state);
-      return { ok: false, reason: 'AD_NOT_CONNECTED', ready: false, message: st.notice, label: st.label };
+      if (!st.ready) {
+        return { ok: false, reason: 'AD_NOT_CONNECTED', ready: false, message: st.notice, label: st.label };
+      }
+      if (st.remaining <= 0) return { ok: false, reason: 'AD_COIN_LIMIT', used: st.used, limit: st.limit };
     }
     const res = super.grantRewardedAd(type);
     if (res.ok) this.save();
     return res;
   }
 
-  /** v2.5 — 보상형 광고 버튼 상태 (미연동 단계: disabled · '보상형 광고 +25 엽전 (준비 중)') */
+  /** v2.5 — 보상형 광고 버튼 상태 (미연동 단계: ready:false · '남은 n/3회 (곧 열려요)' · 지급 0) */
   adCoinInfo() {
     const st = getRewardedAdButtonState(this.state);
-    const used = Number(this.state?.rewardedAd?.coin) || 0;
     return {
       ...st,
-      used,
-      limit: COIN_INCOME_TABLE.rewardedAdWeeklyCap,
-      left: st.ready ? Math.max(0, COIN_INCOME_TABLE.rewardedAdWeeklyCap - used) : 0,
-      reward: COIN_INCOME_TABLE.rewardedAdAmount,
+      reward: st.amount,
+      left: st.remaining,
     };
   }
 

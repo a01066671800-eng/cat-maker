@@ -9,6 +9,8 @@
 
 // v4.11 — 조사 자동 선택(pickParticleKo) 미import ReferenceError 수정(소품 구매 토스트)
 import { pickParticleKo } from '../core/particles_v49.js';
+// v4.11.1 — 꾸미기 모달 설명을 상점 카드 설명(SHOP_ITEMS_EXTRA.description)과 같은 단일 원본으로 동기화
+import { SHOP_ITEMS_EXTRA } from '../data/shop_npc_extra_data.js';
 
 export const BASE_CAT_SCALE = 0.80;
 export const CAT_SCALE = 1.60; // 기존 0.80 대비 2배 — 아기·꼬마냥·청소년냥·어른냥 모두 큼직하게
@@ -30,7 +32,7 @@ export const AZIT_STAGE_W = 390;
  *  · actionType: 고양이가 소품을 톡 건드렸을 때의 반응(eat/sleep/play/scratch/climb)
  *  · slot      : PROP_SLOTS 키 — 커진 고양이(가로 ~180px)의 좌·우 모서리와 처마 끝
  */
-export const AZIT_PROP_CATALOG = Object.freeze({
+export const AZIT_PROP_CATALOG_BASE = Object.freeze({
   decor_knitted_rug: {
     id: 'decor_knitted_rug',
     shopId: 'decor_knitted_rug',
@@ -247,6 +249,20 @@ export const AZIT_PROP_CATALOG = Object.freeze({
     description: '언제든 꺼내 놀 수 있게 세워 둔 강아지풀 장난감',
   },
 });
+
+/**
+ * v4.11.1 — 상점 카드(.v43-shop-desc)가 쓰는 것과 같은 설명 텍스트를 꾸미기 모달 카탈로그에도 그대로 쓴다.
+ *  · SHOP_ITEMS_EXTRA.description(구매 즉시 효과 + 보유 효과 실수치 포함)가 단일 원본
+ *  · 상점에 없는 호환 키·대형 목표는 기존 자체 설명 유지 (버프 수치 이중 적용 0 · 표시만 동기화)
+ */
+export const AZIT_PROP_CATALOG = Object.freeze(
+  Object.fromEntries(
+    Object.entries(AZIT_PROP_CATALOG_BASE).map(([id, meta]) => {
+      const shopDesc = (SHOP_ITEMS_EXTRA.find((it) => it && it.id === id) || {}).description;
+      return [id, shopDesc ? Object.freeze({ ...meta, description: shopDesc }) : meta];
+    })
+  )
+);
 
 /**
  * v4.3 — 업그레이드 체인 슬롯 그룹: 같은 체인의 단계(Lv.2·Lv.3)는 한 슬롯에 하나만 놓는다.

@@ -702,6 +702,15 @@ function rewardMapsEqual(a = {}, b = {}) {
   }
   return true;
 }
+/** v4.11.1 — 보상 맵을 '순응 +1 · 야생 +2 · 엽전 +3' 순서로 되돌려 표기 (3줄 대조 직접 성공 보너스 분리 표시용) */
+const REWARD_LINE_ORDER_V4111 = ['obedience', 'wild', 'curiosity', 'bond', 'stamina', 'coins', 'food'];
+function rewardMapToLineV4111(map = {}) {
+  const labelOf = (k) => (k === 'coins' || k === 'gold' ? '엽전' : k === 'food' ? '사료' : k === 'stamina' ? '체력' : STAT_LABELS[k] || k);
+  return REWARD_LINE_ORDER_V4111
+    .filter((k) => Number(map[k]))
+    .map((k) => `${labelOf(k)} ${Number(map[k]) > 0 ? '+' : ''}${Math.round(Number(map[k]))}`)
+    .join(' · ');
+}
 
 /** v4.3.2 (M-3) — 미니게임 결과 화면 한 줄 대조: 예고 보상 → 획득 등급 → 실제 지급 (+ 예고에 없던 항목 이유) */
 function formatResultCompare(res) {
@@ -802,8 +811,28 @@ function formatResultCompare(res) {
     if (!eq) notes.push('상한(500) 등으로 일부 성장분이 제한돼 실제 합계가 예고+자체와 다를 수 있어요');
     if (Number((a && a.albumShardsGained) || 0) > 0) notes.push(`상한(500)에 닿아 남은 성장분은 앨범 조각 +${Math.round(Number(a.albumShardsGained))}로 전환`);
     const head = `🔎 예고→등급→합계 · 등급: ${gradeLabel}`;
+    // v4.11.1 — 직접 성공(S·A·B) 핵심 스탯 보너스 분리 표기: 예고(등급표) 줄을 '기본 성장 + 직접 성공 보너스'로 나눠 보여 준다
+    //   · promiseMap(예고 전체) 과 eq(오차 0) 계산은 그대로 — 표시만 분리한다.
+    //   · 상한(500)으로 예고 값이 잘렸으면 보너스 표시분도 잘린 값 안에서 나눈다 (기본 + 보너스 = 예고 값).
+    const directBonus = a && a.directSuccessBonus && Number(a.directSuccessBonus.amount) > 0 ? a.directSuccessBonus : null;
+    let promiseText = `예고(${expectLabel}): ${plan || '예고 없음'}`;
+    let bonusShown = 0;
+    let bonusBaseShown = 0;
+    if (directBonus && directBonus.stat) {
+      const statTotal = Number(promiseMap[directBonus.stat]) || 0;
+      if (statTotal > 0) {
+        bonusShown = Math.min(Math.round(Number(directBonus.amount) || 0), Math.round(statTotal));
+        bonusBaseShown = Math.round(statTotal) - bonusShown;
+        if (bonusShown > 0) {
+          const baseMap = { ...promiseMap, [directBonus.stat]: bonusBaseShown };
+          const baseText = rewardMapToLineV4111(baseMap) || '없음';
+          const statLabel = STAT_LABELS[directBonus.stat] || directBonus.stat;
+          promiseText = `예고(${expectLabel}): 기본 성장 ${baseText} + 직접 성공 보너스 ${statLabel} +${bonusShown}`;
+        }
+      }
+    }
     const lines = [
-      { kind: 'promise', text: `예고(${expectLabel}): ${plan || '예고 없음'}` },
+      { kind: 'promise', text: promiseText, bonus: bonusShown ? { stat: directBonus.stat, amount: bonusShown, base: bonusBaseShown, bonusBase: Number(directBonus.base) || 0, bonusAzit: Number(directBonus.azit) || 0 } : null },
       { kind: 'self', text: `미니게임 자체 보상: ${selfParts.length ? selfParts.join(' · ') : '없음'}` },
       { kind: 'total', text: `최종 합계(실제)${eq ? ' = 예고 + 자체' : ''}: ${summary || '변경 없음'}` },
     ];
@@ -812,16 +841,21 @@ function formatResultCompare(res) {
       head,
       lines,
       eq,
+      bonus: bonusShown ? { stat: directBonus.stat, amount: bonusShown, base: bonusBaseShown, bonusBase: Number(directBonus.base) || 0, bonusAzit: Number(directBonus.azit) || 0 } : null,
       breakdown: { promise: promiseMap, self: selfMap, total: totalMap, expect: expectMap },
       note: notes.length ? `※ ${notes.join(' / ')}` : '',
     };
   }
   // 그만두기·자체 보상 없는 경로 — 기존 한 줄 대조 그대로
+  const directBonusFlat = a && a.directSuccessBonus && Number(a.directSuccessBonus.amount) > 0 ? a.directSuccessBonus : null;
+  const bonusSuffix = directBonusFlat
+    ? ` · 직접 성공 보너스 ${STAT_LABELS[directBonusFlat.stat] || directBonusFlat.stat} +${Math.round(Number(directBonusFlat.amount))}`
+    : '';
   const text = cancelled
     ? (pct === REWARD_PCT_V49.F
         ? `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 바로 그만둠(시작 직후) → F ${pct}% 정산 실제: ${summary || '변경 없음'}`
         : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 그만둠 → 자동 진행(성장·엽전 ${pct}%) 실제: ${summary || '변경 없음'}`)
-    : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'} → 등급: ${gradeLabel} → 실제: ${summary || '변경 없음'}`;
+    : `🔎 예고→등급→실제 · 예고(${expectLabel}): ${plan || '예고 없음'}${bonusSuffix} → 등급: ${gradeLabel} → 실제: ${summary || '변경 없음'}`;
   if (extra.length) notes.push(`예고에 없던 항목(${extra.join(' · ')})은 미니게임 자체 보상`);
   if (Number((a && a.albumShardsGained) || 0) > 0) notes.push(`상한(500)에 닿아 남은 성장분은 앨범 조각 +${Math.round(Number(a.albumShardsGained))}로 전환`);
   return { text, note: notes.length ? `※ ${notes.join(' / ')}` : '' };
@@ -2055,6 +2089,14 @@ export function openPmStageRunner(options = {}) {
         lastCompareEl.dataset.resultComparePromise = JSON.stringify(cmp.breakdown.promise);
         lastCompareEl.dataset.resultCompareSelf = JSON.stringify(cmp.breakdown.self);
         lastCompareEl.dataset.resultCompareTotal = JSON.stringify(cmp.breakdown.total);
+        // v4.11.1 — 직접 성공 보너스 분리 표시 데이터(기본 성장 + 직접 성공 보너스 +N = 예고)
+        if (cmp.bonus) {
+          lastCompareEl.dataset.resultCompareBonus = JSON.stringify(cmp.bonus);
+          lastCompareEl.dataset.resultCompareBonusText = `기본 ${cmp.bonus.base} + 직접 성공 보너스 ${cmp.bonus.amount}`;
+        } else {
+          delete lastCompareEl.dataset.resultCompareBonus;
+          delete lastCompareEl.dataset.resultCompareBonusText;
+        }
         const headEl = document.createElement('div');
         headEl.className = 'pm40-cmp-main';
         headEl.textContent = cmp.head;
@@ -2064,6 +2106,10 @@ export function openPmStageRunner(options = {}) {
           row.className = `pm40-cmp-line pm40-cmp-line--${ln.kind}`;
           row.dataset.resultComparePart = ln.kind;
           row.textContent = ln.text;
+          if (ln.bonus) {
+            row.dataset.resultCompareBonusStat = String(ln.bonus.stat || '');
+            row.dataset.resultCompareBonusAmount = String(ln.bonus.amount || 0);
+          }
           lastCompareEl.appendChild(row);
         }
       } else {

@@ -1550,8 +1550,15 @@ body { display: flex; justify-content: center; }
 /* 상점 '🍲 상비' 탭 */
 .shop-supply-banner { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; padding: 9px 10px; border-radius: 12px; background: #f7f2e8; border: 1px solid #e9dfce; }
 .shop-supply-text { font-size: 11.5px; font-weight: 700; color: #5b4630; line-height: 1.4; }
-.shop-ad-btn { width: 100%; border: 1px dashed #d8b98a; border-radius: 10px; background: #fff6e6; color: #7a5a2c; font-size: 11.5px; font-weight: 700; padding: 8px; font-family: inherit; }
+.shop-ad-btn { width: 100%; box-sizing: border-box; border: 1px dashed #d8b98a; border-radius: 10px; background: #fff6e6; color: #7a5a2c; font-size: 11.5px; font-weight: 700; padding: 8px; font-family: inherit; line-height: 1.3; white-space: normal; word-break: keep-all; cursor: pointer; }
 .shop-ad-btn[aria-disabled="true"] { opacity: 0.75; }
+/* v4.11.1 — 구매 불가 카드·목표 카드·체인 카드 안의 보상형 광고 진입점(남은 n/3회) */
+.shop-item .si-ad-btn { width: 100%; margin-top: 3px; padding: 5px 4px; font-size: 9.5px; border-radius: 8px; }
+.shop-item.is-short .si-buy:disabled, .shop-item .si-buy[data-short="1"] { opacity: 0.75; }
+.v40-goal-foot { flex-wrap: wrap; }
+.v40-goal-foot .si-ad-btn { flex: 1 1 100%; width: 100%; padding: 6px 8px; font-size: 10.5px; }
+.v43-chain-card > .si-ad-btn { width: 100%; padding: 6px 8px; font-size: 10.5px; }
+.shop-supply-banner .shop-ad-btn { font-size: 11px; padding: 8px 6px; }
 .shop-tab-repeat .shop-item .si-desc { color: #6d5a47; }
 
 /* 소품 도감 — 품종 무관 일러스트 + 내 고양이 스프라이트 배지 */

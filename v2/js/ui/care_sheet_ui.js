@@ -189,22 +189,44 @@ export function openCareSheet(options = {}) {
       supplyNote.textContent = canFood
         ? '사료가 떨어졌어요 — 엽전으로 바로 살 수 있어요. 밥을 누르면 0개일 때 자동으로 사서 급여합니다.'
         : '사료가 떨어졌어요. 엽전이 모자라면 아래에서 보상형 광고를 볼 수 있어요(광고는 앱 패키징 단계에서 열려요).';
-    } else if ((sup.dryStock ?? 0) <= 1) {
+    } else if ((sup.dryStock ?? 0) <= 1 && canFood && canSnack) {
       supplyNote.textContent = '사료가 얼마 남지 않았어요. 미리 한두 개 사 두면 좋아요.';
+    } else if (!canFood || !canSnack) {
+      supplyNote.textContent = canFood
+        ? '엽전이 모자라 간식을 바로 살 수 없어요 — 아래 보상형 광고로 엽전을 더 받을 수 있어요(광고는 앱 패키징 단계에서 열려요).'
+        : '엽전이 모자라요 — 아래 보상형 광고로 엽전을 더 받을 수 있어요(광고는 앱 패키징 단계에서 열려요).';
     } else {
       supplyNote.textContent = '';
     }
     supplyNote.hidden = !supplyNote.textContent;
 
     // v2.6 P0 — 엽전이 모자랄 때만(시트 내부에서만) 보상형 광고(+25엽전) 조건부 노출
-    const showAd = !!sup.showRewardedAdInSheet || !canFood;
+    // v4.11.1 — 사료·간식 중 살 수 없는 게 있으면 진입점 노출 · 남은 횟수 n/3 표시 · 누르면 정직한 안내
+    const showAd = sup.showRewardedAdInSheet != null ? !!sup.showRewardedAdInSheet : (!canFood || !canSnack);
     adBtn.hidden = !showAd;
-    adBtn.setAttribute('aria-disabled', 'true'); // SDK 연동 전에는 정직하게 '준비 중' (가짜 지급 0) — 누르면 ‘준비 중’ 안내
-    adBtn.dataset.adReady = '0';
-    adBtn.textContent = `📺 보상형 광고 +${sup.rewardedAdCoins ?? 25}엽전 (곧 열려요)`;
+    const adRemaining = Math.max(0, Number(sup.adRemaining ?? 3) || 0);
+    const adLimit = Number(sup.adLimit ?? 3) || 3;
+    const adUsed = Number(sup.adUsed ?? Math.max(0, adLimit - adRemaining)) || 0;
+    const adCoins = Number(sup.rewardedAdCoins ?? 25) || 25;
+    adBtn.dataset.adRemaining = String(adRemaining);
+    adBtn.dataset.adLimit = String(adLimit);
+    adBtn.dataset.adReady = sup.adReady ? '1' : '0';
+    adBtn.setAttribute('aria-disabled', adRemaining <= 0 ? 'true' : 'false'); // SDK 연동 전에는 정직하게 '준비 중' (가짜 지급 0) — 누르면 안내
+    adBtn.textContent = adRemaining <= 0
+      ? `📺 보상형 광고 — 이번 주 ${adUsed}/${adLimit}회 모두 사용`
+      : `📺 보상형 광고 +${adCoins}엽전 · 남은 ${adRemaining}/${adLimit}회${sup.adReady ? '' : ' (곧 열려요)'}`;
     adBtn.onclick = () => {
-      if (typeof options.onClickAd === 'function') options.onClickAd();
-      else if (window.__V2__ && window.__V2__.shell) window.__V2__.shell.openCoinAd();
+      let res = null;
+      if (typeof options.onClickAd === 'function') res = options.onClickAd();
+      else if (window.__V2__ && window.__V2__.shell) res = window.__V2__.shell.openCoinAd();
+      // v4.11.1 — 돌봄 시트(z-index 9400) 위에서는 전역 토스트가 가려지므로 시트 자체 토스트로 정직한 안내를 보여 준다
+      const msg = res && res.message
+        ? res.message
+        : (adRemaining <= 0
+          ? `📺 이번 주 보상형 광고 ${adUsed}/${adLimit}회 모두 사용 — 다음 주에 다시 열려요`
+          : `📺 광고는 아직 연동 전이에요 · 남은 ${adRemaining}/${adLimit}회 · 지금은 엽전 지급·횟수 차감 없음`);
+      toast.textContent = msg;
+      toast.style.color = '#7a5a2c';
     };
   }
 
